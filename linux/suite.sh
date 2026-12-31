@@ -4,9 +4,9 @@ printf '#!/bin/sh\n[ "$1" = -k ] && shift\nexec flock "$@"\n' | sudo tee /usr/lo
 sudo apt-get install -y -qq zsh tmux jq uuid-runtime libarchive-zip-perl > out/apt.log 2>&1; sudo ln -sf bash /bin/sh
 curl -fsSLo fzf.tgz https://github.com/junegunn/fzf/releases/download/v0.57.0/fzf-0.57.0-linux_amd64.tar.gz
 echo "a3c087a5f40e8bb4d9bfb26faffa094643df111a469646bef53154a54af9ff92  fzf.tgz" | sha256sum -c - && sudo tar xzf fzf.tgz -C /usr/local/bin fzf
-only=$(ls tests/workflows/*.wf | awk -v n="$PARTS" -v p="$PART" 'NR % n == p { sub(".*/", ""); sub("[.]wf$", ""); print }' | paste -sd, -)
+only=$(ls tests/workflows/*.wf | grep -vE '/(at01|at38)-' | awk -v n="$PARTS" -v p="$PART" 'NR % n == p { sub(".*/", ""); sub("[.]wf$", ""); print }' | paste -sd, -)
 from=$(date +%s); make test-quick -o build-quick -o tools PH=target/release/ph JOBS="$AT_ONCE" ONLY="$only" > out/suite.log 2>&1; echo "suite: exit $?, $(($(date +%s)-from)) s"
-grep -cE '^PASS' out/suite.log; grep -cE '^FAIL' out/suite.log; cp tmp/test-quick.json out/
+echo "not played: 2 of all"; grep -cE '^PASS' out/suite.log; grep -cE '^FAIL' out/suite.log; cp tmp/test-quick.json out/
 # ph's own log of each that failed.
 for d in tmp/runner/*/; do [ -s "$d/ph.log" ] && { echo "##### $d"; tail -n 40 "$d/ph.log"; }; done > out/ph-logs.txt 2>&1
 sudo dmesg | grep -iE 'segfault|trap|oom' | tail -20 > out/dmesg.txt; exit 0

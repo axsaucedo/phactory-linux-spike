@@ -14,8 +14,8 @@ write fresh.sh "rm -rf home; mkdir -p home/.config/ghostty home/.config/nvim bin
 write env.sh "sh fresh.sh; export HOME=$PWD/home SHELL=/bin/zsh PATH=$PWD/bin:$PATH; unset XDG_CONFIG_HOME ZDOTDIR PH_DIR CLAUDE_CONFIG_DIR\nlines() { grep -c '' home/.zshrc home/.config/ghostty/config | cut -d: -f2 | tr '\\n' ' '; }\nset -- done; clear"
 write n.sh "#!/bin/sh\n# mine\nterminal-notifier\n"
 write hooks "{\"hooks\":{\"Notification\":[{\"hooks\":[{\"command\":\"~/n.sh\"}]}]}}"
-say S . ./env.sh
-expect@5 S.text="sh-3.2$"
+say S PS1='$ '; . ./env.sh
+expect@5 S.text="$"
 # Only Enter: ph's own files are written and nothing of the owner's changes.
 say S $PH_BIN setup
 expect@5 S.text~="shader: lines, tabs" S.text~="now: no ~/.ph/ghostty.conf" S.text~="would write ~/.ph/phactory-" S.text~="do it? [Y/n]"
