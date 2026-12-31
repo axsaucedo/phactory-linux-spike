@@ -12,7 +12,8 @@ sudo chmod +x /usr/local/bin/lockf
 sudo apt-get install -y -qq zsh tmux jq uuid-runtime libarchive-zip-perl > out/apt.log 2>&1; sudo ln -sf bash /bin/sh
 curl -fsSLo fzf.tgz https://github.com/junegunn/fzf/releases/download/v0.57.0/fzf-0.57.0-linux_amd64.tar.gz
 echo "a3c087a5f40e8bb4d9bfb26faffa094643df111a469646bef53154a54af9ff92  fzf.tgz" | sha256sum -c - && sudo tar xzf fzf.tgz -C /usr/local/bin fzf
-only=$(ls tests/workflows/*.wf | grep -vE '/(at01|at38)-' | awk -v n="$PARTS" -v p="$PART" 'NR % n == p { sub(".*/", ""); sub("[.]wf$", ""); print }' | paste -sd, -)
+what=alone; [ "$PART" = alone ] && AT_ONCE=1 || what=$((PART + 1))/$PARTS
+only=$(python3 -B tools/parts.py $what | tr , '\n' | grep -vE '^(at01|at38)-' | paste -sd, -)
 from=$(date +%s); make test-quick -o build-quick -o tools PH=target/release/ph JOBS="$AT_ONCE" ONLY="$only" > out/suite.log 2>&1; echo "suite: exit $?, $(($(date +%s)-from)) s"
 echo "not played: 2 of all"; grep -cE '^PASS' out/suite.log; grep -cE '^FAIL' out/suite.log; cp tmp/test-quick.json out/
 # ph's own log of each that failed.

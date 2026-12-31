@@ -44,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.parts == '1' && '[0]' || inputs.parts == '4' && '[0,1,2,3]' || inputs.parts == '20' && '[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]' || '[0,1,2,3,4,5,6,7]') }}
+        part: ${{ fromJSON(inputs.parts == '1' && '[0,"alone"]' || inputs.parts == '4' && '[0,1,2,3,"alone"]' || inputs.parts == '20' && '[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,"alone"]' || '[0,1,2,3,4,5,6,7,"alone"]') }}
     env: { PARTS: "${{ inputs.parts }}", PART: "${{ matrix.part }}", AT_ONCE: "${{ inputs.jobs }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
