@@ -3,7 +3,7 @@
 ref: own
 size 200 40
 write slow.sh "stty raw -echo; printf 'ready '; exec sleep 60"
-write fill.sh "x=$(head -c 900000 /dev/zero | tr '\\0' a); for i in 1 2 3 4; do $PH_BIN send R \"$x\"; done; $PH_BIN send R \"$(head -c 594304 /dev/zero | tr '\\0' a)\"; echo \"filled code $?\""
+write fill.sh "x=$(head -c 100000 /dev/zero | tr '\\0' a); i=0; while [ $i -lt 41 ]; do i=$((i+1)); $PH_BIN send R \"$x\"; done; $PH_BIN send R \"$(head -c 94304 /dev/zero | tr '\\0' a)\"; echo \"filled code $?\""
 newtab R /bin/sh slow.sh
 newtab S /bin/sh
 term T 200 40

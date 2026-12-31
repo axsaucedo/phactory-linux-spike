@@ -1,10 +1,12 @@
-# ph and its test runner built on Linux, and the workflows once, cut off after 9 minutes. The library comes from the run before.
-mkdir -p out tmp deps/ghostty-vt target/helper/release; cp -R library/lib deps/ghostty-vt/; echo 1.1.0 > deps/ghostty-vt/VERSION
+# The workflows of 1 part, on a Linux that is set up as the tests expect: lockf, a sh that is bash as on a Mac, and the fzf that ph was built with.
+mkdir -p out tmp; tar xzf built.tgz
 printf '#!/bin/sh\n[ "$1" = -k ] && shift\nexec flock "$@"\n' | sudo tee /usr/local/bin/lockf > /dev/null; sudo chmod +x /usr/local/bin/lockf
-sudo apt-get install -y -qq zsh tmux fzf > out/apt.log 2>&1
-build() { n=$1; shift; cargo build --release --locked --message-format short "$@" > out/$n.log 2>&1; echo "== $n: exit $?, errors $(grep -cE ': error(\[|:)' out/$n.log)"; grep -E 'error|undefined' out/$n.log | cut -c1-220 | head -70; }
-build ph; build tools --manifest-path tools/runner/Cargo.toml --target-dir target/tools
-[ -x target/release/ph ] && [ -x target/tools/release/runner ] || exit 0
-target/release/ph --version
-timeout -k 10 540 make test-quick -o build-quick -o tools PH=target/release/ph JOBS=6 ONLY="$(ls tests/workflows/*.wf | sed 's|.*/||; s|[.]wf$||' | paste -sd, -)" > out/suite.log 2>&1; echo "suite: exit $?"
-tail -5 out/suite.log | cut -c1-300; cp tmp/test-quick.json out/ 2>/dev/null; exit 0
+sudo apt-get install -y -qq zsh tmux > out/apt.log 2>&1; sudo ln -sf bash /bin/sh
+curl -fsSLo fzf.tgz https://github.com/junegunn/fzf/releases/download/v0.57.0/fzf-0.57.0-linux_amd64.tar.gz
+echo "a3c087a5f40e8bb4d9bfb26faffa094643df111a469646bef53154a54af9ff92  fzf.tgz" | sha256sum -c - && sudo tar xzf fzf.tgz -C /usr/local/bin fzf
+only=$(ls tests/workflows/*.wf | awk -v n="$PARTS" -v p="$PART" 'NR % n == p { sub(".*/", ""); sub("[.]wf$", ""); print }' | paste -sd, -)
+from=$(date +%s); make test-quick -o build-quick -o tools PH=target/release/ph JOBS="$AT_ONCE" ONLY="$only" > out/suite.log 2>&1; echo "suite: exit $?, $(($(date +%s)-from)) s"
+grep -cE '^PASS' out/suite.log; grep -cE '^FAIL' out/suite.log; cp tmp/test-quick.json out/
+# ph's own log of each that failed.
+for d in tmp/runner/*/; do [ -s "$d/ph.log" ] && { echo "##### $d"; tail -n 40 "$d/ph.log"; }; done > out/ph-logs.txt 2>&1
+sudo dmesg | grep -iE 'segfault|trap|oom' | tail -20 > out/dmesg.txt; exit 0

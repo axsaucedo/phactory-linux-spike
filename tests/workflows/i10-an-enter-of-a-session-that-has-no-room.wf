@@ -1,7 +1,7 @@
 # As i09, with the Enter from another session (ph send --key Enter): it has no room and says so, and the line of the host user is still theirs.
 ref: own
 size 200 40
-write fill.sh "x=$(head -c 900000 /dev/zero | tr '\\0' '\\1'); for i in 1 2 3 4; do $PH_BIN send A \"$x\"; done; $PH_BIN send A \"$(head -c 594304 /dev/zero | tr '\\0' '\\1')\"; echo \"filled code $?\"; $PH_BIN send A --key Enter; echo \"enter code $?\""
+write fill.sh "x=$(head -c 100000 /dev/zero | tr '\\0' '\\1'); i=0; while [ $i -lt 41 ]; do i=$((i+1)); $PH_BIN send A \"$x\"; done; $PH_BIN send A \"$(head -c 94304 /dev/zero | tr '\\0' '\\1')\"; echo \"filled code $?\"; $PH_BIN send A --key Enter; echo \"enter code $?\""
 newtab A fake agent --paste
 newtab S /bin/sh
 expect A.state=idle

@@ -2,13 +2,13 @@
 # hears that with how much waits, and what fits after it still arrives, in its order.
 ref: own
 size 200 40
-write slow.sh "stty raw -echo; printf 'ready '; n=0; while [ ! -f go ] && [ $n -lt 1200 ]; do n=$((n+1)); sleep 0.05; done; head -c 3600008 | tail -c 8; exec cat"
-write fill.sh "x=$(head -c 900000 /dev/zero | tr '\\0' a); for i in 1 2 3 4 5; do $PH_BIN send R \"$x\"; echo \"$i code $?\"; done; $PH_BIN send R the-last; echo \"last code $?\""
+write slow.sh "stty raw -echo; printf 'ready '; n=0; while [ ! -f go ] && [ $n -lt 1200 ]; do n=$((n+1)); sleep 0.05; done; head -c 4100008 | tail -c 8; exec cat"
+write fill.sh "x=$(head -c 100000 /dev/zero | tr '\\0' a); i=0; while [ $i -lt 42 ]; do i=$((i+1)); $PH_BIN send R \"$x\"; echo \"$i code $?\"; done; $PH_BIN send R the-last; echo \"last code $?\""
 newtab R /bin/sh slow.sh
 newtab S /bin/sh
 expect R.text~="ready"
 say S clear; sh fill.sh
 expect@20 S.text~="last code"
-expect S.text~="4 code 0\nph: " S.text~="3600000 bytes" S.text~="5 code 1\nlast code 0" S.text!~="4 code 1"
+expect S.text~="41 code 0\nph: " S.text~="4100000 bytes" S.text~="42 code 1\nlast code 0" S.text!~="41 code 1"
 say S touch go
 expect@20 R.text~="the-last"

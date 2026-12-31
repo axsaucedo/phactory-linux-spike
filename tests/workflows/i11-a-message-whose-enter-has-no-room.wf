@@ -2,7 +2,7 @@
 # there and was not submitted, and the next message is not joined to it.
 ref: own
 size 200 40
-write fill.sh "x=$(head -c 900000 /dev/zero | tr '\\0' '\\1'); for i in 1 2 3 4; do $PH_BIN send A \"$x\"; done; $PH_BIN send A \"$(head -c 590304 /dev/zero | tr '\\0' '\\1')\"; echo \"filled code $?\""
+write fill.sh "x=$(head -c 100000 /dev/zero | tr '\\0' '\\1'); i=0; while [ $i -lt 41 ]; do i=$((i+1)); $PH_BIN send A \"$x\"; done; $PH_BIN send A \"$(head -c 90304 /dev/zero | tr '\\0' '\\1')\"; echo \"filled code $?\""
 # What is too long has no room and says how much waits, so the first message, with room for all, shows how much one takes with its Enter. Then,
 # in the 300 ms between a text and its Enter, the rest is filled to the last byte. On a busy Mac the Enter can be faster: then one byte
 # more waits, or that rest has no room either, and nothing is filled. That message was submitted, and the next one is tried.

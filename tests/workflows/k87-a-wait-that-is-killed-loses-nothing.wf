@@ -5,7 +5,7 @@ write phantom/.transcript "/an-older-talk"
 size 200 40
 newtab S /bin/sh
 write in "{\"hook_event_name\":\"Stop\"}"
-write first.sh "$PH_BIN tell phantom \"$(head -c 200000 /dev/zero | tr '\\0' x) is this the first?\"; echo \"told $?\""
+write first.sh "$PH_BIN tell phantom \"$(head -c 120000 /dev/zero | tr '\\0' x) is this the first?\"; echo \"told $?\""
 write cut.sh "$PH_FAKE cut-short $PH_BIN phantom-wait < in; echo \"kept $(grep -c 'is this the first' phantom/.post)\""
 write next.sh "$PH_BIN phantom-wait < in 2> woke; echo \"code $?\"; echo \"brought $(grep -c 'is this the first' woke)\"; echo \"left $(grep -c . phantom/.post)\""
 phrun P phantom

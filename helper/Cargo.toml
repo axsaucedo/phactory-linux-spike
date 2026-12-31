@@ -13,7 +13,7 @@ license = "Apache-2.0"
 #   objc2-user-notifications  UNUserNotificationCenter itself
 # Only the features named here are built. AppKit is needed for one object, so
 # main.rs links it and sends that object its messages by hand.
-[dependencies]
+[target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 block2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSAppleScript", "NSArray", "NSBundle", "NSDictionary", "NSEnumerator", "NSError", "NSSet", "NSString"] }
