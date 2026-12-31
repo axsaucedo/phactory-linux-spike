@@ -241,19 +241,8 @@ fn times(v: &[Vec<f64>; 2]) -> Measured {
 /// leaves out what macOS has compressed, so on a full machine it falls by ten
 /// times while nothing was given back, and it counts pages only ever read.
 fn usage(pid: i32) -> (f64, f64) {
-    unsafe extern "C" {
-        /// How many ns a tick of the CPU times is, as a fraction.
-        fn mach_timebase_info(out: *mut [u32; 2]) -> i32;
-    }
-    // SAFETY: both are plain data, filled by calls that write one of each.
-    unsafe {
-        let mut r: libc::rusage_info_v2 = std::mem::zeroed();
-        let mut t = [0u32; 2];
-        libc::proc_pid_rusage(pid, libc::RUSAGE_INFO_V2, (&raw mut r).cast());
-        mach_timebase_info(&mut t);
-        let ns = (r.ri_user_time + r.ri_system_time) as f64 * t[0] as f64 / t[1] as f64;
-        (ns / 1e9, r.ri_phys_footprint as f64 / (1 << 20) as f64)
-    }
+    let _ = pid; // No bench in this trial.
+    (0.0, 0.0)
 }
 
 /// Daemon memory, and its CPU over 2 seconds with a client attached and nothing
@@ -553,13 +542,8 @@ pub fn run_bench(cmd: &str, baseline: &str, update: bool) -> Result<(Value, usiz
 // what has next to no noise: the instructions of the daemon and of the client, and the bytes that are drawn.
 
 /// Instructions that a process has run, and how often it was woken.
-fn work(pid: i32) -> [f64; 2] {
-    // SAFETY: plain data, filled by a call that writes one of it.
-    unsafe {
-        let mut r: libc::rusage_info_v4 = std::mem::zeroed();
-        libc::proc_pid_rusage(pid, libc::RUSAGE_INFO_V4, (&raw mut r).cast());
-        [r.ri_instructions as f64, (r.ri_pkg_idle_wkups + r.ri_interrupt_wkups) as f64]
-    }
+fn work(_: i32) -> [f64; 2] {
+    [0.0, 0.0] // No bench in this trial.
 }
 
 type Row = (String, Value);

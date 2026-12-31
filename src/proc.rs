@@ -11,55 +11,37 @@ use std::time::Duration;
 /// does not exist. Used to recognise our own orphans after a crash without
 /// trusting a pid that may have been reused.
 pub fn start_time(pid: i32) -> Option<u64> {
-    if pid <= 0 {
-        return None;
-    }
-    // SAFETY: proc_bsdinfo is plain data; proc_pidinfo fills at most `size` bytes of it.
-    let mut info: libc::proc_bsdinfo = unsafe { std::mem::zeroed() };
-    let size = std::mem::size_of::<libc::proc_bsdinfo>() as i32;
-    // SAFETY: valid pointer and size for PROC_PIDTBSDINFO.
-    let n = unsafe { libc::proc_pidinfo(pid, libc::PROC_PIDTBSDINFO, 0, (&mut info as *mut libc::proc_bsdinfo).cast(), size) };
-    if n != size {
-        return None;
-    }
-    Some(info.pbi_start_tvsec * 1_000_000 + info.pbi_start_tvusec)
+    if pid <= 0 { None } else { since(pid) }
+}
+
+/// The fields of /proc/PID/stat after the name: [0] is the state, [1] the parent, [2] the group, [4] the terminal, [19] the start.
+fn stat(pid: i32) -> Option<Vec<String>> {
+    let s = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    Some(s[s.rfind(')')? + 1..].split_whitespace().map(String::from).collect())
+}
+
+/// When a process started, in microseconds, to a hundredth of a second. None for a zombie, as on the Mac.
+fn since(pid: i32) -> Option<u64> {
+    let f = stat(pid).filter(|f| f[0] != "Z")?;
+    let s = std::fs::read_to_string("/proc/stat").ok()?;
+    let boot: u64 = s.lines().find_map(|l| l.strip_prefix("btime "))?.parse().ok()?;
+    Some(boot * 1_000_000 + f[19].parse::<u64>().ok()? * 10_000)
 }
 
 /// The parent of a process, also of one of root's, as `login` is.
 pub fn parent(pid: i32) -> i32 {
-    // SAFETY: proc_bsdshortinfo is plain data; proc_pidinfo fills at most `size` bytes of it.
-    let mut info: libc::proc_bsdshortinfo = unsafe { std::mem::zeroed() };
-    let size = std::mem::size_of::<libc::proc_bsdshortinfo>() as i32;
-    // SAFETY: valid pointer and size for PROC_PIDT_SHORTBSDINFO.
-    let n = unsafe { libc::proc_pidinfo(pid, libc::PROC_PIDT_SHORTBSDINFO, 0, (&mut info as *mut libc::proc_bsdshortinfo).cast(), size) };
-    if n == size { info.pbsi_ppid as i32 } else { 0 }
+    stat(pid).and_then(|f| f[1].parse().ok()).unwrap_or(0)
 }
 
 /// The terminal device that a process belongs to, if it may be asked: not one of root's.
 fn tty(pid: i32) -> Option<u32> {
-    // SAFETY: proc_bsdinfo is plain data; proc_pidinfo fills at most `size` bytes of it.
-    let mut info: libc::proc_bsdinfo = unsafe { std::mem::zeroed() };
-    let size = std::mem::size_of::<libc::proc_bsdinfo>() as i32;
-    // SAFETY: valid pointer and size for PROC_PIDTBSDINFO.
-    let n = unsafe { libc::proc_pidinfo(pid, libc::PROC_PIDTBSDINFO, 0, (&mut info as *mut libc::proc_bsdinfo).cast(), size) };
-    (n == size).then_some(info.e_tdev)
+    stat(pid)?[4].parse::<i32>().ok().map(|n| n as u32)
 }
 
 /// The terminal device that a process reads its input from, if that is one.
 fn input(pid: i32) -> Option<u32> {
-    /// `struct vnode_fdinfo` of <sys/proc_info.h>: what is said of the open file, and then of what it opens.
-    #[repr(C)]
-    struct Fd {
-        file: [u64; 3],
-        vnode: libc::vnode_info,
-    }
-    const PROC_PIDFDVNODEINFO: i32 = 1;
-    // SAFETY: plain data, of which proc_pidfdinfo fills at most `size` bytes.
-    let mut info: Fd = unsafe { std::mem::zeroed() };
-    let size = std::mem::size_of::<Fd>() as i32;
-    // SAFETY: valid pointer and size for that flavour.
-    let n = unsafe { libc::proc_pidfdinfo(pid, 0, PROC_PIDFDVNODEINFO, (&mut info as *mut Fd).cast(), size) };
-    (n == size).then_some(info.vnode.vi_stat.vst_rdev)
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata(format!("/proc/{pid}/fd/0")).ok().map(|m| m.rdev() as u32)
 }
 
 /// Only in the program for quick checks (tools/fast), where one of the test's programs is a fork and no start, so macOS does not know who
@@ -84,10 +66,7 @@ fn path(pid: i32) -> String {
     if let Some(f) = forked(pid) {
         return f.0;
     }
-    let mut buf = [0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
-    // SAFETY: proc_pidpath writes at most the given size into buf.
-    let n = unsafe { libc::proc_pidpath(pid, buf.as_mut_ptr().cast(), buf.len() as u32) };
-    String::from_utf8_lossy(&buf[..n.max(0) as usize]).into_owned()
+    std::fs::read_link(format!("/proc/{pid}/exe")).map(|p| p.to_string_lossy().trim_end_matches(" (deleted)").to_string()).unwrap_or_default()
 }
 
 /// The ph of the host user, by the folder of its socket or of its layout, heeds none of the four variables with which a test puts its own program in the place of a
@@ -234,10 +213,7 @@ pub fn name(pid: i32) -> String {
     if let Some(f) = forked(pid) {
         return f.0.rsplit('/').next().unwrap_or_default().into();
     }
-    let mut buf = [0u8; 256];
-    // SAFETY: proc_name writes at most the given size into buf.
-    let n = unsafe { libc::proc_name(pid, buf.as_mut_ptr().cast(), buf.len() as u32) };
-    String::from_utf8_lossy(&buf[..n.max(0) as usize]).into_owned()
+    std::fs::read_to_string(format!("/proc/{pid}/comm")).map(|s| s.trim_end().to_string()).unwrap_or_default()
 }
 
 /// Every process in a process group: the whole foreground job, not only its
@@ -255,12 +231,9 @@ pub fn children(pid: i32) -> Vec<i32> {
 }
 
 fn listed(kind: u32, of: i32) -> Vec<i32> {
-    let mut buf = vec![0i32; 256];
-    // SAFETY: proc_listpids writes at most buffersize bytes of pids into buf.
-    let n = unsafe { libc::proc_listpids(kind, of as u32, buf.as_mut_ptr().cast(), (buf.len() * 4) as i32) };
-    buf.truncate((n.max(0) / 4) as usize);
-    buf.retain(|p| *p > 0);
-    buf
+    let at = if kind == 2 { 2 } else { 1 };
+    let all = std::fs::read_dir("/proc").into_iter().flatten().flatten().filter_map(|e| e.file_name().to_str()?.parse::<i32>().ok());
+    all.filter(|p| stat(*p).is_some_and(|f| f[at].parse() == Ok(of))).collect()
 }
 
 /// A process's whole command line, arguments joined by spaces, or empty.
@@ -287,65 +260,26 @@ fn args_env(pid: i32) -> (usize, Vec<String>) {
     if let Some(f) = forked(pid) {
         return f.1;
     }
-    let mut mib = [libc::CTL_KERN, libc::KERN_PROCARGS2, pid];
-    let mut buf = vec![0u8; 256 << 10];
-    let mut len = buf.len();
-    // SAFETY: sysctl writes at most len bytes into buf and the length back into len.
-    let r = unsafe { libc::sysctl(mib.as_mut_ptr(), 3, buf.as_mut_ptr().cast(), &mut len, std::ptr::null_mut(), 0) };
-    if r != 0 || len < 4 {
-        return (0, Vec::new());
-    }
-    // argc, the executable path, padding NULs, then argc NUL-ended arguments
-    // and the environment. An argument can be empty and still counts.
-    let argc = i32::from_ne_bytes([buf[0], buf[1], buf[2], buf[3]]) as usize;
-    let b = &buf[4..len];
-    let path = b.iter().position(|c| *c == 0).unwrap_or(b.len());
-    let first = b[path..].iter().position(|c| *c != 0).map_or(b.len(), |i| path + i);
-    (argc, b[first..].split(|c| *c == 0).map(|s| String::from_utf8_lossy(s).into_owned()).collect())
+    let read = |what: &str| -> Vec<String> {
+        let b = std::fs::read(format!("/proc/{pid}/{what}")).unwrap_or_default();
+        let b = b.strip_suffix(&[0]).unwrap_or(&b);
+        if b.is_empty() { Vec::new() } else { b.split(|c| *c == 0).map(|s| String::from_utf8_lossy(s).into_owned()).collect() }
+    };
+    let mut all = read("cmdline");
+    let argc = all.len();
+    all.extend(read("environ"));
+    (argc, all)
 }
 
 /// The folder a process is in now.
 pub fn cwd(pid: i32) -> Option<String> {
-    // SAFETY: proc_vnodepathinfo is plain data; proc_pidinfo fills at most `size` bytes.
-    let mut info: libc::proc_vnodepathinfo = unsafe { std::mem::zeroed() };
-    let size = std::mem::size_of::<libc::proc_vnodepathinfo>() as i32;
-    // SAFETY: valid pointer and size for PROC_PIDVNODEPATHINFO.
-    let n = unsafe { libc::proc_pidinfo(pid, libc::PROC_PIDVNODEPATHINFO, 0, (&mut info as *mut libc::proc_vnodepathinfo).cast(), size) };
-    if n != size {
-        return None;
-    }
-    let p = &info.pvi_cdir.vip_path;
-    // SAFETY: the kernel writes a NUL-terminated path into this fixed array.
-    let s = unsafe { std::ffi::CStr::from_ptr(p.as_ptr().cast()) };
-    Some(s.to_string_lossy().into_owned()).filter(|s| !s.is_empty())
+    std::fs::read_link(format!("/proc/{pid}/cwd")).ok().map(|p| p.to_string_lossy().into_owned())
 }
 
 /// The files that a process has open, by their paths.
 pub fn open_files(pid: i32) -> Vec<String> {
-    // sys/proc_info.h; not in the libc crate
-    const PROC_PIDFDVNODEPATHINFO: i32 = 2;
-    #[repr(C)]
-    struct Open {
-        _file: [u64; 3], // struct proc_fileinfo
-        at: libc::vnode_info_path,
-    }
-    let size = std::mem::size_of::<libc::proc_fdinfo>();
-    // SAFETY: without a buffer it only says how many bytes it would write.
-    let n = unsafe { libc::proc_pidinfo(pid, libc::PROC_PIDLISTFDS, 0, std::ptr::null_mut(), 0) };
-    let mut fds = vec![libc::proc_fdinfo { proc_fd: 0, proc_fdtype: 0 }; n.max(0) as usize / size + 16];
-    // SAFETY: it writes at most the length of fds in bytes.
-    let n = unsafe { libc::proc_pidinfo(pid, libc::PROC_PIDLISTFDS, 0, fds.as_mut_ptr().cast(), (fds.len() * size) as i32) };
-    fds.truncate(n.max(0) as usize / size);
-    let path = |fd: &libc::proc_fdinfo| {
-        // SAFETY: Open is plain data; proc_pidfdinfo fills at most `size` bytes of it.
-        let mut info: Open = unsafe { std::mem::zeroed() };
-        let size = std::mem::size_of::<Open>() as i32;
-        // SAFETY: valid pointer and size for PROC_PIDFDVNODEPATHINFO.
-        let n = unsafe { libc::proc_pidfdinfo(pid, fd.proc_fd, PROC_PIDFDVNODEPATHINFO, (&mut info as *mut Open).cast(), size) };
-        // SAFETY: the kernel writes a NUL-terminated path into this fixed array.
-        (n == size).then(|| unsafe { std::ffi::CStr::from_ptr(info.at.vip_path.as_ptr().cast()) }.to_string_lossy().into_owned())
-    };
-    fds.iter().filter(|f| f.proc_fdtype == libc::PROX_FDTYPE_VNODE as u32).filter_map(path).collect()
+    let all = std::fs::read_dir(format!("/proc/{pid}/fd")).into_iter().flatten().flatten().filter_map(|e| std::fs::read_link(e.path()).ok());
+    all.map(|p| p.to_string_lossy().into_owned()).filter(|p| p.starts_with('/')).collect()
 }
 
 /// Whether the machine runs on mains power, if it can be told. One without a
@@ -399,10 +333,7 @@ pub fn pressure() -> Option<u64> {
     if let Some(told) = told(2) {
         return told.map(|n| n as u64);
     }
-    let (mut level, mut len) = (0i32, std::mem::size_of::<i32>());
-    // SAFETY: sysctlbyname writes at most len bytes into level, which has that many.
-    let r = unsafe { libc::sysctlbyname(c"kern.memorystatus_vm_pressure_level".as_ptr(), (&mut level as *mut i32).cast(), &mut len, std::ptr::null_mut(), 0) };
-    (r == 0).then_some(level as u64)
+    None // Linux has no such word for it.
 }
 
 /// The load of the last minute, if it can be told.

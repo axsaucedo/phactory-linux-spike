@@ -190,8 +190,9 @@ fn open_pty() -> io::Result<(File, File)> {
     // open after it is closed.
     let open = |path: &str, flags| OpenOptions::new().read(true).write(true).custom_flags(libc::O_NOCTTY | flags).open(path);
     let m = open("/dev/ptmx", libc::O_NONBLOCK)?;
-    // SAFETY: two ioctls on the pty master.
-    if unsafe { libc::ioctl(m.as_raw_fd(), libc::TIOCPTYGRANT as _) | libc::ioctl(m.as_raw_fd(), libc::TIOCPTYUNLK as _) } != 0 {
+    let off = 0i32;
+    // SAFETY: TIOCSPTLCK reads one int.
+    if unsafe { libc::ioctl(m.as_raw_fd(), libc::TIOCSPTLCK, &off) } != 0 {
         return Err(io::Error::last_os_error());
     }
     let s = open(&device(&m)?, 0)?;
@@ -200,12 +201,12 @@ fn open_pty() -> io::Result<(File, File)> {
 
 /// The name of the program's side of a pty, `/dev/ttys016`.
 fn device(m: &File) -> io::Result<String> {
-    let mut name = [0u8; 128];
-    // SAFETY: writes at most 128 bytes.
-    if unsafe { libc::ioctl(m.as_raw_fd(), libc::TIOCPTYGNAME as _, name.as_mut_ptr()) } != 0 {
+    let mut n = 0u32;
+    // SAFETY: TIOCGPTN writes one number.
+    if unsafe { libc::ioctl(m.as_raw_fd(), libc::TIOCGPTN, &mut n) } != 0 {
         return Err(io::Error::last_os_error());
     }
-    Ok(CStr::from_bytes_until_nul(&name).unwrap_or_default().to_string_lossy().into_owned())
+    Ok(format!("/dev/pts/{n}"))
 }
 
 /// Wait up to `ms` for the pty to be ready.

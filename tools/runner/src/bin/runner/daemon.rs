@@ -532,29 +532,27 @@ fn ps(what: &str, pid: i32) -> String {
 /// (no ps: a ps that reads other processes can hang on a busy machine, seen
 /// for minutes with ps -E).
 fn start_time(pid: i32) -> Option<u64> {
-    // SAFETY: plain data, filled by a call that writes at most its size.
-    let mut info: libc::proc_bsdinfo = unsafe { std::mem::zeroed() };
-    let size = std::mem::size_of::<libc::proc_bsdinfo>() as i32;
-    // SAFETY: a valid pointer and its size.
-    let n = unsafe { libc::proc_pidinfo(pid, libc::PROC_PIDTBSDINFO, 0, (&raw mut info).cast(), size) };
-    (n == size).then(|| info.pbi_start_tvsec * 1_000_000 + info.pbi_start_tvusec)
+    since(pid)
+}
+
+/// The fields of /proc/PID/stat after the name: [0] is the state, [1] the parent, [2] the group, [4] the terminal, [19] the start.
+fn stat(pid: i32) -> Option<Vec<String>> {
+    let s = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    Some(s[s.rfind(')')? + 1..].split_whitespace().map(String::from).collect())
+}
+
+/// When a process started, in microseconds, to a hundredth of a second. None for a zombie, as on the Mac.
+fn since(pid: i32) -> Option<u64> {
+    let f = stat(pid).filter(|f| f[0] != "Z")?;
+    let s = std::fs::read_to_string("/proc/stat").ok()?;
+    let boot: u64 = s.lines().find_map(|l| l.strip_prefix("btime "))?.parse().ok()?;
+    Some(boot * 1_000_000 + f[19].parse::<u64>().ok()? * 10_000)
 }
 
 /// "" if no such process, else the first letter of ps's STAT (Z = zombie, T = stopped). Not
 /// from ps itself, which was started 268 times a run to ask.
 pub fn proc_state(pid: i32) -> String {
-    let mut name = [libc::CTL_KERN, libc::KERN_PROC, libc::KERN_PROC_PID, pid];
-    let mut info = [0u8; 1024]; // a kinfo_proc, of 648 bytes; p_stat is at 36
-    let mut size = info.len();
-    // SAFETY: four numbers, a buffer and its size, which is set to what was written.
-    let r = unsafe { libc::sysctl(name.as_mut_ptr(), 4, info.as_mut_ptr().cast(), &mut size, std::ptr::null_mut(), 0) };
-    match info[36] {
-        _ if r != 0 || size == 0 => "",
-        4 => "T",
-        5 => "Z",
-        _ => "S",
-    }
-    .into()
+    stat(pid).map(|f| f[0].clone()).map(|s| if s == "Z" || s == "T" { s } else { "S".into() }).unwrap_or_default()
 }
 
 pub fn rss_mb(pid: i32) -> f64 {
@@ -568,42 +566,33 @@ pub fn footprint_mb(pid: i32) -> f64 {
     rusage(pid).map_or(0.0, |r| r.ri_phys_footprint as f64 / (1 << 20) as f64)
 }
 
-fn rusage(pid: i32) -> Option<libc::rusage_info_v2> {
-    // SAFETY: plain data, filled by a call that writes one of it.
-    unsafe {
-        let mut r: libc::rusage_info_v2 = std::mem::zeroed();
-        (libc::proc_pid_rusage(pid, libc::RUSAGE_INFO_V2, (&raw mut r).cast()) == 0).then_some(r)
-    }
+fn rusage(pid: i32) -> Option<Used> {
+    let s = std::fs::read_to_string(format!("/proc/{pid}/statm")).ok()?;
+    let n = s.split_whitespace().nth(1)?.parse::<u64>().ok()? * 4096;
+    Some(Used { ri_resident_size: n, ri_phys_footprint: n })
+}
+
+struct Used {
+    ri_resident_size: u64,
+    ri_phys_footprint: u64,
 }
 
 /// What the kernel says of a process. No lsof and no ps for it: on a busy Mac each takes tenths of a second to start, and the
 /// battery asks a hundred times.
-fn pidinfo<T>(pid: i32, what: i32) -> Option<T> {
-    let size = size_of::<T>() as i32;
-    // SAFETY: plain data, filled by a call that writes at most its size.
-    unsafe {
-        let mut t: T = std::mem::zeroed();
-        (libc::proc_pidinfo(pid, what, 0, (&raw mut t).cast(), size) == size).then_some(t)
-    }
-}
+
 
 pub fn fd_count(pid: i32) -> i64 {
-    let mut all = vec![0u8; 4096 * libc::PROC_PIDLISTFD_SIZE as usize];
-    // SAFETY: the call writes at most as many bytes as the buffer has.
-    let n = unsafe { libc::proc_pidinfo(pid, libc::PROC_PIDLISTFDS, 0, all.as_mut_ptr().cast(), all.len() as i32) };
-    (n / libc::PROC_PIDLISTFD_SIZE) as i64
+    std::fs::read_dir(format!("/proc/{pid}/fd")).map_or(0, |d| d.count() as i64)
 }
 
 pub fn thread_count(pid: i32) -> i64 {
-    pidinfo::<libc::proc_taskinfo>(pid, libc::PROC_PIDTASKINFO).map_or(0, |t| t.pti_threadnum as i64)
+    std::fs::read_dir(format!("/proc/{pid}/task")).map_or(0, |d| d.count() as i64)
 }
 
 /// Direct child pids of pid, and how many are zombies.
 pub fn children(pid: i32) -> (Vec<i32>, usize) {
-    let mut all = vec![0i32; 8192];
-    // SAFETY: the call writes at most as many bytes as the buffer has, and says how many pids it wrote.
-    let n = unsafe { libc::proc_listchildpids(pid, all.as_mut_ptr().cast(), (all.len() * size_of::<i32>()) as i32) };
-    all.truncate(n.max(0) as usize);
+    let all = std::fs::read_dir("/proc").into_iter().flatten().flatten().filter_map(|e| e.file_name().to_str()?.parse::<i32>().ok());
+    let all: Vec<i32> = all.filter(|p| stat(*p).is_some_and(|f| f[1].parse() == Ok(pid))).collect();
     let zombies = all.iter().filter(|p| proc_state(**p) == "Z").count();
     (all, zombies)
 }

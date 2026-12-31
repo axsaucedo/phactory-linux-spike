@@ -1,7 +1,7 @@
 // Who tells the daemon to stop. When an app ends, macOS (loginwindow) sends SIGTERM to every program that was started from
 // inside it, so quitting Ghostty reaches ph and each agent in it. Then ph comes back by itself (core/again.rs). Anybody else
 // who sends it, as a person or a script, means ph: it stops. So does loginwindow while the Mac logs out or shuts down.
-use std::ffi::{CStr, CString};
+use std::ffi::CString;
 use std::os::raw::{c_char, c_int, c_void};
 use std::sync::atomic::{AtomicI32, Ordering};
 
@@ -9,10 +9,12 @@ const LOGINWINDOW: &str = "/System/Library/CoreServices/loginwindow.app/Contents
 /// What loginwindow posts goes on after this: the names are in its binary.
 const POSTS: &str = "com.apple.system.loginwindow.";
 
-unsafe extern "C" {
-    fn notify_register_check(name: *const c_char, token: *mut c_int) -> u32;
-    fn notify_check(token: c_int, check: *mut c_int) -> u32;
-    fn proc_pidpath(pid: c_int, buffer: *mut c_void, size: u32) -> c_int;
+// Linux has no such posts, so nobody logs out here.
+unsafe fn notify_register_check(_: *const c_char, _: *mut c_int) -> u32 {
+    1
+}
+unsafe fn notify_check(_: c_int, _: *mut c_int) -> u32 {
+    1
 }
 
 /// The pid that sent the last SIGTERM, -1 for none.
@@ -20,7 +22,7 @@ static FROM: AtomicI32 = AtomicI32::new(-1);
 
 extern "C" fn told(_: c_int, info: *mut libc::siginfo_t, _: *mut c_void) {
     // SAFETY: with SA_SIGINFO the kernel passes a valid siginfo_t.
-    FROM.store(unsafe { (*info).si_pid }, Ordering::SeqCst);
+    FROM.store(unsafe { (*info).si_pid() }, Ordering::SeqCst);
 }
 
 /// Whether the Mac is about to log out, restart or shut down: ph asks only when it is told to stop, which wakes nobody before.
@@ -93,8 +95,5 @@ fn program(pid: i32) -> String {
     if let Some(f) = crate::proc::forked(pid) {
         return f.0;
     }
-    let mut buf = [0u8; 4096];
-    // SAFETY: proc_pidpath writes at most the given size, and ends it with a NUL.
-    let n = unsafe { proc_pidpath(pid, buf.as_mut_ptr().cast(), buf.len() as u32) };
-    if n > 0 { CStr::from_bytes_until_nul(&buf).map(|s| s.to_string_lossy().into_owned()).unwrap_or_default() } else { String::new() }
+    std::fs::read_link(format!("/proc/{pid}/exe")).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default()
 }
