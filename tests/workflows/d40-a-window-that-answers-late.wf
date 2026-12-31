@@ -1,0 +1,18 @@
+# A window that answers late is still known for what it is. On a very busy Mac, as when all sessions come back
+# after a restart, Ghostty took more than half a second to say its name, and passed for a plain terminal from then on:
+# no pictures, so no page to comment on and nothing beside the phantom, until he came anew. The window here takes
+# 1.5 s each time, at its first start and after a restart in which it stays.
+ref: own
+write page.md "# A page\n"
+term T 160 40 +late @own
+phrun A @own view page.md --tab
+expect A.code=0 A.err!~="no window that shows pictures"
+expect T.screen~="READING  page.md"
+phrun R @own restart
+expect R.code=0
+expect@20 T.starts=2
+phrun B @own view page.md --tab
+expect B.code=0 B.err!~="no window that shows pictures"
+expect T.alive=true
+phrun K @own kill-server
+expect T.alive=false

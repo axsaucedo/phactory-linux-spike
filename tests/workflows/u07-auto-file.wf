@@ -1,0 +1,54 @@
+# An automation can live in a repository, beside the skill it runs. ph keeps only a link
+# to its file and what is of this machine (paused, when it last looked), and reads the
+# file at each run: a change that is committed there takes effect by itself. Its folder
+# is seen from the file. ph auto edit changes that file and leaves the rest of it.
+ref: own
+write now "2026-12-24 15:30"
+newtab S /bin/sh
+write fix.sh "mkdir -p shop/skills; printf '# scans the shop\nwhen = daily 07:00\nfolder = ..\nprompt = Scan the shop id=f-1\n    and say what is new.\n\n    Be brief.\nskip-if =\n' > shop/skills/scan.conf; echo made"
+say S sh fix.sh
+expect S.text~="made"
+phrun A auto add shop/skills/scan.conf
+expect A.code=0 A.out="scan: every day at 07:00, next 2026-12-25 07:00"
+phrun A auto add shop/skills/scan.conf
+expect A.code=1 A.err~="there is an automation scan already"
+phrun A auto add shop/skills/none.conf
+expect A.code=1 A.err~="No such file"
+write now "2026-12-25 07:00"
+expect scan.state=working scan.cwd~="/shop" scan.text~="Scan the shop id=f-1" scan.text~="Be brief."
+say scan finish
+advance 2700
+expect@6 auto/runs.jsonl.last~="\"outcome\":\"ok\""
+# Another prompt, by whoever changed the file.
+say S clear; sed -i '' 's/Scan the shop/Count the shop/' shop/skills/scan.conf; echo chan''ged
+expect S.text~="changed"
+write now "2026-12-26 07:00"
+expect auto/runs.jsonl.lines=2 scan.text~="Count the shop"
+say scan finish
+advance 2700
+expect@6 auto/runs.jsonl.last~="\"outcome\":\"ok\""
+# And another time: what the old one had due is no matter.
+say S clear; sed -i '' 's/daily 07:00/daily 06:00/' shop/skills/scan.conf; echo chan''ged again
+expect S.text~="changed again"
+advance 600
+phrun L auto
+expect L.out~="every day at 06:00" L.out~="2026-12-27 06:00" auto/runs.jsonl.lines=2
+phrun E auto edit scan --when "weekly sun 08:00"
+expect E.out~="every Sunday at 08:00"
+say S clear; cat shop/skills/scan.conf; ls -l auto
+expect S.text~="# scans the shop\nwhen = weekly sun 08:00\nfolder = ..\nprompt = Count the shop id=f-1\n    and say what is new.\n\n    Be brief.\n" S.text~="scan.conf ->"
+phrun J auto --json
+expect J.out~="\"registered\":true" J.out~="/shop/skills/scan.conf\""
+# A file that cannot be read any more: due all the same, and that is a failure he sees.
+say S clear; mv shop/skills/scan.conf shop/skills/x; echo mo''ved
+expect S.text~="moved"
+write now "2026-12-27 08:00"
+expect auto/runs.jsonl.lines=3 auto/runs.jsonl.last~="\"outcome\":\"failed\"" auto/runs.jsonl.last~="scan.conf is gone"
+phrun L auto
+expect L.out~="cannot run" L.out~="is gone"
+say S clear; mv shop/skills/x shop/skills/scan.conf; echo mo''ved
+expect S.text~="moved"
+phrun R auto rm scan
+expect R.code=0
+say S clear; ls shop/skills auto
+expect S.text~="scan.conf\n" S.text!~="No such file"

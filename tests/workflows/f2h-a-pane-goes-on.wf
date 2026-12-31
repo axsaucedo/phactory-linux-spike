@@ -1,0 +1,37 @@
+# C-a } and C-a { lead a pane through all tabs: past the last pane of its tab into the next one, as its first pane, and past the first
+# one into the tab before, as its last. It keeps its program and the focus, and a tab that it only goes through is afterwards as it was.
+# At the last tab it goes round in its own, and a pane that is alone in its tab stays there.
+ref: own
+term T 160 40
+expect clients=1 tabs=1
+termkeys T C-a s
+termkeys T C-a c
+termkeys T C-a s
+termkeys T C-a i
+termkeys T C-a c
+termkeys T C-a s
+expect tab.1.panes=p1,p2 tab.2.panes=p3,p4,p5 tab.3.panes=p6,p7 p3.size=78x36 p4.size=78x17 p5.size=78x17
+focus p2
+say p2 echo mark-two
+expect p2.text~="mark-two"
+# Into the middle tab, through it, and out of it.
+termkeys T C-a }
+expect tab.1.panes=p1 tab.2.panes=p2,p3,p4,p5 focus=p2 p2.text~="mark-two"
+termkeys T C-a } C-a } C-a }
+expect tab.2.panes=p3,p4,p5,p2 focus=p2
+termkeys T C-a }
+expect tab.2.panes=p3,p4,p5 tab.3.panes=p2,p6,p7 focus=p2 p3.size=78x36 p4.size=78x17 p5.size=78x17
+# The same way back.
+termkeys T C-a {
+expect tab.2.panes=p3,p4,p5,p2 tab.3.panes=p6,p7 focus=p2 p6.size=78x36
+termkeys T C-a { C-a { C-a { C-a {
+expect tab.1.panes=p1,p2 tab.2.panes=p3,p4,p5 focus=p2 p2.text~="mark-two" p3.size=78x36 p4.size=78x17
+# The last tab has none after it: round in its own.
+focus p7
+termkeys T C-a }
+expect tab.3.panes=p7,p6 focus=p7
+# Alone in its tab: it stays, since the tab would close, and the status line says why.
+termkeys T C-a c
+expect tabs=4 focus=p8
+termkeys T C-a {
+expect tabs=4 tab.4.panes=p8 T.row.39~="only pane of its tab"

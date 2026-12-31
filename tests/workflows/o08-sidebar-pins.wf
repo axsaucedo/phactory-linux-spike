@@ -1,0 +1,77 @@
+# A pinned project is at the top of the overview, also when another one has a pane that
+# waits, and also with nothing open in it: then Enter or a click on it opens a shell there
+# in a new tab, as the Projects entry does. * or p on a heading or a pane pins its project, and
+# so does ph set pin=DIR. Pins outlive a restart. If two that are listed have one name,
+# each says which folder it is in.
+# Rewritten on 26 December 2026: the list of all panes left the sidebar and is in the overview only (C-a w), so what is said here of it is checked there. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+# 26 December 2026: C-a w opens with the cursor in the search now, so an arrow comes first here, which leads into the list, where
+# letters are keys. The owner, after his first trial: "when i press c-a w, itshould autmoatically be on the search, unlike the sidebar".
+ref: own
+term T 140 40
+expect clients=1 tabs=1
+newtab M /bin/sh
+say M mkdir -p work/shop/.git play/shop/.git 'my docs/.git' 'my docs/a b' lamps/.git; cd work/shop; $PH_BIN new -n S /bin/sh; exit
+expect@5 tab.2.panes=S tabs=2
+phrun R rename-tab 2 desk
+say S $PH_BIN new -n L -c ../../lamps $PH_FAKE agent; echo rea''dy
+expect@5 S.text~="ready" tabs=3 L.state=idle
+tab 1
+termkeys T C-a w
+expect list_at=p1 T.row.10~="│ shop " T.row.13~="│ lamps "
+# From a pane of it, and from its heading.
+termkeys T Down j j j *
+expect list_at=L T.row.7~="│ lamps *" T.row.8~="▌ " T.row.5~="/  search"
+termkeys T k *
+expect list_at="heading lamps" T.row.13~="▌lamps  "
+termkeys T p
+expect T.row.7~="▌lamps *"
+split S h W fake agent
+tab 1
+say W ask
+expect W.state=blocked T.row.7~="▌lamps *" T.row.8~="phfake · tab 3 ← desk"
+# Not in it: by the folder, one of whose names has a blank.
+say S $PH_BIN set 'pin=../../my docs/a b'; $PH_BIN set pin=../../play/shop; clear
+expect T.row.7~="lamps *" T.row.10~="│ my docs *" T.row.11~="│ shop · play *" T.screen~="│ shop · work "
+phrun O set
+expect O.out~="/lamps\n" O.out~="/my docs\n" O.out~="/play/shop"
+phrun J set --json
+expect J.out~="my docs\"," J.out~="/play/shop\"]" J.out~="\"group\":\"projects\""
+phrun O set pin=/no/such/folder
+expect O.code=1 O.err~="no such folder: /no/such/folder"
+phrun O set unpin=/usr
+expect O.code=1 O.err~="not pinned: /usr"
+# By tab there are no pins, and * does nothing.
+phrun O set group=tabs
+expect T.screen!~="my docs"
+termkeys T *
+expect T.row.5~="/  search" T.screen!~="cannot pin"
+phrun O set group=projects
+crash
+term U 140 40
+termkeys U C-a w
+expect U.row.7~="│ lamps *" U.row.10~="│ my docs *" U.row.11~="│ shop · play *"
+# Enter opens it, in a tab of its own; and a click.
+termkeys U / m y Space d o c s Enter
+expect list_at= tabs=4 active=4 p6.cwd~="/my docs" focus=p6 view=
+kill p6
+termkeys U C-a w
+expect tabs=3 U.row.11~="│ shop · play *"
+termraw U "\x1b[<0;20;12M\x1b[<0;20;12m"
+expect tabs=4 p7.cwd~="/play/shop" focus=p7
+kill p7
+# One whose folder is gone says so.
+say S cd ../..; rm -r play; $PH_BIN set 'unpin=my docs'
+termkeys U C-a w
+expect U.row.10~="│ shop · play *" U.screen!~="my docs"
+termraw U "\x1b[<0;20;11M\x1b[<0;20;11m"
+expect tabs=3 U.row.39~="shop its folder is gone"
+# What was started in no project is under one heading, which is none.
+newtab Q /bin/sh
+say Q $PH_BIN quick "help id=q-1"
+expect@5 tabs=5
+termkeys U C-a w
+expect U.screen~="│ misc · temporary, loose "
+termkeys U Down j j j j j j j j j j j h *
+expect list_at="heading misc" U.row.39~="cannot pin it" U.screen!~="misc *"
+expect unhandled=0

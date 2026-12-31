@@ -1,0 +1,50 @@
+# While a quick prompt's agent runs in the popup, the keys that make a split or a
+# tab take it there instead: C-a s beside the pane under it, C-a i below, C-a c or
+# C-a ! in a tab of its own, named after the prompt. Then it is a pane like any
+# other, and nothing in it was restarted.
+ref: own
+term T 120 40
+expect clients=1 tabs=1 focus=p1
+newtab S /bin/sh
+tab 1
+termkeys T C-a Space o n e Space t w o Enter
+expect@5 popup=p4 p4.text~="prompt \"one two\"" p4.shown=working
+termkeys T C-a s
+expect popup= tabs=2 tab.1.panes=p1,p4 focus=p4 p4.size=58x36 p4.prog=58x36 p4.text~="prompt \"one two\"" p4.shown=working T.screen!~="takes it out"
+termkeys T h i Enter
+expect p4.text~="said: hi"
+# C-\ goes back to the pane it was opened over.
+termkeys T C-backslash
+expect focus=p1
+termkeys T C-a Space t h r e e Enter
+expect@5 popup=p6 p6.text~="prompt \" three\""
+termkeys T C-a i
+expect popup= tab.1.panes=p1,p6,p4 focus=p6 p6.size=58x17
+termkeys T C-a Space f o u r Enter
+expect@5 popup=p8 p8.text~="prompt \" four\""
+termkeys T C-a c
+expect popup= tabs=3 active=3 focus=p8 tab.3.name=four tab.3.panes=p8 p8.size=118x36
+termkeys T C-a Space f i v e Enter
+expect@5 popup=p10 p10.text~="prompt \" five\""
+termkeys T C-a !
+expect popup= tabs=4 active=4 focus=p10 tab.4.name=five
+# Where there is no room it says so and stays.
+termsize T 120 12
+termkeys T C-a i
+expect tab.4.panes=p10,p11 p11.size=118x3
+termkeys T C-a Space s i x Enter
+expect@5 popup=p13 p13.text~="prompt \" six\""
+termkeys T C-a i
+expect popup=p13 T.row.11~="no room C-a c takes it to a tab of its own"
+termsize T 120 40
+termkeys T C-a s
+expect popup= tab.4.panes=p10,p11,p13 focus=p13
+# A key that goes somewhere else leaves the box, and so does the key that opened it.
+termkeys T C-a Space
+expect popup=p14
+termkeys T C-a Space
+expect popup= tabs=4 focus=p13
+termkeys T C-a Space C-a s
+expect popup= tab.4.panes=p10,p11,p13,p16 p16.text!~="ask something"
+say S clear; ls tmp | grep -v prompt | sed 's/^...........//'
+expect S.text~="five\nfour\none-two\nsix\nthree"

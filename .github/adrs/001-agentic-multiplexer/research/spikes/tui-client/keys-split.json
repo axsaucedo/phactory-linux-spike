@@ -1,0 +1,917 @@
+{
+ "direct": {
+  "legacy": {
+   "a": {
+    "sent": "61",
+    "got": "61"
+   },
+   "\u00e9 (text)": {
+    "sent": "c3a9",
+    "got": "c3a9"
+   },
+   "enter": {
+    "sent": "0d",
+    "got": "0d"
+   },
+   "shift-enter": {
+    "sent": "1b5b32373b323b31337e",
+    "got": "1b5b32373b323b31337e"
+   },
+   "ctrl-enter": {
+    "sent": "1b5b32373b353b31337e",
+    "got": "1b5b32373b353b31337e"
+   },
+   "alt-enter": {
+    "sent": "1b0d",
+    "got": "1b0d"
+   },
+   "tab": {
+    "sent": "09",
+    "got": "09"
+   },
+   "shift-tab": {
+    "sent": "1b5b5a",
+    "got": "1b5b5a"
+   },
+   "backspace": {
+    "sent": "7f",
+    "got": "7f"
+   },
+   "alt-backspace": {
+    "sent": "1b7f",
+    "got": "1b7f"
+   },
+   "esc": {
+    "sent": "1b",
+    "got": "1b"
+   },
+   "ctrl-c": {
+    "sent": "03",
+    "got": "03"
+   },
+   "ctrl-r": {
+    "sent": "12",
+    "got": "12"
+   },
+   "ctrl-l": {
+    "sent": "0c",
+    "got": "0c"
+   },
+   "ctrl-a": {
+    "sent": "01",
+    "got": "01"
+   },
+   "ctrl-shift-a": {
+    "sent": "01",
+    "got": "01"
+   },
+   "ctrl-/": {
+    "sent": "1f",
+    "got": "1f"
+   },
+   "alt-b": {
+    "sent": "1b62",
+    "got": "1b62"
+   },
+   "alt-.": {
+    "sent": "1b2e",
+    "got": "1b2e"
+   },
+   "alt-1": {
+    "sent": "1b31",
+    "got": "1b31"
+   },
+   "up": {
+    "sent": "1b5b41",
+    "got": "1b5b41"
+   },
+   "shift-up": {
+    "sent": "1b5b313b3241",
+    "got": "1b5b313b3241"
+   },
+   "ctrl-left": {
+    "sent": "1b5b313b3544",
+    "got": "1b5b313b3544"
+   },
+   "alt-left": {
+    "sent": "1b5b313b3344",
+    "got": "1b5b313b3344"
+   },
+   "home": {
+    "sent": "1b5b48",
+    "got": "1b5b48"
+   },
+   "end": {
+    "sent": "1b5b46",
+    "got": "1b5b46"
+   },
+   "pgup": {
+    "sent": "1b5b357e",
+    "got": "1b5b357e"
+   },
+   "delete": {
+    "sent": "1b5b337e",
+    "got": "1b5b337e"
+   },
+   "f1": {
+    "sent": "1b4f50",
+    "got": "1b4f50"
+   },
+   "f5": {
+    "sent": "1b5b31357e",
+    "got": "1b5b31357e"
+   },
+   "shift-f5": {
+    "sent": "1b5b31353b327e",
+    "got": "1b5b31353b327e"
+   },
+   "f12": {
+    "sent": "1b5b32347e",
+    "got": "1b5b32347e"
+   },
+   "_origin": [
+    0,
+    4
+   ]
+  },
+  "kitty": {
+   "a": {
+    "sent": "61",
+    "got": "61"
+   },
+   "\u00e9 (text)": {
+    "sent": "c3a9",
+    "got": "c3a9"
+   },
+   "enter": {
+    "sent": "0d",
+    "got": "0d"
+   },
+   "shift-enter": {
+    "sent": "1b5b31333b3275",
+    "got": "1b5b31333b3275"
+   },
+   "ctrl-enter": {
+    "sent": "1b5b31333b3575",
+    "got": "1b5b31333b3575"
+   },
+   "alt-enter": {
+    "sent": "1b5b31333b3375",
+    "got": "1b5b31333b3375"
+   },
+   "tab": {
+    "sent": "09",
+    "got": "09"
+   },
+   "shift-tab": {
+    "sent": "1b5b393b3275",
+    "got": "1b5b393b3275"
+   },
+   "backspace": {
+    "sent": "7f",
+    "got": "7f"
+   },
+   "alt-backspace": {
+    "sent": "1b5b3132373b3375",
+    "got": "1b5b3132373b3375"
+   },
+   "esc": {
+    "sent": "1b5b323775",
+    "got": "1b5b323775"
+   },
+   "ctrl-c": {
+    "sent": "1b5b39393b3575",
+    "got": "1b5b39393b3575"
+   },
+   "ctrl-r": {
+    "sent": "1b5b3131343b3575",
+    "got": "1b5b3131343b3575"
+   },
+   "ctrl-l": {
+    "sent": "1b5b3130383b3575",
+    "got": "1b5b3130383b3575"
+   },
+   "ctrl-a": {
+    "sent": "1b5b39373b3575",
+    "got": "1b5b39373b3575"
+   },
+   "ctrl-shift-a": {
+    "sent": "1b5b39373b3675",
+    "got": "1b5b39373b3675"
+   },
+   "ctrl-/": {
+    "sent": "1b5b34373b3575",
+    "got": "1b5b34373b3575"
+   },
+   "alt-b": {
+    "sent": "1b5b39383b3375",
+    "got": "1b5b39383b3375"
+   },
+   "alt-.": {
+    "sent": "1b5b34363b3375",
+    "got": "1b5b34363b3375"
+   },
+   "alt-1": {
+    "sent": "1b5b34393b3375",
+    "got": "1b5b34393b3375"
+   },
+   "up": {
+    "sent": "1b5b41",
+    "got": "1b5b41"
+   },
+   "shift-up": {
+    "sent": "1b5b313b3241",
+    "got": "1b5b313b3241"
+   },
+   "ctrl-left": {
+    "sent": "1b5b313b3544",
+    "got": "1b5b313b3544"
+   },
+   "alt-left": {
+    "sent": "1b5b313b3344",
+    "got": "1b5b313b3344"
+   },
+   "home": {
+    "sent": "1b5b48",
+    "got": "1b5b48"
+   },
+   "end": {
+    "sent": "1b5b46",
+    "got": "1b5b46"
+   },
+   "pgup": {
+    "sent": "1b5b357e",
+    "got": "1b5b357e"
+   },
+   "delete": {
+    "sent": "1b5b337e",
+    "got": "1b5b337e"
+   },
+   "f1": {
+    "sent": "1b5b50",
+    "got": "1b5b50"
+   },
+   "f5": {
+    "sent": "1b5b31357e",
+    "got": "1b5b31357e"
+   },
+   "shift-f5": {
+    "sent": "1b5b31353b327e",
+    "got": "1b5b31353b327e"
+   },
+   "f12": {
+    "sent": "1b5b32347e",
+    "got": "1b5b32347e"
+   },
+   "_origin": [
+    0,
+    4
+   ]
+  },
+  "events": {
+   "_expect_click_row": 7,
+   "paste 2 lines": {
+    "sent": "1b5b3230307e6c696e65310a6c696e65321b5b3230317e",
+    "got": "1b5b3230307e6c696e65310a6c696e65321b5b3230317e"
+   },
+   "click": {
+    "sent": "1b5b3c303b363b374d1b5b3c303b363b376d",
+    "got": "1b5b3c303b363b374d1b5b3c303b363b376d"
+   },
+   "wheel up": {
+    "sent": "1b5b3c36343b363b374d",
+    "got": "1b5b3c36343b363b374d"
+   },
+   "focus out+in": {
+    "sent": "1b5b4f1b5b49",
+    "got": "1b5b4f1b5b49"
+   },
+   "_origin": [
+    0,
+    4
+   ]
+  }
+ },
+ "amux": {
+  "keys": {
+   "kitty": {
+    "a": {
+     "got": "61",
+     "leak": ""
+    },
+    "\u00e9 (text)": {
+     "got": "c3a9",
+     "leak": ""
+    },
+    "enter": {
+     "got": "0d",
+     "leak": ""
+    },
+    "shift-enter": {
+     "got": "1b5b31333b3275",
+     "leak": ""
+    },
+    "ctrl-enter": {
+     "got": "1b5b31333b3575",
+     "leak": ""
+    },
+    "alt-enter": {
+     "got": "1b5b31333b3375",
+     "leak": ""
+    },
+    "tab": {
+     "got": "09",
+     "leak": ""
+    },
+    "shift-tab": {
+     "got": "1b5b393b3275",
+     "leak": ""
+    },
+    "backspace": {
+     "got": "7f",
+     "leak": ""
+    },
+    "alt-backspace": {
+     "got": "1b5b3132373b3375",
+     "leak": ""
+    },
+    "esc": {
+     "got": "1b5b323775",
+     "leak": ""
+    },
+    "ctrl-c": {
+     "got": "1b5b39393b3575",
+     "leak": ""
+    },
+    "ctrl-r": {
+     "got": "1b5b3131343b3575",
+     "leak": ""
+    },
+    "ctrl-l": {
+     "got": "",
+     "leak": ""
+    },
+    "ctrl-a": {
+     "got": "",
+     "leak": ""
+    },
+    "ctrl-shift-a": {
+     "got": "",
+     "leak": ""
+    },
+    "ctrl-/": {
+     "got": "1b5b34373b3575",
+     "leak": ""
+    },
+    "alt-b": {
+     "got": "1b5b39383b3375",
+     "leak": ""
+    },
+    "alt-.": {
+     "got": "1b5b34363b3375",
+     "leak": ""
+    },
+    "alt-1": {
+     "got": "",
+     "leak": ""
+    },
+    "up": {
+     "got": "1b5b41",
+     "leak": ""
+    },
+    "shift-up": {
+     "got": "1b5b313b3241",
+     "leak": ""
+    },
+    "ctrl-left": {
+     "got": "1b5b313b3544",
+     "leak": ""
+    },
+    "alt-left": {
+     "got": "1b5b313b3344",
+     "leak": ""
+    },
+    "home": {
+     "got": "1b5b48",
+     "leak": ""
+    },
+    "end": {
+     "got": "1b5b46",
+     "leak": ""
+    },
+    "pgup": {
+     "got": "1b5b357e",
+     "leak": ""
+    },
+    "delete": {
+     "got": "1b5b337e",
+     "leak": ""
+    },
+    "f1": {
+     "got": "1b5b50",
+     "leak": ""
+    },
+    "f5": {
+     "got": "1b5b31357e",
+     "leak": ""
+    },
+    "shift-f5": {
+     "got": "1b5b31353b327e",
+     "leak": ""
+    },
+    "f12": {
+     "got": "1b5b32347e",
+     "leak": ""
+    }
+   },
+   "legacy": {
+    "a": {
+     "got": "61",
+     "leak": ""
+    },
+    "\u00e9 (text)": {
+     "got": "c3a9",
+     "leak": ""
+    },
+    "enter": {
+     "got": "0d",
+     "leak": ""
+    },
+    "shift-enter": {
+     "got": "1b5b32373b323b31337e",
+     "leak": ""
+    },
+    "ctrl-enter": {
+     "got": "1b5b32373b353b31337e",
+     "leak": ""
+    },
+    "alt-enter": {
+     "got": "1b0d",
+     "leak": ""
+    },
+    "tab": {
+     "got": "09",
+     "leak": ""
+    },
+    "shift-tab": {
+     "got": "1b5b5a",
+     "leak": ""
+    },
+    "backspace": {
+     "got": "7f",
+     "leak": ""
+    },
+    "alt-backspace": {
+     "got": "1b7f",
+     "leak": ""
+    },
+    "esc": {
+     "got": "1b",
+     "leak": ""
+    },
+    "ctrl-c": {
+     "got": "03",
+     "leak": ""
+    },
+    "ctrl-r": {
+     "got": "12",
+     "leak": ""
+    },
+    "ctrl-l": {
+     "got": "",
+     "leak": ""
+    },
+    "ctrl-a": {
+     "got": "",
+     "leak": ""
+    },
+    "ctrl-shift-a": {
+     "got": "",
+     "leak": ""
+    },
+    "ctrl-/": {
+     "got": "1f",
+     "leak": ""
+    },
+    "alt-b": {
+     "got": "1b62",
+     "leak": ""
+    },
+    "alt-.": {
+     "got": "1b2e",
+     "leak": ""
+    },
+    "alt-1": {
+     "got": "",
+     "leak": ""
+    },
+    "up": {
+     "got": "1b5b41",
+     "leak": ""
+    },
+    "shift-up": {
+     "got": "1b5b313b3241",
+     "leak": ""
+    },
+    "ctrl-left": {
+     "got": "1b5b313b3544",
+     "leak": ""
+    },
+    "alt-left": {
+     "got": "1b5b313b3344",
+     "leak": ""
+    },
+    "home": {
+     "got": "1b5b48",
+     "leak": ""
+    },
+    "end": {
+     "got": "1b5b46",
+     "leak": ""
+    },
+    "pgup": {
+     "got": "1b5b357e",
+     "leak": ""
+    },
+    "delete": {
+     "got": "1b5b337e",
+     "leak": ""
+    },
+    "f1": {
+     "got": "1b4f50",
+     "leak": ""
+    },
+    "f5": {
+     "got": "1b5b31357e",
+     "leak": ""
+    },
+    "shift-f5": {
+     "got": "1b5b31353b327e",
+     "leak": ""
+    },
+    "f12": {
+     "got": "1b5b32347e",
+     "leak": ""
+    }
+   }
+  },
+  "events": {
+   "_expect_row": {
+    "right": 11,
+    "left": 11
+   },
+   "paste 2 lines": {
+    "side": "left",
+    "got": "1b5b3230307e6c696e65310a6c696e65321b5b3230317e",
+    "other": ""
+   },
+   "paste 3 lines": {
+    "side": "left",
+    "got": "1b5b3230307e6f6e650a74776f0a74687265651b5b3230317e",
+    "other": ""
+   },
+   "click": {
+    "side": "left",
+    "got": "1b5b3c303b363b31314d1b5b3c303b363b31316d",
+    "other": ""
+   },
+   "wheel up": {
+    "side": "left",
+    "got": "1b5b3c36343b363b31314d",
+    "other": ""
+   },
+   "focus out+in": {
+    "side": "left",
+    "got": "1b5b4f1b5b49",
+    "other": ""
+   },
+   "wheel over the other pane": {
+    "side": "right",
+    "got": "1b5b3c36343b363b31314d",
+    "other": ""
+   },
+   "click the other pane": {
+    "side": "right",
+    "got": "1b5b491b5b3c303b363b31314d1b5b3c303b363b31316d",
+    "other": "1b5b4f"
+   },
+   "then type a": {
+    "side": "right",
+    "got": "61",
+    "other": ""
+   }
+  },
+  "secs": 31.0
+ },
+ "tmux": {
+  "keys": {
+   "kitty": {
+    "a": {
+     "got": "61",
+     "leak": ""
+    },
+    "\u00e9 (text)": {
+     "got": "c3a9",
+     "leak": ""
+    },
+    "enter": {
+     "got": "0d",
+     "leak": ""
+    },
+    "shift-enter": {
+     "got": "",
+     "leak": ""
+    },
+    "ctrl-enter": {
+     "got": "",
+     "leak": ""
+    },
+    "alt-enter": {
+     "got": "1b0d",
+     "leak": ""
+    },
+    "tab": {
+     "got": "09",
+     "leak": ""
+    },
+    "shift-tab": {
+     "got": "1b5b5a",
+     "leak": ""
+    },
+    "backspace": {
+     "got": "7f",
+     "leak": ""
+    },
+    "alt-backspace": {
+     "got": "1b7f",
+     "leak": ""
+    },
+    "esc": {
+     "got": "1b",
+     "leak": ""
+    },
+    "ctrl-c": {
+     "got": "03",
+     "leak": ""
+    },
+    "ctrl-r": {
+     "got": "12",
+     "leak": ""
+    },
+    "ctrl-l": {
+     "got": "",
+     "leak": ""
+    },
+    "ctrl-a": {
+     "got": "",
+     "leak": ""
+    },
+    "ctrl-shift-a": {
+     "got": "",
+     "leak": ""
+    },
+    "ctrl-/": {
+     "got": "1f",
+     "leak": ""
+    },
+    "alt-b": {
+     "got": "1b62",
+     "leak": ""
+    },
+    "alt-.": {
+     "got": "1b2e",
+     "leak": ""
+    },
+    "alt-1": {
+     "got": "",
+     "leak": ""
+    },
+    "up": {
+     "got": "1b5b41",
+     "leak": ""
+    },
+    "shift-up": {
+     "got": "1b5b313b3241",
+     "leak": ""
+    },
+    "ctrl-left": {
+     "got": "1b5b313b3544",
+     "leak": ""
+    },
+    "alt-left": {
+     "got": "1b5b313b3344",
+     "leak": ""
+    },
+    "home": {
+     "got": "1b5b317e",
+     "leak": ""
+    },
+    "end": {
+     "got": "1b5b347e",
+     "leak": ""
+    },
+    "pgup": {
+     "got": "1b5b357e",
+     "leak": ""
+    },
+    "delete": {
+     "got": "1b5b337e",
+     "leak": ""
+    },
+    "f1": {
+     "got": "1b4f50",
+     "leak": ""
+    },
+    "f5": {
+     "got": "1b5b31357e",
+     "leak": ""
+    },
+    "shift-f5": {
+     "got": "1b5b31353b327e",
+     "leak": ""
+    },
+    "f12": {
+     "got": "1b5b32347e",
+     "leak": ""
+    }
+   },
+   "legacy": {
+    "a": {
+     "got": "61",
+     "leak": ""
+    },
+    "\u00e9 (text)": {
+     "got": "c3a9",
+     "leak": ""
+    },
+    "enter": {
+     "got": "0d",
+     "leak": ""
+    },
+    "shift-enter": {
+     "got": "",
+     "leak": ""
+    },
+    "ctrl-enter": {
+     "got": "",
+     "leak": ""
+    },
+    "alt-enter": {
+     "got": "1b0d",
+     "leak": ""
+    },
+    "tab": {
+     "got": "09",
+     "leak": ""
+    },
+    "shift-tab": {
+     "got": "1b5b5a",
+     "leak": ""
+    },
+    "backspace": {
+     "got": "7f",
+     "leak": ""
+    },
+    "alt-backspace": {
+     "got": "1b7f",
+     "leak": ""
+    },
+    "esc": {
+     "got": "1b",
+     "leak": ""
+    },
+    "ctrl-c": {
+     "got": "03",
+     "leak": ""
+    },
+    "ctrl-r": {
+     "got": "12",
+     "leak": ""
+    },
+    "ctrl-l": {
+     "got": "",
+     "leak": ""
+    },
+    "ctrl-a": {
+     "got": "",
+     "leak": ""
+    },
+    "ctrl-shift-a": {
+     "got": "",
+     "leak": ""
+    },
+    "ctrl-/": {
+     "got": "1f",
+     "leak": ""
+    },
+    "alt-b": {
+     "got": "1b62",
+     "leak": ""
+    },
+    "alt-.": {
+     "got": "1b2e",
+     "leak": ""
+    },
+    "alt-1": {
+     "got": "",
+     "leak": ""
+    },
+    "up": {
+     "got": "1b5b41",
+     "leak": ""
+    },
+    "shift-up": {
+     "got": "1b5b313b3241",
+     "leak": ""
+    },
+    "ctrl-left": {
+     "got": "1b5b313b3544",
+     "leak": ""
+    },
+    "alt-left": {
+     "got": "1b5b313b3344",
+     "leak": ""
+    },
+    "home": {
+     "got": "1b5b317e",
+     "leak": ""
+    },
+    "end": {
+     "got": "1b5b347e",
+     "leak": ""
+    },
+    "pgup": {
+     "got": "1b5b357e",
+     "leak": ""
+    },
+    "delete": {
+     "got": "1b5b337e",
+     "leak": ""
+    },
+    "f1": {
+     "got": "1b4f50",
+     "leak": ""
+    },
+    "f5": {
+     "got": "1b5b31357e",
+     "leak": ""
+    },
+    "shift-f5": {
+     "got": "1b5b31353b327e",
+     "leak": ""
+    },
+    "f12": {
+     "got": "1b5b32347e",
+     "leak": ""
+    }
+   }
+  },
+  "events": {
+   "_expect_row": {
+    "right": 11,
+    "left": 11
+   },
+   "paste 2 lines": {
+    "side": "left",
+    "got": "1b5b3230307e6c696e65310a6c696e65321b5b3230317e",
+    "other": ""
+   },
+   "paste 3 lines": {
+    "side": "left",
+    "got": "1b5b3230307e6f6e650a74776f0a74687265651b5b3230317e",
+    "other": ""
+   },
+   "click": {
+    "side": "left",
+    "got": "1b5b3c303b363b31314d1b5b3c303b363b31316d",
+    "other": ""
+   },
+   "wheel up": {
+    "side": "left",
+    "got": "1b5b3c36343b363b31314d",
+    "other": ""
+   },
+   "focus out+in": {
+    "side": "left",
+    "got": "1b5b4f1b5b49",
+    "other": ""
+   },
+   "wheel over the other pane": {
+    "side": "right",
+    "got": "1b5b3c36343b363b31314d",
+    "other": ""
+   },
+   "click the other pane": {
+    "side": "right",
+    "got": "1b5b491b5b3c303b363b31314d1b5b3c303b363b31316d",
+    "other": "1b5b4f"
+   },
+   "then type a": {
+    "side": "right",
+    "got": "61",
+    "other": ""
+   }
+  },
+  "secs": 32.8
+ }
+}

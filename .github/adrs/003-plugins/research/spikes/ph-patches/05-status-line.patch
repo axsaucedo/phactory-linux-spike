@@ -1,0 +1,111 @@
+From 83ed7a13a2a0a0dbd173351e86c27a9c24f1b44c Mon Sep 17 00:00:00 2001
+From: Alejandro Saucedo <1447507+axsaucedo@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 21:12:28 +0000
+Subject: [PATCH] feat: a connected program says something on the status line
+
+At the left, after its name, while ph has nothing to say there itself: a notice, a question and an alarm go before it, and what does not fit is left out.
+
+Verified: pl05, l13, v01, clippy.
+
+Run: 2026-12-25-ph-plugins
+---
+ docs/protocol.md               |  1 +
+ src/core/feed.rs               | 13 ++++++++++++-
+ src/core/render.rs             |  4 +++-
+ tests/workflows/pl05-status.wf | 18 ++++++++++++++++++
+ 4 files changed, 34 insertions(+), 2 deletions(-)
+ create mode 100644 tests/workflows/pl05-status.wf
+
+diff --git a/docs/protocol.md b/docs/protocol.md
+index 8d34934c..8f705d26 100644
+--- a/docs/protocol.md
++++ b/docs/protocol.md
+@@ -542,3 +542,4 @@ A program that wants to show something in ph stays connected: `{"op":"feed","nam
+ |---|---|
+ | `entry` | An entry in the sidebar with the feed's name and at its right `text` (12 characters). Enter on it opens the view of the plugin of that name. |
+ | `row` | A row for something that has no pane, as an agent's pane in every way: sidebar, overview, status line, `C-a N`, `ph ls`, `ph wait`, notifications. `pane` is its key and its name in ph, `state` what `ph ls` shows or `closed`, which takes it away, `kind` and `text` what it asks or does, `name` what it is called, `cwd` its folder and so its project, `parent` the pane or row that started it, `argv` the command that opens it. Each request says all of it. The command begins when he goes to the row (Enter, `C-a N`, a click on its notification, `ph focus`), in a new tab and as the same pane; before that nothing can be typed into it. When the feed is gone its unopened rows are `unknown`. No row comes back after a restart: the feed says them again. At most 100. |
++| `status` | `text` (60 characters) at the left of the status line after the feed's name, while ph has nothing to say there; empty takes it away. |
+diff --git a/src/core/feed.rs b/src/core/feed.rs
+index 41f96f29..3a4dc7f4 100644
+--- a/src/core/feed.rs
++++ b/src/core/feed.rs
+@@ -22,6 +22,8 @@ pub(super) struct Feed {
+     pub(super) name: String,
+     /// What its entry in the sidebar says at the right, if it has one.
+     entry: Option<String>,
++    /// What it says on the status line, while ph has nothing to say there.
++    line: String,
+ }
+ 
+ /// What a program says, as a row can show it.
+@@ -38,7 +40,7 @@ impl Core {
+         }
+         let Some(sub) = stream::start(id, None, sock, self.cfg.client_buffer, usize::MAX) else { return Some(Reply::err("cannot start stream")) };
+         sub.push(&frame(b'J', &serde_json::to_vec(&Reply { ok: true, v: proto::PROTO, ..Default::default() }).unwrap_or_default()));
+-        self.feeds.push(Feed { sub, name: short(&r.name, 40), entry: None });
++        self.feeds.push(Feed { sub, name: short(&r.name, 40), entry: None, line: String::new() });
+         None
+     }
+ 
+@@ -50,6 +52,10 @@ impl Core {
+                 self.feeds[i].entry = Some(short(&r.text, 12));
+                 Ok(())
+             }
++            "status" => {
++                self.feeds[i].line = short(&r.text, 60);
++                Ok(())
++            }
+             "row" => self.feed_row(self.feeds[i].name.clone(), *r),
+             other => Err(format!("a feed has no op {other:?}")),
+         });
+@@ -122,6 +128,11 @@ impl Core {
+         }
+     }
+ 
++    /// What they say on the status line, each after its name.
++    pub(super) fn feed_lines(&self) -> Vec<(String, String)> {
++        self.feeds.iter().filter(|f| !f.line.is_empty()).map(|f| (f.name.clone(), f.line.clone())).collect()
++    }
++
+     // ---- its entry in the sidebar ----
+ 
+     /// The entries, each with the number of its line, its name and what it says.
+diff --git a/src/core/render.rs b/src/core/render.rs
+index b9c04f5d..c8fce75d 100644
+--- a/src/core/render.rs
++++ b/src/core/render.rs
+@@ -554,7 +554,9 @@ impl Core {
+         };
+         let mut cursor = Cursor { x: 0, y: 0, visible: false, shape: 0 };
+         // The staging copy says so whenever the line has nothing else to say.
+-        let mut says: &[(&str, &str)] = if self.staging() { &[("dev", "the staging copy")] } else { &[] };
++        let lines = self.feed_lines();
++        let lines: Vec<(&str, &str)> = self.staging().then_some(("dev", "the staging copy")).into_iter().chain(lines.iter().map(|l| (l.0.as_str(), l.1.as_str()))).collect();
++        let mut says: &[(&str, &str)] = &lines;
+         let mut prompt: Option<(String, String)> = None;
+         let (float, over) = (self.zoomed(), self.popup_box());
+         let (mut ids, mut views, mut contents) = (Vec::new(), Vec::new(), Vec::new());
+diff --git a/tests/workflows/pl05-status.wf b/tests/workflows/pl05-status.wf
+new file mode 100644
+index 00000000..915e6497
+--- /dev/null
++++ b/tests/workflows/pl05-status.wf
+@@ -0,0 +1,18 @@
++# A connected program can say something at the left of the status line. What ph says there goes
++# before it for as long as it does, and what does not fit is left out whole.
++ref: own
++term T 100 30
++newtab F /bin/sh -c "stty -echo; exec $PH_BIN feed branch"
++newtab G /bin/sh -c "stty -echo; exec $PH_BIN feed other"
++sleep 300
++type F "{\"op\":\"status\",\"text\":\"main\"}\r"
++expect T.row.29~=" branch main"
++type G "{\"op\":\"status\",\"text\":\"red xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}\r"
++expect T.row.29~=" branch main" T.row.29~="other red xxx"
++termkeys T C-a N
++expect T.row.29~="no pane is waiting for you" T.row.29!~="main"
++expect@5 T.row.29~=" branch main"
++type F "{\"op\":\"status\",\"text\":\"\"}\r"
++expect T.row.29!~="branch"
++kill G
++expect T.row.29!~="other"

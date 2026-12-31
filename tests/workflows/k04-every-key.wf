@@ -1,0 +1,12 @@
+# Every row of the list of keys that a key alone does is a key ph has. The list is
+# what the palette's commands and C-a ? show and press, so a row without its key
+# would promise something that does nothing.
+# (C-a d is in k02: it would end the client.)
+ref: own
+term T 160 40
+expect clients=1 tabs=1
+newtab S /bin/sh
+write all.sh "$PH_BIN find --for-finder -- '?' | grep '^key:' | cut -f1 | cut -d: -f2 > keys; n=0; while read -r k; do case $k in 'C-a d') continue;; esac; d=$(printf %s \"$k\" | base64); r=$($PH_BIN do $PH_SOCK \"{\\\"op\\\":\\\"press\\\",\\\"data\\\":\\\"$d\\\"}\"); case $r in *'\"ok\":true'*) n=$((n+1));; *) echo \"$k: $r\";; esac; done < keys; c=$(wc -l < keys); [ $n -gt 20 ] && [ $((n+1)) -eq $c ] && echo every key wo''rks"
+tab 1
+say S sh all.sh
+expect@20 S.text~="every key works"

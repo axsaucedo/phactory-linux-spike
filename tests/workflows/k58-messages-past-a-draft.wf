@@ -1,0 +1,65 @@
+# What a session tells the phantom is not typed into his chat and not held, whether he has a line there or not: the hook that waits
+# behind each turn hands it over, and a line of his stays as it is. All that waits comes in one turn. A question, stuck or done begins one
+# at once; mere progress comes with the next turn, or after 15 minutes. A restart loses none. Another session's pane is as before (j34).
+# Here ph's own command is run as Claude Code runs it. That his draft stays to the letter was tried with the real one, 28 December 2026.
+ref: the owner, 28 December 2026: "there may be an issue. that sometimes if i have a draft message", and their yes to way B of the page on it. Then their yes to: always by the hook, also when the input is empty
+write phantom/.transcript "/an-older-talk"
+size 200 40
+newtab S /bin/sh
+newtab U /bin/sh
+write wait.sh "echo '{\"hook_event_name\":\"Stop\"}' | $PH_BIN phantom-wait 2> woke$1; echo \"code $?\"; cat woke$1; echo end"
+write said.sh "echo '{\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"hm\"}' | $PH_BIN phantom-state --hook > said$1; grep -c \"$2\" said$1; echo end"
+phrun P phantom
+expect@15 phantom.state=working
+say phantom finish
+expect phantom.state=done
+attach
+focus phantom
+# With an empty input too.
+phrun T tell phantom "is it right?"
+expect@10 T.out="phantom taken"
+say S clear; $PH_FAKE as phantom sh wait.sh 0
+expect@15 S.text~="code 2\nph woke you: Messages for you" S.text~="\nis it right?\n"
+expect phantom.text!~="is it right" phantom.state=done
+keys m y
+expect phantom.text~="> my"
+# Progress: taken, not typed, and nobody is woken.
+phrun T tell phantom "half of it is built" --json
+expect@10 T.code=0 T.out="[{\"answer\":\"taken\",\"pane\":\"phantom\",\"why\":\"\"}]"
+say S clear; $PH_FAKE as phantom sh wait.sh 1
+sleep 2300
+expect S.text!~="code" phantom.text!~="half of it" phantom.state=done
+# A question wakes it, with both, in their order, each with its sender.
+phrun T tell phantom "may I merge?"
+expect@10 T.out="phantom taken"
+expect@15 S.text~="code 2\nph woke you: Messages for you" S.text~="From a program outside of ph, not typed by the host user:\nhalf of it is built\n\nFrom a program outside of ph, not typed by the host user:\nmay I merge?\n\nSee to each" S.text~="\nend"
+# Once. And with his own next words comes what is there, once.
+phrun T tell phantom "three quarters"
+expect@10 T.out="phantom taken"
+say S clear; sh said.sh 1 'three quarters'; sh said.sh 2 'three quarters'; grep -c 'may I merge' said1
+expect@10 S.text~="1\nend\n0\nend\n0\n"
+# His line is as it was, to the letter, and nothing was typed.
+expect phantom.text~="> my" phantom.text!~="merge" phantom.text!~="quarters"
+# He has just sent it: that too was refused until now.
+keys Enter
+expect phantom.text~="said: my\n"
+phrun T tell phantom "is it done"
+expect@10 T.out="phantom taken"
+say S clear; $PH_FAKE as phantom sh wait.sh 3
+expect@15 S.text~="code 2\n" S.text~="\nis it done\n"
+# Progress alone waits for 15 minutes, also over a restart.
+keys h a
+phrun T tell phantom "nearly there"
+expect@10 T.out="phantom taken"
+restart
+expect@15 phantom.state=working
+write later.sh "date -v+$1M '+%Y-%m-%d %H:%M' > now; echo now-$1"
+say S clear; sh later.sh 13; $PH_FAKE as phantom sh wait.sh 4
+expect@10 waits>=1
+sleep 1900
+expect S.text~="now-13" S.text!~="code"
+# The hook of a later turn takes over, and only then have the 15 minutes passed: it alone has the message.
+say U $PH_FAKE as phantom sh wait.sh 5
+expect@10 S.text~="code 0\n" U.text!~="code"
+say S clear; sh later.sh 16
+expect@15 U.text~="code 2\n" U.text~="\nnearly there\n"

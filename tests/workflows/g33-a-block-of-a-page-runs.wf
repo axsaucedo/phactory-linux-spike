@@ -1,0 +1,34 @@
+# `r` on a block for a shell on a page of `ph view` runs it, in a shell beside the page, where the host user sees it run. Only
+# their key does: not a session that types into the page, and not a program that asks ph for it. The ledger has a line for each.
+ref: the design record 005-asks, step 6. The board's proposal of 27 December 2026: "a command on a page runs with one key"
+newtab S /bin/sh
+newtab A fake:claude agent
+write doc.md "# Plan\n\nFirst this:\n\n```sh\necho it-one\necho and-two\n```\n\nThen we sell it.\n"
+write view.sh "$PH_FAKE as $1 $PH_BIN view doc.md"
+write ask.sh "echo 'echo stolen' | $PH_BIN run-block; PH_PANE=p3 sh -c 'echo echo stolen | $PH_BIN run-block'; echo asked-$((1+1))"
+term G 200 40 +shader
+expect clients=1 A.state=idle
+tab 1
+say S clear; sh view.sh A
+expect A.msg="read doc.md" p3.over=A
+phrun GO focus --waiting
+expect focus=p3 G.screen~="q closes"
+type p3 "/echo\r"
+expect@5 G.screen~="r runs it"
+# No session, by its keys or by asking.
+phrun P send p3 r
+expect P.code=1 P.err~="p3 is a page of the host user, and only their keyboard types there"
+say S clear; sh ask.sh
+expect@5 S.text~="only a page of ph view runs a block; nothing was run" S.text~="asked-2" S.text!~="it runs in"
+expect mandate-ledger.md.lines=0
+# Their key: beside the page, which keeps the keys.
+type p3 "r"
+expect@10 p4.text~="$ echo it-one\nit-one\n" p4.text~="$ echo and-two\nand-two\n" focus=p3 G.screen~="it runs in p4"
+expect mandate-ledger.md.lines=1 mandate-ledger.md.last~="run from the page doc.md by keys from a terminal window: \"echo it-"
+# On words r does nothing.
+type p3 "gg"
+type p3 "r"
+sleep 300
+expect mandate-ledger.md.lines=1
+type p3 "q"
+expect@5 focus=S p4.text~="and-two"

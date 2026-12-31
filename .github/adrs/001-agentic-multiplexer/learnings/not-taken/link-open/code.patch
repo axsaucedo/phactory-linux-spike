@@ -1,0 +1,266 @@
+diff --git a/src/core.rs b/src/core.rs
+index 8e0585f..04d5efc 100644
+--- a/src/core.rs
++++ b/src/core.rs
+@@ -68,6 +68,8 @@ pub enum Msg {
+     ClientReq(u64, Box<Req>),
+     /// One program or more ended (SIGCHLD).
+     Exited,
++    /// A command that the daemon started for him failed: which, and why.
++    Failed(String, String),
+     SubGone(u64),
+     Shutdown,
+ }
+@@ -458,6 +460,7 @@ impl Core {
+                 }
+                 let _ = reply.send(rep);
+             }
++            Msg::Failed(what, why) => self.say(&what, why),
+             Msg::Exited => {
+                 // Nobody else reaps, so a pid is not another process's before
+                 // the core has found its pane.
+diff --git a/src/core/keys.rs b/src/core/keys.rs
+index c08d4e8..328c019 100644
+--- a/src/core/keys.rs
++++ b/src/core/keys.rs
+@@ -31,6 +31,8 @@ pub(super) enum Drag {
+     Border { dir: Dir, at: i32, cross: i32, grab: i32 },
+     /// Moving the sidebar's edge, held this many cells right of it.
+     Side { grab: i32 },
++    /// alt+click on what is a link or a path at (column, row): it opens at the release.
++    Link { pane: PaneId, x: i32, y: i32 },
+ }
+ 
+ impl Core {
+@@ -602,6 +604,11 @@ impl Core {
+         if r.w < 1 || r.h < 1 {
+             return; // squeezed to nothing by a small window: no cell to point at
+         }
++        // alt+click, whatever the program asked for. On anything else it is the program's.
++        if click && left && m.b & 8 != 0 && self.link_at(id, m.x - r.x, m.y - r.y).is_some() {
++            self.drag = Some(Drag::Link { pane: id, x: m.x - r.x, y: m.y - r.y });
++            return;
++        }
+         // A left press in a pane whose program did not ask for the mouse:
+         // one starts a selection if it drags, two select a word and three a
+         // row, copied at once, as tmux's.
+@@ -675,6 +682,7 @@ impl Core {
+     fn drag_to(&mut self, d: Drag, m: input::MouseEv) {
+         match d {
+             Drag::Side { grab } => self.set_side_width(m.x - grab),
++            Drag::Link { .. } => self.drag = None, // he thought better of it
+             Drag::Border { dir, at, cross, grab } => {
+                 let area = self.area();
+                 let Some(t) = self.tabs.get_mut(self.cur) else { return };
+@@ -718,6 +726,9 @@ impl Core {
+     /// The button came up: the selection is copied. A pane that was live is
+     /// live again; one that was scrolled back stays where it is.
+     fn drag_end(&mut self, d: Drag) {
++        if let Drag::Link { pane, x, y } = d {
++            return self.open_link(pane, x, y);
++        }
+         let Drag::Select { pane, on: true, live, .. } = d else { return };
+         self.copy_selection(pane);
+         if let Some(p) = self.panes.get_mut(&pane).filter(|_| live) {
+@@ -725,6 +736,41 @@ impl Core {
+         }
+     }
+ 
++    /// The link of a cell of a pane, or the word there if it looks like a path or an
++    /// address: that is in the cells that are drawn anyway.
++    fn link_at(&self, id: PaneId, x: i32, y: i32) -> Option<String> {
++        let row = self.panes.get(&id)?.drawn.as_ref()?.cells.get(usize::try_from(y).ok()?)?;
++        let x = usize::try_from(x).ok()?;
++        if let Some(l) = &row.get(x)?.link {
++            return Some(l.split_once(';')?.1.into());
++        }
++        let part = |c: &crate::draw::Cell| !c.text().is_empty() && !"\"'`()[]{}<>|,;".contains(c.ch);
++        let from = row[..=x].iter().rposition(|c| !part(c)).map_or(0, |i| i + 1);
++        let word: String = row.get(from..)?.iter().take_while(|c| part(c)).map(|c| c.text()).collect();
++        let word = word.trim_end_matches(['.', ':']);
++        (from <= x && word.contains('/')).then(|| word.into())
++    }
++
++    /// `ph link` in the folder of the pane, on a thread: a disk can take its time.
++    fn open_link(&mut self, id: PaneId, x: i32, y: i32) {
++        let (Some(link), Some(p), Ok(ph), Some(dir)) = (self.link_at(id, x, y), self.panes.get(&id), std::env::current_exe(), self.dir()) else { return };
++        let mut cmd = std::process::Command::new(ph);
++        cmd.args(["link", &link]).env("PH_DIR", dir).env("PH_SOCK", &self.cfg.sock_path).env("PH_PANE", &p.name).current_dir(self.fg_info(p).cwd);
++        let tx = self.tx.clone();
++        use std::{io::Read, process::Stdio};
++        std::thread::spawn(move || {
++            // Not its status: the core reaps every child, and may be first.
++            let mut said = String::new();
++            match cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn() {
++                Ok(mut c) => drop(c.stderr.take().map(|mut e| e.read_to_string(&mut said))),
++                Err(e) => said = e.to_string(),
++            }
++            if !said.trim().is_empty() {
++                let _ = tx.send(super::Msg::Failed(link, said.trim().into()));
++            }
++        });
++    }
++
+     /// Stop painting the selection that was copied last.
+     pub(super) fn end_flash(&mut self) {
+         let Some(p) = self.leave.take().and_then(|(id, _)| self.panes.get_mut(&id)) else { return };
+diff --git a/src/link.rs b/src/link.rs
+new file mode 100644
+index 0000000..0b032eb
+--- /dev/null
++++ b/src/link.rs
+@@ -0,0 +1,66 @@
++// `ph link LINK`: what alt+click on a link or a path does (a spike, see
++// research/spikes/link-open/REPORT.md). Run by the daemon in the folder of the pane.
++// A folder opens in Neovim in a popup, a file in `ph view`, a web address outside of
++// ph. The program ~/.ph/link, if it is there, gets the link instead: the one setting.
++use crate::{client, view};
++use serde_json::json;
++use std::path::{Path, PathBuf};
++use std::process::Command;
++
++pub fn link(link: &str) -> Result<String, String> {
++    let own = Path::new(&client::dir()).join("link");
++    if own.is_file() {
++        return run(Command::new(own).arg(link));
++    }
++    if ["http://", "https://", "mailto:"].iter().any(|s| link.starts_with(s)) {
++        return run(Command::new("open").arg(link));
++    }
++    let (path, line) = place(link)?;
++    let path = path.canonicalize().map_err(|_| format!("{} is not on this machine", path.display()))?.display().to_string();
++    if Path::new(&path).is_dir() {
++        return client::ask(&client::my_pane(), json!({"op": "popup", "cwd": path, "size": "90x92", "title": path.rsplit('/').next(), "argv": ["nvim", path]}));
++    }
++    view::view(&["--line".into(), line.to_string(), path])
++}
++
++fn run(c: &mut Command) -> Result<String, String> {
++    if c.status().is_ok_and(|s| s.success()) { Ok(String::new()) } else { Err(format!("{} failed", c.get_program().display())) }
++}
++
++/// The file or folder that a link or a word means, and the line in it.
++fn place(link: &str) -> Result<(PathBuf, u32), String> {
++    let url = link.strip_prefix("vscode://file").or(link.strip_prefix("file://"));
++    let mut path = match url {
++        // file://host/path: another machine's, unless it is this one.
++        Some(rest) => {
++            let (host, path) = rest.split_at(rest.find('/').ok_or("no path in it")?);
++            let here = Command::new("hostname").output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_lowercase()).unwrap_or_default();
++            if !["", "localhost", &here].contains(&host.to_lowercase().as_str()) {
++                return Err(format!("it is on {host}"));
++            }
++            decoded(path)
++        }
++        // Not to `open`, as Ghostty would not without asking: it starts any app.
++        None if link.contains("://") => return Err("ph opens files and web addresses only".into()),
++        None => link.replacen("~/", &format!("{}/", std::env::var("HOME").unwrap_or_default()), link.starts_with("~/") as usize),
++    };
++    // x.rs#L10, x.rs:10 and x.rs:10:5, unless a file is called that.
++    let mut line = 0;
++    while !Path::new(&path).exists() {
++        let Some((rest, n)) = path.rsplit_once("#L").or(path.rsplit_once(':')) else { break };
++        let Ok(n) = n.parse() else { break };
++        (path, line) = (rest.to_string(), n);
++    }
++    Ok((path.into(), line))
++}
++
++/// `%C3%A9` as the bytes it stands for.
++fn decoded(s: &str) -> String {
++    let (b, mut out, mut i) = (s.as_bytes(), Vec::new(), 0);
++    while i < b.len() {
++        let hex = s.get(i + 1..i + 3).filter(|_| b[i] == b'%').and_then(|h| u8::from_str_radix(h, 16).ok());
++        out.push(hex.unwrap_or(b[i]));
++        i += if hex.is_some() { 3 } else { 1 };
++    }
++    String::from_utf8_lossy(&out).into_owned()
++}
+diff --git a/src/main.rs b/src/main.rs
+index 25fcda4..5c8f1b5 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -11,6 +11,7 @@ mod fx;
+ mod index;
+ mod input;
+ mod layout;
++mod link;
+ mod look;
+ mod marks;
+ mod notify;
+@@ -251,6 +252,7 @@ fn main() {
+         },
+         "hook" => client::hook(),
+         "index" => say(find::index()),
++        "link" => say(link::link(&arg(1))),
+         "move" => match direction(&arg(1)) {
+             Some(d) => quiet(json!({"op": "move-focus", "pane": a.get(2).map_or(me, |p| client::pane(p)), "dir": d})),
+             None => wrong(),
+diff --git a/src/rows.rs b/src/rows.rs
+index c413f47..a34a63f 100644
+--- a/src/rows.rs
++++ b/src/rows.rs
+@@ -277,7 +277,7 @@ pub const COMMANDS: &[Command] = &[
+ ];
+ 
+ /// Commands that ph runs itself, or the tests, and no one types.
+-pub const HIDDEN: [&str; 8] = ["daemon", "hook", "do", "screen-text", "index", "move-to", "shader-note", "dev-window"];
++pub const HIDDEN: [&str; 9] = ["link", "daemon", "hook", "do", "screen-text", "index", "move-to", "shader-note", "dev-window"];
+ 
+ impl Command {
+     pub fn name(&self) -> &'static str {
+diff --git a/tests/workflows/x04-link-open.wf b/tests/workflows/x04-link-open.wf
+new file mode 100644
+index 0000000..798d2c8
+--- /dev/null
++++ b/tests/workflows/x04-link-open.wf
+@@ -0,0 +1,36 @@
++# alt+click opens what is under it: the folder of a link in Neovim in a popup, a file
++# in ph view, and a path that is no link the same, from the folder of the pane. What is
++# not here, or on another machine, is said on the status line. A click on anything else
++# is the program's, and so is a plain one. ~/.ph/link gets the link instead, if it is there.
++ref: own
++write some.sh "mkdir -p 'a dir/sub'; i=0; while [ $i -lt 40 ]; do i=$((i+1)); echo \"row $i\"; done > 'a dir/x.rs'; printf 'Hi' > sub.txt; l() { printf '\\033]8;;%s\\033\\\\%s\\033]8;;\\033\\\\\\r\\n' \"$1\" \"$2\"; }; D=$PWD; l \"vscode://file$D/a%20dir\" folder; l \"file://$D/a%20dir/x.rs#L30\" file; l file://elsewhere/tmp far; l foo://bar/baz odd; echo './sub.txt:1, ./none.txt'; l https://example.com/x web; printf '\033[?1000h\033[?1002h\033[?1006h'; stty raw -echo; exec cat -v"
++newtab A /bin/sh some.sh
++term T 120 30
++expect clients=1 T.row.2~="folder" A.text~="web"
++termraw T "\x1b[<8;3;3M\x1b[<8;3;3m"
++expect popup=p2 T.screen~="a dir ─"
++termkeys T C-a x
++expect popup=
++termraw T "\x1b[<8;3;4M\x1b[<8;3;4m"
++expect popup=p3 p3.text~="row 30"
++termkeys T q
++expect popup=
++termraw T "\x1b[<8;5;7M\x1b[<8;5;7m"
++expect popup=p4 p4.text~="Hi"
++termkeys T q
++expect popup=
++termraw T "\x1b[<8;3;5M\x1b[<8;3;5m"
++expect T.row.29~="it is on elsewhere" popup=
++termraw T "\x1b[<8;3;6M\x1b[<8;3;6m"
++expect T.row.29~="files and web addresses only" popup=
++termraw T "\x1b[<8;18;7M\x1b[<8;18;7m"
++expect T.row.29~="none.txt is not on this machine" popup=
++# Let go elsewhere, a plain click, and nothing under it.
++termraw T "\x1b[<8;3;3M\x1b[<40;9;9M\x1b[<8;9;9m\x1b[<0;3;3M\x1b[<0;3;3m\x1b[<8;40;3M\x1b[<8;40;3m"
++expect popup= A.text~="[<0;2;1M" A.text~="[<8;39;1M" A.text!~="[<8;2;"
++newtab B /bin/sh -c "printf '#!/bin/sh\\necho \"got $1\" >> asked.log\\n' > link; chmod +x link; echo made; exec cat"
++expect B.text~="made"
++tab 1
++termraw T "\x1b[<8;3;8M\x1b[<8;3;8m"
++newtab C /bin/sh -c "while ! cat asked.log; do sleep 0.1; done; exec cat"
++expect C.text~="got https://example.com/x" popup=
+diff --git a/tools/runner/src/bin/runner/daemon.rs b/tools/runner/src/bin/runner/daemon.rs
+index 3108633..7ea6ba4 100644
+--- a/tools/runner/src/bin/runner/daemon.rs
++++ b/tools/runner/src/bin/runner/daemon.rs
+@@ -567,7 +567,7 @@ pub fn fake_bin(fake: &str) -> String {
+         mkdir_all(&dir, 0o755);
+         use std::os::unix::fs::MetadataExt;
+         let ino = |path: &str| std::fs::metadata(path).map(|m| m.ino()).ok();
+-        for n in ["claude", "claude.exe", "codex", "copilot", "nvim", "ghostty"] {
++        for n in ["claude", "claude.exe", "codex", "copilot", "nvim", "ghostty", "open"] {
+             // Already this build's: another workflow may be starting it now.
+             if ino(&format!("{dir}/{n}")) == ino(fake) {
+                 continue;

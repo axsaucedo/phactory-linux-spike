@@ -1,0 +1,66 @@
+# Copy mode's vi keys against tmux 3.4 itself: the same file shown in a
+# pane of the same size, the same keys in tmux's vi copy mode on a private
+# server and in ours, and the same text copied. Space starts a selection
+# here because plain tmux binds v to rectangle mode (in ours v does
+# what Space does). Enter copies in both.
+ref: tmux
+size 60 14
+write t.txt "first line of the history\nfiller 01 with some words\nfiller 02 with some words\nfiller 03 with some words\nfiller 04 with some words\nfiller 05 with some words\nfiller 06 with some words\nfiller 07 with some words\nfiller 08 with some words\nfiller 09 with some words\nfiller 10 with some words\nfiller 11 with some words\nfiller 12 with some words\nfiller 13 with some words\nfiller 14 with some words\nfiller 15 with some words\nalpha beta-gamma  delta.epsilon zeta\n  indented(foo, bar) = baz;   \nsee foo/bar/baz.txt:42: Found it\nlast words here, then END"
+newtab A /bin/sh -c "cat t.txt; exec sleep 600"
+expect A.text~="then END" A.size=58x10
+keys C-a [ k k k 0 Space w w e Enter
+tmuxcopy T 58 10 t.txt k k k 0 Space w w e Enter
+buffer
+expect buffer=$T
+keys C-a [ k k b b Space e e Enter
+tmuxcopy T 58 10 t.txt k k b b Space e e Enter
+buffer
+expect buffer=$T
+keys C-a [ k k k ^ Space $ Enter
+tmuxcopy T 58 10 t.txt k k k ^ Space $ Enter
+buffer
+expect buffer=$T
+keys C-a [ g Space j j $ Enter
+tmuxcopy T 58 10 t.txt g Space j j $ Enter
+buffer
+expect buffer=$T buffer~="first line"
+keys C-a [ H Space j $ Enter
+tmuxcopy T 58 10 t.txt H Space j $ Enter
+buffer
+expect buffer=$T
+keys C-a [ M Space l l l Enter
+tmuxcopy T 58 10 t.txt M Space l l l Enter
+buffer
+expect buffer=$T
+keys C-a [ L Space k Enter
+tmuxcopy T 58 10 t.txt L Space k Enter
+buffer
+expect buffer=$T
+keys C-a [ k k V k Enter
+tmuxcopy T 58 10 t.txt k k V k Enter
+buffer
+expect buffer=$T buffer~="Found it"
+keys C-a [ ? f o o Enter Space e Enter
+tmuxcopy T 58 10 t.txt ?foo Space e Enter
+buffer
+expect buffer=$T
+keys C-a [ g / f o u n d Enter Space $ Enter
+tmuxcopy T 58 10 t.txt g /found Space $ Enter
+buffer
+expect buffer=$T buffer~="Found it"
+keys C-a [ ? f i l l e r Enter n n N Space e Enter
+tmuxcopy T 58 10 t.txt ?filler n n N Space e Enter
+buffer
+expect buffer=$T
+keys C-a [ C-u Space C-d Enter
+tmuxcopy T 58 10 t.txt C-u Space C-d Enter
+buffer
+expect buffer=$T
+keys C-a [ C-b Space j Enter
+tmuxcopy T 58 10 t.txt C-b Space j Enter
+buffer
+expect buffer=$T
+keys C-a [ g G Space k 0 Enter
+tmuxcopy T 58 10 t.txt g G Space k 0 Enter
+buffer
+expect buffer=$T

@@ -1,0 +1,21 @@
+{"t": "2026-12-23T20:32:48", "what": "begin", "mode": "day", "hours": 5.0, "seed_or_pid": 101, "ph": "target/release/ph"}
+{"t": "2026-12-23T20:32:48", "what": "daemon started", "pid": 63084, "restore": false, "ms": 171}
+{"t": "2026-12-23T20:32:48", "what": "notify mode=on", "ok": true, "err": null}
+{"t": "2026-12-23T21:02:51", "what": "daemon started", "pid": 63699, "restore": true, "ms": 25}
+{"t": "2026-12-23T21:03:00", "what": "restart", "same_layout": true, "agents": 10, "resumed_shown": 8, "want": null, "got": null}
+{"t": "2026-12-23T21:33:01", "what": "daemon started", "pid": 24051, "restore": true, "ms": 68}
+{"t": "2026-12-23T21:33:09", "what": "restart", "same_layout": true, "agents": 7, "resumed_shown": 6, "want": null, "got": null}
+{"t": "2026-12-23T22:03:10", "what": "daemon started", "pid": 79280, "restore": true, "ms": 73}
+{"t": "2026-12-23T22:03:11", "what": "restart", "same_layout": true, "agents": 5, "resumed_shown": 5, "want": null, "got": null}
+{"t": "2026-12-23T22:33:14", "what": "daemon started", "pid": 29935, "restore": true, "ms": 44}
+{"t": "2026-12-23T22:33:15", "what": "restart", "same_layout": true, "agents": 5, "resumed_shown": 5, "want": null, "got": null}
+{"t": "2026-12-23T23:03:18", "what": "daemon started", "pid": 56992, "restore": true, "ms": 42}
+{"t": "2026-12-23T23:03:26", "what": "restart", "same_layout": true, "agents": 11, "resumed_shown": 9, "want": null, "got": null}
+{"t": "2026-12-23T23:33:27", "what": "daemon started", "pid": 1480, "restore": true, "ms": 288}
+{"t": "2026-12-23T23:33:35", "what": "restart", "same_layout": true, "agents": 7, "resumed_shown": 6, "want": null, "got": null}
+{"t": "2026-12-24T00:03:36", "what": "daemon started", "pid": 86377, "restore": true, "ms": 21}
+{"t": "2026-12-24T00:03:37", "what": "restart", "same_layout": true, "agents": 10, "resumed_shown": 10, "want": null, "got": null}
+{"t": "2026-12-24T00:33:38", "what": "daemon started", "pid": 74495, "restore": true, "ms": 25}
+{"t": "2026-12-24T00:33:38", "what": "restart", "same_layout": true, "agents": 4, "resumed_shown": 4, "want": null, "got": null}
+{"t": "2026-12-24T01:03:40", "what": "daemon started", "pid": 4498, "restore": true, "ms": 25}
+{"t": "2026-12-24T01:03:40", "what": "restart", "same_layout": true, "agents": 4, "resumed_shown": 4, "want": null, "got": null}

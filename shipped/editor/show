@@ -1,0 +1,4 @@
+#!/bin/sh
+# What ph says of the page (docs/plugins.md, "opens"), in the words of md-editor. -M: reading never changes the page.
+[ "$VIEW_LINE" = 0 ] || at=+$VIEW_LINE
+exec "${PH_EDITOR_BIN:-$(dirname "$0")/../../md-editor}" --run "$VIEW_RUN" --edit "$VIEW_EDIT" -M --theme "$VIEW_THEME" --notes "$VIEW_NOTES" --sent "$VIEW_SENT" $at "$1"

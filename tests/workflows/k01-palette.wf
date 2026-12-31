@@ -1,0 +1,75 @@
+# C-a f opens one palette over what he is doing. What is typed first says what it
+# lists: nothing for the panes and then past sessions, @ for agents only, / for the
+# files under the folder of the pane in front, > for commands on that pane, each
+# with its key. A row begins with what it is called: an agent has the logo of
+# its tool in place of its name, in the colour of its state (here a character: this
+# terminal shows no pictures), and what he called it, else its tab, else its folder. Where it is
+# comes after that. Among agents, project= and harness= (or tool=) pick as well.
+# 26 December 2026: a row begins with the name of the session, and what holds up work is amber. The owner, after his first trial: "first they are red and shoul dbe yellow. I also dont like that the holds up work is long text instead of starting with the session itself". A shell with a name has its program after that.
+ref: own
+term T 160 40
+expect clients=1 tabs=1
+phrun R rename-tab 1 shop
+newtab S /bin/sh
+write fix.sh "mkdir -p shop/src; cd shop; git init -q .; echo 'fn main() { basket(); }' > src/basket.rs; echo secret > hidden.log; echo '*.log' > .gitignore; cd ..; $PH_FAKE transcript claude old-1 shop cli 3d 'plant the beans'; $PH_FAKE transcript codex 11111111-2222-4333-8444-555555555555 shop cli 4d 'count the seeds'; echo wr''itten"
+say S sh fix.sh
+expect S.text~="written"
+newtab A /bin/sh
+phrun R rename-tab 3 lamps
+say A claude --session-id live-1
+newtab B /bin/sh
+phrun R rename-tab 4 fans
+say B claude --session-id live-2
+expect@20 A.session=live-1 B.session=live-2
+say B rename blue fan
+expect B.text~="renamed blue fan"
+say A ask
+expect A.state=blocked
+advance 1300
+focus S
+say S clear; cd shop
+expect S.cwd~="/shop"
+termkeys T C-a f
+# Who waits comes first, the pane he is in last, then what is past.
+expect@20 popup=p5 T.sgr.12.10~="38;2;251;183;41" T.row.10~="  ✻ lamps  k01-palette-" T.row.10~=" · tab 3 · permission: edit main.go · " T.row.11~="phfake  k01-palette-" T.row.12~="  ✻ blue fan  k01-palette-" T.row.13~="S  shop · tab 2" T.row.14~="  ✻ plant the beans  shop · 3d" T.row.15~="  ⬢ count the seeds  shop · 4d" p5.text~="Allow edit?"
+termkeys T @
+expect@20 T.row.11~="  ✻ blue fan" T.row.12~="plant the beans" p5.text!~="phfake"
+termkeys T Space
+termpaste T "project=shop"
+expect@20 T.row.10~="plant the beans" T.row.11~="count the seeds" p5.text!~="blue fan" p5.text!~="lamps"
+termpaste T " harness=co"
+expect@20 T.row.10~="count the seeds" p5.text!~="plant"
+termkeys T C-u
+termpaste T "@tool=claude project=k01 fan"
+expect@20 T.row.10~="  ✻ blue fan" p5.text!~="lamps" p5.text!~="plant" p5.text!~="seeds"
+termkeys T C-u @
+expect@20 T.row.10~="lamps" T.row.13~="seeds"
+termkeys T b l u e
+expect@20 p5.text~="> @blue" T.row.10~="  ✻ blue fan" p5.text!~="lamps" p5.text!~="plant"
+termkeys T Enter
+expect@20 popup= focus=B
+# What was typed in an agent finds it, wherever it runs, and a past one resumes.
+focus S
+termkeys T C-a f b e a n s
+expect@20 p6.text~="> beans" T.row.10~="plant the beans" p6.text!~="blue fan"
+termkeys T C-s
+expect@20 popup= tab.2.panes=S,p7 focus=p7 p7.text~="claude --resume old-1" p7.text~="resumed old-1"
+# Files: those git would take, matched as fzf does, and shown beside the list.
+focus S
+termkeys T C-a f /
+expect@20 p8.text~="src/basket.rs" p8.text~=".gitignore" p8.text!~="hidden.log" p8.text!~="blue fan"
+termkeys T b s k t
+expect@20 p8.text~="> /bskt" p8.text!~=".gitignore" p8.text~="fn main() { basket(); }"
+termkeys T C-o
+expect@20 popup= focus=S S.text~="src/basket.rs"
+# C-i is below, from a terminal that tells it from Tab too.
+termkeys T C-u C-a f s e e d s
+expect@20 T.row.10~="count the seeds"
+termkeys T C-i
+expect@20 popup= tab.2.panes=S,p10,p7 focus=p10 p10.text~="codex resume 11111111"
+kill p10
+focus S
+termkeys T C-a f / b s k t
+expect@20 p11.text~="fn main() { basket(); }"
+termkeys T Enter
+expect@20 popup= tabs=5 focus=p12 p12.cwd~="/shop" p12.text~="${VISUAL:-${EDITOR:-vi}} src/basket.rs"

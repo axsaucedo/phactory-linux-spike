@@ -1,0 +1,21 @@
+# An agent that was opened and never asked anything has no transcript, and Claude
+# Code refuses to resume such a session ("No conversation found with session ID").
+# After a restart it is begun again in its folder under the same id, typed into a
+# shell or as its own program. Once something was said in it, it is resumed.
+ref: the real Claude Code 2.1.357, seen by the owner after a restart
+size 120 40
+attach
+write resume.conf "claude * PROFILE=mine claude --resume {id}"
+newtab A /bin/sh
+newtab B fake:claude agent --session-id unsaid-2
+say A cd /usr
+say A claude --session-id unsaid-1
+expect A.session=unsaid-1 B.session=unsaid-2
+crash
+expect@5 A.text~="PROFILE=mine claude --session-id unsaid-1" A.text~="agent unsaid-1 ready" A.text!~="No conversation" A.session=unsaid-1 A.cwd=/usr
+expect@5 B.text~="agent unsaid-2 ready" B.text!~="No conversation" B.exit= B.session=unsaid-2
+say A hello
+say B hello
+expect A.text~="said: hello" B.text~="said: hello"
+restart
+expect@5 A.text~="resumed unsaid-1" B.text~="resumed unsaid-2" A.session=unsaid-1 B.session=unsaid-2

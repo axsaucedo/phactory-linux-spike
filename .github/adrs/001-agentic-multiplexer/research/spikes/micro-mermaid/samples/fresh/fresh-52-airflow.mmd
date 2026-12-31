@@ -1,0 +1,13 @@
+flowchart TD
+    DAG["Dag queue and executor"] -->|copied when the task sets none| TASK["task queue and executor"]
+    TASK --> TI["task instance queue and executor"]
+    DAG -->|default| CBQ["callback_queue and callback_executor"]
+    SET["callbackQueue and callbackExecutor"] -->|override| CBQ
+    TI -->|started task| TYPE["callback type routing"]
+    CBQ -->|Dag callback, never-started task| TYPE
+    CBQ -->|sync deadline SDK function| DL["deadline routing"]
+    OWN["own queue and executor of a Python reference or a deadline callback"] -->|first| ROW
+    TYPE -->|resolved when the scheduler routes the request| ROW["callback row: queue and executor data keys"]
+    DL --> ROW
+    ROW --> EX["executor"]
+    TEAM["team default executor and its default queue"] -->|when a key is unset| EX

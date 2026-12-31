@@ -1,0 +1,97 @@
+# The sidebar is the list of what waits for him, and nothing else is in it: what holds up work, what broke off, what is
+# to read, in each the longest wait first with its age, who it is and its words. The four states of the drawing
+# (the second ADR page of round 3), at 34 columns and at 20. The owner, 26 December 2026, of the variant by urgency: "ok".
+# 26 December 2026: what holds up work is amber and no age is red. The owner, after his first trial: "first they are red and shoul dbe yellow".
+# 26 December 2026: History is a row over that of the sessions, so the list has one row less and C-j comes to it first. The owner, after his first trial: "we should also have the hidden available somehow or history in the sidebar".
+# 26 December 2026: the sidebar says which of its two lists it has, what waits or the tabs, and not `overview`. The owner, after his first trial: "that's what the tab can do for toggling".
+# 27 December 2026: the newest is at the top, and what is dealt with stays, dim. The owner: "this is more of a rolling menu, where as soon as i press enter or dismiss in one of those, then it gets marked as red, so it goes dim".
+# 27 December 2026: one group, "needs you", the newest at the top. The owner, of a second one: "later sounds uselss tho. no? Either it needs me or i've dismissed it."
+# 27 December 2026: no entry History any more, so the list has one row more and C-j comes to the sessions first. The owner, after his trial: "the notification list should no longer have a history. [...] The history is just going down."
+ref: the owner, 27 December 2026, in the phantom's brief six-rpis.md: "each one that was cut is told to go on", and their "yes." to the plan in .github/adrs/005-crash/README.md
+ref: the owner, 2026-12-26: "i want to have an actual visual thing that i can see clearly what is waiting. because this is what i missed several times today"
+term T 140 40
+expect clients=1 tabs=1
+phrun L set sidebar=on
+# 1. Nothing waits.
+expect T.row.2~="│ /  search" T.row.3~="│ +  New " T.row.4~="│ @  Automations" T.row.5~="│ #  Projects" T.row.6~="│ ────" T.row.7~="│                                │" T.row.8~="│ Nothing waits for you.         │" T.row.33~="│ ────" T.screen!~="History" T.row.34~="│ 0 sessions  " T.row.35~="│ 0 work, 0 idle           C-a w │" T.row.36~="│ =  Settings" T.row.37~="│ ?  Keys"
+phrun W waiting
+expect W.out="no pane is waiting for you"
+# 2. Five rows of all kinds, with their ages.
+newtab guide fake:claude agent --session-id s-guide
+newtab engine fake:claude agent --session-id s-engine
+newtab jobs fake:claude agent --session-id s-jobs
+newtab harness fake:claude agent --session-id s-harness
+newtab exec fake:claude agent --session-id s-exec
+newtab other fake:claude agent --session-id lost-other
+phrun R rename-tab 2 notebook
+phrun R rename-tab 3 "2D engine"
+phrun R rename-tab 4 kiln-shop
+phrun R rename-tab 5 harness
+phrun R rename-tab 6 seed-garden
+phrun R rename-tab 7 other
+tab 1
+say guide work
+say guide report state=done,msg=the guide is ready
+expect guide.state=done
+advance 3180000
+say engine needs May round 2 start as proposed?
+expect@5 engine.kind=needs
+advance 6480000
+say jobs needs Import what was read, or finish Lakeside first?
+expect@5 jobs.kind=needs
+advance 960000
+say harness work
+expect harness.state=working
+signal harness 9
+gone harness
+advance 9960000
+say exec work
+say exec report state=done,msg=done. 14 tests pass
+expect exec.state=done
+advance 1320000
+say other work
+expect other.state=working
+expect T.row.1~="╭─ waiting ─" T.row.7~="│ NEEDS YOU                    5 │" T.row.8~="seed-garden              22m │" T.row.9~="│   done. 14 tests pass" T.row.10~="harness                 3h08 │" T.row.11~="│   killed at " T.row.11~=", work was" T.row.12~="│   running"
+expect T.row.13~="kiln-shop               3h24 │" T.row.14~="│   Import what was read, or" T.row.15~="│   finish Lakeside first?" T.row.16~="2D engine               5h12 │" T.row.17~="│   May round 2 start as         │" T.row.18~="│   proposed?  " T.row.19~="notebook                6h05 │" T.row.20~="│   the guide is ready"
+expect T.row.34~="│ 6 sessions  " T.row.35~="│ 1 work, 0 idle"
+# The colours are those of the states: amber for what holds up work, red for what broke off, green for what is done, and in a
+# heading the light of the first. The age of a question turns from grey to amber in an hour, and the others have the colour of their state.
+expect T.sgr.2.7~="38;2;251;186;44" T.sgr.4.8~="\x1b[0;1;38;2;230;230;230" T.sgr.29.13~="38;2;251;183;41" T.sgr.29.10~="38;2;255;92;92" T.sgr.29.8~="38;2;41;201;121"
+# The count and `ph waiting` are the same rows, the newest first.
+expect T.row.39~="▲ 2 blocked" T.row.39~="✕ 1 error" T.row.39~="● 2 done"
+phrun W waiting --json
+expect W.out~="\"group\":\"holds\"" W.out~="\"who\":\"2D engine\"" W.out~="\"group\":\"broke\"" W.out~="\"message\":\"the guide is ready\""
+write order.sh "$PH_BIN waiting --json | jq -r '[.[].pane] | join(\" \")'"
+newtab S /bin/sh
+tab 1
+say S sh order.sh
+expect@5 S.text~="exec harness jobs engine guide"
+# 3. At 20 columns, too (the owner, 26 December 2026: "look at my currnt sidebar"): short headings and ages, the
+# words in at most 3 lines, and one line for the sessions. The whole of the words is there once the row is selected.
+phrun L set width=20
+expect T.row.7~="│ NEEDS YOU      5 │" T.row.8~="seed-gard… 22m │" T.row.11~="harness     3h │" T.row.15~="kiln-shop   3h │" T.row.16~="│  Import what was │" T.row.18~="│  Lakeside first? │" T.row.19~="2D engine   5h │" T.row.20~="│  May round 2     │" T.row.21~="│  start as        │" T.row.22~="│  proposed?       │" T.row.23~="notebook    6h │" T.row.35~="│ 1 work, 0 idle   │" T.screen!~="6 sessions"
+write cue.sh "PH_PANE=exec $PH_BIN send other \"$*\" --enter"
+say S clear; sh cue.sh needs May I download the four large models tonight, or do you want to pick them one by one tomorrow?
+expect@5 T.screen~="│  May I download  │" T.screen~="│  the four large  │" T.screen~="│  models tonight… │" T.screen!~="tomorrow?  │"
+termkeys T C-a m
+expect side_at=other T.screen~="│▌ models tonight, │" T.screen~="tomorrow?       │"
+termkeys T Escape
+# Two whose names begin alike are told apart by their ends.
+phrun R rename-tab 3 agentic-multiplexer-one
+phrun R rename-tab 4 agentic-multiplexer-two
+expect T.row.19~="…lexer-two  3h │" T.row.23~="…lexer-one  5h │"
+phrun R rename-tab 3 "2D engine"
+phrun R rename-tab 4 kiln-shop
+say S clear; sh cue.sh needs --done
+expect@5 T.row.7~="│ NEEDS YOU      5 │"
+# 4. Everything is there after a restart and after a kill from outside, with its age. Work that ph itself cut off is a row more,
+# if ph could not tell the session to go on: since 27 December 2026 it does that itself (r17), and the talk of this one cannot be resumed.
+# (The clock of the test is that of the machine again, so it goes on by as much.)
+restart
+advance 21900000
+term U 140 40
+expect U.row.7~="│ NEEDS YOU      6 │" U.screen~="2D engine   5h │" U.row.39~="▲ 2 blocked" U.row.39~="✕ 2 error" U.row.39~="● 2 done"
+crash
+advance 21900000
+term V 140 40
+expect V.row.7~="│ NEEDS YOU      6 │" V.screen~="2D engine   5h │" V.row.39~="▲ 2 blocked" V.row.39~="✕ 2 error" V.row.39~="● 2 done" unhandled=0

@@ -1,0 +1,58 @@
+# A list that goes on out of view says so. The owner, 2026-12-25: "misc is good, but i dont see it". It was there, the last
+# heading by project, under the edge of a list that looked whole. So its last row in view says how many panes and headings
+# are below, and the first how many are above. j and k go on through them, a click goes to the first that was out of view (in the sidebar it turns the page, o06).
+# Here are 10 tabs with 15 panes, three of them of no project.
+# Rewritten on 26 December 2026: the list of all panes left the sidebar and is in the overview only (C-a w), so what is said here of it is checked there. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+# 26 December 2026: C-a w opens with the cursor in the search now, so an arrow comes first here, which leads into the list, where
+# letters are keys. The owner, after his first trial: "when i press c-a w, itshould autmoatically be on the search, unlike the sidebar".
+# 26 December 2026: a row begins with the name of the session, and what holds up work is amber. The owner, after his first trial: "first they are red and shoul dbe yellow. I also dont like that the holds up work is long text instead of starting with the session itself". A shell with a name has its program after that.
+ref: own
+term T 160 30
+term G 160 30 +shader
+expect clients=2 tabs=1
+newtab M /bin/sh
+say M mkdir -p shop/.git docs/.git infra/.git; for d in shop docs infra; do (cd $d; for n in 1 2; do $PH_BIN new -n $d$n $PH_FAKE agent; [ $d$n = infra2 ] || $PH_BIN new --right $d$n -n $d$n-b $PH_FAKE agent; done); done; for n in 1 2 3; do $PH_BIN new -n loose$n -c /usr /bin/sh; done; exit
+expect@20 tabs=10 loose3.cwd=/usr
+phrun K close p1
+phrun N new -n shop3 -c shop fake agent
+expect@5 tabs=10
+phrun F focus shop1
+termkeys T C-a w
+expect list_at=shop1 T.row.7~="▌" T.screen~="│ shop " T.screen~="│ ↓  3 more below   " T.screen!~="more above"
+# j goes on through it: the list moves, and what is selected is never under one of the two.
+termkeys T Down j j j j j j j j j j j j
+expect list_at=infra2 T.screen~="▌ › infra2 · phfake · tab 6"
+termkeys T j
+expect list_at="heading misc" T.screen~="▌misc · temporary, loose" T.screen~="more below"
+termkeys T j j j
+expect list_at=loose3 T.screen~="▌   loose3 · bash · tab 9 · usr" T.screen~="│ misc · temporary, loose" T.screen!~="more below" T.screen~="more above"
+termkeys T j
+expect list_at=loose3
+# And back, to where nothing is above.
+termkeys T k k k k k k k k k k k k k k k k k k
+expect list_at="heading shop" T.screen!~="more above" T.screen~="3 more below"
+# By tab as well.
+phrun L set group=tabs
+expect T.screen~="▌1 " T.screen~="more below" T.screen!~="│ 10 "
+phrun L set group=projects
+termkeys T Escape
+termkeys T C-a w
+expect list_at=shop1 T.screen~=" ↓  3 more below" T.screen!~="more above"
+termraw T "\x1b[<0;20;26M\x1b[<0;20;26m"
+expect view=overview list_at=loose2 T.screen!~="more below" T.screen~="more above"
+termkeys T Enter
+expect view= focus=loose2
+# A list that is all in view says nothing.
+termsize T 160 60
+termsize G 160 60
+termkeys T C-a w
+expect T.screen!~=" more " T.screen~="│ misc · temporary, loose"
+# The words after misc stay as long as there is room for all of them.
+termsize T 45 60
+termsize G 45 60
+expect T.screen~="│ misc · temporary, loose"
+termsize T 32 60
+termsize G 32 60
+expect T.screen~="│ misc " T.screen!~="loose  "
+expect unhandled=0

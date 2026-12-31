@@ -1,0 +1,33 @@
+# A window whose daemon is gone asks its socket once more what became of it (r08), and that
+# question may get neither an answer nor an end: macOS leaves a connection open for good that was
+# made to a daemon while it was being killed (about 3 in 1000 that come at that moment). The
+# window then stayed, empty, until he closed it. A perl stands in for that socket: it takes the
+# connection and says nothing. It is put in place before the kill, since the window asks at once.
+ref: own
+size 260 40
+newtab S /bin/sh
+newtab G /bin/sh
+newtab N /bin/sh
+write own.sh "export HOME=$PWD/home PH_SOCK=$PH_RUN_DIR/mute-$$.sock PH_DIR=$PWD/home/.ph PH_DEFAULT_CMD=/bin/sh SHELL=/bin/sh; unset PH_PANE\nmkdir -p home; echo $PH_SOCK > sock; clear"
+write end.sh "p=$(sed -n 's/^ph: daemon pid \\([0-9]*\\) on .*/\\1/p' home/.ph/daemon.log | tail -1)\n[ -n \"$p\" ] && kill -KILL $p; echo sent"
+write mute.sh "clear; mv $(cat sock) $(cat sock).old\nexec /usr/bin/perl -e 'use IO::Socket::UNIX; $s = IO::Socket::UNIX->new(Local => $ARGV[0], Listen => 5) or die; print \"in its place\\n\"; $c = $s->accept; close $s if $ARGV[1]; print \"asked\\n\"; <STDIN>; print \"over\\n\"' $(cat sock) $1"
+# One that was being killed: nobody listens any more, and the window says what it does in r08.
+say S . ./own.sh; $PH_BIN; echo "code $?"
+expect@8 S.text~="φactory"
+say N sh mute.sh dies
+expect N.text~="in its place"
+say G clear; sh end.sh
+expect@5 N.text~="asked" S.text~="ph: the daemon has died, and with it the programs in its panes; type ph to have the tabs and folders back" S.text~="\ncode 1" S.text!~="[detached]"
+type N "\r"
+expect N.text~="over"
+# One that still takes connections has not died, as far as anybody can tell.
+say S clear; $PH_BIN; echo "code $?"
+expect@8 S.text~="φactory" S.text~=" 1 "
+say N sh mute.sh
+expect N.text~="in its place" N.text!~="asked"
+say G clear; sh end.sh
+expect@5 N.text~="asked" S.text~="ph: the connection to the daemon has ended, and it did not answer (" S.text~="daemon.log may say why)" S.text~="\ncode 1" S.text!~="[detached]" S.text!~="has died"
+type N "\r"
+expect N.text~="over"
+say S clear; rm -f $PH_SOCK*; echo go''ne
+expect S.text~="gone"

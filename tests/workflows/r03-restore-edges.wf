@@ -1,0 +1,31 @@
+# An agent that had exited before the crash is not resumed. A pane whose
+# folder no longer exists comes back in the home folder with a note. The
+# resume command can be set per agent in resume.conf (in the daemon's state
+# folder): the first line whose match is * or appears in the agent's
+# command line wins, else the default.
+ref: own
+size 120 40
+attach
+write resume.conf "# agent  match  command\nclaude S7 PROFILE=seven claude --resume {id}\nclaude * PROFILE=other claude --resume {id}"
+newtab A /bin/sh
+split A h B /bin/sh
+split B v C /bin/sh
+newtab D /bin/sh
+say A claude --session-id S4
+expect A.text~="agent S4 ready" A.session=S4
+say A quit
+expect@5 A.text~="bye" A.session=
+say B mkdir gone && cd gone
+expect B.cwd~="/gone"
+say C rmdir gone
+say D claude --session-id S7
+split D h E /bin/sh
+say E claude --session-id S8
+expect D.session=S7 E.session=S8
+# The daemon looks at a pane's folder a second after its output settles,
+# so a crash must come later than that to know about the cd above.
+advance 1500
+crash
+expect A.text!~="--resume" A.text!~="resumed"
+expect B.text~="no longer exists" B.cwd!~="gone"
+expect D.text~="PROFILE=seven claude --resume S7" D.text~="resumed S7" E.text~="PROFILE=other claude --resume S8" E.text~="resumed S8"

@@ -1,0 +1,35 @@
+# The phantom may put cards on the Phactory Floor beside it, and what it is told names the Floor's guide for cards by its path. That is written anew at each
+# start, so a phantom that goes on in its talk after another program came is told the new path. Where no Floor with a guide stands there,
+# the line on it is left out, and ph skill cards says where that guide comes from.
+ref: a stranger's install, 28 December 2026: the page told the phantom to put cards up, and nowhere with what
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+say S mkdir -p shipped/floor/bin shipped/floor/docs old; echo ma''de
+expect S.text~="made"
+write old/board "exec $PH_FAKE floor"
+write shipped/floor/plugin.conf "view = ./bin/board"
+write shipped/floor/bin/board "#!/bin/sh\nexec $PH_FAKE floor"
+write shipped/floor/docs/cards.md "a guide"
+write see.sh "may=$(sed -n 's/.*Bash(\\(.*\\) add .*/\\1/p' phantom/.claude/settings.json); f=$PH_DIR/shipped/floor; case $1 in none) e='/FLOOR/d';; bare) e=\"/FLOOR.docs.cards/d; s@FLOOR@$f@g\";; whole) e=\"s@FLOOR@$f@g\";; esac\necho \"may [$may]\" | sed \"s@$PH_DIR@DIR@g\"; for l in 1-global-instructions 2-system-prompts; do sed \"$e; s@~/.ph@$PH_DIR@g\" ${PH_BIN%/target/*}/src/texts/$l/phantom.md > want; if [ $l = 2-system-prompts ]; then $PH_BIN remind phantom | cmp - want; else cmp instructions/phantom.md want; fi && echo \"$1\"; done; echo guide $($PH_BIN skill cards 2>&1 | head -1 | cut -c1-16), looked-$((1+1))"
+write anew.sh "rm phantom/.claude/settings.json; $PH_BIN close phantom; until [ -s phantom/.claude/settings.json ]; do sleep 0.1; done; sh see.sh $1"
+say S clear; chmod +x shipped/floor/bin/board; echo made-$((1+1))
+expect S.text~="made-2"
+term T 200 45 +shader
+expect clients=1
+termkeys T C-a g
+expect@15 phantom.text~="ready"
+say S clear; sh see.sh none
+expect@5 S.text~="may []\nnone\nnone\nguide ph: no guide \"ca, looked-2"
+# A program by its path.
+write old.sh "$PH_BIN set \"panel=sh $PH_DIR/old/board\" > said"
+say S clear; sh old.sh; sh anew.sh none
+expect@15 S.text~="may [sh DIR/old/board]\nnone\nnone\nguide ph: no guide \"ca, looked-2"
+# The Floor that came with ph, in the same talk.
+phrun P set panel=floor
+expect P.code=0
+say S clear; sh anew.sh whole
+expect@15 S.text~="may [DIR/shipped/floor/bin/board]\nwhole\nwhole\nguide a guide, looked-2"
+# A Floor of before there was a guide: the line on it goes, and what the phantom may do there stays.
+say S clear; rm shipped/floor/docs/cards.md; sh anew.sh bare
+expect@15 S.text~="may [DIR/shipped/floor/bin/board]\nbare\nbare\nguide ph: no guide \"ca, looked-2"

@@ -1,0 +1,27 @@
+# The shader can be switched off while everything runs: the terminal gets its
+# own palette back, and what it shows is cell for cell what a Ghostty without
+# the shader shows. On again, the numbers come afresh and nothing slides in. A
+# program's colour from 16 on goes out as it is while the shader is off, and
+# as the colour it stands for while the numbers sit in its place.
+ref: own
+term G 100 30 +shader
+term T 100 30 +ghostty
+expect clients=2 tabs=1 G.fx=on
+split p1 h W fake agent
+expect W.shown=idle
+phrun L set shader=off
+phrun L look
+expect L.code=0 L.out~="now: cells draw it: the shader is off" G.fx=off G.fx.set=0
+samescreen G T
+expect G.sgr.11.0~="48;2;" T.fx.set=0
+newtab B fake agent
+expect G.fx.set=0 G.row.0~=" 2 l08"
+samescreen G T
+phrun L set shader=on
+expect G.fx=on G.fx.set=240 G.fx.panes=1 G.fx.tabs=2 G.fx.pane.1.box=rest G.fx.light~="rest" T.fx.set=0
+newtab C /bin/sh -c "printf '\\033[38;5;196mred\\033[0m\\n'; sleep 100"
+expect C.text~="red" G.sgr.1.2~="38;2;255;0;0" T.sgr.1.2~="38;5;196"
+phrun L set shader=off
+expect G.fx.set=0 G.sgr.1.2~="38;5;196"
+phrun L set shader=on
+expect G.fx.set=240 G.sgr.1.2~="38;2;255;0;0"

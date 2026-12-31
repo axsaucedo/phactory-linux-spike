@@ -1,0 +1,53 @@
+# n in the automations opens the quick prompt with two more lines, when and name; what it
+# makes of the schedule is said as it is typed. Enter does what ph auto add does and leads
+# back to the automations, with the new one selected. e opens it with what one has, and
+# changes only what is new. What is wrong is said in the box, which stays.
+ref: own
+write now "2026-12-24 15:00"
+term T 140 40
+expect clients=1 tabs=1
+termkeys T C-a a
+expect view=automations
+termkeys T n
+expect@10 view= popup=p2 T.screen~="╭─ new automation ─" T.screen~="when   " T.screen~="hourly, daily 07:00, weekly sat 09:00" T.screen~="enter add  tab next line"
+termkeys T Enter
+expect T.screen~="write a prompt first"
+termpaste T "Run the tests 20 times"
+termkeys T Enter
+expect T.screen~="say when, for example daily 07:00"
+termkeys T Tab
+termpaste T "hourli"
+expect T.screen~="when   hourli   cannot read the schedule"
+termkeys T Backspace y
+expect T.screen~="when   hourly   every hour, on the hour, next 2026-12-24 16:00" T.screen~="Run the tests 20 times"
+termkeys T Enter
+expect T.screen~="give it a name"
+termkeys T Tab B a d Enter
+expect T.screen~="cannot be a name" popup=p2
+termkeys T C-u
+termpaste T "flaky-tests"
+termkeys T C-t Enter
+expect view=automations popup= list_at=flaky-tests T.screen~="every hour, on the hour" T.screen~="Run the tests 20 times" T.screen!~="new automation" T.screen~="codex"
+gone p2
+phrun J auto --json
+expect J.out~="\"agent\":\"codex\"" J.out~="\"prompt\":\"Run the tests 20 times\"" J.out~="\"when\":\"hourly\""
+# A change begins at when. The name stays, and what is not in the box does too.
+phrun E auto edit flaky-tests --skip-if false
+termkeys T e
+expect@10 popup=p3 T.screen~="╭─ edit flaky-tests ─" T.screen~="when   hourly   every hour" T.screen~="enter change"
+termkeys T C-u
+termpaste T "daily 07:00"
+termkeys T Tab
+termpaste T " and name them"
+termkeys T Enter
+expect view=automations list_at=flaky-tests T.screen~="every day at 07:00" T.screen~="Run the tests 20 times and name them" T.screen~="skip-if  false"
+# Escape changes nothing. By hand in a shell it is the same box.
+termkeys T e
+expect@10 popup=p4 T.screen~="when   daily 07:00"
+termkeys T C-u Escape
+expect popup= view=
+phrun L auto
+expect L.out~="every day at 07:00"
+phrun B auto add
+expect B.code=1 B.err~="usage: ph auto"
+expect unhandled=0

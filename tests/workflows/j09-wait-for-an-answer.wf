@@ -1,0 +1,43 @@
+# To ask an agent something and wait for its answer is ph send and ph wait. The state it
+# had before is not the answer: it does not count until the agent has said another, or
+# has let 3 seconds go by, since not everything makes it work.
+ref: own
+size 120 40
+newtab A fake agent
+expect A.state=idle
+say A finish
+expect A.state=done
+phrun S send A hello --enter
+expect S.code=0 A.text~="said: hello"
+phbg W wait A --timeout 20
+advance 700
+expect W.code= A.state=done
+say A work
+say A finish
+expect W.code=0 W.out=done
+# The same with an answer to a question.
+say A ask
+expect A.state=blocked
+say A what
+phbg X wait A --timeout 20
+advance 700
+expect X.code=
+say A y
+say A finish
+expect X.code=0 X.out=done
+# It has nothing to do: the state it has is the answer after all.
+phrun S send A hello --enter
+phbg Y wait A --timeout 20
+advance 700
+expect Y.code=
+advance 2500
+expect@5 Y.code=0 Y.out=done
+# A shell that waits for a command, and one that runs a script.
+newtab B /bin/sh
+phrun J ls --json
+expect J.out~="\"shell\":true"
+write s.sh "echo ru''ns; sleep 30"
+say B sh s.sh
+expect B.text~="runs"
+phrun J ls --json
+expect J.out!~="\"shell\":true"

@@ -1,0 +1,18 @@
+# Hold-out, feature 2.
+ref: own
+size 120 40
+attach
+newtab A
+newtab B
+newtab C fake agent --session-id S3
+tab 1
+move A 3 v
+expect tabs=2 tab.1.panes=B tab.2.panes=C,A active=2 focus=A
+keys C-a p
+expect active=1 focus=B
+movetab 2 1
+expect tab.1.panes=C,A active=2 focus=B
+crash
+expect C.text~="resumed S3" active=2 focus=B tab.1.panes=C,A
+keys C-a 1 C-a !
+expect tabs=3 tab.3.panes=A tab.1.panes=C active=3 focus=A A.size=118x36

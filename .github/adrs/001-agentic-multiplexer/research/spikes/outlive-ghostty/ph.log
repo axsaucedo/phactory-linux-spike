@@ -1,0 +1,38 @@
+bootout: 0
+-- plain
+p2
+session: 2 tabs, 2 panes (attached)
+ 1 room                  none
+     p1     bash         none     ...tiplexer/.github/worktrees/outlive/tmp/room
+ 2 outlive               none
+   * p2     sleep        none     ...entic-multiplexer/.github/worktrees/outlive
+-- left
+p1
+session: 1 tab, 1 pane (not attached)
+ 1 outlive               none
+   * p1     sleep        none     ...entic-multiplexer/.github/worktrees/outlive
+16:12:11.668 -                pid=61569 ppid=36492 pgid=61569 sid=61569 responsible=65051 coalition=8761/8762 /bin/zsh
+16:12:11.669 -                pid=62077 ppid=61569 pgid=61569 sid=61569 responsible=65051 coalition=8761/8762 ./tmp/sigwatch
+16:12:11.669 -                pid=64054 ppid=1 pgid=64054 sid=64054 responsible=64054 coalition=13665/13666 ./target/release/ph
+16:12:11.669 -                pid=64258 ppid=1 pgid=64257 sid=64257 responsible=62526 coalition=13661/13662 ./target/release/ph
+16:12:11.669 -                pid=64479 ppid=64258 pgid=64479 sid=64479 responsible=62526 coalition=13661/13662 /bin/sleep
+16:12:11.669 -                pid=64538 ppid=64054 pgid=64538 sid=64538 responsible=64538 coalition=13665/13666 /bin/sleep
+-- attached
+session: 1 tab, 1 pane (attached)
+ 1 outlive               none
+   * p1     sleep        none     ...entic-multiplexer/.github/worktrees/outlive
+p2
+16:12:59.686 -                tcc: kTCCServiceSystemPolicyAllFiles = 1 (denied)
+16:12:59.724 -                tcc: kTCCServiceSystemPolicyDocumentsFolder = 2 (not decided)
+16:12:59.730 -                tcc: kTCCServiceSystemPolicyDesktopFolder = 2 (not decided)
+16:12:59.738 -                tcc: kTCCServiceSystemPolicyDownloadsFolder = 2 (not decided)
+daemon 64054
+ph restarts, and its windows come back by themselves; with none open, type ph
+daemon after restart 78847
+16:13:04.665 -                pid=78847 ppid=1 pgid=78843 sid=78843 responsible=75416 coalition=13681/13682 ./target/release/ph
+session: 2 tabs, 2 panes (attached)
+ 1 outlive               none
+     p1     bash         none     ...entic-multiplexer/.github/worktrees/outlive
+ 2 outlive               none
+   * p2     sleep        none     ...entic-multiplexer/.github/worktrees/outlive
+after kill-server: []

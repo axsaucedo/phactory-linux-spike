@@ -1,0 +1,89 @@
+# Closing a temporary session discards it, in the popup, in a pane and with ph
+# close: its folder and the agent's own record of it go aside, so that nothing
+# shows it, and ph tmp restore brings both back within a day. Then they are deleted.
+# It asks nothing, since nothing is lost at once. What is not of this session is
+# never touched.
+ref: own
+term T 160 40
+expect clients=1 tabs=1
+newtab S /bin/sh
+write put.sh "for d in tmp/*-$1-*/; do shift; for f in \"$@\"; do mkdir -p \"$(dirname \"$d$f\")\"; echo note > \"$d$f\"; done; done; echo pu''t"
+write all.sh "clear; ls tmp | grep -v prompt; echo stores; ls claude/projects/*/ codex/sessions/*/*/* copilot/session-state 2>/dev/null | grep -Eo '(tmp|old|cop)-[0-9]+(.jsonl)?$'; echo held; ls -1 held; echo do''ne"
+write old.sh "sed -i '' 's/\"at\": [0-9]*/\"at\": 1000/' held/*-one-*/held.json; echo ol''d"
+write fix.sh "$PH_FAKE transcript claude old-1 shop cli 3d 'an old one'; mkdir -p shop/.git; echo mine > shop/a.txt; echo ma''de"
+say S sh fix.sh
+expect S.text~="made"
+tab 1
+# In the popup, with files.
+termkeys T C-a Space
+termpaste T "one id=tmp-1"
+termkeys T Enter
+expect@5 popup=p4 p4.session=tmp-1
+say S clear; sh put.sh one deep/x y
+expect S.text~="put\n"
+tab 1
+termkeys T C-a x
+expect popup= focus=p1 T.row.39~="discarded one-id-tmp-1, held for a day: ph tmp restore brings it back"
+gone p4
+phrun F find --sessions
+expect F.out~="old-1" F.out!~="tmp-1"
+say S until ls -d held/*tmp-1/files > /dev/null 2>&1; do sleep 0.1; done; sh all.sh
+expect@5 S.text~="stores\nold-1.jsonl\nheld\n" S.text~="one-id-tmp-1\ndone"
+phrun L tmp list
+expect L.out~="held  one-id-tmp-1" L.out~="2 files  deleted in 24h, ph tmp restore one-id-tmp-1"
+# It comes back whole, resumed, and temporary as before.
+phrun R tmp restore
+expect@5 R.out=p5 p5.session=tmp-1 p5.text~="claude --resume tmp-1" p5.text~="resumed tmp-1" p5.temporary~="one-id-tmp-1" p5.cwd~="-one-id-tmp-1"
+# In brackets, or sh can say something between the two (n05).
+say S (sh all.sh; cat tmp/*/deep/x)
+expect@5 S.text~="tmp-1.jsonl" S.text~="held\ndone\nnote"
+phrun F find one
+expect F.out~="[p5 idle]" F.out~="[temporary] one"
+# A pane, closed by an agent. For Codex and Copilot it is the same.
+phrun C close p5
+expect C.code=0 tabs=2
+phrun A quick --agent codex "two id=tmp-2"
+phrun A quick --agent copilot "three id=cop-3"
+expect@5 p6.session~="tmp-20000" p7.session=cop-3
+kill p6
+kill p7
+say S until ls -d held/*tmp-2/files held/*cop-3/files > /dev/null 2>&1; do sleep 0.1; done; sh all.sh
+expect@5 S.text~="stores\nold-1.jsonl\nheld" S.text~="-one-id-tmp-1\n" S.text~="-three-id-cop-3\n" S.text~="-two-id-tmp-2\ndone"
+phrun R tmp restore cop-3
+expect@5 R.out=p8 p8.session=cop-3 p8.text~="resumed cop-3"
+phrun R tmp restore two-id-tmp-2
+expect@5 R.out=p9 p9.session~="tmp-20000" p9.text~="resumed tmp-2"
+phrun R tmp restore nothing
+expect R.code=1 R.err~="nothing like that is held"
+# Ended by itself, it is discarded too.
+say p8 quit
+expect p8.text~="bye"
+say p8 exit
+expect tabs=3 T.row.39~="discarded three-id-cop-3"
+# In a project nothing goes but the pane.
+say S clear; $PH_BIN quick -c shop "seven id=tmp-7"
+expect@5 p10.session=tmp-7
+phrun C close p10
+expect C.code=0
+say S clear; cat shop/a.txt
+expect S.text~="mine"
+phrun F find seven
+expect F.out~="tmp-7" F.out~="shop"
+# Stopping the daemon discards nothing that is in a pane. What ran in the popup
+# is held, and what was held for its day is gone for good.
+phrun A quick "eight id=tmp-8"
+expect@5 p11.session=tmp-8
+termkeys T C-a Space
+termpaste T "nine id=tmp-9"
+termkeys T Enter
+expect@5 popup=p13 p13.session=tmp-9
+advance 1500
+say S clear; sh old.sh
+expect S.text!~="old.sh" S.text~="old"
+restart
+expect@5 p11.session=tmp-8 p11.cwd~="-eight-id-tmp-8" p11.temporary~="eight" popup=
+newtab Q /bin/sh
+say Q sh all.sh
+expect@5 Q.text~="old-1.jsonl" Q.text~="tmp-7.jsonl" Q.text~="tmp-8.jsonl" Q.text!~="tmp-9.jsonl" Q.text~="-nine-id-tmp-9\n" Q.text!~="-one-id-tmp-1"
+phrun R tmp restore tmp-1
+expect R.code=1

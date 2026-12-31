@@ -1,0 +1,49 @@
+# ph stops in the middle of a run, by a crash or a restart. When it is back the run
+# goes on once: its agent is resumed in its session and told to go on, for alone it
+# would wait for somebody to type. Without a session it starts again. In the ledger
+# that is a run of its own, which names the one that was cut off. The old pane does not
+# come back beside it.
+ref: own
+size 300 40
+write now "2026-12-24 15:30"
+attach
+newtab S /bin/sh
+phrun A auto add scan --when "daily 07:00" --model claude-opus-5-6 "Scan it all id=s-1"
+phrun B auto add once --when "daily 07:00" --resume no "Scan it all id=s-2"
+phrun C auto add cmd --when "daily 07:00" --cmd "echo at work; sleep 1000"
+phrun R auto run scan
+phrun R auto run once
+phrun R auto run cmd
+expect scan.session=s-1 once.session=s-2 cmd.text~="at work" auto/runs.jsonl.lines=3 focus=S
+expect auto/runs.jsonl~="\"session\":\"s-1\"" auto/runs.jsonl~="\"session\":\"s-2\""
+write now "2026-12-24 15:40"
+# What a run printed is kept each time ph looks at the clock: a crash loses what came since.
+expect scan.text~="Scan it all id=s-1"
+advance 500
+crash runs
+expect auto/runs.jsonl.lines=5 tab.2.panes=scan,cmd tabs=2 focus=S
+expect scan.text~="claude --resume s-1 --model 'claude-opus-5-6' \"$(/bin/cat" scan.text~="resumed s-1" scan.text~="go on and finish it" scan.state=working scan.session=s-1
+expect cmd.text~="at work"
+phrun G auto log scan scan-20261224-1530
+expect G.out~="Scan it all id=s-1"
+phrun G auto log scan --json
+expect G.out~="\"outcome\":\"interrupted\"" G.out~="has started it again" G.out~="\"resumed_from\":\"scan-20261224-1530\""
+phrun G auto log once
+expect G.out~="interrupted" G.out!~="running"
+phrun L auto
+expect L.out~="overdue: ph was stopped while it ran"
+# Cut off again, by a restart this time: once was enough. The log is there.
+restart runs
+expect auto/runs.jsonl.lines=5 auto/runs.jsonl!~="\"end\":null" tabs=1 focus=S
+phrun G auto log scan scan-20261224-1540
+expect G.out~="resumed s-1"
+# After its end the pane is like any other, and comes back like it.
+phrun R auto run scan
+expect scan.state=working
+say scan finish
+expect@6 auto/runs.jsonl.last~="\"outcome\":\"ok\""
+restart
+expect scan.text~="claude --model claude-opus-5-6 --resume s-1" scan.text~="resumed s-1" scan.shown=idle auto/runs.jsonl.lines=6 tab.2.name=auto
+# And makes room for the next run all the same.
+phrun R auto run scan
+expect tab.2.panes=scan scan.state=working auto/runs.jsonl.lines=7

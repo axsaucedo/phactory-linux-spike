@@ -1,0 +1,27 @@
+# The parent of a row may come after it, and may go and come back. A change of nothing but the parent is an event, so that a
+# program which only listens knows what ph ls knows.
+ref: own
+size 160 50
+newtab S /bin/sh
+newtab H /bin/sh -c "$PH_BIN feed < /dev/null > heard.jsonl"
+write feed.sh "stty -echo; $PH_BIN feed shop; exec cat"
+newtab F /bin/sh feed.sh
+expect@10 feeds~="shop"
+type F "{\"op\":\"row\",\"pane\":\"kid\",\"state\":\"idle\",\"argv\":[\"cat\"],\"parent\":\"boss\"}\r"
+expect@10 unopened~="kid"
+type F "{\"op\":\"row\",\"pane\":\"boss\",\"state\":\"idle\",\"argv\":[\"cat\"]}\r"
+expect@10 unopened~="boss"
+phrun J ls --json
+expect J.out~="\"parent\":\"boss\""
+type F "{\"op\":\"row\",\"pane\":\"boss\",\"state\":\"closed\"}\r"
+expect@10 unopened!~="boss "
+phrun J ls --json
+expect J.out!~="\"parent\":\"boss\""
+type F "{\"op\":\"row\",\"pane\":\"boss\",\"state\":\"idle\",\"argv\":[\"cat\"]}\r"
+expect@10 unopened~="boss"
+phrun J ls --json
+expect J.out~="\"parent\":\"boss\""
+type F "{\"op\":\"row\",\"pane\":\"kid\",\"state\":\"idle\",\"argv\":[\"cat\"],\"parent\":\"S\"}\r"
+write kid.sh "heard() { jq -r 'select(.pane == \"kid\") | .event + \" of \" + .parent + \";\"' heard.jsonl; }\nuntil heard | grep -q 'of S;'; do sleep 0.1; done\nheard; exec cat"
+newtab D /bin/sh kid.sh
+expect D.text~="opened of ;\nstate of boss;\nstate of ;\nstate of boss;\nstate of S;"

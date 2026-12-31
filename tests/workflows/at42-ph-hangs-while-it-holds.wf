@@ -1,0 +1,22 @@
+# ph can hang while a session that nobody sits at waits for its card. The hook asks every 5 seconds whether ph still answers, and after 10 seconds
+# without a word it says no by itself, with that reason. Here ph is held for 17 seconds, by the pid that the shell has for its parent.
+ref: own, 30 December 2026
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab B fake:claude agent
+write floor.sh "exec $PH_FAKE floor"
+write new.sh "$PH_FAKE as B $PH_BIN new --no-focus -n A claude --session-id kid-1; echo made-$((1+1))"
+term T 200 45 +shader
+expect clients=1 B.state=idle
+say S sh new.sh
+expect@10 S.text~="made-2" A.session=kid-1
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+say A "permit Bash {\"command\":\"gh release create v1\"}"
+expect@10 asks~="A held"
+say S clear; d=$PPID; (sleep 1; kill -STOP $d; sleep 17; kill -CONT $d); echo goes-$((1+1))
+sleep 19000
+expect@10 S.text~="goes-2" A.text~="\"behavior\":\"deny\"" A.text~="ph does not answer"
+expect asks!~="A held"

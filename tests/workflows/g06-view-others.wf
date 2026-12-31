@@ -1,0 +1,42 @@
+# What is no page of Markdown: code and diffs are pages too, HTML opens outside of ph, and where no window
+# shows pictures all of it is as it is written, in bat or less. A split and a tab in place of the
+# popup, at a line. What cannot be shown is an error, with nothing opened.
+# Restated 2026-12-26, when a page came to open over the pane that asks and no more over the
+# whole tab: what was `popup=p3` is a page over S with the focus. The owner: "is there a way in
+# which we could have it that the popup opens not for the full screen but it opens as a popup on
+# the current pane", and to this being how every `ph view` behaves: "yes". The old way is --full.
+# Restated 2026-12-27: code and diffs were for bat or less in every window, and are for md-editor now, which takes comments on them. 27 December 2026, the host user: "yes", to replacing ph view "as soon as it can do all that ph view does".
+ref: own
+newtab S /bin/sh
+write tool.sh "mkdir bin; printf '#!/bin/sh\\necho opened $1 >> opened.log\\n' > bin/open; printf '#!/bin/sh\\necho \"BAT $*\"; cat > /dev/null; echo end; read x\\n' > bin/bat; chmod +x bin/*; PATH=$PWD/bin:$PATH; git init -q; git config user.email a@b.c; git config user.name a; i=0; while [ $i -lt 50 ]; do i=$((i+1)); echo \"line $i\"; done > code.rs; git add code.rs; git commit -qm one; echo ready-$((1+1))"
+write doc.md "# Plan\n\nFirst we build it."
+write page.html "<h1>no</h1>"
+say S . ./tool.sh
+expect S.text~="ready-2"
+term G 160 40 +shader
+expect clients=1 tabs=1
+say S clear; $PH_BIN view page.html; cat opened.log
+expect S.text~="opened page.html outside of ph" popup= tabs=1
+say S clear; $PH_BIN view code.rs --line 30 --split
+expect G.screen~="READING  code.rs" G.screen~="30/50" focus=p2 popup=
+kill p2
+say S clear; $PH_BIN view --diff HEAD; $PH_BIN view --diff nothing; $PH_BIN view none.md
+expect S.text~="nothing has changed since HEAD" S.text~="git diff nothing failed" S.text~="no file none.md" popup=
+say S echo more >> code.rs; clear; $PH_BIN view --diff HEAD code.rs
+expect popup= focus=p3 p3.over=S G.screen~="READING  code-2.diff" G.screen~="code.rs since HEAD"
+kill p3
+say S clear; $PH_BIN view doc.md --tab
+expect tabs=2 G.screen~="q closes" focus=p4
+kill p4
+termclose G
+term H 160 40
+expect clients=1 tabs=1
+say S clear; $PH_BIN view doc.md
+expect popup= focus=p5 p5.over=S p5.text~="BAT" p5.text~="doc.md" S.text~="ph: no window that shows pictures is attached, so it is shown as it is written, without comments"
+kill p5
+say S clear; $PH_BIN view code.rs --line 30 --split
+expect p6.text~="--pager=less -R +20g --highlight-line 30" focus=p6
+kill p6
+say S clear; $PH_BIN view --diff HEAD code.rs
+expect p7.over=S p7.text~="-l diff"
+kill p7

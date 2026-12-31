@@ -1,0 +1,38 @@
+# Lines S2 and S3 of the acceptance page of the global session, where the phantom meets `ph needs`: the φ calls him when
+# the phantom says that it needs him, also while it works on, and until he answers there. And of three agents and a phantom
+# one pane is the phantom for `ph ls --json`, also with another pane in its tab and after a restart, and none once it is closed.
+ref: the design record, the acceptance page of the global session, S2 and S3
+term T 120 30
+term G 120 30 +shader
+expect clients=2 tabs=1
+phrun L set motion=off
+newtab A fake:claude agent
+newtab B fake:claude agent
+newtab C fake:claude agent
+phrun L set "phantom=ph new -n phantom --no-focus -- claude --session-id phantom-1"
+termkeys G M-0
+expect@10 focus=phantom phantom.state=idle
+termkeys G M-0
+expect focus=C G.fx.lead=idle
+say phantom work
+expect G.fx.lead=working T.sgr.1.0!~="38;2;251;183;41"
+say phantom needs a yes for 4 downloads
+expect@5 phantom.state=working phantom.kind=needs G.fx.lead=blocked T.sgr.1.0~="38;2;251;183;41"
+say B work
+expect B.state=working G.fx.lead=blocked
+termkeys G M-0
+termkeys G y Enter
+expect phantom.kind= phantom.state=working
+termkeys G M-0
+expect focus=C G.fx.lead=working T.sgr.1.0!~="38;2;251;183;41"
+split phantom h side /bin/sh
+write one.sh "echo leads: $($PH_BIN ls --json | jq -c '[.[] | select(.phantom) | .pane, .tab]')"
+newtab S /bin/sh
+say S sh one.sh
+expect@5 S.text~="leads: [\"phantom\",0]"
+restart
+say S clear; sh one.sh; echo again-$((1+1))
+expect@10 S.text~="again-2" S.text~="leads: [\"phantom\",0]"
+kill phantom
+say S clear; sh one.sh
+expect@5 S.text~="leads: []"

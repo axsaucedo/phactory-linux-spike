@@ -1,0 +1,46 @@
+# After a restart of the daemon the agents that come back say again how they
+# are. That is old news: a row that was there before has no notification again, and only one that enters after it has. The mode is
+# kept, and so are the notifications on the screen: a click still leads to its pane,
+# and it goes once its row is read. Ghostty comes forward after the pane has
+# the focus. ph kill-server takes them all away, since the next panes get the
+# same names.
+# 27 December 2026: every row of the list has a notification, and nothing else has one, wherever he is. The owner: "any notifications that i get should get banners. no choosing of one vs other. etc."
+ref: own
+size 120 40
+newtab S /bin/sh
+newtab A fake:claude agent --session-id a1
+newtab B fake:claude agent --session-id b1
+phrun N set mode=on wait=1
+say B work
+say B ask
+expect@5 banners.lines=1 banners.last~="post	B	B	"
+crash
+expect B.state=idle
+# Nobody has answered, so the row and its notification stay.
+advance 6000
+expect banners.lines=1
+# What `say` types is his answer, so another agent has it say the same as before.
+say S PH_PANE=A $PH_BIN send B ask --enter; clear
+expect@5 B.state=blocked notify.jsonl.lines=2 notify.jsonl.last~="its row was there before ph was restarted" banners.lines=1
+say A fail
+expect@5 A.state=error banners.lines=2 banners.last~="post	A	A	"
+say A work
+say A fail
+expect banners.lines=3 banners.last~="post	A	A	"
+phrun M notify
+expect M.out~="on\ntoday: 3 sent"
+# A shell that asked stays quiet when it is back, so its notification is still up.
+focus S
+say S printf '\033]7501;state=working\033\\\033]7501;state=error\033\\'; cat
+expect banners.lines=4 banners.last~="post	S	S	"
+restart
+focus A
+expect focus=A
+say S eval "$(tail -1 banners | cut -f 3,4 | (read p s; echo $PH_NOTIFY_HELPER click $p@$s))"; echo clicked
+expect@5 S.text~="clicked" focus=S banners.lines=5 banners.last="open	com.mitchellh.ghostty"
+attach
+expect@8 banners.lines=6 banners.last="clear	S"
+detach
+say A work
+say A fail
+expect banners.lines=8 banners.last~="post	A	A	"

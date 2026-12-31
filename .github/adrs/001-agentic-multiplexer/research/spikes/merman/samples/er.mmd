@@ -1,0 +1,11 @@
+erDiagram
+    PROJECT ||--o{ SESSION : has
+    SESSION ||--|{ TURN : "is made of"
+    SESSION {
+        string id PK
+        string title
+    }
+    TURN {
+        int number PK
+        string words
+    }

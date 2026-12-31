@@ -1,0 +1,57 @@
+# A notification goes
+# when he does something after it came: he types in its pane, comes to the pane from another
+# one or back to the window, or the agent starts new work. Not when time goes by or the agent only goes
+# idle, and never in its first 5 seconds: macOS thinks for up to 4 before it shows one,
+# and never shows one that was cleared meanwhile.
+ref: the log of macOS on the owner's machine, who saw none
+size 120 40
+newtab S /bin/sh
+newtab A fake:claude agent
+term T 120 40
+focus A
+phrun N set mode=on wait=1
+expect N.code=0 looking=true focus=A
+# He is in another app, with this pane in front in ph's window. (Until 25 December 2026
+# this began with him at the pane, which has no notification since: a07.)
+termraw T "\x1b[O"
+expect looking=false
+say A work
+say A finish
+advance 3000
+expect@5 banners.lines=1 banners.last~="post	A	A	" banners.last~="finished after 1 s"
+# Nothing takes it away: not the time, not a popup that comes and goes.
+advance 2000
+termkeys T C-a w Escape
+advance 4500
+sleep 200
+expect focus=A looking=false banners.lines=1
+# He types, in a terminal that has not said that it has the focus again.
+termkeys T x
+expect banners.lines=2 banners.last="clear	A"
+termkeys T Backspace
+# Typing at once does not take it back before macOS has shown it.
+say A fail
+expect banners.lines=3 banners.last~="	failed"
+termkeys T x Backspace
+advance 3500
+sleep 200
+expect banners.lines=3
+advance 1800
+expect@3 banners.lines=4 banners.last="clear	A"
+# New work does it too, and coming back to the window.
+say A finish
+advance 3000
+expect@5 banners.lines=5
+advance 5200
+sleep 200
+expect banners.lines=5
+say A work
+expect banners.lines=6 banners.last="clear	A"
+say A ask
+advance 2000
+expect@5 banners.lines=7 banners.last~="asks for permission"
+advance 5200
+sleep 200
+expect looking=false banners.lines=7
+termraw T "\x1b[I"
+expect looking=true banners.lines=8 banners.last="clear	A"

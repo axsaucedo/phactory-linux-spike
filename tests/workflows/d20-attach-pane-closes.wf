@@ -1,0 +1,22 @@
+# A client attached to one pane ends when that pane closes, however it
+# closes, and gives the terminal back. A pane that stays with an error has
+# not closed, and other panes and clients are not touched.
+ref: own
+size 100 30
+attach
+newtab A
+newtab B
+newtab D fake sh
+term P 100 30 attach B
+term Q 100 30 attach D
+term R 100 30 attach A
+say B echo here
+expect P.screen~="here" P.tty=raw clients=4
+say B exit 1
+expect P.alive=false P.code=0 P.tty=cooked clients=3 tabs=2
+say D exit 3
+expect D.exit=3 Q.alive=true
+kill D
+expect Q.alive=false Q.code=0 clients=2 R.alive=true
+termkeys R e c h o Space y e s Enter
+expect A.text~="yes" R.screen~="yes"

@@ -1,0 +1,31 @@
+# The mouse in a pane whose program did not ask for it. A drag selects
+# inside that pane only (the pointer past its edge stays in it) and copies
+# when the button comes up. It is never a mode: a pane that was live stays
+# live, the next key goes to its program, and the copied text stays painted
+# only for a moment. A double click copies a word and a triple click a row.
+# A program that asked for the mouse gets the drag itself.
+ref: own
+term T 120 30
+expect clients=1 tabs=1 p1.text~="$"
+say p1 echo alpha beta gamma
+split p1 h p2
+expect p2.text~="$"
+say p2 echo delta epsilon
+expect p1.text~="\nalpha beta gamma" p2.text~="\ndelta epsilon" focus=p2
+termraw T "\x1b[<0;2;4M\x1b[<32;6;4M\x1b[<32;11;4M"
+expect p1.mode= p1.scroll= focus=p1 T.sgr.1.3~="48;2;50;34;77" T.sgr.10.3~="48;2;50;34;77" T.sgr.11.3!~="48;2;50;34;77" T.screen!~="COPY"
+termraw T "\x1b[<0;11;4m"
+expect T.clip="alpha beta" p1.mode= p1.scroll= T.sgr.1.3!~="48;2;50;34;77" T.cursor_visible=true
+termkeys T q
+expect p1.text~="$ q"
+termkeys T Backspace
+termraw T "\x1b[<0;2;4M\x1b[<32;90;4M\x1b[<0;90;4m"
+expect T.clip="alpha beta gamma" p1.mode= p2.mode=
+termraw T "\x1b[<0;64;4M\x1b[<0;64;4m\x1b[<0;64;4M\x1b[<0;64;4m"
+expect T.clip="delta" focus=p2 p2.mode= p2.scroll=
+termraw T "\x1b[<0;66;4M\x1b[<0;66;4m\x1b[<0;66;4M\x1b[<0;66;4m\x1b[<0;66;4M\x1b[<0;66;4m"
+expect T.clip="delta epsilon" p2.mode= T.sgr.63.3!~="48;2;50;34;77"
+split p2 v M fake mouse
+expect M.text~="mouse ready"
+termraw T "\x1b[<0;64;20M\x1b[<32;70;20M\x1b[<0;70;20m"
+expect M.text~="\\x1b[<0;3;4M" M.text~="\\x1b[<0;9;4m" M.mode= T.clip="delta epsilon"

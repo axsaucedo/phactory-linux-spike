@@ -1,0 +1,107 @@
+# The sidebar has fixed entries over the list, New, Automations and Projects, and under
+# it, the line of the sessions, Settings and Keys, with a thin line between. They are rows like the others: j and k
+# reach them, C-k and C-j go from zone to zone, Enter or a click opens one. The Automations say how many are late and how many run now. In
+# a narrow sidebar that is one number.
+# Rewritten on 26 December 2026: the list of all panes left the sidebar and is in the overview only (C-a w), so what is said here of it is checked there. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+# 26 December 2026: a row begins with the name of the session, and what holds up work is amber. The owner, after his first trial: "first they are red and shoul dbe yellow. I also dont like that the holds up work is long text instead of starting with the session itself". A shell with a name has its program after that.
+# 26 December 2026: History is a row over that of the sessions, so the list has one row less and C-j comes to it first. The owner, after his first trial: "we should also have the hidden available somehow or history in the sidebar".
+# 27 December 2026: one group, "needs you", the newest at the top. The owner, of a second one: "later sounds uselss tho. no? Either it needs me or i've dismissed it."
+# 27 December 2026: no entry History any more, so the list has one row more and C-j comes to the sessions first. The owner, after his trial: "the notification list should no longer have a history. [...] The history is just going down."
+ref: own
+write now "2026-12-24 15:00"
+term T 140 40
+expect clients=1 tabs=1
+phrun R rename-tab 1 shop
+newtab A fake agent
+phrun R rename-tab 2 docs
+tab 1
+say A ask
+termkeys T C-a m
+expect side=34 side_at=A T.row.2~="│ /  search" T.row.3~="│ +  New  " T.row.4~="│ @  Automations  " T.row.5~="│ #  Projects  " T.row.6~="│ ────" T.row.7~="│ NEEDS YOU" T.row.8~="▌› docs" T.row.33~="│ ────" T.screen!~="History" T.row.34~="│ 1 session  " T.row.35~="│ 0 work, 0 idle           C-a w │" T.row.36~="│ =  Settings " T.row.37~="│ ?  Keys " T.row.38~="╰──"
+expect T.row.4!~="late" T.row.4!~="now"
+# From zone to zone, and no further than the last.
+termkeys T C-k
+expect side_at=new T.row.3~="▌+  New"
+termkeys T C-k j
+expect side_at=automations T.row.4~="▌@  Automations"
+termkeys T C-j
+expect side_at=A
+termkeys T C-j
+expect side_at=sessions T.row.34~="▌1 session" T.row.35~="▌0 work"
+termkeys T j
+expect side_at=settings T.row.36~="▌=  Settings"
+termkeys T C-j j j
+expect side_at=keys
+termkeys T C-k
+expect side_at=A
+# j and k go on over the lines.
+termkeys T k
+expect side_at=projects
+termkeys T j
+expect side_at=A
+termkeys T j
+expect side_at=sessions
+termkeys T k
+expect side_at=A
+# Enter opens each. Escape leads back to it (o12).
+termkeys T C-k Enter
+expect@10 side_at= popup=p3 T.screen~="╭─ quick prompt ─"
+termkeys T Escape
+expect@10 popup= focus=p1 side_at=new
+termkeys T j Enter
+expect side_at= view=automations T.screen~="no automations yet"
+termkeys T Escape
+termkeys T j Enter
+expect@20 popup=p4 T.screen~="╭─ projects ─" p4.text~="projects>" p4.text~="enter a new tab"
+termkeys T Escape
+expect@10 popup= side_at=projects
+termkeys T C-j C-j j Enter
+expect side_at= view=settings T.screen~="╭─ settings ─"
+termkeys T Escape
+termkeys T j Enter
+expect@20 popup=p5 T.screen~="╭─ keys ─"
+termkeys T Escape
+expect@10 popup= side_at=keys
+termkeys T Escape
+# So does a click. On the line between, or on nothing, it does nothing.
+termraw T "\x1b[<0;10;5M\x1b[<0;10;5m"
+expect view=automations
+termkeys T Escape
+termkeys T Escape
+termraw T "\x1b[<0;10;37M\x1b[<0;10;37m"
+expect view=settings
+termkeys T Escape
+termkeys T Escape
+termraw T "\x1b[<0;10;34M\x1b[<0;10;34m\x1b[<0;10;25M\x1b[<0;10;25m"
+expect view= popup= focus=p1
+termraw T "\x1b[<0;10;36M\x1b[<0;10;36m"
+expect view=overview
+termkeys T Escape Escape
+termraw T "\x1b[<0;10;9M\x1b[<0;10;9m"
+expect focus=A
+say A y
+tab 1
+# What is late, and what runs now.
+phrun J auto add scan --when "daily 07:00" "Scan it all"
+phrun J auto add job --when "daily 07:00" --cmd "exit 3"
+phrun R auto run job
+expect job.exit=3 T.row.4~="Automations          1 late │"
+phrun R auto run scan
+expect scan.state=working T.row.4~="Automations    1 late 1 now │" T.sgr.24.4~="38;2;251;183;41" T.sgr.31.4~="38;2;79;163;255"
+phrun L set width=22
+expect side=22 T.row.4~="│ @  Automations   2 │" T.sgr.19.4~="38;2;251;183;41" T.row.3~="│ +  New " T.row.36~="│ =  Settings "
+# One that is paused is not late.
+phrun P auto pause job
+expect T.row.4~="Automations   1 │" T.sgr.19.4~="38;2;79;163;255"
+phrun L set width=34
+expect side=34 T.row.4~="Automations           1 now │"
+# In a low window the entries scroll with the list, or there would be no room for it.
+termsize T 140 13
+expect T.row.3~="│ +  New" T.row.6~="NEEDS YOU"
+termkeys T C-a m C-j j j j
+expect side_at=keys T.screen~="▌?  Keys" T.row.3!~="New"
+termkeys T C-k C-k
+expect side_at=new T.row.3~="▌+  New"
+termkeys T Escape
+expect unhandled=0

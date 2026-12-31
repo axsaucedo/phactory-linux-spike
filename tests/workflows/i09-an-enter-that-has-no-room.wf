@@ -1,0 +1,29 @@
+# Half a line of the host user stands in the box of an agent that reads nothing any more, and their Enter has no room. The line is not
+# sent, so a message of ph tell waits for it as before, and is not joined to it.
+ref: own
+size 200 40
+write fill.sh "x=$(head -c 900000 /dev/zero | tr '\\0' '\\1'); for i in 1 2 3 4; do $PH_BIN send A \"$x\"; done; $PH_BIN send A \"$(head -c 594304 /dev/zero | tr '\\0' '\\1')\"; echo \"filled code $?\""
+write room.sh "until $PH_BIN send A \"$(printf '\\001')\" 2> /dev/null; do sleep 0.1; done; echo room-$((1+1))"
+newtab A fake agent --paste
+newtab S /bin/sh
+term T 200 40
+expect clients=1 A.state=idle
+focus A
+termkeys T h a l f
+expect A.text~="> half"
+write deaf ""
+say S clear; sh fill.sh
+expect@20 S.text~="filled code 0"
+termkeys T Enter
+expect T.row.39~="not typed" T.row.39~="4194304 bytes"
+write hears ""
+# Their next key has room once it has read enough, which takes a while on a busy Mac.
+say S clear; sh room.sh
+expect@60 S.text~="room-2"
+advance 60000
+phrun P tell A "me too"
+expect@10 P.code=0 P.out="A held" A.text~="> half" A.text!~="me too"
+termkeys T x Enter
+expect@10 A.text~="said: halfx\n"
+advance 11000
+expect@10 A.text~="| me too" A.state=working

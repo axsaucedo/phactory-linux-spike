@@ -1,0 +1,24 @@
+# What ph needs and does not have must not stay unseen: when he attaches, the
+# status line says for 10 s to run ph setup. For the prompt's colours that no
+# .zshrc loads, and for notifications that are on without the app that shows them;
+# l16 has the shader of another ph. With all in place it says nothing.
+ref: own
+size 120 40
+newtab S /bin/sh
+write own.sh "export HOME=$PWD/home PH_SOCK=$PH_RUN_DIR/hint-$$.sock PH_DIR=$PWD/home/.ph PH_DEFAULT_CMD=/bin/sh SHELL=/bin/zsh; unset PH_PANE ZDOTDIR XDG_CONFIG_HOME\nh=$PH_NOTIFY_HELPER; mkdir -p home/.ph; echo 'export A=1' > home/.zshrc\nstart() { $PH_BIN daemon $PH_SOCK home/.ph/layout.json $PWD/home/.ph/log restore > d.txt 2>&1 & d=$!; while ! $PH_BIN ls > ls.txt 2>&1; do sleep 0.1; done; }\nstop() { kill -TERM $d; wait; }\nexport PH_NOTIFY_HELPER=$PWD/helper; ln -s $h helper; start; clear"
+say S . ./own.sh; echo own-$((1+1))
+expect S.text~="own-2"
+say S $PH_BIN
+expect@8 S.text~="φactory" S.text!~="ph setup"
+type S "\x01d"
+expect@5 S.text~="[detached]"
+say S clear; $PH_BIN setup --prompt; $PH_BIN
+expect@8 S.text~="prompt your .zshrc does not load its colours; run ph setup"
+type S "\x01d"
+expect@5 S.text~="[detached]"
+say S clear; $PH_BIN setup --zshrc; $PH_BIN set mode=on > on; stop; rm helper; start; clear; $PH_BIN
+expect@8 S.text~="notifications they are on, but the app that shows them is missing; run ph setup"
+type S "\x01d"
+expect@5 S.text~="[detached]"
+say S clear; $PH_BIN kill-server; wait; rm -f $PH_SOCK*; echo all go''ne
+expect@5 S.text~="all gone"

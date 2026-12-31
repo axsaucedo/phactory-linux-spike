@@ -1,0 +1,71 @@
+# A page over a pane goes into a split with C-a s and C-a i, and into a tab with C-a c and C-a !:
+# beside the pane that it stood on, wherever that is in the tab, with its notes and the one he is
+# writing. When the pane under it closes, the page takes its place and he reads on. The owner,
+# 2026-12-26: "when the popup is open if i hit c-a s/i etc i would expect that the preview goes
+# into a pane split", and "if in the popup i run the shortcuts it would open it in the other
+# respective location".
+# Restated 2026-12-27 for md-editor, which took the place of ph's own reader. The host user: "yes", to replacing ph view "as
+# soon as it can do all that ph view does".
+ref: own
+newtab S /bin/sh
+write doc.md "# Plan\n\nFirst we build it.\n\nThen we sell it."
+term G 200 40 +shader
+expect clients=1 tabs=1
+split S h B /bin/sh
+focus S
+phrun V view doc.md
+expect focus=p3 p3.over=S G.screen~="q closes"
+phbg W wait p3 --state closed
+type p3 "/sell\r\rand the"
+expect G.screen~="COMMENT"
+termkeys G C-a s
+expect tab.1.panes=S,p3,B focus=p3 p3.over= S.box=0,1,50,38 p3.box=50,1,50,38 G.screen~="COMMENT" W.code=
+termkeys G Space r e s t Enter
+expect G.screen~="kept in"
+termkeys G q
+expect W.code=0 tab.1.panes=S,B
+say S clear; cat notes/doc-1.txt; echo looked-$((1+1))
+expect S.text~="doc.md:5: and the rest\n    > Then we sell it.\nlooked-2"
+focus S
+phrun V view doc.md
+expect focus=p4 p4.over=S
+termkeys G C-a i
+expect tab.1.panes=S,p4,B focus=p4 p4.over= p4.box=0,20,100,19
+kill p4
+focus S
+phrun V view doc.md
+expect focus=p5 p5.over=S
+termkeys G C-a c
+expect tabs=2 active=2 tab.2.panes=p5 p5.over= tab.1.panes=S,B focus=p5
+kill p5
+focus S
+phrun V view doc.md
+expect focus=p6 p6.over=S
+termkeys G C-a !
+expect tabs=2 tab.2.panes=p6 tab.1.panes=S,B focus=p6
+kill p6
+# The command does the same, also from another tab.
+focus S
+phrun V view doc.md
+expect focus=p7 p7.over=S
+newtab T /bin/sh
+phrun M move-pane p7
+expect M.code=0 M.out=3 tab.3.panes=p7 tab.1.panes=S,B p7.over=
+kill p7
+# The pane under it closes: the page has its place in the tab.
+focus S
+phrun V view doc.md
+expect focus=p9 p9.over=S G.screen~="q closes"
+phbg X wait p9 --state closed
+type p9 "\rstill open\r"
+expect G.screen~="kept in"
+kill S
+expect tab.1.panes=p9,B focus=p9 p9.over= p9.box=0,1,100,38 X.code= G.screen~="kept in"
+termkeys G q
+expect X.code=0 tab.1.panes=B focus=B
+# And a tab closes with its page.
+phrun V view doc.md
+expect focus=p10 p10.over=B
+phrun C close-tab 1
+expect C.code=0 tabs=1 focus=T
+gone p10

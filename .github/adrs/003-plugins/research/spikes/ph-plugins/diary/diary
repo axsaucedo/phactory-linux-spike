@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""diary [log | wait | subscribe]: writes a line to <PH_DIR>/diary-HOW.txt when a pane is
+blocked and when a run of ph auto ends, until it is stopped. Three ways to hear of it."""
+import json, os, socket, struct, subprocess, sys, time
+
+HOME, HOW = os.environ["PH_DIR"], (sys.argv[1:] or ["log"])[0]
+RUNS = HOME + "/auto/runs.jsonl"
+told = set()
+
+
+def write(what):
+    with open(f"{HOME}/diary-{HOW}.txt", "a") as f:
+        f.write(f"{time.time():.1f} {what}\n")
+
+
+def ph(*args):
+    return subprocess.run([os.environ["PH_BIN"], *args], capture_output=True, text=True).stdout
+
+
+def ended(run, quiet=False):
+    if run.get("end") and run["run_id"] not in told:
+        told.add(run["run_id"])
+        quiet or write(f"run {run['name']} {run['outcome']}")
+
+
+def by_log():  # the debug log of ph, and the ledger of the runs, which is written anew each time
+    tail = subprocess.Popen(["tail", "-n0", "-qF", HOME + "/log.jsonl", RUNS], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    for line in tail.stdout:
+        e = json.loads(line) if line.startswith(b"{") else {}
+        if e.get("state") == "blocked" and "op" not in e:  # a request to wait has it too
+            write(f"blocked {e['pane']} {e['kind']}")
+        ended(e)
+
+
+def by_wait():  # only panes that are named are waited for, so new ones are looked for every 5 s
+    was = set()
+    while True:
+        panes = json.loads(ph("ls", "--json") or "[]")
+        now = {p["pane"] for p in panes if p["state"] == "blocked"}
+        for p in now - was:
+            write(f"blocked {p}")
+        was = now
+        [ended(r) for a in json.loads(ph("auto", "--json") or "[]") for r in [a["last"] or {}]]
+        rest = [p["pane"] for p in panes if p["pane"] not in now]
+        ph("wait", *rest, "--state", "blocked", "--timeout", "5") if rest else time.sleep(5)
+
+
+def by_subscribe():  # a frame for each state, between the output of all panes; nothing about runs
+    s = socket.socket(socket.AF_UNIX)
+    s.connect(os.environ["PH_SOCK"])
+    ask = json.dumps({"op": "subscribe", "v": 4, "a": 1 << 20}).encode()
+    s.sendall(b"J" + struct.pack(">I", len(ask)) + ask)
+    f = s.makefile("rb")
+    while head := f.read(5):
+        body = f.read(struct.unpack(">I", head[1:])[0])
+        if head[:1] == b"E" and (e := json.loads(body))["state"] == "blocked":
+            write(f"blocked {e['pane']} {e['kind']}")
+    write("the stream ended")
+
+
+if os.path.exists(RUNS):
+    [ended(json.loads(r), quiet=True) for r in open(RUNS)]
+{"log": by_log, "wait": by_wait, "subscribe": by_subscribe}[HOW]()

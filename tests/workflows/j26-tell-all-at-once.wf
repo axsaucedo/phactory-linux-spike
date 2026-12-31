@@ -1,0 +1,26 @@
+# ph tell types to all of its panes at once. It did so one after the other, each with its
+# pause before Enter, and 15 took 4.6 seconds. In the log all of the messages stand
+# before the first agent begins, however slow the machine is; what is printed keeps the
+# order of the panes.
+ref: own
+size 160 40
+newtab A fake agent
+newtab B fake agent
+newtab C fake agent
+newtab D fake agent
+expect A.state=idle B.state=idle C.state=idle D.state=idle
+# The last one goes first, so that the order is that of the command and not of the answers.
+write order.sh "[ $(grep -n '\"op\":\"tell\"' ph.log | tail -1 | cut -d: -f1) -lt $(grep -n '\"state\":\"working\"' ph.log | head -1 | cut -d: -f1) ] && echo all told before one began"
+phrun Q tell D gone A C B "go on"
+expect@10 Q.code=1 Q.out="D taken\nA taken\nC taken\nB taken" Q.err~="ph: gone did not get it: no such pane gone"
+expect A.text~="outside of ph, not typed by the host user: go on" B.text~=": go on" C.text~=": go on" D.text~=": go on"
+newtab L /bin/sh
+say L sh order.sh
+expect L.text~="\nall told before one began"
+# The same pane twice gets both, one after the other. They say the same, so either can be first.
+say A finish
+expect A.state=done
+phrun R tell A A "twice"
+expect@10 R.code=0 R.out~="A taken" R.out~="A queued"
+say A finish
+expect A.text~="took 1 lines: From a program outside of ph, not typed by the host user: twice" A.state=working

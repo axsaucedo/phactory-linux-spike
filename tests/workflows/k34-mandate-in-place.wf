@@ -1,0 +1,42 @@
+# To have a mandate is no errand: where there is none, `ph setup` and the first start of the phantom write a short one that names
+# the phantom and approves only research that costs nothing, and say so in a line. One that is there is his and stays byte for
+# byte. The owner, 26 December 2026: "just call it phantom, that's easier", and "let's integrate this in to the setup for ph.
+# because otherwise it would take too long". What was written can be used at once.
+ref: his words of 26 December 2026 on the mandate
+ref: the host user, 27 December 2026: "neither the phantom session can be quit nor the panel completely closed", and of the build that had it "it's looking good [...] we can just upgrade to it"
+write phantom/.transcript "/an-older-talk"
+size 230 50
+newtab S /bin/sh
+newtab A fake:claude agent
+write env.sh "mkdir -p h/a h/b h/c; export HOME=$PH_DIR/h GHOSTTY_RESOURCES_DIR=; p() { d=$1; shift; env -u PH_SOCK PH_DIR=$PH_DIR/h/$d $PH_BIN \"$@\"; }"
+# Setup, with none there and then with his.
+say S . ./env.sh; clear; p a setup minimal | grep wrote.*mandate; ls h/a; wc -c < h/a/mandate-ledger.md; grep '^..Who' h/a/mandate.md; grep -c '^[0-9]' h/a/mandate.md; grep -c '~/.ph' h/a/mandate.md
+expect@30 S.text~="wrote ~/a/mandate.md: what the phantom" S.text~="to read it: ph view" S.text~="**Who:** phantom\n1\n0\n"
+say S clear; printf 'mine, and no end' > h/b/mandate.md; cp h/b/mandate.md was; p b setup minimal | grep -c mandate; cmp was h/b/mandate.md && echo same; ls h/b; echo ok2
+expect@30 S.text~="0\nsame\n" S.text~="mandate.md" S.text~="ok2" S.text!~="ledger"
+# A flag for one thing writes none. Undone, one that he never touched goes with the rest, and his stays.
+write undo.sh ". ./env.sh; p c setup --prompt > /dev/null; ls h/c | grep -c mandate; p a setup --undo | grep -c 'had not changed'; ls h/a | grep -c mandate; p b setup --undo > /dev/null; cmp was h/b/mandate.md && echo still; echo ok3"
+say S clear; sh undo.sh
+expect@20 S.text~="ok3"
+expect S.text~="0\n1\n0\nstill\nok3"
+# The phantom's first start, and a second one after he has written in it.
+phrun P phantom
+expect@15 phantom.text~="ready"
+say S clear; grep '^..Who' mandate.md; $PH_BIN phantom-state | grep -c 'still as ph wrote it'
+expect@30 S.text~="**Who:** phantom\n1\n"
+say A needs may round 2 start as planned?
+expect A.kind=needs
+# A shell in the phantom's place, which only a command of his own can have: that of the setting cannot be closed.
+phrun P set phantom=/usr/bin/true
+kill phantom
+newtab phantom /bin/sh
+say phantom $PH_BIN tell A --yes 1 'go on'
+expect@10 phantom.text~="A taken" mandate-ledger.md.lines=1 A.kind=
+kill phantom
+say S clear; echo '2. Short runs.' >> mandate.md; cp mandate.md was; echo ok''4
+expect S.text~="ok4"
+phrun P set phantom=claude
+phrun P phantom
+expect@15 phantom.text~="ready"
+say S clear; cmp was mandate.md && echo same; $PH_BIN phantom-state | grep -c 'still as ph wrote it'; wc -l < mandate-ledger.md
+expect@30 S.text~="same\n0\n       1"

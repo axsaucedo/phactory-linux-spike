@@ -1,0 +1,14 @@
+sequenceDiagram
+    participant R as Reader
+    participant L as Library
+    participant S as Store
+    R->>L: Ask for a book
+    L->>S: Is it on the shelf?
+    alt on the shelf
+        S-->>L: Yes
+        L-->>R: Here it is
+    else lent out
+        S-->>L: No, due Friday
+        L-->>R: We will write to you
+        Note right of R: Comes back on Friday
+    end

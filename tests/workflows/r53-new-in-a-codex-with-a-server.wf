@@ -1,0 +1,54 @@
+# The real Codex (0.180.0, tried on 29 December 2026) has its rollouts open in a server, one for all panes, and none in its own process.
+# So after /new nothing said that the session was another one, and a restart brought the old one back. Now the last Enter in the
+# pane tells it: nothing was written to the old session since, and another one was made then. C is looked at before D, and
+# must not take what D made: its own last prompt went into its own session.
+ref: own
+size 160 40
+attach
+newtab C /bin/sh
+newtab D /bin/sh
+say C codex --session-id served-1
+expect@5 C.session~="served-1000"
+advance 1500
+say D codex --session-id served-2
+expect@5 D.session~="served-2000"
+advance 1500
+say C one more word
+expect C.text~="said: one more word"
+say D agent --session-id served-3
+expect D.text~="agent served-3 ready"
+advance 1500
+expect C.session~="served-1000" D.session~="served-3000"
+say D a word in the new one
+expect D.text~="said: a word in the new one"
+say C agent --session-id served-4
+expect C.text~="agent served-4 ready"
+advance 1500
+expect C.session~="served-4000" D.session~="served-3000"
+crash
+expect@5 C.text~="resumed served-4000" D.text~="resumed served-3000"
+# Also in one that was resumed, whose command line has the id from before, and that one stays the new one after the next look.
+advance 1500
+say D agent --session-id served-5
+expect D.text~="agent served-5 ready"
+advance 1500
+expect C.session~="served-4000" D.session~="served-5000"
+say D and one here
+expect D.text~="said: and one here"
+advance 1500
+expect D.session~="served-5000"
+crash
+expect@5 C.text~="resumed served-4000" D.text~="resumed served-5000"
+# One that is resumed right after another one began and ended in that folder: the newest is none of its own.
+newtab E /bin/sh
+say E codex --session-id served-6
+expect@5 E.session~="served-6000"
+say E quit
+expect@5 E.session= E.text~="bye"
+say E codex --session-id served-7
+expect@5 E.session~="served-7000"
+say E quit
+say E codex resume served-60000000000000000000000000000
+expect@5 E.text~="resumed served-6000"
+advance 1500
+expect@5 E.session~="served-6000"

@@ -1,0 +1,11 @@
+# What picks from a list with fzf needs a terminal. Without one (an agent's tool, a job) ph keys
+# and ph project waited for ever, and the fzf stayed behind when ph was stopped. They say so and
+# end, and no fzf is started: here fzf is a stand-in that leaves a file. Only stdout elsewhere is
+# not that: d=$(ph project) is how the picker of projects is used. The lists for a program go on.
+ref: own
+size 100 50
+newtab S /bin/sh
+write t.sh "ph=$PH_BIN; mkdir -p bin; printf '#!/bin/sh\\ntouch %s/started\\necho; echo; printf \"/usr\\\\t\"\\n' $PWD > bin/fzf; chmod +x bin/fzf; PATH=$PWD/bin:$PATH\nno() { $ph $* > out 2> err < /dev/null & p=$!; for i in $(seq 50); do kill -0 $p 2>/dev/null || break; sleep 0.1; done; kill $p 2>/dev/null && echo \"BAD: $* hangs\"; wait $p; r=$?; [ $r = 1 ] && [ ! -s out ] && [ $(wc -l < err) = 1 ] && grep -q 'needs a terminal' err && [ ! -e started ] || { echo \"BAD: $* ($r)\"; cat out err; rm -f started; }; }\nno keys; no project; no finder\n$ph keys --json < /dev/null 2> err | jq -r '.[0].key'\necho \"picked $($ph project)\"; [ -e started ] && echo started; echo end"
+say S clear; sh t.sh
+expect@40 S.text~="\nend"
+expect S.text!~="BAD" S.text~="C-a s" S.text~="picked /usr" S.text~="\nstarted"

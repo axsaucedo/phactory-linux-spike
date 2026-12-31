@@ -1,0 +1,11 @@
+flowchart TD
+  LED[("`S3 content-review ledger`")] --> DISP["`review-existing-content.yml, weekdays: picks articles by importance and staleness`"]
+  DISP -->|one dispatch per article| RV
+  subgraph W["`content-review-article.yml`"]
+    direction TB
+    RV["`review job: model, no credentials, emits a patch`"] --> PB["`publish job: no model, holds credentials, runs publish-gate.py`"]
+  end
+  PB --> LED
+  PB --> BPR["`Bot PR, then the normal review pipeline`"]
+  BR["`blog-review-index.yml, weekdays`"] --> BIDX[("`S3 blog known-issues index (flag-only)`")]
+  CL["`check-links.yml, daily`"] --> FBL["`Claude runs the fix-broken-links skill`"] --> LPR["`Bot PR`"]

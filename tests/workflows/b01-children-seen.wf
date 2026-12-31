@@ -1,0 +1,60 @@
+# Claude Code reports each of its subagents with a record of its own, and ph threw those
+# away, so nobody saw how many worked. Now an agent's row has their number, and `ph ls
+# --json` has them by name. The records and their order are those of a real Claude Code
+# 2.1.358 with three subagents, one of them started by another (the design record of the
+# harness, 2026-12-25).
+# Rewritten on 26 December 2026: the list of all panes left the sidebar and is in the overview only (C-a w), so what is said here of it is checked there. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+ref: the owner, 2026-12-25: "when you run multiple subagents here, they are actually not visible in phactory"
+size 140 40
+newtab S /bin/sh
+newtab A fake:claude agent
+newtab B fake:claude agent
+phrun R rename-tab 2 lead
+term T 140 40
+focus S
+phrun L set group=tabs
+termkeys T C-a w
+phrun N set mode=on wait=2 sound=all
+say A report state=working,app=claude-code
+expect A.state=working T.row.11~="lead" T.row.11!~="+"
+say A report state=working,app=claude-code,id=aec60ac060723960a,title=writer one
+expect T.row.11~="lead" T.row.11~=" +1 "
+say A report state=working,app=claude-code,id=a9f407939cac1179f,title=outer child
+say A report state=working,app=claude-code,id=ace02946fcbb48ff3,title=inner writer
+expect T.row.11~=" +3 " A.state=working tab.2.shown=working
+# Small and dim, and the row says nothing else of them.
+expect T.sgr.57.11~="38;2;150;150;150" T.row.12!~="writer"
+phrun J ls --json
+expect J.out~="\"children\":[{\"id\":\"aec60ac060723960a\",\"name\":\"writer one\",\"question\":\"\",\"since\":1" J.out~="\"name\":\"inner writer\"" J.out~="\"children\":[]"
+# One asks. The hook has its id, and the agent's own record the question. Its tab comes to the top (o34).
+say A asks aec60ac060723960a echo written > perm-aff061.txt
+# Both are programs of their own: the record of the agent alone would be a question of nobody, with a notification of its own.
+expect A.children~="writer one blocked"
+say A report state=blocked,app=claude-code,kind=permission,msg=approve Bash: echo written > perm-aff061.txt
+expect A.state=blocked A.kind=permission A.msg="writer one: approve Bash: echo written > perm-aff061.txt" T.sgr.10.8~="38;2;251;183;41" T.row.8~=" +3 now " T.row.9~="permission: writer one:" T.row.39~="▲ 1 blocked" tab.2.mark=blocked
+# Another one asks meanwhile. Claude Code shows them one after the other, and so do we.
+say A asks ace02946fcbb48ff3 echo written > perm-700aac.txt
+expect A.children="writer one blocked approve Bash: echo written > perm-aff061.txt, outer child working, inner writer blocked approve Bash: echo written > perm-700aac.txt" A.msg="writer one: approve Bash: echo written > perm-aff061.txt"
+# A subagent that waits for its own is over in the records, and comes back later.
+say A report state=clear,id=a9f407939cac1179f
+expect T.row.8~=" +2 now " A.state=blocked
+expect@6 banners.lines=1 banners.last~="writer one: approve Bash"
+say A report state=blocked,app=claude-code,kind=permission,msg=approve Bash: echo written > perm-700aac.txt
+expect A.msg="inner writer: approve Bash: echo written > perm-700aac.txt" A.children="writer one working, inner writer blocked approve Bash: echo written > perm-700aac.txt"
+say A report state=clear,id=aec60ac060723960a
+expect T.row.8~=" +1 now "
+# Answered: the agent's own record is what says so.
+say A report state=working,app=claude-code
+expect A.state=working A.msg= A.children="inner writer working" T.row.39!~="blocked"
+# He has not looked at what it finished, so it is still on top.
+# It is done before the last subagent's record ends, and begins again by itself.
+say A report state=done,app=claude-code
+expect A.state=done A.children= T.row.8!~="+"
+say A report state=clear,id=ace02946fcbb48ff3
+say A report state=working,app=claude-code
+say A report state=working,app=claude-code,id=a9f407939cac1179f,title=outer child
+expect A.state=working T.row.8~=" +1 "
+say A report state=clear,id=a9f407939cac1179f
+say A report state=done,app=claude-code
+expect A.state=done A.children= T.row.8!~="+"

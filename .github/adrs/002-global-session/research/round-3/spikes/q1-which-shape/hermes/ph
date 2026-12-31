@@ -1,0 +1,5 @@
+#!/usr/bin/env python3
+# `ph` inside the container: hands its words to the bridge on the Mac, which runs the ph of this trial and nothing else.
+import json, os, sys, urllib.request
+r = json.load(urllib.request.urlopen(urllib.request.Request(os.environ['PH_BRIDGE'], json.dumps(sys.argv[1:]).encode()), timeout=120))
+sys.stdout.write(r['out']); sys.stderr.write(r['err']); sys.exit(r['code'])

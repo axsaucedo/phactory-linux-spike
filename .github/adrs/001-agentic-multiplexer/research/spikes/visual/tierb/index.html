@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>phactory tier B: what our own Ghostty build could look like</title>
+<!--
+  Tier B mock: not limited to a character grid. Each pane is its own layer, the way a native
+  build would give each pane its own Core Animation layer / Metal surface. Everything here maps
+  to something a native compositor does (spring animations, layer shadows, backdrop blur).
+  Plays a scripted timeline on load; ?loop=1 repeats it.
+-->
+<style>
+  @property --a { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+  :root {
+    --bg: #040406; --fg: #c4c4c8; --dim: #6c6c74; --line: #26262c;
+    --blue: #2cb8ff; --pink: #ff5f88; --violet: #b088ff;
+    --amber: #fbb729; --green: #29c979; --lilac: #c58dfb;
+    --cell: 8.4px;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  body { font: 13px/1.55 "MesloLGS NF", Menlo, monospace; color: var(--fg); }
+  #app { position: absolute; inset: 0; }
+
+  /* tab bar */
+  #tabs { position: absolute; left: 0; right: 0; top: 0; height: 34px; display: flex; gap: 4px; padding: 0 10px; align-items: center; }
+  .tab { position: relative; padding: 4px 12px 6px; color: #8a8a92; border-radius: 6px; transition: color .2s; }
+  .tab.on { color: #f0f0f4; }
+  .tab .mark { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-left: 8px; vertical-align: 1px; }
+  .mark.working { border: 1.5px solid #9696ff; border-top-color: transparent; width: 6px; height: 6px; animation: spin .9s linear infinite; }
+  .mark.blocked { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+  .mark.blocked.fresh { animation: attention 1.6s ease-out 1; }
+  .mark.done { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .mark.done.fresh { animation: settle .7s cubic-bezier(.3,1.6,.5,1) 1; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes attention { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(251,183,41,.9); }
+    30% { transform: scale(1.6); box-shadow: 0 0 0 10px rgba(251,183,41,0); }
+    55% { transform: scale(1); box-shadow: 0 0 0 0 rgba(251,183,41,.8); }
+    85% { transform: scale(1.35); box-shadow: 0 0 0 8px rgba(251,183,41,0); } 100% { transform: scale(1); } }
+  @keyframes settle { 0% { transform: scale(2.2); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  #tabline { position: absolute; top: 33px; left: 0; right: 0; height: 1px; background: var(--line); }
+  #tabglow { position: absolute; top: 31px; height: 2px; border-radius: 2px;
+    background: linear-gradient(90deg, var(--blue), var(--pink), var(--violet), var(--blue)); background-size: 300% 100%;
+    animation: slide 9s linear infinite; filter: drop-shadow(0 0 4px rgba(255,95,136,.7)); }
+  @keyframes slide { to { background-position: 300% 0; } }
+
+  /* panes: each one is a layer */
+  .pane { position: absolute; border-radius: 10px; background: #08080b; overflow: hidden;
+    box-shadow: inset 0 0 0 1px var(--line); transition: opacity .25s, filter .25s; will-change: transform; }
+  .pane.dim { opacity: .62; }
+  .pane .title { position: absolute; top: 6px; left: 12px; color: var(--dim); font-size: 12px; }
+  .pane.on .title { color: #e8e8ee; }
+  .pane pre { margin: 30px 14px 0; font: inherit; white-space: pre; }
+  .c-v { color: #9696ff } .c-g { color: #66cc77 } .c-r { color: #e06060 } .c-a { color: var(--amber) } .c-d { color: var(--dim) } .c-o { color: #ff9a5a }
+
+  /* the active ring: a thin animated gradient line with soft bloom, a separate layer that springs between panes */
+  .ring { position: absolute; border-radius: 11px; pointer-events: none; padding: 1.5px;
+    background: conic-gradient(from var(--a), var(--blue), var(--pink), var(--violet), var(--blue));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+    animation: rot 8s linear infinite; }
+  .ring.bloom { filter: blur(6px); opacity: .55; padding: 2.5px; }
+  .ring.trail { opacity: .0; animation: rot 8s linear infinite; }
+  @keyframes rot { to { --a: 360deg; } }
+
+  /* popup over a blurred, dimmed backdrop */
+  .ring { z-index: 2; } #veil { z-index: 5; } #finder { z-index: 6; } #flyer { z-index: 7; }
+  #veil { position: absolute; inset: 34px 0 0 0; backdrop-filter: blur(0px) brightness(1); -webkit-backdrop-filter: blur(0px) brightness(1);
+    transition: backdrop-filter .22s, -webkit-backdrop-filter .22s; pointer-events: none; }
+  #veil.on { backdrop-filter: blur(5px) brightness(.45); -webkit-backdrop-filter: blur(5px) brightness(.45); }
+  #finder { position: absolute; left: 50%; top: 22%; width: 620px; margin-left: -310px; border-radius: 12px;
+    background: rgba(16,14,22,.92); padding: 10px 0 8px; opacity: 0; transform: scale(.94) translateY(6px);
+    box-shadow: 0 0 0 1px rgba(197,141,251,.55), 0 0 28px rgba(197,141,251,.18), 0 20px 60px rgba(0,0,0,.6);
+    transition: opacity .16s, transform .32s cubic-bezier(.2,1.4,.4,1); }
+  #finder.on { opacity: 1; transform: none; }
+  #finder .q { padding: 2px 18px 8px; color: #eee; border-bottom: 1px solid #221f2c; margin-bottom: 6px; }
+  .row { position: relative; overflow: hidden; display: flex; gap: 10px; padding: 3px 18px; align-items: center; transition: background .4s; }
+  .row .who { color: var(--dim); }
+  .row .k { width: 12px; text-align: center; }
+  .row.needs::before { content: ""; position: absolute; left: 6px; top: 5px; bottom: 5px; width: 2px; border-radius: 2px; background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+  .row.needs.fresh::before { animation: bar 1.2s ease-out 1; }
+  @keyframes bar { 0%,60% { box-shadow: 0 0 18px 3px var(--amber); } 100% { box-shadow: 0 0 8px var(--amber); } }
+  .row.sel { background: rgba(197,141,251,.10); }
+  .row.child { padding-left: 42px; }
+  .row.temp { color: #8c8c96; font-style: italic; }
+  .row.temp .name { border-bottom: 1px dashed #55555e; }
+  .row.ended { color: #77777f; }
+  .row .sweep { position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(41,201,121,.35), transparent);
+    transform: translateX(-100%); pointer-events: none; }
+  .row .sweep.go { animation: sweep .7s ease-out 1; }
+  @keyframes sweep { to { transform: translateX(100%); } }
+  .tag { font-size: 11px; color: var(--green); opacity: 0; transition: opacity .3s .3s; }
+  .tag.on { opacity: 1; }
+  #flyer { position: absolute; border-radius: 8px; box-shadow: 0 0 0 1px rgba(44,184,255,.8), 0 0 18px rgba(44,184,255,.35); background: rgba(10,12,18,.9); opacity: 0; pointer-events: none; }
+  #caption { position: absolute; right: 14px; bottom: 10px; color: #55555e; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="tabs"></div><div id="tabline"></div><div id="tabglow"></div>
+  <div id="panes"></div>
+  <div id="veil"></div>
+  <div id="finder"><div class="q">&gt; sess<span style="opacity:.6">_</span></div><div id="rows"></div></div>
+  <div id="flyer"></div>
+  <div id="caption"></div>
+</div>
+<script>
+const TEXT = {
+  A: `<span class="c-v">●</span> Read daemon/layout.go\n<span class="c-d">  ⎿  142 lines</span>\n<span class="c-v">●</span> Update daemon/layout.go\n<span class="c-g">  + func (l *Layout) Split(p PaneID, dir Dir) error {</span>\n<span class="c-r">  - func (l *Layout) split(p int) {</span>\n  Running go test ./daemon/...\n<span class="c-g">  ok   phactory/daemon   0.41s</span>\n<span class="c-v">●</span> The split now keeps the focused pane's size.\n\n<span class="c-v">❯</span> `,
+  B: `<span class="c-o">$</span> ph ls\napi-refactor    claude   working   12m\ndocs-sweep      codex    <span class="c-a">blocked</span>   3m\nfix-flaky-ci    claude   done      41m\n<span class="c-o">$</span> `,
+  C: `<span class="c-v">codex</span> wants to run:\n  rm -rf build/ && make release\n<span class="c-a">  approve? [y/n]</span>`,
+  D: `<span class="c-d">resumed fix-flaky-ci · claude · ended 2h ago</span>\n<span class="c-v">●</span> The flaky test was a race on the socket path.\n<span class="c-g">  ok   phactory/ci   1.2s</span>\n\n<span class="c-v">❯</span> `,
+};
+const TITLES = { A: "1 claude · api-refactor", B: "2 shell", C: "3 codex · docs-sweep", D: "4 claude · fix-flaky-ci" };
+const tabs = [["api", "working"], ["docs", "blocked"], ["ci", "done"], ["notes", ""]];
+const G = 8, TOP = 42;
+const W = () => innerWidth, H = () => innerHeight;
+const L = {
+  two:   () => ({ A: [G, TOP, W()/2 - 1.5*G, H() - TOP - G], B: [W()/2 + G/2, TOP, W()/2 - 1.5*G, H() - TOP - G] }),
+  three: () => { const h = (H() - TOP - 2*G) / 2; return { A: [G, TOP, W()/2 - 1.5*G, H() - TOP - G], B: [W()/2 + G/2, TOP, W()/2 - 1.5*G, h], C: [W()/2 + G/2, TOP + h + G, W()/2 - 1.5*G, h] }; },
+  zoom:  () => ({ A: [G, TOP, W() - 2*G, H() - TOP - G] }),
+  resume:() => { const h = (H() - TOP - 2*G) / 2; return { A: [G, TOP, W()/2 - 1.5*G, H() - TOP - G], B: [W()/2 + G/2, TOP, W()/2 - 1.5*G, h], D: [W()/2 + G/2, TOP + h + G, W()/2 - 1.5*G, h] }; },
+};
+
+// a critically-damped-ish spring per animated number: the "sticky" settle of the Ghostty cursor
+class Spring { constructor(v) { this.v = v; this.t = v; this.vel = 0; }
+  step(dt, k = 420, d = 30) { const f = -k * (this.v - this.t) - d * this.vel; this.vel += f * dt; this.v += this.vel * dt; return Math.abs(this.v - this.t) + Math.abs(this.vel) > 0.05; } }
+const rect4 = r => r.map(x => new Spring(x));
+const panes = {};   // id -> {el, s:[Spring x4], alive}
+let active = "A";
+const ring = mk("div", "ring"), bloom = mk("div", "ring bloom");
+const trails = [0, 1, 2].map(() => mk("div", "ring trail"));
+const ringS = rect4([0, 0, 0, 0]);
+const trailS = trails.map(() => rect4([0, 0, 0, 0]));
+function mk(tag, cls) { const e = document.createElement(tag); e.className = cls; document.getElementById("app").appendChild(e); return e; }
+function place(el, r, pad = 0) { el.style.left = (r[0] - pad) + "px"; el.style.top = (r[1] - pad) + "px"; el.style.width = (r[2] + 2*pad) + "px"; el.style.height = (r[3] + 2*pad) + "px"; }
+
+function renderTabs() {
+  const t = document.getElementById("tabs"); t.innerHTML = "";
+  tabs.forEach(([n, s], i) => { const d = document.createElement("div"); d.className = "tab" + (i === 0 ? " on" : "");
+    d.innerHTML = `${i + 1} ${n}<span class="mark ${s} ${tabs.fresh === i ? "fresh" : ""}"></span>`; t.appendChild(d); });
+  const on = t.children[0].getBoundingClientRect(); const g = document.getElementById("tabglow");
+  g.style.left = on.left + 6 + "px"; g.style.width = on.width - 12 + "px";
+}
+
+function layout(name, opts = {}) {
+  const L2 = L[name]();
+  for (const id in L2) {
+    if (!panes[id]) {
+      const el = document.createElement("div"); el.className = "pane";
+      el.innerHTML = `<div class="title">${TITLES[id]}</div><pre>${TEXT[id]}</pre>`;
+      document.getElementById("panes").appendChild(el);
+      const r = L2[id]; const from = opts.from || [r[0] + r[2], r[1], 0, r[3]];   // grows out of the split edge
+      panes[id] = { el, s: rect4(from) }; el.style.opacity = 0; requestAnimationFrame(() => el.style.opacity = "");
+    }
+    panes[id].s.forEach((s, i) => s.t = L2[id][i]); panes[id].alive = true;
+  }
+  for (const id in panes) if (!L2[id]) {           // closing: shrink toward its neighbour edge and fade
+    const p = panes[id], r = p.s.map(s => s.t); p.s[0].t = r[0] + r[2]; p.s[2].t = 0; p.el.style.opacity = 0; p.alive = false;
+    setTimeout(() => { p.el.remove(); delete panes[id]; }, 450);
+  }
+  if (opts.active) active = opts.active;
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(1 / 30, (now - last) / 1000); last = now;
+  for (const id in panes) { const p = panes[id]; p.s.forEach(s => s.step(dt)); place(p.el, p.s.map(s => s.v));
+    p.el.classList.toggle("on", id === active); p.el.classList.toggle("dim", id !== active); }
+  if (panes[active]) {
+    ringS.forEach((s, i) => { s.t = panes[active].s[i].v; s.step(dt, 300, 24); });   // ring lags slightly and overshoots
+    const rr = ringS.map(s => s.v); place(ring, rr, 1); place(bloom, rr, 2);
+    // smear: trailing copies follow the ring with more lag, visible only while it travels
+    let prev = rr, speed = Math.abs(ringS[0].vel) + Math.abs(ringS[1].vel) + Math.abs(ringS[2].vel) + Math.abs(ringS[3].vel);
+    trails.forEach((el, k) => { trailS[k].forEach((s, i) => { s.t = prev[i]; s.step(dt, 900, 50); });
+      const tr = trailS[k].map(s => s.v); place(el, tr, 1); el.style.opacity = Math.min(.22, speed / 12000) * (1 - k / 3); prev = tr; });
+  }
+  requestAnimationFrame(frame);
+}
+
+function rows(state) {
+  const R = document.getElementById("rows");
+  const spin = `<span class="mark working" style="margin:0"></span>`;
+  R.innerHTML = `
+    <div class="row needs ${state.fresh ? "fresh" : ""}"><span class="k" style="color:var(--amber)">!</span><span>docs-sweep</span><span class="who">codex</span><span style="color:var(--amber)">needs you: approve rm -rf build/</span></div>
+    <div class="row"><span class="k">${spin}</span><span>api-refactor</span><span class="who">claude · working 12m · 2 workers</span></div>
+    <div class="row child"><span class="who">├</span><span>worker: tests</span><span class="who">running</span><span class="k">${spin}</span></div>
+    <div class="row child"><span class="who">└</span><span>worker: docs</span><span class="who">done</span><span class="k" style="color:var(--green)">✓</span></div>
+    <div class="row ${state.promoted ? "" : "temp"}" id="temp"><span class="k">${state.promoted ? '<span style="color:var(--green)">✦</span>' : "~"}</span><span class="name">${state.promoted ? 'api-refactor/<b style="color:#eee">spike-glow</b>' : "scratch: try glow shader"}</span><span class="who">${state.promoted ? "" : "temp · 4m"}</span><span class="tag ${state.promoted ? "on" : ""}">promoted to api-refactor</span><div class="sweep ${state.promoted ? "go" : ""}"></div></div>
+    <div class="row ended ${state.sel === 5 ? "sel" : ""}" id="ended"><span class="k"> </span><span>fix-flaky-ci</span><span class="who">claude · ended 2h ago</span><span class="who">⏎ resume</span></div>`;
+}
+const finder = document.getElementById("finder"), veil = document.getElementById("veil");
+function finderOn(on) { finder.classList.toggle("on", on); veil.classList.toggle("on", on); }
+function cap(t) { document.getElementById("caption").textContent = t; }
+
+// the timeline: the same actions as the tier A cell demo
+const steps = [
+  [0,    () => { cap("rest"); layout("two"); }],
+  [1500, () => { cap("focus moves right"); active = "B"; }],
+  [2500, () => { cap("focus moves back"); active = "A"; }],
+  [3500, () => { cap("new pane"); layout("three", { active: "C" }); }],
+  [5000, () => { cap("zoom"); layout("zoom", { active: "A" }); }],
+  [6500, () => { cap("unzoom"); layout("three"); }],
+  [8000, () => { cap("close pane"); layout("two"); }],
+  [9300, () => { cap("an agent becomes blocked"); tabs[0][1] = "blocked"; tabs.fresh = 0; renderTabs(); }],
+  [11000,() => { cap("sessions finder"); rows({ fresh: true }); finderOn(true); }],
+  [12600,() => { cap("temporary session promoted"); rows({ promoted: true }); }],
+  [14200,() => { cap("resume an ended session"); rows({ promoted: true, sel: 5 }); }],
+  [14900,() => { const fr = document.getElementById("ended").getBoundingClientRect(), fl = document.getElementById("flyer");
+                 finderOn(false); tabs[0][1] = "done"; tabs.fresh = 0; renderTabs();
+                 layout("resume", { active: "D", from: [fr.left, fr.top, fr.width, fr.height] }); cap("the session flies into a pane"); }],
+  [17000,() => { cap("rest"); }],
+];
+function run() {
+  for (const id in panes) { panes[id].el.remove(); delete panes[id]; }
+  tabs[0][1] = "working"; tabs.fresh = -1; renderTabs(); finderOn(false); rows({});
+  steps.forEach(([t, f]) => setTimeout(f, t));
+  if (new URLSearchParams(location.search).get("loop")) setTimeout(run, 18500);
+}
+renderTabs(); run();
+const r0 = L.two().A; ringS.forEach((s, i) => s.v = r0[i]); trailS.forEach(t => t.forEach((s, i) => s.v = r0[i]));
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

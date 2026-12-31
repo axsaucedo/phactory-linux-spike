@@ -1,0 +1,27 @@
+# No entry of the sidebar shows its key at rest. For half a day each had it at its right, as caps. The owner,
+# 2026-12-25: "I also dont like that the shortcuts are explicitly visible, such as the ctrl+a space, the whole point of
+# having the preview of ctrl+a to show all the shortcuts is to not have them displayed like that". The icons are the
+# keys while ph waits for one (o17), and C-a ? lists them all.
+# Rewritten on 26 December 2026: the switch gave way to the line of the sessions, which says the key of the overview as it was drawn. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+ref: own
+term T 140 40
+term G 140 40 +shader
+expect clients=2 tabs=1
+phrun L set sidebar=on
+expect T.row.2~="│ /  search                      ││" T.row.3~="│ +  New                         ││" T.row.4~="│ @  Automations                 ││" T.row.5~="│ #  Projects                    ││" T.row.35~="│ 0 work, 0 idle           C-a w ││" T.row.36~="│ =  Settings                    ││" T.row.37~="│ ?  Keys                        ││"
+expect G.row.2~="│ /  search                      ││" G.row.3~="│ +  New                         ││" G.row.35~="│ 0 work, 0 idle           C-a w ││" G.fx.icon.2=search G.fx.icon.3=new G.fx.icon.4=automations G.fx.icon.35=none G.fx.icon.37=keys
+# The list of keys has them, those of the sidebar too.
+phrun K keys --json
+expect K.out~="\"key\":\"C-a p\"" K.out~="\"key\":\"C-a Space\"" K.out~="\"key\":\"overview Tab\"" K.out~="\"key\":\"sidebar /\""
+# The key does what the entry does.
+termkeys T C-a p
+expect@20 popup=p2 T.screen~="╭─ projects ─"
+termkeys T C-a p
+expect@10 popup=
+# The counts of the automations stand alone at the right.
+write now "2026-12-24 15:00"
+phrun J auto add job --when "daily 07:00" --cmd "exit 3"
+phrun R auto run job
+expect T.row.4~="Automations          1 late │" G.row.4~="Automations          1 late │"
+expect unhandled=0

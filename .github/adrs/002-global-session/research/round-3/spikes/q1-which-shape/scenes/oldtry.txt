@@ -1,0 +1,3 @@
+state=idle|msg=
+
+* The try with one page works, but it is slow. Stopped here, 2 days ago.

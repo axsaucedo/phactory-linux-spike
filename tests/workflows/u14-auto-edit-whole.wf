@@ -1,0 +1,18 @@
+# ph auto edit changes a file that may be the only one of its kind, in a repository. It is never emptied on the way, so a full
+# disk or a crash leaves the old one: who had it open before still reads all of that. Its rights stay as they were.
+ref: own
+write now "2026-12-24 15:30"
+newtab S /bin/sh
+write shop.sh "mkdir -p shop; printf '# scans the shop\nwhen = daily 07:00\nprompt = Scan the shop id=f-1\n' > shop/scan.conf; chmod 640 shop/scan.conf; echo made-$((1+1))"
+say S sh shop.sh
+expect S.text~="made-2"
+phrun A auto add shop/scan.conf
+expect A.code=0
+say S clear; exec 3< shop/scan.conf; echo op''en
+expect S.text~="open"
+phrun E auto edit scan --when "weekly sun 08:00"
+expect E.code=0
+say S clear; cat <&3; echo be''fore
+expect S.text~="before" S.text~="when = daily 07:00"
+say S clear; cat shop/scan.conf; stat -f %Lp shop/scan.conf; ls -A shop
+expect S.text~="when = weekly sun 08:00" S.text~="\n640\nscan.conf\n"

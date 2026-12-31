@@ -1,0 +1,9 @@
+# A client that became the new ph and cannot attach says why and ends, once: here
+# the new daemon cannot listen, because the folder of its socket may not be
+# written any more. The terminal is left as it was.
+ref: own
+newtab S /bin/sh
+write own.sh "export PH_SOCK=$PH_RUN_DIR/bad-$$/ph.sock PH_DIR=$PWD/bad PH_DEFAULT_CMD=/bin/sh; unset PH_PANE; D=$PH_RUN_DIR/bad-$$; mkdir -p $D\n(for i in $(seq 100); do $PH_BIN ls 2>/dev/null | grep -q '(attached)' && break; sleep 0.1; done; chmod 500 $D; $PH_BIN restart > said 2>&1) &\n$PH_BIN; echo \"code $?\"; wait; cat said; echo \"daemons $(ps -axo command= | grep -c \"[d]aemon $D/ph.sock\")\"; stty -a | grep -q ' icanon' && echo cooked; echo \"started $(grep -c 'cannot listen' bad/daemon.log)\"; chmod 700 $D; rm -rf $D; echo end"
+say S clear; sh own.sh
+expect@25 S.text~="\nend"
+expect S.text~="ph: restarting\nph: the daemon did not answer on " S.text~="daemon.log\ncode 1\n" S.text~="ph restarts" S.text~="daemons 0\ncooked\nstarted 1"

@@ -1,0 +1,37 @@
+# Feature 1 after a restore. A pane keeps how it was started: a default
+# pane still closes on any exit, and one started with a program still stays
+# on a non-zero exit. A program that comes back as the default shell is a
+# default pane from then on. A pane that had ended comes back running.
+ref: own
+size 120 40
+attach
+newtab A
+newtab B
+split B h C /bin/sh
+split C v D fake agent --session-id S1
+newtab E fake keys
+expect E.text~="keys ready" D.text~="agent S1 ready"
+say C exit 3
+expect C.exit=3 C.state=error
+crash
+expect C.exit= C.pid>=1 C.state=none D.text~="resumed S1" E.text!~="keys ready"
+say B exit 3
+expect tabs=3 tab.2.panes=C,D
+gone B
+say E exit 3
+expect tabs=2
+gone E
+say C exit 3
+expect C.exit=3 C.state=error tab.2.panes=C,D
+gone C
+signal D 9
+expect D.exit=sig9 D.state=error tab.2.panes=C,D
+gone D
+# The same after a clean stop.
+restart
+expect C.exit= C.pid>=1 D.text~="resumed S1"
+say A exit 3
+expect tabs=1 tab.1.panes=C,D
+gone A
+say C exit 3
+expect C.exit=3 C.state=error tab.1.panes=C,D

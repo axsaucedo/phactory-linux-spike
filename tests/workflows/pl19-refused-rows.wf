@@ -1,0 +1,23 @@
+# A row that ph refuses is answered with its key and what is wrong, a folder that is not there as plain ph says it. Who does
+# not read the answers finds the last one in ph plugins, with where the feed's log is, and the rows beside it are there.
+ref: own
+size 200 50
+newtab S /bin/sh
+say S mkdir -p plugins/shop; echo ma''de
+expect S.text~="made"
+write plugins/shop/plugin.conf "feed = ./go"
+write plugins/shop/go "#!/bin/sh\n{ cat say; sleep 1000; } | $PH_BIN feed shop >&2\n"
+write plugins/shop/say "{\"op\":\"row\",\"pane\":\"cart\",\"state\":\"blocked\",\"argv\":[\"cat\"]}\n{\"op\":\"row\",\"pane\":\"none\",\"state\":\"idle\",\"argv\":[\"cat\"],\"cwd\":null}\n{\"op\":\"row\",\"pane\":\"wood\",\"state\":\"blocked\",\"argv\":[\"cat\"],\"cwd\":\"/no/such\"}\n"
+say S chmod +x plugins/shop/go; echo re''ady
+expect S.text~="ready"
+phrun R plugins restart shop
+expect R.code=0
+# Once its feed is there, which takes longer on a busy Mac.
+say S clear; until $PH_BIN plugins | grep -q 'refused last'; do sleep 0.1; done; echo it sa''ys
+expect@15 S.text~="it says"
+phrun P plugins
+expect P.out~="rows: cart blocked" P.out~="refused last: wood: no such folder: /no/such; its errors are in /" P.out~="/plugins-data/shop/feed.log"
+phrun J plugins --json
+expect J.out~="\"refused\":\"wood: no such folder: /no/such\""
+newtab L /bin/sh -c "grep -v event plugins-data/shop/feed.log; exec cat"
+expect L.text~="none: bad request: invalid type: null" L.text~="wood: no such folder"

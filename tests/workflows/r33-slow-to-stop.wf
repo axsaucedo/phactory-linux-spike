@@ -1,0 +1,32 @@
+# A ph that stops takes a moment: its programs have half a second to end, and on a busy Mac it is more. What comes in that time must not
+# be lost with it. Its socket goes first, so a window that opens then starts the next ph, which waits for the old one and does not give up
+# after 2 s. A request that was already on its way is refused, and not answered as done.
+# Until 28 December 2026 the socket stayed until the end: d10 and d17 failed now and then, since ph ls was answered just after kill-server.
+# The old one is held with a stop signal for 7 s, by the pid that it wrote into its log. H ignores the hangup, so that a stop takes its time.
+ref: the plan in .github/adrs/005-crash/README.md, step 5, which has the owner's "yes." of 27 December 2026
+size 200 40
+newtab N /bin/sh
+newtab G /bin/sh
+write own.sh "export HOME=$PWD/home PH_SOCK=$PH_RUN_DIR/slow-$$.sock PH_DIR=$PWD/home/.ph PH_DEFAULT_CMD=/bin/sh SHELL=/bin/sh PH_NO_PHANTOM=1; unset PH_PANE\nmkdir -p home; echo $PH_SOCK > sock; clear"
+write env.sh "export PH_SOCK=$(cat sock) PH_DIR=$PWD/home/.ph; unset PH_PANE; p=$(sed -n 's/^ph: daemon pid \\([0-9]*\\) on .*/\\1/p' home/.ph/daemon.log | tail -1)"
+write slow.sh ". ./env.sh; $PH_BIN new -n H claude hupless >/dev/null; $PH_BIN wait H --text ready --timeout 9 >/dev/null; kill -TERM $p; while [ -e $PH_SOCK ]; do sleep 0.01; done; kill -STOP $p; $PH_BIN new -n X; echo \"new $?\"; echo held; sleep 7; kill -CONT $p; echo let go"
+write late.pl "use IO::Socket::UNIX; my ($sock, $p) = @ARGV; my $s = IO::Socket::UNIX->new(Peer => $sock) or die; kill 'TERM', $p; select(undef, undef, undef, 0.01) while -e $sock; my $r = '{\"op\":\"newtab\",\"name\":\"Y\"}'; print $s 'J' . pack('N', length $r) . $r; $s->flush; read $s, my $h, 5; local $/; print <$s>, qq(\\n)"
+say N . ./own.sh; $PH_BIN; echo "code $?"
+expect@10 N.text~="φactory"
+# Out of it first: a window that is still there when ph is held takes what is typed next.
+type N "\x01d"
+expect@5 N.text~="[detached]"
+say G clear; sh slow.sh
+expect@20 G.text~="\nheld"
+expect G.text~="no daemon on " G.text~="new 1"
+say N clear; $PH_BIN; echo "code $?"
+sleep 4000
+expect N.text!~="code" G.text!~="let go"
+expect@15 G.text~="let go"
+expect@15 N.text~="φactory" N.text!~="did not answer"
+# One that was on its way.
+# The ph of now has a program of its own that is slow to end.
+say G clear; . ./env.sh; $PH_BIN new -n I claude hupless > new; $PH_BIN wait I --text ready --timeout 9 > new; perl late.pl $PH_SOCK $p; echo over
+expect@15 G.text~="\nover" G.text~="ph is stopping, and did nothing" G.text!~="\"ok\":true"
+say G clear; rm -f $PH_SOCK*; echo go''ne
+expect@5 G.text~="gone" unhandled=0

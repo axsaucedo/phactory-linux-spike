@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Looks for the phantom's tab, round 3</title><style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0d0b14;--b:#2bb7fd;--p:#ff5c8f;--v:#a880ff;--amber:#f5b942;--red:#ff5252;--green:#4ade80;--text:#cfcbdc;--dim:#8d87a0;--faint:#6a6480;--hi:#fff;
+--acc:var(--v);--quiet:#352e48;--line:linear-gradient(115deg,var(--b),var(--p) 35%,var(--v) 65%,var(--b));--mono:"JetBrains Mono","SF Mono",Menlo,monospace}
+body{background:#1a1822;color:var(--text);font:13px/19px var(--mono);padding-bottom:60px}
+header{position:sticky;top:0;z-index:50;background:#1a1822f2;border-bottom:1px solid #322d42;padding:14px 24px;display:flex;gap:24px;align-items:center;justify-content:center}
+header p{max-width:780px;color:var(--dim)}header b{color:#fff}
+button{font:inherit;color:var(--text);background:#2a2637;border:1px solid #4a4360;border-radius:6px;padding:5px 12px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--v)}button:focus-visible{outline:2px solid var(--b);outline-offset:2px}
+main{display:grid;grid-template-columns:repeat(auto-fit,940px);gap:48px 40px;justify-content:center;padding:32px 24px 0}
+h2{font:600 16px/24px var(--mono);color:#fff}h2 i{font-style:normal;color:var(--v);margin-right:12px}
+.why{color:var(--dim);margin:2px 0 14px;min-height:38px;max-width:900px}
+.win{position:relative;width:940px;height:460px;background:var(--bg);border-radius:8px;overflow:hidden;box-shadow:0 0 0 1px #2d283c,0 16px 40px #0008;isolation:isolate}
+.win+.win{margin-top:20px}
+/* tab row */
+.tabs{position:absolute;inset:0 0 auto 0;height:28px;display:flex;align-items:center;gap:22px;color:var(--dim);line-height:28px;z-index:2}
+.tabs:after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,var(--v),#2bb7fd66 40%,#ff5c8f55 75%,transparent)}
+.tab,.home{display:flex;align-items:center;gap:7px;height:28px}
+.home{padding:0 10px;color:var(--v);font-weight:700;position:relative}
+.ph .home{color:var(--hi)}.ph .home:after{content:"";position:absolute;left:8px;right:8px;bottom:0;height:2px;background:linear-gradient(90deg,var(--b),var(--p),var(--v));z-index:1}
+.num{width:15px;height:15px;border-radius:3px;background:#4a435f;color:var(--bg);font:700 10px/15px var(--mono);text-align:center}
+.dot{width:7px;height:7px;border-radius:50%;background:#5b7fd6}.dot.i{background:#5f5974}
+.tab.on{color:#fff;font-weight:700;padding:0 14px;margin:0 -14px;background:linear-gradient(90deg,#5a2448,#33265f);border-radius:7px 7px 0 0;box-shadow:inset 0 1.5px var(--p)}
+.tab.on .num{background:var(--p)}
+.gh{width:20px;height:20px;flex:none}
+/* the three boxes */
+.box{position:absolute;top:42px;bottom:28px;border-radius:9px;z-index:1}
+.side{left:4px;width:196px;padding:14px 12px 10px;display:flex;flex-direction:column}
+.pane{left:206px;right:5px;padding:16px}
+.ph .pane{right:auto;width:410px}.map{left:624px;width:311px}
+.box:before{content:"";position:absolute;inset:0;border-radius:inherit;padding:var(--w,1px);background:var(--edge);pointer-events:none;
+-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.side:before{--edge:linear-gradient(135deg,#5b3f86,#2a5a80 50%,#7a3a5c)}.pane:before{--w:2px;--edge:var(--line)}.map:before{--edge:var(--quiet)}
+.title{position:absolute;top:-10px;left:14px;height:20px;line-height:20px;padding:0 8px;background:var(--bg);white-space:nowrap;color:var(--dim);z-index:2}
+.pane .title{font-weight:700;color:#5aa9ff}.title b{color:#ff7a9c}.title em{font-style:normal;color:#c79bff}
+.r{display:flex;align-items:center;gap:8px;height:19px;white-space:nowrap}.r svg{width:14px;height:14px;flex:none;color:#8a7da6}.r.d{color:var(--faint)}
+.side hr{border:0;height:1px;background:#3d3159;margin:9px 0;flex:none}.sp{flex:1}.grp{margin-bottom:7px}
+.h{display:flex;justify-content:space-between;font-weight:700;color:var(--c)}
+.a{--c:var(--amber)}.x{--c:var(--red)}.g{--c:var(--green)}.w{--c:var(--b)}.i{--c:#6a6480}
+.n{gap:6px;color:var(--c);font-weight:700}.n span:last-child{margin-left:auto;font-weight:400;color:var(--faint)}
+.m{width:9px;height:9px;flex:none;background:var(--c)}.a>.m,.a .n .m{clip-path:polygon(50% 0,100% 100%,0 100%)}.g .m{border-radius:50%}
+.s{padding-left:15px;color:var(--dim);white-space:pre}
+.pane p{white-space:pre;height:19px;position:relative}.u{color:var(--hi);font-weight:600}.k{color:var(--dim)}
+.pane p span[class]{color:var(--c)}.pane p .cur{display:inline-block;width:8px;height:15px;background:var(--text);vertical-align:-3px}
+.pills{position:absolute;right:8px;bottom:4px;display:flex;gap:8px;font-size:12px;line-height:18px}
+.pill{border:1px solid var(--c);border-radius:10px;padding:0 9px;height:20px;color:var(--c);display:flex;align-items:center;gap:7px}.pill .m{width:7px;height:7px}
+/* the live picture */
+.map>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.map .ln{fill:none;stroke:var(--wire,#5a4d80);stroke-width:1.2}.map .fl{fill:none;stroke:var(--c);stroke-width:1.8;stroke-linecap:round;stroke-dasharray:5 95;animation:fl 3.2s linear infinite}
+@keyframes fl{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+.map .sess{color:var(--c);filter:drop-shadow(0 0 5px var(--c))}.map .i .sess{filter:none}
+.map text{font:11px var(--mono);text-anchor:middle;fill:var(--text);paint-order:stroke;stroke:var(--mapbg,var(--bg));stroke-width:6px;stroke-linejoin:round}
+.map .proj{font-weight:700;font-size:12.5px;fill:var(--hi)}.map .hub{color:var(--acc);filter:drop-shadow(0 0 9px var(--acc))}
+.map .w .sess{animation:bob 3s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-3px)}}
+.ov{position:absolute;inset:0;width:940px;height:460px;pointer-events:none}
+.bare .pane:before,.bare .map:before{display:none}.bare .pane .title,.bare .map .title{background:none}
+
+/* 1 neon sign */
+.neon{--bg:#08060d}.neon .box:before,.neon .tabs:after,.neon .home:after{display:none}
+.neon .side{left:12px;width:188px;padding:18px 15px 12px;top:48px;bottom:34px}.neon .pane{left:216px;width:392px;padding:20px;top:48px;bottom:34px}.neon .map{left:624px;width:304px;top:48px;bottom:34px}
+.neon .title{background:none;font-weight:700;left:16px}
+.neon .side .title{color:#c9ecff;text-shadow:0 0 6px var(--b),0 0 16px var(--b)}.neon .pane .title,.neon .pane .title b,.neon .pane .title em{color:#ffdbe6;text-shadow:0 0 6px var(--p),0 0 16px var(--p)}
+.neon .map .title{color:#e9deff;text-shadow:0 0 6px var(--v),0 0 16px var(--v)}
+.neon .home{color:#ffdbe6;text-shadow:0 0 6px var(--p),0 0 14px var(--p)}.neon .home .gh{filter:drop-shadow(0 0 5px var(--p))}
+.neon .grp{margin-bottom:4px}.neon hr{margin:7px 0}
+.neon .pills{display:none}
+.lit .t1{animation:fk 1.5s .2s both}.lit .t2,.lit .tubeg{animation:fk 1.8s .5s both}.lit .t3{animation:fk 1.6s 1s both}
+@keyframes fk{0%,9%{opacity:.08}10%,14%{opacity:.9}15%,30%{opacity:.12}31%,35%{opacity:1}36%,52%{opacity:.25}53%,58%{opacity:1}59%,66%{opacity:.5}67%,100%{opacity:1}}
+/* 2 the ghost */
+.big{position:absolute;pointer-events:none;animation:float 7s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-12px) rotate(-2deg)}}
+.lives .big{width:236px;height:236px;right:6px;bottom:8px;opacity:.2;filter:drop-shadow(0 0 22px #a880ff)}
+.lives .home .gh{color:#fff}
+/* 3 gradient ink */
+.ink .home,.ink .pane .title,.ink .pane .u,.ink .map .title{background:linear-gradient(90deg,var(--b),var(--p) 25%,var(--v) 50%,var(--p) 75%,var(--b)) 0 0/340px 100%;-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800;width:max-content;animation:ink 9s linear infinite}
+.ink .title b,.ink .title em{color:inherit;font-weight:800}.ink .home:after{display:none}.ink .pane:before,.ink .map:before{--w:1px;--edge:var(--quiet)}
+.ink .pane,.ink .map{padding-top:30px}.ink .pane .title,.ink .map .title{top:8px;left:8px}
+.ink .cur{background:linear-gradient(var(--b),var(--p),var(--v))!important}
+.ink .pane .u{font-size:14px}.ink .map .hub{color:#c79bff}
+@keyframes ink{to{background-position:340px 0}}
+/* 4 aurora */
+.au{position:absolute;inset:0 0 auto 0;height:40px;overflow:hidden;-webkit-mask:linear-gradient(#000 8%,#000a 45%,transparent);mask:linear-gradient(#000 8%,#000a 45%,transparent)}
+.au i{position:absolute;top:-34px;height:70px;border-radius:50%;filter:blur(13px);animation:dr 16s ease-in-out infinite alternate}
+.au i:nth-child(1){left:-60px;width:400px;background:var(--b)}.au i:nth-child(2){left:250px;width:380px;background:var(--p);animation-duration:21s;animation-direction:alternate-reverse}
+.au i:nth-child(3){left:560px;width:440px;background:var(--v);animation-duration:18s}.au i:nth-child(4){left:140px;top:-50px;width:200px;background:#9adfff;animation-duration:13s}.au i:nth-child(5){left:690px;top:-52px;width:190px;background:#ffb3ca;animation-duration:15s}
+@keyframes dr{from{transform:translateX(-50px) scaleY(.8)}to{transform:translateX(70px) scaleY(1.15)}}
+.aur .tabs{color:#efeafa;text-shadow:0 0 5px #0d0b14,0 0 3px #0d0b14}.aur .tabs:after,.aur .home:after{display:none}.aur .num{background:#0d0b14cc;color:#efeafa;text-shadow:none}.aur .dot{background:#0d0b14cc}
+/* 5 brackets */
+.brk .pane{top:58px;bottom:46px;left:226px;width:384px;padding:28px 18px}.brk .map{left:634px;width:290px;top:58px;bottom:46px}
+.brk .side:before{--edge:#241f33}.brk .pane .title{top:-15px;left:32px}.brk .map .title{top:-15px;left:auto;right:0}.brk .tabs:after{opacity:.35}
+.cr path{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+/* 6 inverted, 10 depth: one sheet under both halves */
+.sheet{position:absolute;left:206px;right:5px;top:36px;bottom:28px;border-radius:10px}
+.inv .sheet{background:linear-gradient(135deg,#f3efff,#ebe4ff)}
+.inv .pane,.inv .map{--text:#2a2140;--hi:#1a0f33;--dim:#6b6285;--amber:#955b00;--red:#c4182f;--green:#0c7a3c;--b:#0872b8;--acc:#6d3be0;--wire:#b7a8de;--mapbg:#eee8ff;color:var(--text)}
+.inv .pane .title,.dep .pane .title{top:-2px;left:8px}.inv .map .title,.dep .map .title{top:-2px;left:auto;right:8px;color:var(--dim)}
+.inv .pane,.dep .pane{padding-top:36px}
+.inv .pane .title{color:#0872b8}.inv .title b{color:#c62560}.inv .title em{color:#6d3be0}
+.inv .map .sess,.inv .map .hub{filter:none}.inv .i{--c:#8f86a8}
+.inv .sheet:after,.dep .sheet:after{content:"";position:absolute;left:414px;top:22px;bottom:22px;width:1px;background:#cfc3ef}
+.dep{--bg:#08070c}.dep .side,.dep .tabs{opacity:.6}.dep .side:before{--edge:#2b2538}.dep .tabs:after{display:none}
+.dep .sheet{left:192px;right:14px;top:38px;bottom:34px;background:linear-gradient(180deg,#292340,#1f1a31);box-shadow:inset 0 1px #6d5f96,inset 0 0 0 1px #3a3155,0 2px 4px #000,0 14px 28px #000c,0 28px 70px 10px #000}
+.dep .side{width:182px;padding-right:8px}.dep .pane{left:198px}.dep .map{left:614px;--mapbg:#241f39;--wire:#7565a6}.dep .sheet:after{background:#3f3660}
+.dep .home{color:#fff}.dep .pane,.dep .map{--dim:#a29bb8}
+/* 7 command deck */
+.deck{position:absolute;left:206px;right:5px;top:38px;height:62px;display:grid;grid-template-columns:repeat(5,1fr);gap:9px;z-index:1}
+.ga{border:1.5px solid var(--c);border-radius:8px;display:flex;align-items:center;gap:10px;padding:0 10px;color:var(--c);box-shadow:0 0 9px color-mix(in srgb,var(--c) 40%,transparent),inset 0 0 9px color-mix(in srgb,var(--c) 18%,transparent)}
+.ga svg{width:38px;height:38px;flex:none;overflow:visible;filter:drop-shadow(0 0 3px var(--c))}.ga path{fill:none;stroke:var(--c);stroke-width:3;stroke-linecap:round}.ga .bk{opacity:.22}
+.ga b{display:block;font:300 22px/24px var(--mono);color:#fff;text-shadow:0 0 8px var(--c)}.ga small{display:block;font:600 10px/14px var(--mono);white-space:nowrap}
+.cmd .pane,.cmd .map{top:122px}.cmd .pane:before{--w:1px;--edge:var(--quiet)}.cmd .pills{display:none}
+.spark{stroke-dasharray:100;animation:sp 5s linear infinite}@keyframes sp{from{stroke-dashoffset:100}40%,to{stroke-dashoffset:0}}
+/* 8 threads */
+.thr .pane .c1{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:4px;font-weight:700}
+.thr .title{left:8px}
+.wires path{fill:none;stroke:var(--c);stroke-width:1.4;opacity:.75}.wires .glow{stroke-width:5;opacity:.35;filter:url(#b3)}
+.wires .go{stroke:#fff;stroke-width:3;opacity:1;stroke-linecap:round;stroke-dasharray:3 97;animation:fl 4.5s linear infinite;filter:drop-shadow(0 0 4px var(--c))}.wires circle{fill:var(--c)}
+.star{fill:#fff;animation:tw 5s ease-in-out infinite}@keyframes tw{50%{opacity:.1}}
+/* 9 colour shift */
+.gold{--k:#ffe0a3;--k2:#d9a86a;--kd:#6d5634}.mint{--k:#9ff5dc;--k2:#4fc9ae;--kd:#2d6358}
+.sh{--line:linear-gradient(115deg,var(--k),var(--k2) 50%,var(--k));--quiet:var(--kd);--acc:var(--k);--wire:var(--kd)}
+.sh .home,.sh .pane .title,.sh .pane .title b,.sh .pane .title em,.sh .title,.sh .pane .u,.sh .r svg{color:var(--k)}.sh .side:before{--edge:var(--kd)}.sh .side hr{background:var(--kd)}
+.sh .home:after{background:var(--k)}.sh .tabs:after{background:linear-gradient(90deg,var(--k),var(--kd) 60%,transparent)}.sh .cur{background:var(--k)!important}
+.sh .pane{box-shadow:0 0 16px color-mix(in srgb,var(--k) 22%,transparent)}
+/* 11 neon ghost */
+.ng .tubeg{position:absolute;width:158px;height:158px;right:14px;bottom:12px;overflow:visible;opacity:.8}
+.ng .pane:before,.ng .map:before{--w:1px;--edge:var(--quiet)}.ng .side:before{--edge:var(--quiet)}
+.ng .home .gh{color:#ffdbe6;filter:drop-shadow(0 0 4px var(--p)) drop-shadow(0 0 9px var(--p))}
+.ng .map .hub{color:#ffdbe6;filter:drop-shadow(0 0 4px var(--p)) drop-shadow(0 0 12px var(--p))}
+.still *,.still *:before,.still *:after{animation:none!important}.still .go,.still .fl{display:none}
+</style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="g3" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2bb7fd"/><stop offset=".5" stop-color="#ff5c8f"/><stop offset="1" stop-color="#a880ff"/></linearGradient>
+<filter id="b10" filterUnits="userSpaceOnUse" x="-60" y="-60" width="1060" height="580"><feGaussianBlur stdDeviation="11"/></filter>
+<filter id="b3" filterUnits="userSpaceOnUse" x="-60" y="-60" width="1060" height="580"><feGaussianBlur stdDeviation="3.5"/></filter></defs>
+<symbol id="ghost" viewBox="53 59 376 376"><g transform="rotate(12 256 256)"><path fill="currentColor" fill-rule="evenodd" d="M272 60C352 60 404 120 404 202C404 268 394 324 386 370C381 398 368 414 348 414C322 414 324 382 298 382C272 382 270 418 242 418C214 418 212 386 184 386C158 386 140 414 108 408C86 403 84 386 100 372C130 344 140 280 140 202C140 120 192 60 272 60ZM270 151A32 53 0 1 1 270 257A32 53 0 1 1 270 151ZM350 151A32 53 0 1 1 350 257A32 53 0 1 1 350 151ZM278 165A14 19 0 1 1 278 203A14 19 0 1 1 278 165ZM358 165A14 19 0 1 1 358 203A14 19 0 1 1 358 165Z"/></g></symbol>
+<symbol id="tube" viewBox="33 39 416 416"><g transform="rotate(12 256 256)" fill="none" stroke-linejoin="round"><path d="M272 60C352 60 404 120 404 202C404 268 394 324 386 370C381 398 368 414 348 414C322 414 324 382 298 382C272 382 270 418 242 418C214 418 212 386 184 386C158 386 140 414 108 408C86 403 84 386 100 372C130 344 140 280 140 202C140 120 192 60 272 60ZM270 151A32 53 0 1 1 270 257A32 53 0 1 1 270 151ZM350 151A32 53 0 1 1 350 257A32 53 0 1 1 350 151Z"/></g></symbol>
+<symbol id="search" viewBox="0 0 14 14"><mask id="m-search"><rect width="14" height="14" rx="3" fill="#fff"/><g fill="none" stroke="#000" stroke-width="1.3" stroke-linecap="round"><circle cx="6.3" cy="6.3" r="2.6"/><path d="M8.3 8.3l2.4 2.4"/></g></mask><rect width="14" height="14" rx="3" fill="currentColor" mask="url(#m-search)"/></symbol><symbol id="plus" viewBox="0 0 14 14"><mask id="m-plus"><rect width="14" height="14" rx="3" fill="#fff"/><g fill="none" stroke="#000" stroke-width="1.3" stroke-linecap="round"><path d="M7 3.8v6.4M3.8 7h6.4"/></g></mask><rect width="14" height="14" rx="3" fill="currentColor" mask="url(#m-plus)"/></symbol><symbol id="clock" viewBox="0 0 14 14"><mask id="m-clock"><rect width="14" height="14" rx="3" fill="#fff"/><g fill="none" stroke="#000" stroke-width="1.3" stroke-linecap="round"><circle cx="7" cy="7" r="3.4"/><path d="M7 5v2.2h1.6"/></g></mask><rect width="14" height="14" rx="3" fill="currentColor" mask="url(#m-clock)"/></symbol><symbol id="folder" viewBox="0 0 14 14"><mask id="m-folder"><rect width="14" height="14" rx="3" fill="#fff"/><g fill="none" stroke="#000" stroke-width="1.3" stroke-linecap="round"><path d="M3.5 4.5h2.4l1 1.2h3.6v4.3h-7z"/></g></mask><rect width="14" height="14" rx="3" fill="currentColor" mask="url(#m-folder)"/></symbol><symbol id="hist" viewBox="0 0 14 14"><mask id="m-hist"><rect width="14" height="14" rx="3" fill="#fff"/><g fill="none" stroke="#000" stroke-width="1.3" stroke-linecap="round"><path d="M4 5.2A3.4 3.4 0 1 1 3.7 8M3.7 3.6v1.9h1.9M7 5.3v1.9h1.4"/></g></mask><rect width="14" height="14" rx="3" fill="currentColor" mask="url(#m-hist)"/></symbol><symbol id="gear" viewBox="0 0 14 14"><mask id="m-gear"><rect width="14" height="14" rx="3" fill="#fff"/><g fill="none" stroke="#000" stroke-width="1.3" stroke-linecap="round"><circle cx="7" cy="7" r="1.6"/><path d="M7 3.2v1.5M7 9.3v1.5M3.2 7h1.5M9.3 7h1.5M4.3 4.3l1 1M8.7 8.7l1 1M9.7 4.3l-1 1M5.3 8.7l-1 1"/></g></mask><rect width="14" height="14" rx="3" fill="currentColor" mask="url(#m-gear)"/></symbol></svg>
+<header><p><b>Looks for the phantom's tab, round 3.</b> Nothing filled this time: 10 different kinds of look, then 2 pairs. Drawings, not ph itself. Tell me a number, or parts of two.</p><button id="mo" aria-pressed="false">motion off</button></header>
+<main id="main"></main>
+<script>
+const ic=n=>`<svg><use href="#${n}"/></svg>`, row=(n,t,c='')=>`<div class="r ${c}">${ic(n)}${t}</div>`;
+const grp=(c,h,n,t,...s)=>`<div class="grp ${c}"><div class="h"><span>${h}</span><span>1</span></div><div class="r n"><i class="m"></i><span>${n}</span><span>${t}</span></div>${s.map(x=>`<div class="s">${x}</div>`).join('')}</div>`;
+const side=`<div class="box side"><div class="title">waiting</div>${row('search','search','d')}${row('plus','New')}${row('folder','Projects')}<hr>${grp('a','HOLDS UP','water','now','40 MB. Where to?')}${grp('x','BROKE OFF','lint','1m','lost its network')}${grp('g','TO READ','sound','2m','finished')}<div class="sp"></div><hr>${row('hist','History')}<div class="r">4 work, 1 idle</div>${row('gear','Settings')}</div>`;
+const pills=`<div class="pills">${[['a','1 blocked'],['x','1 broke off'],['g','1 done']].map(([c,t])=>`<div class="pill ${c}"><i class="m"></i>${t}</div>`).join('')}</div>`;
+const tabs=(home,on)=>`<div class="tabs"><div class="home">${home}</div><div class="tab"><span class="num">1</span>frames</div><div class="tab ${on?'on':''}"><span class="num">2</span>phactory<i class="dot"></i></div><div class="tab"><span class="num">3</span>engine<i class="dot i"></i></div></div>`;
+const gh='<svg class="gh"><use href="#ghost"/></svg>';
+const P=(t,c='')=>`<p class="${c}">${t||' '}</p>`;
+const talk=[P('&gt; what waits for me?','u'),P(),P('<span class="a c1">water</span> waits for you: a 40 MB texture pack.'),P('  In the repository, or fetched at build?'),P('<span class="x c1">lint</span> broke off: it lost its network, 1m ago.'),P('<span class="g c1">sound</span> is done, and all 12 effects play.'),P(),P('&gt; fetch it at build, and start lint again','u'),P(),P('told water: fetch the pack at build','k'),P('started lint again','k'),P('Done. I tell you when they are ready.'),P(),P('&gt; <span class="cur"></span>','u')].join('');
+// the live picture: [name, state, x, y, project]
+const proj={engine:[122,112],phactory:[238,158],site:[112,284]}, hub=[166,214];
+const sess=[['water','a',48,56,'engine'],['sky','w',160,46,'engine'],['tabs','w',262,84,'phactory'],['frames','w',268,234,'phactory'],['lint','x',44,196,'site'],['sound','g',52,336,'site'],['docs','i',186,338,'site']];
+const L=(a,b)=>`M${a}L${b}`;
+const map=`<div class="box map"><div class="title">sessions</div><svg viewBox="0 0 311 390">${Object.values(proj).map(p=>`<path class="ln" d="${L(hub,p)}"/>`).join('')}${sess.map(([n,c,x,y,p])=>`<path class="ln" d="${L(proj[p],[x,y])}"/>${c=='w'?`<path class="fl w" pathLength="100" d="${L([x,y],proj[p])}"/>`:''}`).join('')}${sess.map(([n,c,x,y])=>`<g class="${c}"><circle cx="${x}" cy="${y}" r="15" fill="var(--mapbg,var(--bg))"/><use class="sess" href="#ghost" x="${x-11}" y="${y-11}" width="22" height="22"/><text x="${x}" y="${y+26}">${n}</text></g>`).join('')}${Object.entries(proj).map(([n,[x,y]])=>`<text class="proj" x="${x}" y="${y+4}">${n}</text>`).join('')}<circle cx="${hub[0]}" cy="${hub[1]}" r="24" fill="var(--mapbg,var(--bg))"/><use class="hub" href="#ghost" x="${hub[0]-19}" y="${hub[1]-19}" width="38" height="38"/></svg></div>`;
+const win=(cls,o={})=>`<div class="win ph ${cls}">${o.under||''}${tabs(o.home||'φactory')}${side}<div class="box pane"><div class="title">(•ᴗ•) working · <b>claude</b> · <em>phantom</em></div>${o.inside||''}${talk}</div>${map}${o.over||''}${pills}</div>`;
+
+// 1: a tube is a wide halo, a near halo, the glass, a bright core, and a thin second line inside
+const ring=(x,y,w,h,r,g1,g2)=>`M${x+g2} ${y}H${x+w-r}a${r} ${r} 0 0 1 ${r} ${r}V${y+h-r}a${r} ${r} 0 0 1 ${-r} ${r}H${x+r}a${r} ${r} 0 0 1 ${-r} ${-r}V${y+r}a${r} ${r} 0 0 1 ${r} ${-r}H${x+g1}`;
+const tube=(cl,c,core,x,y,w,h,g2)=>{const d=ring(x,y,w,h,12,18,g2),e=ring(x+7,y+7,w-14,h-14,7,11,g2-7);return `<g class="${cl}" fill="none" stroke-linecap="round" stroke="${c}"><path d="${d}" stroke-width="20" opacity=".5" filter="url(#b10)"/><path d="${d}" stroke-width="7" opacity=".9" filter="url(#b3)"/><path d="${d}" stroke-width="4"/><path d="${d}" stroke="${core}" stroke-width="1.8"/><path d="${e}" stroke-width="3" opacity=".5" filter="url(#b3)"/><path d="${e}" stroke-width="1.2" opacity=".85"/></g>`};
+const neon=`<svg class="ov">${tube('t1','#2bb7fd','#e2f5ff',12,48,188,378,82)}${tube('t2','#ff5c8f','#ffe6ee',216,48,392,378,282)}${tube('t3','#a880ff','#f1eaff',624,48,304,378,90)}</svg>`;
+// 2
+const big=`<svg class="big" viewBox="53 59 376 376"><use href="#ghost" x="53" y="59" width="376" height="376" fill="url(#g3)" style="color:#b9a2ff"/></svg>`;
+const aurora='<div class="au"><i></i><i></i><i></i><i></i><i></i></div>';
+// 5
+const br=(c,d)=>`<path stroke="${c}" opacity=".55" filter="url(#b3)" style="stroke-width:7" d="${d}"/><path stroke="${c}" d="${d}"/>`;
+const X=218,Y=48,X2=618,Y2=422,A=30;
+const brackets=`<svg class="ov cr">${br('#2bb7fd',`M${X} ${Y+A}V${Y+4}q0-4 4-4H${X+A}`)}${br('#ff5c8f',`M${X2-A} ${Y}H${X2-4}q4 0 4 4V${Y+A}`)}${br('#a880ff',`M${X2} ${Y2-A}V${Y2-4}q0 4-4 4H${X2-A}`)}${br('#ff5c8f',`M${X+A} ${Y2}H${X+4}q-4 0-4-4V${Y2-A}`)}</svg>`;
+// 7
+const arc=f=>{const a=(135+270*f)*Math.PI/180;return `M${19+15*Math.cos(2.356)} ${19+15*Math.sin(2.356)}A15 15 0 ${270*f>180?1:0} 1 ${19+15*Math.cos(a)} ${19+15*Math.sin(a)}`};
+const ga=(c,n,t,f)=>`<div class="ga ${c}"><svg viewBox="0 0 38 38">${f?`<path class="bk" d="${arc(1)}"/><path d="${arc(f)}"/>`:'<path class="bk" d="M0 34H38" style="stroke-width:1"/><path class="spark" pathLength="100" style="stroke-width:2" d="M0 28L6 24L11 27L16 12L21 18L26 8L31 21L38 17"/>'}</svg><div><b>${n}</b><small>${t}</small></div></div>`;
+const deck=`<div class="deck">${ga('a',1,'HOLDS UP',1/7)}${ga('x',1,'BROKE OFF',1/7)}${ga('g',1,'TO READ',1/7)}${ga('w',3,'AT WORK',3/7)}<div style="display:contents;--c:var(--v)">${ga('',22,'LOAD')}</div></div>`;
+// 8: from the end of the line that names a session to that session's ghost
+const th=(c,x,y,tx,ty)=>{const d=`M${x} ${y}C${x+.65*(tx-x)} ${y} ${tx-.6*(tx-x)} ${ty} ${tx-15} ${ty}`;return `<g class="${c}"><path class="glow" d="${d}"/><path d="${d}"/><path class="go" pathLength="100" d="${d}"/><circle cx="${x}" cy="${y}" r="2.5"/></g>`};
+const at=n=>{const s=sess.find(s=>s[0]==n);return [624+s[2],42+s[3]]}, ly=i=>42+16+19*i+10, lx=n=>206+16+7.8*n+13;
+const wires=`<svg class="ov wires">${th('a',lx(42),ly(2),...at('water'))}${th('x',lx(43),ly(4),...at('lint'))}${th('g',lx(38),ly(5),...at('sound'))}</svg>`;
+const stars=`<svg class="ov">${[[232,392],[318,352],[420,404],[505,338],[572,398],[590,66],[640,410],[704,70],[838,62],[914,150],[904,330],[762,408],[846,398],[470,372]].map(([x,y],i)=>`<circle class="star" cx="${x}" cy="${y}" r="${i%3?.8:1.3}" opacity=".6" style="animation-delay:-${i*.7}s"/>`).join('')}</svg>`;
+// 11
+const T=(s,w,x='')=>`<use href="#tube" stroke="${s}" stroke-width="${w}" ${x}/>`;
+const tg=`<svg class="tubeg" viewBox="0 0 196 196">${T('url(#g3)',26,'opacity=".55" style="filter:blur(11px)"')}${T('url(#g3)',14,'style="filter:blur(3px)"')}${T('url(#g3)',8)}${T('#fff',2.6,'opacity=".9"')}</svg>`;
+
+const looks=[
+[0,'An ordinary tab','For comparison: tab 2 is in front. This is how every other tab looks today.',`<div class="win">${tabs('φactory',1)}${side}<div class="box pane"><div class="title">(•ᴗ•) working · <b>claude</b> · <em>phactory</em></div>${P('&gt; mend the tab row on a narrow window','u')}${P()}${P('read src/client/tabs.rs','k')}${P('ran make test-quick ONLY=tabs','k')}${P('The names now shorten from the right. 14 workflows pass.')}${P()}${P('&gt; <span class="cur"></span>','u')}</div>${pills}</div>`],
+[1,'Neon sign','Each frame is a bent glass tube in one colour, with a bright core, a second thin line and a soft halo. They flicker on once when the tab opens. Click the window to see it again.',win('neon',{home:gh+'φactory',under:neon})],
+[2,'Resident ghost','The colours stay ordinary. A large, translucent ghost floats behind the words and bobs slowly, and a small one takes the place of the φ in the tab row.',win('lives',{home:gh+'actory',inside:big})],
+[3,'Gradient ink','No frame, no light: the ink is different. What you type, the headings and the tab\'s name are written in blue, pink and purple, and the colours move slowly through the letters.',win('ink')],
+[4,'Aurora edge','A soft band of light along the top edge of the window, drifting, gone within 40 pixels. Everything below it is as today.',win('aur',{under:aurora})],
+[5,'Corner brackets','No frame at all. Four bright corners hold the conversation, as in a viewfinder, with more room around the words. The sessions float free beside it.',win('bare brk',{under:brackets})],
+[6,'Light page','The one light surface in a dark tool: both halves are a single pale lavender page with dark ink. The sidebar and the tab row stay dark.',win('bare inv',{under:'<div class="sheet"></div>'})],
+[7,'Command deck','A row of outlined instruments above both halves: what holds up work, broke off, is to read and is at work, and the load of the Mac. They replace the pills at the bottom.',win('cmd',{over:deck})],
+[8,'Live threads','In place of the drifting sparks, which said nothing on their own. No frames: each session that the phantom names is tied by a thread of light to its ghost, and a spark runs along it.',win('bare thr',{under:wires})],
+[9,'Own colour','The accents of the whole tab turn to a colour that no other tab uses. Above champagne gold, below mint. The gold sits near the amber of "holds up", the mint near the green of "to read".',win('sh gold')+win('sh mint')],
+[10,'Raised sheet','Depth in place of colour: both halves are one lighter sheet that lies over the rest with a deep shadow. The sidebar and the tab row step back to 60%.',win('bare dep',{under:'<div class="sheet"></div>'})],
+[11,'Neon ghost','1 and 2 together: the ghost itself is the neon sign and all frames go quiet. One bright thing to recognise, so it is yours at a glance and the words stay calm.',win('ng lives2',{home:gh+'actory',inside:tg})],
+[12,'Night sky','4 and 8 together: the aurora above, the sessions as a constellation below, tied to the words. The light says where you are and the threads say what is going on.',win('bare thr aur',{under:aurora+stars+wires})]];
+main.innerHTML=looks.map(([n,t,w,h])=>`<section id="v${n}"><h2><i>${n}</i>${t}</h2><p class="why">${w}</p>${h}</section>`).join('');
+mo.onclick=()=>{const s=document.body.classList.toggle('still');mo.textContent=s?'motion on':'motion off';mo.setAttribute('aria-pressed',s)};
+if(location.hash=='#still'||matchMedia('(prefers-reduced-motion: reduce)').matches)mo.click();
+const flick=e=>{e.classList.remove('lit');void e.offsetWidth;e.classList.add('lit')};
+document.querySelectorAll('#v1 .win,#v11 .win').forEach(e=>{e.onclick=()=>flick(e);new IntersectionObserver((x,o)=>{if(x[0].isIntersecting){flick(e);o.disconnect()}},{threshold:.5}).observe(e)});
+</script></body></html>

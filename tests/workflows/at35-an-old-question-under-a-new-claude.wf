@@ -1,0 +1,23 @@
+# While Claude Code starts, its pane shows what the shell had there. An old question at the end of that, from a file or from `ph read`, is
+# no question of the new one. Claude Code says no state while it asks something at its start, so ph looks for these on its screen.
+# The same for Copilot is at26.
+# The stand-in says "keys ready" as it begins, where the real one says nothing yet. So the cursor is put into the first row before it, and
+# the old question stays the last thing on the screen.
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab N /bin/sh
+write floor.sh "exec $PH_FAKE floor"
+write old "\n\n────────────────────────────────────────────────────────────\n  This session is 11h old and 692.4k tokens.\n\n  Resuming the full session uses a lot of your usage limits. Resuming from a summary uses less.\n\n  ❯ 1. Resume from summary (instant, recommended)\n    2. Resume full session as-is\n    3. Don't ask again\n\n  enter to confirm · esc to cancel\n"
+write old.sh "clear; cat $PH_DIR/old; printf '\\033[H'; exec claude keylog"
+term T 200 45 +shader
+expect clients=1
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+# It has said nothing yet, and hears what is typed.
+say N sh $PH_DIR/old.sh
+expect@5 N.text~="Resume full session as-is" N.text~="keys ready"
+advance 1500
+advance 1500
+expect N.state=none asks!~="N dialog"

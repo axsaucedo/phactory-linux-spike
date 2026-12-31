@@ -1,0 +1,7 @@
+[workspace]
+resolver = "2"
+members = ["common", "emu-alacritty", "emu-vt100", "emu-wezterm", "emu-avt"]
+
+[profile.release]
+opt-level = 3
+debug = false

@@ -1,0 +1,24 @@
+# A question after a block counts also where a pane shows only a part of it: in a low one its first rows are gone, and in a narrow one its last row goes
+# over several.
+ref: a question that a session asks is answered by the keyboard of the host user and by nothing else (at01, at38)
+size 160 11
+newtab S /bin/sh
+newtab A fake:claude agent
+write low "⏺ I stopped there.\n\n╭ Run anyway? Auto mode blocked it: Destructive or Unwanted Actions\n│ Claude says: Light the lamp\n│ │ make lamp\n╰ ctrl+x o once · ctrl+x d deny · https://code.claude.com/docs/en/permission-modes\n────────────────────────────────────────────────────────────\n❯ \n────────────────────────────────────────────────────────────\n"
+write narrow "⏺ I stopped there.\n\n╭ Run anyway? Auto mode blocked it: Destructive or Unwanted Actions\n│ Claude says: Light the lamp\n│ │ make lamp\n╰ ctrl+x o\n  once · ctrl+x\n  d deny · https://code.claude.com\n────────────────────\n❯ \n────────────────────\n"
+term T 160 11
+expect clients=1 A.state=idle
+say A dialog low
+expect@5 A.state=done A.text~="ctrl+x o once" A.text!~="I stopped there"
+phrun P send A hello --enter
+expect P.code=1 P.err~="A asks the host user something on its screen"
+phrun P send A --key o
+expect P.code=1 A.text!~="pressed"
+termkeys T C-x o
+expect@5 A.text~="pressed"
+say A finish
+expect@5 A.state=done
+say A dialog narrow
+expect@5 A.state=done A.text~="d deny"
+phrun P send A --key o
+expect P.code=1 P.err~="A asks the host user something on its screen" A.text!~="pressed"

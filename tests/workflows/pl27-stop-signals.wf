@@ -1,0 +1,27 @@
+# What a feed starts can be stopped in the ordinary way, with SIGTERM or SIGHUP. ph blocks both for itself, and a program
+# inherits that: a plugin that took its own window away with SIGTERM saw it stay. The same for the other commands of a
+# person that ph runs outside of a pane: --skip-if of an automation, and what opens the phantom.
+# 143 and 129 are what a shell says of a program that ended by SIGTERM and by SIGHUP, 0 is a sleep that went on to its end.
+ref: own
+write now "2026-12-24 15:30"
+term T 140 40
+newtab S /bin/sh
+write stops.sh "for s in TERM HUP; do sleep 3 & kill -$s $!; wait $!; echo $1 $s $? >> stops-$1.txt; done; [ $1 != feed ] || exec sleep 1000\n"
+say S mkdir -p plugins/own; echo ma''de
+expect S.text~="made"
+write plugins/own/plugin.conf "feed = /bin/sh ./go"
+write plugins/own/go "cd ../..; exec /bin/sh stops.sh feed\n"
+phrun R plugins restart own
+expect R.code=0
+say S until grep -q HUP stops-feed.txt; do sleep 0.1; done 2> /dev/null; cat stops-feed.txt
+expect@9 S.text~="feed TERM 143" S.text~="feed HUP 129"
+phrun A auto add look --when hourly --skip-if "cd $PH_DIR; /bin/sh stops.sh skip" "Look"
+expect A.code=0
+write now "2026-12-24 16:00"
+say S until grep -q HUP stops-skip.txt; do sleep 0.1; done 2> /dev/null; cat stops-skip.txt
+expect@9 S.text~="skip TERM 143" S.text~="skip HUP 129"
+phrun K set "phantom=cd $PH_DIR; /bin/sh stops.sh phantom"
+expect K.code=0
+phrun X phantom
+say S until grep -q HUP stops-phantom.txt; do sleep 0.1; done 2> /dev/null; cat stops-phantom.txt
+expect@9 S.text~="phantom TERM 143" S.text~="phantom HUP 129"

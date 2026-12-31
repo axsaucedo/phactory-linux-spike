@@ -1,0 +1,757 @@
+{
+  "passed": 125,
+  "failed": 0,
+  "total_ms": 89398.598,
+  "results": [
+    {
+      "name": "w01-permission-roundtrip",
+      "ok": true,
+      "steps": 21,
+      "ms": 25.463
+    },
+    {
+      "name": "w02-split-sizes",
+      "ok": true,
+      "steps": 10,
+      "ms": 18.73
+    },
+    {
+      "name": "w03-shift-enter-split",
+      "ok": true,
+      "steps": 13,
+      "ms": 22.172
+    },
+    {
+      "name": "w04-paste",
+      "ok": true,
+      "steps": 9,
+      "ms": 29.077
+    },
+    {
+      "name": "w05-close-focus",
+      "ok": true,
+      "steps": 11,
+      "ms": 11.037
+    },
+    {
+      "name": "w06-reattach",
+      "ok": true,
+      "steps": 15,
+      "ms": 48.271
+    },
+    {
+      "name": "w07-crash-restore",
+      "ok": true,
+      "steps": 10,
+      "ms": 114.073
+    },
+    {
+      "name": "w08-agent-dies",
+      "ok": true,
+      "steps": 9,
+      "ms": 19.499
+    },
+    {
+      "name": "w09-next-needy-oldest",
+      "ok": true,
+      "steps": 22,
+      "ms": 44.245
+    },
+    {
+      "name": "w10-slow-client",
+      "ok": true,
+      "steps": 9,
+      "ms": 43.96
+    },
+    {
+      "name": "w11-query-replies",
+      "ok": true,
+      "steps": 10,
+      "ms": 36.464
+    },
+    {
+      "name": "w12-tabs-keys",
+      "ok": true,
+      "steps": 17,
+      "ms": 25.907
+    },
+    {
+      "name": "f1a-exit-codes",
+      "ok": true,
+      "steps": 14,
+      "ms": 75.369
+    },
+    {
+      "name": "f1b-killed-by-signal",
+      "ok": true,
+      "steps": 12,
+      "ms": 14.795
+    },
+    {
+      "name": "f1c-close-ignores-hangup",
+      "ok": true,
+      "steps": 13,
+      "ms": 2126.337
+    },
+    {
+      "name": "f2a-move-pane",
+      "ok": true,
+      "steps": 16,
+      "ms": 65.169
+    },
+    {
+      "name": "f2b-reorder-tabs",
+      "ok": true,
+      "steps": 14,
+      "ms": 22.25
+    },
+    {
+      "name": "f2c-move-then-crash",
+      "ok": true,
+      "steps": 10,
+      "ms": 127.794
+    },
+    {
+      "name": "f3a-history-read",
+      "ok": true,
+      "steps": 11,
+      "ms": 23.276
+    },
+    {
+      "name": "f3b-history-cap",
+      "ok": true,
+      "steps": 12,
+      "ms": 161.17
+    },
+    {
+      "name": "f4a-stream-backpressure",
+      "ok": true,
+      "steps": 15,
+      "ms": 2617.916
+    },
+    {
+      "name": "f4b-stream-per-pane",
+      "ok": true,
+      "steps": 12,
+      "ms": 32.295
+    },
+    {
+      "name": "f5a-copy-line",
+      "ok": true,
+      "steps": 13,
+      "ms": 34.668
+    },
+    {
+      "name": "f5b-copy-wrap-wide",
+      "ok": true,
+      "steps": 16,
+      "ms": 29.438
+    },
+    {
+      "name": "f5c-copy-history",
+      "ok": true,
+      "steps": 8,
+      "ms": 27.807
+    },
+    {
+      "name": "w01-permission-roundtrip",
+      "ok": true,
+      "steps": 21,
+      "ms": 27.96
+    },
+    {
+      "name": "w02-split-sizes",
+      "ok": true,
+      "steps": 10,
+      "ms": 11.519
+    },
+    {
+      "name": "w03-shift-enter-split",
+      "ok": true,
+      "steps": 13,
+      "ms": 24.03
+    },
+    {
+      "name": "w04-paste",
+      "ok": true,
+      "steps": 9,
+      "ms": 42.377
+    },
+    {
+      "name": "w05-close-focus",
+      "ok": true,
+      "steps": 11,
+      "ms": 23.351
+    },
+    {
+      "name": "w06-reattach",
+      "ok": true,
+      "steps": 15,
+      "ms": 52.763
+    },
+    {
+      "name": "w07-crash-restore",
+      "ok": true,
+      "steps": 10,
+      "ms": 138.149
+    },
+    {
+      "name": "w08-agent-dies",
+      "ok": true,
+      "steps": 9,
+      "ms": 28.821
+    },
+    {
+      "name": "w09-next-needy-oldest",
+      "ok": true,
+      "steps": 22,
+      "ms": 27.817
+    },
+    {
+      "name": "w10-slow-client",
+      "ok": true,
+      "steps": 9,
+      "ms": 49.749
+    },
+    {
+      "name": "w11-query-replies",
+      "ok": true,
+      "steps": 10,
+      "ms": 39.244
+    },
+    {
+      "name": "w12-tabs-keys",
+      "ok": true,
+      "steps": 17,
+      "ms": 20.358
+    },
+    {
+      "name": "f1a-exit-codes",
+      "ok": true,
+      "steps": 14,
+      "ms": 105.04
+    },
+    {
+      "name": "f1b-killed-by-signal",
+      "ok": true,
+      "steps": 12,
+      "ms": 32.988
+    },
+    {
+      "name": "f1c-close-ignores-hangup",
+      "ok": true,
+      "steps": 13,
+      "ms": 2110.091
+    },
+    {
+      "name": "f2a-move-pane",
+      "ok": true,
+      "steps": 16,
+      "ms": 43.77
+    },
+    {
+      "name": "f2b-reorder-tabs",
+      "ok": true,
+      "steps": 14,
+      "ms": 55.131
+    },
+    {
+      "name": "f2c-move-then-crash",
+      "ok": true,
+      "steps": 10,
+      "ms": 89.958
+    },
+    {
+      "name": "f3a-history-read",
+      "ok": true,
+      "steps": 11,
+      "ms": 34.507
+    },
+    {
+      "name": "f3b-history-cap",
+      "ok": true,
+      "steps": 12,
+      "ms": 128.088
+    },
+    {
+      "name": "f4a-stream-backpressure",
+      "ok": true,
+      "steps": 15,
+      "ms": 2781.325
+    },
+    {
+      "name": "f4b-stream-per-pane",
+      "ok": true,
+      "steps": 12,
+      "ms": 31.161
+    },
+    {
+      "name": "f5a-copy-line",
+      "ok": true,
+      "steps": 13,
+      "ms": 19.656
+    },
+    {
+      "name": "f5b-copy-wrap-wide",
+      "ok": true,
+      "steps": 16,
+      "ms": 27.195
+    },
+    {
+      "name": "f5c-copy-history",
+      "ok": true,
+      "steps": 8,
+      "ms": 32.011
+    },
+    {
+      "name": "w01-permission-roundtrip",
+      "ok": true,
+      "steps": 21,
+      "ms": 32.311
+    },
+    {
+      "name": "w02-split-sizes",
+      "ok": true,
+      "steps": 10,
+      "ms": 15.423
+    },
+    {
+      "name": "w03-shift-enter-split",
+      "ok": true,
+      "steps": 13,
+      "ms": 27.601
+    },
+    {
+      "name": "w04-paste",
+      "ok": true,
+      "steps": 9,
+      "ms": 38.809
+    },
+    {
+      "name": "w05-close-focus",
+      "ok": true,
+      "steps": 11,
+      "ms": 15.677
+    },
+    {
+      "name": "w06-reattach",
+      "ok": true,
+      "steps": 15,
+      "ms": 46.78
+    },
+    {
+      "name": "w07-crash-restore",
+      "ok": true,
+      "steps": 10,
+      "ms": 93.098
+    },
+    {
+      "name": "w08-agent-dies",
+      "ok": true,
+      "steps": 9,
+      "ms": 31.659
+    },
+    {
+      "name": "w09-next-needy-oldest",
+      "ok": true,
+      "steps": 22,
+      "ms": 50.173
+    },
+    {
+      "name": "w10-slow-client",
+      "ok": true,
+      "steps": 9,
+      "ms": 40.609
+    },
+    {
+      "name": "w11-query-replies",
+      "ok": true,
+      "steps": 10,
+      "ms": 33.385
+    },
+    {
+      "name": "w12-tabs-keys",
+      "ok": true,
+      "steps": 17,
+      "ms": 22.036
+    },
+    {
+      "name": "f1a-exit-codes",
+      "ok": true,
+      "steps": 14,
+      "ms": 52.753
+    },
+    {
+      "name": "f1b-killed-by-signal",
+      "ok": true,
+      "steps": 12,
+      "ms": 16.235
+    },
+    {
+      "name": "f1c-close-ignores-hangup",
+      "ok": true,
+      "steps": 13,
+      "ms": 2127.119
+    },
+    {
+      "name": "f2a-move-pane",
+      "ok": true,
+      "steps": 16,
+      "ms": 32.646
+    },
+    {
+      "name": "f2b-reorder-tabs",
+      "ok": true,
+      "steps": 14,
+      "ms": 40.07
+    },
+    {
+      "name": "f2c-move-then-crash",
+      "ok": true,
+      "steps": 10,
+      "ms": 80.179
+    },
+    {
+      "name": "f3a-history-read",
+      "ok": true,
+      "steps": 11,
+      "ms": 26.583
+    },
+    {
+      "name": "f3b-history-cap",
+      "ok": true,
+      "steps": 12,
+      "ms": 120.902
+    },
+    {
+      "name": "f4a-stream-backpressure",
+      "ok": true,
+      "steps": 15,
+      "ms": 2601.88
+    },
+    {
+      "name": "f4b-stream-per-pane",
+      "ok": true,
+      "steps": 12,
+      "ms": 48.546
+    },
+    {
+      "name": "f5a-copy-line",
+      "ok": true,
+      "steps": 13,
+      "ms": 19.321
+    },
+    {
+      "name": "f5b-copy-wrap-wide",
+      "ok": true,
+      "steps": 16,
+      "ms": 21.527
+    },
+    {
+      "name": "f5c-copy-history",
+      "ok": true,
+      "steps": 8,
+      "ms": 27.827
+    },
+    {
+      "name": "w01-permission-roundtrip",
+      "ok": true,
+      "steps": 21,
+      "ms": 49.251
+    },
+    {
+      "name": "w02-split-sizes",
+      "ok": true,
+      "steps": 10,
+      "ms": 14.151
+    },
+    {
+      "name": "w03-shift-enter-split",
+      "ok": true,
+      "steps": 13,
+      "ms": 29.452
+    },
+    {
+      "name": "w04-paste",
+      "ok": true,
+      "steps": 9,
+      "ms": 35.377
+    },
+    {
+      "name": "w05-close-focus",
+      "ok": true,
+      "steps": 11,
+      "ms": 11.51
+    },
+    {
+      "name": "w06-reattach",
+      "ok": true,
+      "steps": 15,
+      "ms": 37.036
+    },
+    {
+      "name": "w07-crash-restore",
+      "ok": true,
+      "steps": 10,
+      "ms": 110.882
+    },
+    {
+      "name": "w08-agent-dies",
+      "ok": true,
+      "steps": 9,
+      "ms": 26.175
+    },
+    {
+      "name": "w09-next-needy-oldest",
+      "ok": true,
+      "steps": 22,
+      "ms": 50.012
+    },
+    {
+      "name": "w10-slow-client",
+      "ok": true,
+      "steps": 9,
+      "ms": 60.475
+    },
+    {
+      "name": "w11-query-replies",
+      "ok": true,
+      "steps": 10,
+      "ms": 43.372
+    },
+    {
+      "name": "w12-tabs-keys",
+      "ok": true,
+      "steps": 17,
+      "ms": 21.982
+    },
+    {
+      "name": "f1a-exit-codes",
+      "ok": true,
+      "steps": 14,
+      "ms": 54.028
+    },
+    {
+      "name": "f1b-killed-by-signal",
+      "ok": true,
+      "steps": 12,
+      "ms": 16.127
+    },
+    {
+      "name": "f1c-close-ignores-hangup",
+      "ok": true,
+      "steps": 13,
+      "ms": 2099.861
+    },
+    {
+      "name": "f2a-move-pane",
+      "ok": true,
+      "steps": 16,
+      "ms": 36.141
+    },
+    {
+      "name": "f2b-reorder-tabs",
+      "ok": true,
+      "steps": 14,
+      "ms": 29.282
+    },
+    {
+      "name": "f2c-move-then-crash",
+      "ok": true,
+      "steps": 10,
+      "ms": 83.872
+    },
+    {
+      "name": "f3a-history-read",
+      "ok": true,
+      "steps": 11,
+      "ms": 29.248
+    },
+    {
+      "name": "f3b-history-cap",
+      "ok": true,
+      "steps": 12,
+      "ms": 120.359
+    },
+    {
+      "name": "f4a-stream-backpressure",
+      "ok": true,
+      "steps": 15,
+      "ms": 2625.296
+    },
+    {
+      "name": "f4b-stream-per-pane",
+      "ok": true,
+      "steps": 12,
+      "ms": 30.684
+    },
+    {
+      "name": "f5a-copy-line",
+      "ok": true,
+      "steps": 13,
+      "ms": 24.41
+    },
+    {
+      "name": "f5b-copy-wrap-wide",
+      "ok": true,
+      "steps": 16,
+      "ms": 19.367
+    },
+    {
+      "name": "f5c-copy-history",
+      "ok": true,
+      "steps": 8,
+      "ms": 11.93
+    },
+    {
+      "name": "w01-permission-roundtrip",
+      "ok": true,
+      "steps": 21,
+      "ms": 30.413
+    },
+    {
+      "name": "w02-split-sizes",
+      "ok": true,
+      "steps": 10,
+      "ms": 19.377
+    },
+    {
+      "name": "w03-shift-enter-split",
+      "ok": true,
+      "steps": 13,
+      "ms": 41.495
+    },
+    {
+      "name": "w04-paste",
+      "ok": true,
+      "steps": 9,
+      "ms": 37.286
+    },
+    {
+      "name": "w05-close-focus",
+      "ok": true,
+      "steps": 11,
+      "ms": 14.844
+    },
+    {
+      "name": "w06-reattach",
+      "ok": true,
+      "steps": 15,
+      "ms": 46.874
+    },
+    {
+      "name": "w07-crash-restore",
+      "ok": true,
+      "steps": 10,
+      "ms": 119.015
+    },
+    {
+      "name": "w08-agent-dies",
+      "ok": true,
+      "steps": 9,
+      "ms": 21.153
+    },
+    {
+      "name": "w09-next-needy-oldest",
+      "ok": true,
+      "steps": 22,
+      "ms": 43.989
+    },
+    {
+      "name": "w10-slow-client",
+      "ok": true,
+      "steps": 9,
+      "ms": 52.279
+    },
+    {
+      "name": "w11-query-replies",
+      "ok": true,
+      "steps": 10,
+      "ms": 48.731
+    },
+    {
+      "name": "w12-tabs-keys",
+      "ok": true,
+      "steps": 17,
+      "ms": 26.707
+    },
+    {
+      "name": "f1a-exit-codes",
+      "ok": true,
+      "steps": 14,
+      "ms": 61.916
+    },
+    {
+      "name": "f1b-killed-by-signal",
+      "ok": true,
+      "steps": 12,
+      "ms": 19.846
+    },
+    {
+      "name": "f1c-close-ignores-hangup",
+      "ok": true,
+      "steps": 13,
+      "ms": 2083.231
+    },
+    {
+      "name": "f2a-move-pane",
+      "ok": true,
+      "steps": 16,
+      "ms": 35.771
+    },
+    {
+      "name": "f2b-reorder-tabs",
+      "ok": true,
+      "steps": 14,
+      "ms": 25.78
+    },
+    {
+      "name": "f2c-move-then-crash",
+      "ok": true,
+      "steps": 10,
+      "ms": 95.339
+    },
+    {
+      "name": "f3a-history-read",
+      "ok": true,
+      "steps": 11,
+      "ms": 25.305
+    },
+    {
+      "name": "f3b-history-cap",
+      "ok": true,
+      "steps": 12,
+      "ms": 134.448
+    },
+    {
+      "name": "f4a-stream-backpressure",
+      "ok": true,
+      "steps": 15,
+      "ms": 2641.047
+    },
+    {
+      "name": "f4b-stream-per-pane",
+      "ok": true,
+      "steps": 12,
+      "ms": 49.018
+    },
+    {
+      "name": "f5a-copy-line",
+      "ok": true,
+      "steps": 13,
+      "ms": 23.678
+    },
+    {
+      "name": "f5b-copy-wrap-wide",
+      "ok": true,
+      "steps": 16,
+      "ms": 14.899
+    },
+    {
+      "name": "f5c-copy-history",
+      "ok": true,
+      "steps": 8,
+      "ms": 29.268
+    }
+  ]
+}

@@ -1,0 +1,166 @@
+From b7ba6a72d1a008862699f26d1be1db05d1d87991 Mon Sep 17 00:00:00 2001
+From: Alejandro Saucedo <1447507+axsaucedo@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 21:13:11 +0000
+Subject: [PATCH] feat: a connected program hears what happens in ph, without
+ any output
+
+Panes opened and closed, the one in front and its folder, each state with its words, and the end of a run of ph auto. A feed gets them without asking, and at first one line for each pane there is, so it needs no other request to know where it stands. What opened and closed is found by comparing once per turn of the loop, not said in each of the dozen places that do it.
+
+Verified: pl06, u0*, f4*, clippy.
+
+Run: 2026-12-25-ph-plugins
+---
+ docs/protocol.md               |  2 ++
+ src/core.rs                    |  4 ++++
+ src/core/auto.rs               |  1 +
+ src/core/feed.rs               | 39 +++++++++++++++++++++++++++++++++-
+ tests/workflows/pl06-events.wf | 22 +++++++++++++++++++
+ 5 files changed, 67 insertions(+), 1 deletion(-)
+ create mode 100644 tests/workflows/pl06-events.wf
+
+diff --git a/docs/protocol.md b/docs/protocol.md
+index 8f705d26..ba660847 100644
+--- a/docs/protocol.md
++++ b/docs/protocol.md
+@@ -538,6 +538,8 @@ When an agent needs the owner, ph shows a macOS notification, or in `mode=log`,
+ 
+ A program that wants to show something in ph stays connected: `{"op":"feed","name":"shop"}` replies ok, or an error if one of that name is connected (at most 32). After that every `J` frame from the program is one of the requests below, read one after another, and a `J` frame comes back only for one that is wrong. What it shows is not saved and goes when the connection does. `ph feed NAME` does this for a script: a line of its input is a request, a line of its output is a frame.
+ 
++Every feed also gets an `E` frame for each thing that happens, never any output: `{"event":"opened","pane":"p4","state":"none","folder":"/path"}` (at first one for each pane there is), `closed` with `pane`, `focus` with `pane` and `folder` when another pane is in front or its folder is another, `state` with `pane`, `state`, `kind` and `message`, and `run` with `name`, `run_id` and `outcome` when a run of an automation ends. One that leaves 8 MB of it unread is closed.
++
+ | op | Does |
+ |---|---|
+ | `entry` | An entry in the sidebar with the feed's name and at its right `text` (12 characters). Enter on it opens the view of the plugin of that name. |
+diff --git a/src/core.rs b/src/core.rs
+index 3667dd04..47845b69 100644
+--- a/src/core.rs
++++ b/src/core.rs
+@@ -412,6 +412,7 @@ impl Core {
+             }
+             self.flush_output(&mut out);
+             self.guard("a timer", Self::tick);
++            self.guard("the feeds", Self::tell_changes);
+             self.guard("a frame", Self::render);
+             if let Some(t) = self.shutting
+                 && (self.dying.is_empty() || Instant::now() > t + Duration::from_millis(500))
+@@ -1172,6 +1173,9 @@ impl Core {
+             return;
+         }
+         p.msg = msg.into();
++        let e = serde_json::json!({"event": "state", "pane": p.name, "state": state, "kind": kind, "message": msg});
++        self.tell_feeds(e);
++        let Some(p) = self.panes.get_mut(&id) else { return };
+         if p.state == state && p.kind == kind {
+             if state == "blocked" {
+                 self.tell_notify(id, false); // it asks something else
+diff --git a/src/core/auto.rs b/src/core/auto.rs
+index 8b0542f0..2001a234 100644
+--- a/src/core/auto.rs
++++ b/src/core/auto.rs
+@@ -383,6 +383,7 @@ impl Core {
+         if let Err(e) = auto::keep(&dir, &l.run, asked.trim_start(), session.as_ref()) {
+             eprintln!("ph: {e}");
+         }
++        self.tell_feeds(serde_json::json!({"event": "run", "name": l.run.name, "run_id": l.run.run_id, "outcome": l.run.outcome}));
+         Some(l.run)
+     }
+ 
+diff --git a/src/core/feed.rs b/src/core/feed.rs
+index 3a4dc7f4..09b55c85 100644
+--- a/src/core/feed.rs
++++ b/src/core/feed.rs
+@@ -8,6 +8,8 @@ use crate::layout::{Node, PaneId};
+ use crate::plug;
+ use crate::proto::{self, Reply, Req, frame};
+ use crate::stream::{self, Sub};
++use serde_json::json;
++use std::collections::BTreeMap;
+ use std::os::unix::net::UnixStream;
+ 
+ /// More of them than this are refused.
+@@ -24,6 +26,9 @@ pub(super) struct Feed {
+     entry: Option<String>,
+     /// What it says on the status line, while ph has nothing to say there.
+     line: String,
++    /// What it was told last of: every pane there is, and the one in front with its folder.
++    told: BTreeMap<PaneId, String>,
++    front: (String, String),
+ }
+ 
+ /// What a program says, as a row can show it.
+@@ -40,7 +45,7 @@ impl Core {
+         }
+         let Some(sub) = stream::start(id, None, sock, self.cfg.client_buffer, usize::MAX) else { return Some(Reply::err("cannot start stream")) };
+         sub.push(&frame(b'J', &serde_json::to_vec(&Reply { ok: true, v: proto::PROTO, ..Default::default() }).unwrap_or_default()));
+-        self.feeds.push(Feed { sub, name: short(&r.name, 40), entry: None, line: String::new() });
++        self.feeds.push(Feed { sub, name: short(&r.name, 40), entry: None, line: String::new(), told: BTreeMap::new(), front: Default::default() });
+         None
+     }
+ 
+@@ -128,6 +133,38 @@ impl Core {
+         }
+     }
+ 
++    // ---- what happens, told to each ----
++
++    /// An event for every feed; one that has not read 8 MB of them is dropped.
++    pub(super) fn tell_feeds(&mut self, e: serde_json::Value) {
++        let f = frame(b'E', e.to_string().as_bytes());
++        let gone: Vec<u64> = self.feeds.iter().filter(|x| !x.sub.push(&f)).map(|x| x.sub.id).collect();
++        gone.into_iter().for_each(|id| self.feed_gone(id));
++    }
++
++    /// Panes that came and went and the one in front, seen by comparing, since much opens and
++    /// closes them. A new feed is told of all there are in the same way.
++    pub(super) fn tell_changes(&mut self) {
++        let front = self.focus().and_then(|id| self.panes.get(&id)).map(|p| (p.name.clone(), if p.here.is_empty() { p.cwd.clone() } else { p.here.clone() })).unwrap_or_default();
++        let mut gone = Vec::new();
++        for f in &mut self.feeds {
++            let mut all = Vec::new();
++            if !f.told.keys().eq(self.panes.keys()) {
++                all.extend(f.told.iter().filter(|t| !self.panes.contains_key(t.0)).map(|t| json!({"event": "closed", "pane": t.1})));
++                all.extend(self.panes.values().filter(|p| !f.told.contains_key(&p.id)).map(|p| json!({"event": "opened", "pane": p.name, "state": p.state, "folder": p.cwd})));
++                f.told = self.panes.values().map(|p| (p.id, p.name.clone())).collect();
++            }
++            if f.front != front {
++                all.push(json!({"event": "focus", "pane": front.0, "folder": front.1}));
++                f.front = front.clone();
++            }
++            if !all.iter().all(|e| f.sub.push(&frame(b'E', e.to_string().as_bytes()))) {
++                gone.push(f.sub.id);
++            }
++        }
++        gone.into_iter().for_each(|id| self.feed_gone(id));
++    }
++
+     /// What they say on the status line, each after its name.
+     pub(super) fn feed_lines(&self) -> Vec<(String, String)> {
+         self.feeds.iter().filter(|f| !f.line.is_empty()).map(|f| (f.name.clone(), f.line.clone())).collect()
+diff --git a/tests/workflows/pl06-events.wf b/tests/workflows/pl06-events.wf
+new file mode 100644
+index 00000000..58388dea
+--- /dev/null
++++ b/tests/workflows/pl06-events.wf
+@@ -0,0 +1,22 @@
++# A connected program hears what happens and none of the output: the panes there are, then each that
++# opens and closes, the one in front, each state with its words, and the end of a run of ph auto.
++ref: own
++newtab S /bin/sh
++newtab A fake agent
++newtab F /bin/sh -c "exec $PH_BIN feed diary < /dev/null > heard.jsonl"
++sleep 300
++say A ask
++expect A.state=blocked
++kill A
++focus S
++say S cd /; echo a lot of output that nobody hears
++sleep 1200
++phrun R auto add quick --when "daily 07:00" --cmd true
++phrun R auto run quick
++sleep 2500
++newtab C /bin/cat heard.jsonl
++newtab D /bin/sh -c "cat heard.jsonl; sleep 60"
++expect D.text~="\"event\":\"opened\",\"folder\"" D.text~="\"pane\":\"S\""
++expect D.text~="{\"event\":\"state\",\"kind\":\"permission\",\"message\":\"edit main.go\",\"pane\":\"A\",\"state\":\"blocked\"}"
++expect D.text~="{\"event\":\"closed\",\"pane\":\"A\"}" D.text~="{\"event\":\"focus\",\"folder\":\"/\",\"pane\":\"S\"}"
++expect D.text~="\"event\":\"run\",\"name\":\"quick\",\"outcome\":\"ok\"" D.text!~="nobody hears"

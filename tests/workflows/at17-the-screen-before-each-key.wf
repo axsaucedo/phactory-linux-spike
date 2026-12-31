@@ -1,0 +1,135 @@
+# At Claude Code's list of recently blocked actions ph reads the screen before each key. The command has to stand in the input box, or the
+# list at the end of the screen. If something else asks there, ph presses nothing more, leaves the screen as it is, and the card stays
+# and says so. The questions here report no state, since a screen can be ahead of that. The list is a stand-in, drawn as Claude Code 2.1.358 draws it.
+ref: a yes on the card presses what is needed
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent
+write floor.sh "exec $PH_FAKE floor"
+write ask "⏺ I stopped there.\n\n╭ Run anyway? Auto mode blocked it: Destructive or Unwanted Actions\n│ Claude says: Push the three lines\n│ │ const r = await tools.Bash({command: \"git push origin main\"});\n│ │ r\n╰ ctrl+x o once · ctrl+x d deny · https://code.claude.com/docs/en/permission-modes\n────────────────────────────────────────────────────────────\n❯ \n────────────────────────────────────────────────────────────\n"
+write went "# Went on.\n────────────────────────────────────────────────────────────\n❯ \n────────────────────────────────────────────────────────────\n"
+write recent "[[\"Push with force\",\"const r = await tools.Bash({command: \\\"git push origin main --force\\\"});\"],[\"Push the three lines\",\"const r = await tools.Bash({command: \\\"git push origin main\\\"});\\nr\"]]"
+write why.sh "jq -r '.[] | \"stays \" + .failed' phantom/asks.json"
+write put.sh "cp $1 now; echo put-$1-$((1+1))"
+term T 200 45 +shader
+expect clients=1 A.state=idle
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+say S clear; sh put.sh ask
+expect@5 S.text~="put-ask-2"
+say A dialog now
+expect@5 A.state=done
+advance 1500
+expect@10 asks~="A dialog"
+say S clear; sh put.sh went
+expect@5 S.text~="put-went-2" A.text~="Went on"
+advance 1500
+expect@10 asks~="A gone"
+type A "\r"
+expect@5 A.text~="pressed"
+say A finish
+expect@5 A.state=done
+# Before the Enter that opens the list.
+write asks-at "typed"
+type A "on\r"
+expect@5 A.text~="said: on"
+advance 11000
+type p4 "yes\r"
+expect@10 A.text~="touch other" p4.text~="something else asks there now" A.text!~="odd key"
+sleep 600
+advance 9000
+sleep 600
+expect A.text~="touch other" A.text!~="pressed"
+say S clear; sh why.sh
+expect@5 S.text~="stays something else asks there now"
+focus A
+termkeys T Escape
+expect@5 A.text~="pressed \"\\x1b\""
+say A finish
+termkeys T C-a g
+expect@5 A.state=done
+# In place of the list.
+write asks-at "Enter"
+type A "on\r"
+expect@5 A.text~="said: on"
+advance 11000
+type p4 "yes\r"
+expect@10 A.text~="touch other" p4.text~="something else asks there now" A.text!~="odd key"
+sleep 600
+advance 9000
+sleep 600
+expect A.text~="touch other" A.text!~="pressed"
+say S clear; sh why.sh
+expect@5 S.text~="stays something else asks there now"
+focus A
+termkeys T Escape
+expect@5 A.text~="pressed \"\\x1b\""
+say A finish
+termkeys T C-a g
+expect@5 A.state=done
+# While ph goes through the list.
+write asks-at "Down"
+type A "on\r"
+expect@5 A.text~="said: on"
+advance 11000
+type p4 "yes\r"
+expect@10 A.text~="touch other" p4.text~="something else asks there now" A.text!~="odd key"
+sleep 600
+advance 9000
+sleep 600
+expect A.text~="touch other" A.text!~="pressed"
+say S clear; sh why.sh
+expect@5 S.text~="stays something else asks there now"
+focus A
+termkeys T Escape
+expect@5 A.text~="pressed \"\\x1b\""
+say A finish
+termkeys T C-a g
+expect@5 A.state=done
+# After r, before the list is closed: it is not known whether that counted.
+write asks-at "r"
+type A "on\r"
+expect@5 A.text~="said: on"
+advance 11000
+type p4 "yes\r"
+expect@10 A.text~="touch other" p4.text~="r was pressed at that action" A.text!~="odd key"
+sleep 600
+advance 9000
+sleep 600
+expect A.text~="touch other" A.text!~="pressed"
+say S clear; sh why.sh
+expect@5 S.text~="stays r was pressed at that action"
+focus A
+termkeys T Escape
+expect@5 A.text~="pressed \"\\x1b\""
+say A finish
+termkeys T C-a g
+expect@5 A.state=done
+# With an id its answer is not known then. What the host user types there while ph is at the list does not answer the question.
+write see.sh "jq -r '.answers[] | [.id, .state, .why] | join(\" \")' phantom/answers.json; echo seen-$((1+1))"
+write asks-at "r"
+type A "on\r"
+expect@5 A.text~="said: on"
+advance 11000
+type p4 "yes@k1\r"
+expect@5 A.text~="Recently blocked"
+focus A
+termkeys T z Enter
+expect@10 A.text~="touch other"
+expect@5 T.screen~="what you typed there just before was not typed"
+sleep 1000
+expect A.text!~="pressed"
+say S clear; sh see.sh
+expect@5 S.text~="seen-2" S.text~="k1 not known r was pressed at that action"
+termkeys T Escape
+expect@5 A.text~="pressed \"\\x1b\""
+say A finish
+termkeys T C-a g
+expect@5 A.state=done
+# And with nothing in between it goes as ever.
+type A "on\r"
+expect@5 A.text~="said: on"
+advance 11000
+type p4 "yes\r"
+expect@10 p4.text~="A may try it again, once" A.text~="let go: [const r = await tools.Bash({command: \"git push origin main\"});" A.text!~="force"

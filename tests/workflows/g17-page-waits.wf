@@ -1,0 +1,113 @@
+# An agent opens a page while he is elsewhere: nothing comes in front of him. The page stands over
+# that agent's own pane, whose row says that it waits, as a session that needs him does: the count,
+# one notification, and ph focus --waiting goes there. It says so until he closes the page, and only then is
+# the file with his notes there. The owner, 2026-12-26, to a page over the agent's own pane and
+# never in front of him: "yes".
+# Rewritten on 26 December 2026: with no pane in the sidebar, C-a m is on the first row that waits, or on the search when none does. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+# 27 December 2026: every row of the list has a notification, and nothing else has one, wherever he is. The owner: "any notifications that i get should get banners. no choosing of one vs other. etc."
+# Restated 2026-12-27 for md-editor, which took the place of ph's own reader. The host user: "yes", to replacing ph view "as
+# soon as it can do all that ph view does".
+ref: own
+newtab S /bin/sh
+newtab A fake:claude agent
+split A h B fake:claude agent
+write doc.md "# Plan\n\nFirst we build it."
+write cue.sh "PH_PANE=B $PH_BIN send A \"$*\" --enter"
+term G 200 40 +shader
+expect clients=1 tabs=2
+phrun L set group=tabs sidebar=on width=30
+phrun N set mode=on wait=2 sound=blocked
+focus S
+# As the agent in A runs it.
+write view.sh "$PH_FAKE as $1 $PH_BIN view doc.md"
+say A work
+expect A.state=working
+say S clear; sh view.sh A
+expect focus=S active=1 popup= p4.over=A p4.tab=2 tab.2.panes=A,p4,B S.text~="To wait for it: ph wait p4 --state closed"
+expect A.state=working A.kind=needs A.msg="read doc.md" G.screen~="read doc.md" G.row.39~="▲ 1 needs you" G.screen!~="q closes"
+phbg W wait p4 --state closed
+# Its turn ends: it waits for him, and there is one notification.
+say S sh cue.sh finish
+expect A.state=blocked A.kind=needs A.msg="read doc.md" tab.2.mark=blocked G.row.39~="▲ 1 blocked"
+advance 3000
+expect@5 banners.lines=1 banners.last~="post	A	A	" banners.last~="	read doc.md	"
+phrun I waiting
+expect I.out~="read doc.md"
+# What he types goes on where he is.
+termkeys G e c h o Space h i Enter
+expect S.text~="\nhi\n" focus=S
+# A second page on that pane is refused, with the name of the first. The pane beside it has room for its own.
+say S clear; sh view.sh A
+expect S.text~="a page is open over A (p4); one at a time"
+say S clear; sh view.sh B
+expect focus=S active=1 tab.2.panes=A,p4,B,p5 p5.over=B B.state=blocked B.msg="read doc.md"
+# ph focus --waiting goes to the one that has waited longest: the page has the keys.
+phrun GO focus --waiting
+expect focus=p4 active=2 G.screen~="q closes" A.state=blocked W.code=
+advance 6000
+# Each is written by a program of its own, so on a busy Mac either of the two can be the last.
+expect@5 banners.lines=3 banners~="clear	A" banners~="post	B"
+phrun GO focus --waiting
+expect focus=p5
+phrun GO focus --waiting
+expect focus=p4
+termkeys G Enter g o o d Enter
+expect G.screen~="kept in"
+# He can go away from it and come back.
+termkeys G M-1
+expect focus=S A.state=blocked W.code= p4.over=A
+phrun GO focus --waiting
+expect focus=p4
+# He is back where he came to it from. The host user, 27 December 2026, who landed in the tab of another session and
+# asked there where their comments were. Before that he stayed with the agent.
+termkeys G q
+expect W.code=0 focus=S tab.2.panes=A,B,p5 A.shown=idle A.kind= A.msg= B.state=blocked
+# That its turn has ended is no news now: he looks at it.
+advance 3000
+expect banners.lines=4 banners.last="clear	B"
+focus S
+say S clear; cat notes/doc-1.txt; echo looked-$((1+1))
+expect S.text~="doc.md:1: good\n    > Plan\nlooked-2"
+# Closed by the agent itself: nothing waits any more.
+phrun C close p5
+expect C.code=0 B.state=idle B.msg= tab.2.panes=A,B focus=S
+# When he is with the agent the page comes in front of it, and is nothing that waits.
+# (It has had the comments, and ends the turn that they began.)
+say S sh cue.sh finish
+expect@5 A.state=done
+focus A
+phrun V view doc.md
+expect focus=p6 p6.over=A A.shown=idle A.kind=
+# What the agent under it has to say is still said.
+write cue.sh "PH_PANE=B $PH_BIN send A \"$*\" --enter"
+focus S
+say S sh cue.sh ask
+expect A.state=blocked A.kind=permission
+phrun GO focus --waiting
+expect focus=p6 G.screen~="q closes"
+termkeys G q
+expect focus=A A.state=blocked A.kind=permission
+# The agent goes while its page waits: the page has its place, and still waits. He is in the sidebar
+# all the while, and stays there, also when the agent takes the page out.
+focus S
+termkeys G C-a m
+expect side_at=A
+say S clear; sh view.sh B
+expect side_at=A p7.over=B B.msg="read doc.md"
+kill B
+expect side_at=A tab.2.panes=A,p7 p7.over= p7.state=blocked p7.kind=needs p7.msg="read doc.md" focus=S
+say S clear; sh view.sh A
+expect p8.over=A
+say S PH_PANE=A $PH_BIN move-pane p8
+expect side_at=A tab.3.panes=p8 focus=S p8.over=
+termkeys G Escape
+phrun GO focus --waiting
+expect G.screen~="q closes"
+kill p8
+kill p7
+# From a quick prompt or a popup, which is in no tab, it is refused.
+phrun P popup /bin/sh
+expect popup=p9
+say p9 $PH_BIN view doc.md
+expect p9.text~="p9 is in the popup, and a page opens over a pane of a tab" popup=p9

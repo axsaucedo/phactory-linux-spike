@@ -1,0 +1,419 @@
+== fresh-01-website
+sequence 1297 x 435, drawn at 54%
+  {"Cluster path": 5, "Cluster text": 2, "Depth rect": 1, "Edge path": 6, "EdgeLabel text": 3, "Node path": 5, "Node rect": 10, "Node text": 10, "Note rect": 1, "Note text": 1}
+  words: etcd | external_kms | kms_plugin | kube_api_server | user | etcd | external_kms | kms_plugin | kube_api_server | user | Refer to Generate Data Encryption Key (DEK) diagram for details | alt | [Generate DEK at startup] | create/update resource that's to be encrypted | encrypt resource with DEK | store encrypted object
+== fresh-02-website
+sequence 1182 x 743, drawn at 59%
+  {"Cluster path": 5, "Cluster text": 2, "Depth rect": 1, "Edge path": 20, "EdgeLabel text": 10, "Node path": 5, "Node rect": 10, "Node text": 10}
+  words: etcd | external_kms | kms_plugin | kube_api_server | user | etcd | external_kms | kms_plugin | kube_api_server | user | alt | [Encrypted DEK not in cache] | get/list resource that's encrypted | get encrypted resource | encrypted resource | decrypt request | decrypt DEK with remote KEK | decrypted DEK | return decrypted DEK | cache decrypted DEK | decrypt resource with DEK | return decrypted resource
+== fresh-03-website
+sequence 960 x 631, drawn at 73%
+  {"Cluster path": 15, "Cluster text": 6, "Depth rect": 3, "Edge path": 8, "EdgeLabel text": 5, "Node path": 3, "Node rect": 6, "Node text": 6, "Note rect": 2, "Note text": 2}
+  words: external_kms | kms_plugin | kube_api_server | external_kms | kms_plugin | kube_api_server | Refer to Generate Data Encryption Key (DEK) diagram for details | alt | [Generate DEK at startup] | Refer to Generate Data Encryption Key (DEK) diagram for details | alt | [KEK rotation detected (key_id changed), rotate DEK] | loop | [every minute (or every 10s if error or unhealthy)] | status request | validate remote KEK | KEK status | return status response  |  {"healthz": "ok", key_id: "<remote KEK ID>", "version": "v2beta1"}
+== fresh-04-website
+sequence 1043 x 428, drawn at 67%
+  {"Edge path": 10, "EdgeLabel text": 6, "Node path": 3, "Node rect": 6, "Node text": 6}
+  words: external_kms | kms_plugin | kube_api_server | external_kms | kms_plugin | kube_api_server | generate DEK | encrypt request | encrypt DEK with remote KEK | encrypted DEK | return encrypt response  |  {"ciphertext": "<encrypted DEK>", key_id: "<remote KEK ID>", "annotations": {}}
+== fresh-05-website
+flowchart 946 x 62, drawn at 74%
+  {"Edge path": 12, "Node rect": 7, "Node text": 7}
+  words: Setup | Plan | Provenance | Validate | Promote | Sign | Attest
+== fresh-06-modelcontextprotocol
+sequence 943 x 550, drawn at 74%
+  {"Edge path": 18, "EdgeLabel text": 9, "Node path": 4, "Node rect": 8, "Node text": 8}
+  words: Resource Server | Authorization Server | User | Client | Resource Server | Authorization Server | User | Client | 1. Redirect to authorization server | Navigate to auth URL | 2. Display consent screen | Approve access | 3. Redirect with authorization code | 4. Exchange code for access token | Access token (saved) | 5. Request with access token | Protected resource
+== fresh-07-modelcontextprotocol
+sequence 943 x 340, drawn at 74%
+  {"Edge path": 8, "EdgeLabel text": 4, "Node path": 3, "Node rect": 6, "Node text": 6}
+  words: MetadataURL | AuthServer | Client | MetadataURL | AuthServer | Client | Authorization request (client_id=https://app.com/oauth.json) | GET https://app.com/oauth.json | {name: "App", redirect_uris: [...]} | Show consent screen & continue flow
+== fresh-08-modelcontextprotocol
+sequence 1016 x 800, drawn at 69%
+  {"Cluster path": 6, "Cluster text": 3, "Depth rect": 1, "Edge path": 18, "EdgeLabel text": 9, "Node path": 4, "Node rect": 8, "Node text": 8, "Note rect": 3, "Note text": 3}
+  words: Target | MCP server | Host and client | Model | Target | MCP server | Host and client | Model | User or operator policy approves sending the file | Confirm with storage that the bytes arrived | Finalize if needed, then run the tool | alt | [Server rejects the file] | [Server accepts the file] | Call save_to_folder | tools/call with file metadata | Result with isError: true | upload_required with uploads and requestState | PUT or POST file bytes | 2xx | tools/call with same arguments and requestState | Tool result | Result, with no target
+== fresh-09-modelcontextprotocol
+sequence 942 x 485, drawn at 74%
+  {"Cluster path": 5, "Cluster text": 2, "Depth rect": 1, "Edge path": 12, "EdgeLabel text": 6, "Node path": 4, "Node rect": 8, "Node text": 8}
+  words: Target | MCP server | Host and client | Model | Target | MCP server | Host and client | Model | opt | [Client wants the file and policy permits] | Call export_orders | tools/call | Result with download target in _meta | GET | 200 or 206 with bytes | Result, with no target
+== fresh-10-modelcontextprotocol
+state 382 x 605, drawn at 100%
+  {"Edge path": 17, "Node rect": 4, "Node round": 3, "Node text": 4, "Note rect": 1, "Note text": 5}
+  words: submitted | working | terminal | input_required | Terminal states: | • completed | • failed | • cancelled | • unknown
+== fresh-11-modelcontextprotocol
+not drawn: code "other", kind None, line None: SVG output profile `native-compact` is unsupported: signal-marker
+== fresh-12-backstage
+not drawn: code "other", kind None, line None: SVG output profile `native-compact` is unsupported: signal-marker
+== fresh-13-backstage
+not drawn: code "other", kind None, line None: SVG output profile `native-compact` is unsupported: signal-marker
+== fresh-14-backstage
+flowchart 1121 x 80, drawn at 62%
+  {"Edge path": 8, "EdgeLabel rect": 3, "EdgeLabel text": 3, "Node rect": 4, "Node text": 4}
+  words: useRouteRef | bound at app startup | mount path resolved at runtime | Plugin page | ExternalRouteRef | Target RouteRef | Concrete URL
+  look: a line passes behind the words useRouteRef
+  look: a line passes behind the words bound at app startup
+  look: a line passes behind the words mount path resolved at runtime
+== fresh-15-backstage
+not drawn: code "other", kind None, line None: SVG output profile `native-compact` is unsupported: flowchart-literal-label
+== fresh-16-opentelemetry
+flowchart 1653 x 1237, drawn at 42%
+  {"Cluster rect": 1, "Cluster text": 1, "Edge path": 62, "EdgeLabel rect": 30, "EdgeLabel text": 30, "Node path": 4, "Node rect": 20, "Node text": 26}
+  words: Service Diagram | gRPC | gRPC | gRPC | TCP | gRPC | gRPC | HTTP | gRPC | HTTP | gRPC | gRPC | gRPC | gRPC | gRPC | HTTP | gRPC | gRPC | gRPC | HTTP | HTTP | HTTP | gRPC | TCP | TCP | gRPC | gRPC | HTTP | HTTP | HTTP | HTTP | Accounting | Ad | Cache | (Valkey) | Cart | Checkout | Currency | Email | Flagd | Flagd-ui | Fraud Detection | Frontend | Frontend Proxy | (Envoy) | Image Provider | (nginx) | Load Generator | Payment | Product Catalog | Quote | Recommendation | Shipping | queue | (Kafka) | React Native App | Internet
+  look: a line passes behind the words gRPC
+  look: a line passes behind the words gRPC
+  look: a line passes behind the words gRPC
+  look: a line passes behind the words TCP
+  look: a line passes behind the words gRPC
+  look: a line passes behind the words gRPC
+  look: a line passes behind the words HTTP
+  look: a line passes behind the words gRPC
+  look: a line passes behind the words HTTP
+  look: a line passes behind the words gRPC
+  look: a line passes behind the words gRPC
+  look: a line passes behind the words gRPC
+  look: a line passes behind the words gRPC
+  look: a line passes behind the words gRPC
+  look: a line passes behind the words HTTP
+  look: a line passes behind the words gRPC
+  look: a line passes behind the words HTTP
+  look: a line passes behind the words HTTP
+  look: a line passes behind the words HTTP
+  look: a line passes behind the words gRPC
+  look: a line passes behind the words TCP
+  look: a line passes behind the words TCP
+  look: a line passes behind the words gRPC
+  look: a line passes behind the words gRPC
+  look: a line passes behind the words HTTP
+  look: a line passes behind the words HTTP
+  look: a line passes behind the words HTTP
+  look: a line passes behind the words HTTP
+== fresh-17-opentelemetry
+flowchart 570 x 374, drawn at 100%
+  {"Cluster rect": 1, "Cluster text": 1, "Node rect": 11, "Node text": 11}
+  words: Service Legend | .NET | C++ | Go | Java | JavaScript | Kotlin | PHP | Python | Ruby | Rust | TypeScript
+== fresh-18-opentelemetry
+not drawn: code "other", kind None, line None: SVG output profile `native-compact` is unsupported: flowchart-cluster-style
+== fresh-19-opentelemetry
+flowchart 668 x 62, drawn at 100%
+  {"Edge path": 6, "Node rect": 4, "Node text": 4}
+  words: python main.py | exgru.log | OTel collector | stdout
+== fresh-20-opentelemetry
+flowchart 542 x 62, drawn at 100%
+  {"Edge path": 4, "EdgeLabel rect": 1, "EdgeLabel text": 1, "Node rect": 3, "Node text": 3}
+  words: OTLP | python main.py | OTel collector | stdout
+  look: a line passes behind the words OTLP
+== fresh-21-argo-cd
+sequence 708 x 449, drawn at 99%
+  {"Cluster path": 5, "Cluster text": 2, "Depth rect": 1, "Edge path": 8, "EdgeLabel text": 7, "Node path": 3, "Node rect": 6, "Node text": 6}
+  words: Plugin endpoint | K8S | Generator | Plugin endpoint | K8S | Generator | alt | [generator is plugin] | Get configmap {configMapRef} | (url,token) | POST {url}/v1/generator.getParams | Authorization: Bearer {token} | Content-Type: application/json | {params} | []map{string}interface{}
+== fresh-22-semantic-kernel
+not drawn: code "merman.parse.unsupported_diagram", kind Some("block"), line None: Unsupported diagram type: block; enable the `diagram-block` or `all-diagrams` Cargo feature
+== fresh-23-semantic-kernel
+flowchart 467 x 342, drawn at 100%
+  {"Edge path": 6, "Node rect": 5, "Node text": 5}
+  words: SemanticKernel.Connectors.OpenAI | OpenAI 2.0.0-beta.* | Azure.OpenAI 1.0.0-beta.17 | SemanticKernel.Connectors.AzureOpenAI | Azure.AI.OpenAI 2.0.0-beta.*
+== fresh-24-semantic-kernel
+flowchart 608 x 251, drawn at 100%
+  {"Edge path": 6, "Node rect": 4, "Node text": 4}
+  words: SemanticKernel.Connectors.AzureOpenAI | Azure.AI.OpenAI 2.0.0-beta.* | OpenAI 2.0.0-beta.* | SemanticKernel.Connectors.OpenAI
+== fresh-25-semantic-kernel
+not drawn: code "other", kind None, line None: SVG output profile `native-compact` is unsupported: class-html-label
+== fresh-26-semantic-kernel
+not drawn: code "other", kind None, line None: SVG output profile `native-compact` is unsupported: class-html-label
+== fresh-27-dagster
+flowchart 241 x 62, drawn at 100%
+  {"Edge path": 2, "Node rect": 2, "Node text": 2}
+  words: Start | Stop
+== fresh-28-dagster
+flowchart 433 x 62, drawn at 100%
+  {"Edge path": 4, "Node rect": 3, "Node text": 3}
+  words: DuckDB | Asset | Resource
+== fresh-29-dagster
+flowchart 475 x 153, drawn at 100%
+  {"Edge path": 6, "Node rect": 4, "Node text": 4}
+  words: DuckDB | Asset | Resource | Asset Check
+== fresh-30-dagster
+flowchart 671 x 658, drawn at 100%
+  {"Cluster rect": 1, "Cluster text": 1, "Edge path": 6, "Node rect": 14, "Node text": 14}
+  words: Dagster Objects | Asset | Asset Check | Automation Condition | Executor | Graph | IO Manager | Job | Op | Resource | Schedule | Sensor | Component | Definitions | Code Location
+== fresh-31-dagster
+flowchart 604 x 605, drawn at 100%
+  {"Edge path": 22, "Node rect": 12, "Node text": 12}
+  words: Config | Partition | Job | Schedule | Sensor | IOManager | Resource | Asset Check | Asset Spec | Component | Definitions | Asset
+== fresh-32-dagster
+flowchart 518 x 153, drawn at 100%
+  {"Edge path": 6, "Node rect": 4, "Node text": 4}
+  words: Component | Asset | Asset Check | Definitions
+== fresh-33-dagster
+flowchart 308 x 62, drawn at 100%
+  {"Edge path": 2, "Node rect": 2, "Node text": 2}
+  words: Asset | Asset Spec
+== fresh-34-dagster
+flowchart 362 x 153, drawn at 100%
+  {"Edge path": 4, "Node rect": 3, "Node text": 3}
+  words: Asset | Asset Check | Automation Condition
+== fresh-35-dagster
+flowchart 339 x 62, drawn at 100%
+  {"Edge path": 2, "Node rect": 2, "Node text": 2}
+  words: Definitions | Code Location
+== fresh-36-dagster
+flowchart 612 x 515, drawn at 100%
+  {"Edge path": 24, "Node rect": 8, "Node text": 8}
+  words: Asset | Asset Check | Job | Resource | Schedule | Sensor | Definitions | Component
+== fresh-37-dagster
+flowchart 367 x 334, drawn at 100%
+  {"Edge path": 8, "Node rect": 5, "Node text": 5}
+  words: Config | Job | Asset | Schedule | Sensor
+== fresh-38-dagster
+flowchart 587 x 605, drawn at 100%
+  {"Edge path": 16, "Node rect": 9, "Node text": 9}
+  words: Job | Schedule | Asset | Sensor | IO Manager | Resource | Asset Check | CodeLocation | Definitions
+== fresh-39-dagster
+flowchart 362 x 153, drawn at 100%
+  {"Edge path": 4, "Node rect": 3, "Node text": 3}
+  words: Job | Code Location | Executor
+== fresh-40-dagster
+flowchart 446 x 153, drawn at 100%
+  {"Edge path": 6, "Node rect": 4, "Node text": 4}
+  words: Config | Op | Graph | Job
+== fresh-41-dagster
+flowchart 339 x 153, drawn at 100%
+  {"Edge path": 4, "Node rect": 3, "Node text": 3}
+  words: Asset | IO Manager | Definitions
+== fresh-42-dagster
+flowchart 487 x 243, drawn at 100%
+  {"Edge path": 12, "Node rect": 7, "Node text": 7}
+  words: Asset | Graph | Config | Schedule | Sensor | Definitions | Job
+== fresh-43-dagster
+flowchart 448 x 62, drawn at 100%
+  {"Edge path": 4, "Node rect": 3, "Node text": 3}
+  words: Type | Op | Graph
+== fresh-44-dagster
+flowchart 308 x 62, drawn at 100%
+  {"Edge path": 2, "Node rect": 2, "Node text": 2}
+  words: Partition | Asset
+== fresh-45-dagster
+flowchart 376 x 334, drawn at 100%
+  {"Edge path": 8, "Node rect": 5, "Node text": 5}
+  words: Resource | Asset | Schedule | Sensor | Definitions
+== fresh-46-dagster
+flowchart 298 x 62, drawn at 100%
+  {"Edge path": 2, "Node rect": 2, "Node text": 2}
+  words: Type | Op
+== fresh-47-dagster
+flowchart 487 x 243, drawn at 100%
+  {"Edge path": 8, "Node rect": 5, "Node text": 5}
+  words: Asset | Config | Definitions | Job | Schedule
+== fresh-48-dagster
+flowchart 487 x 243, drawn at 100%
+  {"Edge path": 8, "Node rect": 5, "Node text": 5}
+  words: Asset | Config | Definitions | Job | Sensor
+== fresh-49-airflow
+sequence 1583 x 1423, drawn at 44%
+  {"Cluster path": 5, "Cluster text": 3, "Depth rect": 1, "Edge path": 42, "EdgeLabel text": 21, "Node path": 5, "Node rect": 10, "Node text": 10, "Note rect": 2, "Note text": 2}
+  words: Lang SDK runtime | Python sidecar | Supervisor | Execution API | Scheduler | Lang SDK runtime | Python sidecar | Supervisor | Execution API | Scheduler | Upstream task | Mapped task instance i | opt | [.map() | callable] | ti_run | TIRunContext with needs_mapped_length | start task | return value | measure map length | push XCom and map length | expand the mapped task into N task instances | ti_run | arg_bindings as stored, no arithmetic | start task | ResolveArgBindings with its serialized Dag | ResolveTaskArgs | rebuild the task with placeholder upstreams | get upstream XComs (through Supervisor) | stored rows | deserialize through the XCom backend | resolve the expand input at index i, leave the outermost .map() off | literal and sequence bindings | literal and sequence bindings | apply its own callable | return value
+== fresh-50-airflow
+flowchart 1439 x 1376, drawn at 49%
+  {"Edge path": 44, "EdgeLabel rect": 18, "EdgeLabel text": 18, "Node polygon": 6, "Node rect": 11, "Node text": 23}
+  words: yes | no | none | SDK policy | Python reference | throws | error or timeout | fail | retry | yes | no | reschedule | yes | no | start date lookup fails | default | yes | no | Task code throws | SDK fail-fast error? | TaskState failed | Policy? | Standard logic | Evaluate in the runtime on the | thrown error | EvaluateRetryPolicy to the | supervisor, which asks the | sidecar | action | TaskState failed, retry_reason | should_retry? | RetryTask, retry_delay_seconds, | retry_reason | Within max_reschedules and | reschedule_timeout? | RescheduleTask at now + delay | Standard logic, retry_reason | names the bound | should_retry? | RetryTask | TaskState failed
+  look: a line passes behind the words yes
+  look: a line passes behind the words no
+  look: a line passes behind the words none
+  look: a line passes behind the words SDK policy
+  look: a line passes behind the words Python reference
+  look: a line passes behind the words error or timeout
+  look: a line passes behind the words fail
+  look: a line passes behind the words retry
+  look: a line passes behind the words yes
+  look: a line passes behind the words no
+  look: a line passes behind the words reschedule
+  look: a line passes behind the words yes
+  look: a line passes behind the words no
+  look: a line passes behind the words start date lookup fails
+  look: a line passes behind the words default
+  look: a line passes behind the words yes
+  look: a line passes behind the words no
+== fresh-51-airflow
+sequence 1610 x 598, drawn at 43%
+  {"Edge path": 16, "EdgeLabel text": 8, "Node path": 3, "Node rect": 6, "Node text": 6}
+  words: Python sidecar | Supervisor | Runtime | Python sidecar | Supervisor | Runtime | task throws UpstreamError | RetryRules: no rule matches, default | EvaluateRetryPolicy(error, ref=LLMRetryPolicy, kwargs) | SidecarEvaluateRetryPolicy(masked error, ref, max_tries, ti, dag_run) | build the policy once per run, evaluate on LangSdkTaskError | RetryDecisionResult(fail, "schema mismatch, not transient") | RetryDecisionResult, with the reason masked | TaskState(failed, retry_reason="LLMRetryPolicy: schema mismatch, not transient (after RetryRules: no decision)")
+== fresh-52-airflow
+flowchart 850 x 769, drawn at 82%
+  {"Edge path": 24, "EdgeLabel rect": 9, "EdgeLabel text": 9, "Node rect": 11, "Node text": 18}
+  words: copied when the task sets none | default | override | started task | Dag callback, never-started task | sync deadline SDK function | first | resolved when the scheduler | routes the request | when a key is unset | Dag queue and executor | task queue and executor | task instance queue and | executor | callback_queue and | callback_executor | callbackQueue and | callbackExecutor | callback type routing | deadline routing | own queue and executor of a | Python reference or a deadline | callback | callback row: queue and | executor data keys | executor | team default executor and its | default queue
+  look: a line passes behind the words copied when the task sets none
+  look: a line passes behind the words default
+  look: a line passes behind the words override
+  look: a line passes behind the words started task
+  look: a line passes behind the words Dag callback, never-started task
+  look: a line passes behind the words sync deadline SDK function
+  look: a line passes behind the words first
+  look: a line passes behind the words resolved when the scheduler
+  look: a line passes behind the words routes the request
+  look: a line passes behind the words when a key is unset
+== fresh-53-airflow
+gantt 700 x 196, drawn at 100%
+  {"Annotation path": 8, "Annotation text": 20, "Cluster text": 2, "Depth rect": 4, "Node rect": 12}
+  words: 12:00 | 13:00 | 14:00 | 15:00 | 16:00 | 17:00 | 18:00 | DAG Scheduled | dagrun.schedule_delay | first_task_scheduling_delay | task N landing time (only in airflow UI) | DAG Starts | duration.success/failure.dag_id | First task Scheduled | Task N Scheduled | Task N starts running | task_id.duration | Task N done | Last task ends, DAG execution ends | Events | Metrics | Airflow metrics for a DAG run
+  FAULT words over words: DAG Scheduled / DAG Starts
+  FAULT words over words: dagrun.schedule_delay / duration.success/failure.dag_id
+  FAULT words over words: First task Scheduled / Task N Scheduled
+  FAULT words over words: First task Scheduled / Last task ends, DAG execution ends
+  FAULT words over words: Task N Scheduled / Task N starts running
+  FAULT words over words: Task N Scheduled / Last task ends, DAG execution ends
+  FAULT words over words: Task N starts running / Task N done
+  FAULT words over words: Task N starts running / Last task ends, DAG execution ends
+  FAULT words over words: Task N done / Last task ends, DAG execution ends
+== fresh-54-electron
+gantt 700 x 340, drawn at 100%
+  {"Annotation path": 20, "Annotation text": 18, "Cluster text": 2, "Depth rect": 10, "Node rect": 10}
+  words: Week 03 | Week 06 | Week 09 | Week 12 | Week 15 | Week 18 | Week 21 | Alpha phase | M146 enters Chrome beta | Beta phase | M146 enters Chrome stable | Supported until v44 release | Alpha phase | M148 enters Chrome beta | Beta phase | M148 enters Chrome stable | Supported until v45 release | v41 | v42 | Electron release cycle
+== fresh-55-electron
+not drawn: code "merman.parse.unsupported_diagram", kind Some("gitGraph"), line None: Unsupported diagram type: gitGraph; enable the `diagram-git-graph` or `all-diagrams` Cargo feature
+== fresh-56-electron
+not drawn: code "merman.parse.unsupported_diagram", kind Some("gitGraph"), line None: Unsupported diagram type: gitGraph; enable the `diagram-git-graph` or `all-diagrams` Cargo feature
+== fresh-57-electron
+gantt 700 x 340, drawn at 100%
+  {"Annotation path": 20, "Annotation text": 18, "Cluster text": 2, "Depth rect": 10, "Node rect": 10}
+  words: Week 03 | Week 06 | Week 09 | Week 12 | Week 15 | Week 18 | Week 21 | Alpha phase | M146 enters Chrome beta | Beta phase | M146 enters Chrome stable | Supported until v44 release | Alpha phase | M148 enters Chrome beta | Beta phase | M148 enters Chrome stable | Supported until v45 release | v41 | v42 | Electron release cycle
+== fresh-58-electron
+not drawn: code "merman.parse.unsupported_diagram", kind Some("gitGraph"), line None: Unsupported diagram type: gitGraph; enable the `diagram-git-graph` or `all-diagrams` Cargo feature
+== fresh-59-electron
+not drawn: code "merman.parse.unsupported_diagram", kind Some("gitGraph"), line None: Unsupported diagram type: gitGraph; enable the `diagram-git-graph` or `all-diagrams` Cargo feature
+== fresh-60-electron
+not drawn: code "merman.parse.unsupported_diagram", kind Some("gitGraph"), line None: Unsupported diagram type: gitGraph; enable the `diagram-git-graph` or `all-diagrams` Cargo feature
+== fresh-61-electron
+not drawn: code "merman.parse.unsupported_diagram", kind Some("gitGraph"), line None: Unsupported diagram type: gitGraph; enable the `diagram-git-graph` or `all-diagrams` Cargo feature
+== fresh-62-electron
+not drawn: code "merman.parse.unsupported_diagram", kind Some("gitGraph"), line None: Unsupported diagram type: gitGraph; enable the `diagram-git-graph` or `all-diagrams` Cargo feature
+== fresh-63-openai-agents-python
+not drawn: code "other", kind None, line None: SVG output profile `native-compact` is unsupported: flowchart-literal-label
+== fresh-64-openai-agents-python
+sequence 1101 x 676, drawn at 64%
+  {"Edge path": 24, "EdgeLabel text": 12, "Node path": 4, "Node rect": 8, "Node text": 8}
+  words: Sandbox | Client | Runner | App | Sandbox | Client | Runner | App | Runner.run(..., SandboxRunConfig(client=...)) | create or resume sandbox | sandbox session | start, run tools | stop and persist snapshot | delete runner-owned resources | create(...) | sandbox session | async with sandbox | Runner.run(..., SandboxRunConfig(session=sandbox)) | run tools | cleanup on context exit / aclose()
+== fresh-65-openai-agents-python
+not drawn: code "other", kind None, line None: SVG output profile `native-compact` is unsupported: flowchart-node-style
+== fresh-66-openai-agents-python
+not drawn: code "other", kind None, line None: SVG output profile `native-compact` is unsupported: flowchart-node-style
+== fresh-67-openai-agents-python
+not drawn: code "other", kind None, line None: SVG output profile `native-compact` is unsupported: flowchart-literal-label
+== fresh-68-openai-agents-python
+sequence 1101 x 676, drawn at 64%
+  {"Edge path": 24, "EdgeLabel text": 12, "Node path": 4, "Node rect": 8, "Node text": 8}
+  words: Sandbox | Client | Runner | App | Sandbox | Client | Runner | App | Runner.run(..., SandboxRunConfig(client=...)) | create or resume sandbox | sandbox session | start, run tools | stop and persist snapshot | delete runner-owned resources | create(...) | sandbox session | async with sandbox | Runner.run(..., SandboxRunConfig(session=sandbox)) | run tools | cleanup on context exit / aclose()
+== fresh-69-cilium
+sequence 1143 x 656, drawn at 61%
+  {"Cluster path": 6, "Cluster text": 3, "Depth rect": 1, "Edge path": 12, "EdgeLabel text": 6, "Node path": 4, "Node rect": 8, "Node text": 8}
+  words: BGPRouterManager | SharedInformers | Controller | Kubernetes | BGPRouterManager | SharedInformers | Controller | Kubernetes | alt | [reconciliation is necessary] | [reconciliation is not necessary] | CiliumBGPClusterConfig event | Query shared informers for current cached state | Evaluate if any reconciliation is necessary | Call down to BGPRouterManager | Reconcile configured BGP servers | Sleep until next event
+== fresh-70-cilium
+flowchart 640 x 654, drawn at 100%
+  {"Cluster rect": 4, "Cluster text": 4, "Edge path": 9, "Node rect": 9, "Node text": 9}
+  words: gobgp | types | manager | agent | node event | CiliumBGPNodeConfig event | control loop | router manager | reconcilers | server configs | cilium bgp | bgp interface | gobgp client
+== fresh-71-cilium
+not drawn: code "other", kind None, line None: SVG output profile `native-compact` is unsupported: flowchart-literal-label
+== fresh-72-cilium
+flowchart 1082 x 778, drawn at 65%
+  {"Edge path": 18, "EdgeLabel rect": 9, "EdgeLabel text": 9, "Node rect": 9, "Node text": 37}
+  words: nodeStates: fixed set | embedded go-control-plane | cache | resources | name entries | typeStates: Slots | pendingPublication: optional | Slots indexed by TypeURL | resource | resource values | cacheImpl | Cache lock and shared | generation source | nodeState | Persistent supported node and | epoch | Desired and published | generation boundaries | resourceMaps | Desired entries by TypeURL and | name | resourceEntry | Immutable resource or removal | tombstone | Revision and originating | TransactionID | resourceTypeState | Changed names, aggregate and | corrective generations | Epoch negotiation and rollback | ownership | ciliumSnapshot | Latest installed immutable | protocol view | snapshotResourceGroup | Immutable resources and | aggregate generation | Aggregate wire version and Delta | per-resource versions | Immutable protobufs | Shared between desired and | published views | pendingPublication | Latest unpublished boundary | and affected types | Sparse rollback state awaiting | publication
+  look: a line passes behind the words nodeStates: fixed set
+  look: a line passes behind the words embedded go-control-plane
+  look: a line passes behind the words cache
+  look: a line passes behind the words resources
+  look: a line passes behind the words name entries
+  look: a line passes behind the words typeStates: Slots
+  look: a line passes behind the words pendingPublication: optional
+  look: a line passes behind the words Slots indexed by TypeURL
+  look: a line passes behind the words resource
+  look: a line passes behind the words resource values
+== fresh-73-cilium
+flowchart 571 x 863, drawn at 100%
+  {"Edge path": 18, "EdgeLabel rect": 7, "EdgeLabel text": 7, "Node rect": 7, "Node text": 19}
+  words: watchRelays: channel to relay | openWatches | sets of watch pointers | watches: pointer set | state | relay | collected and forwarded after | unlocking | cacheImpl | Channel-owned relay index | nodeState | Persistent known node | nodeWatchState | Open watch sets indexed by | TypeURL | trackedWatch | One outstanding subscription | Request names and cancellation | watchRelay | Open watches sharing a | response channel | inner channel | Buffers go-control-plane | responses under locks | outer channel | Delivers responses to the stream | after unlocking
+  look: a line passes behind the words watchRelays: channel to relay
+  look: a line passes behind the words openWatches
+  look: a line passes behind the words sets of watch pointers
+  look: a line passes behind the words watches: pointer set
+  look: a line passes behind the words state
+  look: a line passes behind the words relay
+  look: a line passes behind the words collected and forwarded after
+  look: a line passes behind the words unlocking
+== fresh-74-cilium
+flowchart 1310 x 939, drawn at 53%
+  {"Edge path": 28, "EdgeLabel rect": 14, "EdgeLabel text": 14, "Node rect": 13, "Node text": 41}
+  words: nodes: node ID map | typeURLs: Slots | acceptedResources | partial: name map | response | embedded latest summary | pendingGenerations: entries and | generation boundaries | rollback | scope, once a response is | collected | streams: mode and stream ID | map | responses: independent Slots | coverage | pendingWaits: completion | pointer map | scope | CompletionCallbacks | Caller waits, acceptance | evidence, response identities | callbackNodeState | Current publication reference | and per-TypeURL state | typeURLState | Pending generations, accepted | resources, latest response | acceptedResourceGroup | ACKed immutable group and | sparse per-name overrides | acceptedResource | Resource and accepting | response boundary | responseState | Latest response summary and | accepted/rejected versions | pendingGeneration | Response association and | required names | Response-owned rollback, | independent of caller waits | callbackStreamState | Node identity and per-TypeURL | response slots | Metadata for the encoded Delta | response | pendingResponse | Exact nonce, version, and | generation boundary | responseCoverage | Immutable group reference | Requested and returned names | resourceWait | One caller's ACK requirements | and wait cleanup | ResourceScope | Required names and revisions | rollbackLifecycle | Cache-owned response recovery
+  look: a line passes behind the words nodes: node ID map
+  look: a line passes behind the words typeURLs: Slots
+  look: a line passes behind the words acceptedResources
+  look: a line passes behind the words partial: name map
+  look: a line passes behind the words response
+  look: a line passes behind the words embedded latest summary
+  look: a line passes behind the words pendingGenerations: entries and
+  look: a line passes behind the words generation boundaries
+  look: a line passes behind the words rollback
+  look: a line passes behind the words scope, once a response is
+  look: a line passes behind the words collected
+  look: a line passes behind the words streams: mode and stream ID
+  look: a line passes behind the words map
+  look: a line passes behind the words responses: independent Slots
+  look: a line passes behind the words coverage
+  look: a line passes behind the words pendingWaits: completion
+  look: a line passes behind the words pointer map
+  look: a line passes behind the words scope
+== fresh-75-cilium
+flowchart 1264 x 816, drawn at 55%
+  {"Edge path": 28, "EdgeLabel rect": 14, "EdgeLabel text": 14, "Node rect": 11, "Node text": 38}
+  words: pendingPublication: optional | rollbacks: Map | rollbacks | callers | responses | persistent state reference | persistent state reference | inverse | singleton | entries | resources | name entries | typeStates slot: rollbacks | unsent | nodeState | Persistent desired-state owner | rollbackState | Live caller and response lifecycle | sets | rollbackLifecycle: caller-owned | Terminal Revert or Finalize | Usable after an Envoy ACK | rollbackLifecycle: response- | owned | Survives caller timeout or | finalization | Claimed by a response | Retained after recovery failure | resources | Caller rollback state | singletonResource | One TypeURL, name, and | previous resourceEntry | resourceMaps | Larger caller rollback state by | TypeURL and name | rollbackResources | Response recovery by name for | one TypeURL | rollbackEntry | Previous resourceEntry and | expected TransactionID | resourceRollbackState | Per-TypeURL unsent lifecycle | reference | Removal-owner counts by name | and transaction | pendingPublication | Sparse per-TypeURL rollback | state | Not yet transferred to a response | lifecycle
+  look: a line passes behind the words pendingPublication: optional
+  look: a line passes behind the words rollbacks: Map
+  look: a line passes behind the words rollbacks
+  look: a line passes behind the words callers
+  look: a line passes behind the words responses
+  look: a line passes behind the words persistent state reference
+  look: a line passes behind the words persistent state reference
+  look: a line passes behind the words inverse
+  look: a line passes behind the words singleton
+  look: a line passes behind the words entries
+  look: a line passes behind the words resources
+  look: a line passes behind the words name entries
+  look: a line passes behind the words typeStates slot: rollbacks
+  look: a line passes behind the words unsent
+== fresh-76-docs
+flowchart 546 x 62, drawn at 100%
+  {"Edge path": 4, "Node rect": 3, "Node text": 3}
+  words: Your program | Pulumi engine | Cloud provider
+== fresh-77-docs
+flowchart 696 x 559, drawn at 100%
+  {"Edge path": 32, "Node path": 12, "Node rect": 10, "Node text": 16}
+  words: Push to master | PR opened or pushed | PR comment or review | Cron schedule | Upstream repo releases | Ship (8) | PR checks and preview (10) | AI review and merge gate (11) | Content upkeep (10) | Generated reference docs (22) | www.pulumi.com | www.pulumi-test.io | PR preview bucket | PR labels, cards, Sentinel check | Bot-authored PRs | S3 ledgers and indexes
+== fresh-78-docs
+not drawn: code "other", kind None, line None: SVG output profile `native-compact` is unsupported: flowchart-literal-label
+== fresh-79-docs
+flowchart 484 x 1134, drawn at 100%
+  {"Edge path": 18, "EdgeLabel rect": 2, "EdgeLabel text": 2, "Node polygon": 1, "Node rect": 9, "Node text": 23}
+  words: yes | no | make ensure: clean, deps, icon | sprite, OpenAPI spec, theme | assets | build-site.sh: meta images, Hugo | production build, SDK version | selectors, docs JSON, CSS purge | sync-and-test-bucket.sh update: | new bucket for this run, s5cmd | sync, Cypress smoke tests, | metadata file | make-s3-redirects.sh: write 301 | objects into the new bucket | generate-search-index.sh | updates Algolia | await-in-progress.js waits for | earlier runs, up to 45 minutes | run-pulumi.sh update on | www-production | check-publish-ordering.js: has a | newer run already published? | Refuse to publish | pulumi up points CloudFront at | the new bucket; the site is live
+  look: a line passes behind the words yes
+  look: a line passes behind the words no
+== fresh-80-docs
+not drawn: code "other", kind None, line None: SVG output profile `native-compact` is unsupported: flowchart-cluster-title-text
+== fresh-81-docs
+not drawn: code "other", kind None, line None: SVG output profile `native-compact` is unsupported: flowchart-cluster-title-text
+== fresh-82-docs
+state 675 x 464, drawn at 100%
+  {"Edge path": 18, "EdgeLabel rect": 9, "EdgeLabel text": 9, "Node rect": 6, "Node round": 1, "Node text": 7}
+  words: triage starts | main review starts | no blocking findings | blocking findings | workflow failed | push | push | update-review or auto-refresh | new-review | review:triaging | review:in-progress | review:no-blockers | review:outstanding | -issues | review:error | review:stale
+  look: a line passes behind the words triage starts
+  look: a line passes behind the words main review starts
+  look: a line passes behind the words no blocking findings
+  look: a line passes behind the words blocking findings
+  look: a line passes behind the words workflow failed
+  look: a line passes behind the words push
+  look: a line passes behind the words push
+  look: a line passes behind the words update-review or auto-refresh
+  look: a line passes behind the words new-review
+== fresh-83-docs
+flowchart 719 x 215, drawn at 97%
+  {"Edge path": 8, "Node rect": 5, "Node text": 8}
+  words: Push, label change, approval or | dismissal, review lanes finishing, | staging status | sentinel.py | review: review ran at head | findings: every finding answered | staging: staging deploy at head | (infra PRs)
+== fresh-84-docs
+not drawn: code "other", kind None, line None: SVG output profile `native-compact` is unsupported: flowchart-cluster-title-text
+== fresh-85-docs
+not drawn: code "other", kind None, line None: SVG output profile `native-compact` is unsupported: flowchart-literal-label

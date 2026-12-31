@@ -1,0 +1,30 @@
+# A Codex whose rollout is not open in its own process: nothing was said in it yet, or its sessions are open in a server of its own, as those of the real 0.180.0 are.
+# The newest rollout of the folder is a guess then, and never one that another pane has.
+ref: own
+size 160 40
+attach
+newtab A /bin/sh
+newtab B /bin/sh
+newtab C /bin/sh
+say A codex --session-id unsaid-1
+expect A.text~="ready"
+say B codex --session-id bb-1
+expect@5 B.session~="bb-1000"
+advance 1500
+# It prints something without a prompt of anybody.
+say A agent
+expect A.text~="ready\n"
+advance 1500
+expect A.session= B.session~="bb-1000"
+say C codex --session-id served-1
+expect@5 C.session~="served-1000"
+advance 1500
+# Open for days: what is made in later days hides nothing.
+write codex/sessions/2099/01/01/x ""
+write codex/sessions/2099/01/02/x ""
+say C a word days later
+expect C.text~="said: a word days later"
+advance 1500
+expect C.session~="served-1000"
+crash
+expect@5 B.text~="resumed bb-1000" C.text~="resumed served-1000" A.text!~="resumed"

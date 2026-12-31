@@ -1,0 +1,61 @@
+# Enter on an automation shows its runs, the latest first, with the end of the log of the
+# selected one beside them. Enter on a run that goes on leads to its pane; on one that is
+# over it opens the log to read. o goes on in the session of its agent. Escape leads back.
+ref: own
+write now "2026-12-24 08:00"
+term T 140 40
+expect clients=1 tabs=1
+phrun A auto add tests --when hourly --cmd "echo left 1200; exit 1"
+phrun R auto run tests
+expect tests.exit=1
+phrun E auto edit tests --cmd "echo all is well; seq 100"
+write now "2026-12-24 09:00"
+expect auto/runs.jsonl.lines=2 auto/runs.jsonl.last~="\"outcome\":\"ok\""
+phrun A auto add scan --when "daily 07:00" "Scan it all id=s-1"
+phrun R auto run scan
+expect scan.state=working scan.session=s-1 active=1
+termkeys T C-a a
+expect view=automations list_at=scan
+termkeys T j Enter
+expect view="automations - tests" list_at=tests-20261224-0900 T.row.4~="╭─ automations · tests ─" T.row.7~="▌today 09:00     ● ok" T.row.8~=" today 08:00     ✕ failed" T.screen~="100" T.screen~="today 09:00  tests-20261224-0900"
+expect T.screen~="enter reads it: ph view" T.row.34~="esc back"
+termkeys T Down
+expect list_at=tests-20261224-0800 T.screen~="left 1200" T.screen~="✕ failed · 0 s · exit 1 · started by hand" T.screen!~="100"
+termkeys T / o k
+expect list_at=tests-20261224-0900
+termkeys T Escape Escape
+expect view=automations list_at=tests
+# To the living one.
+termkeys T k Enter
+expect view="automations - scan" list_at=scan-20261224-0900 T.screen~="◐ running" T.screen~="enter goes to its pane"
+termkeys T Enter
+expect view= focus=scan active=2
+# The log of one that is over, in a popup, with q to leave.
+termkeys T C-a a
+termkeys T / t e s t s Enter Enter Down
+expect list_at=tests-20261224-0800
+termkeys T Enter
+expect view= popup=p5 p5.text~="left 1200" T.screen~="tests · today 08:00"
+termkeys T q
+expect popup= T.screen!~="left 1200"
+# A click selects, and a click on what is selected opens it.
+termkeys T C-a a
+expect view=automations list_at=scan
+termraw T "\x1b[<0;20;11M\x1b[<0;20;11m"
+expect list_at=tests view=automations
+termraw T "\x1b[<0;20;11M\x1b[<0;20;11m"
+expect view="automations - tests"
+termkeys T Escape k Enter
+expect view="automations - scan"
+# Its session, where it is open, and once that is closed in a new tab.
+termkeys T o
+expect view= focus=scan
+tab 1
+kill scan
+gone scan
+termkeys T C-a a
+termkeys T / s c a n Enter Enter
+expect view="automations - scan" T.screen~="✕ failed"
+termkeys T o
+expect view= tabs=2 active=2 T.screen~="resumed s-1"
+expect unhandled=0

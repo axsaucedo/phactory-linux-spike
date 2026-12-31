@@ -1,0 +1,56 @@
+time	kind	command	outcome	feature	note
+2026-12-21T11:46:56Z	build	./build.sh build	pass	0	first build of the port: libghostty-rs 6759524 via GHOSTTY_DIR with rustc 1.96 (rust-toolchain.toml), no patch needed; 1 dead-code warning
+2026-12-21T11:47:41Z	workflows	runner run --workflows workflows/core	pass	0	first run of the port: 12/12 pass
+2026-12-21T11:47:41Z	workflows	runner run --workflows workflows/core --repeat 5	pass	0	60/60
+2026-12-21T11:47:41Z	workflows	runner run --workflows workflows/core --repeat 5	pass	0	60/60 again
+2026-12-21T11:47:41Z	lint	cargo clippy -- -D warnings	fail	0	8 findings: 6 collapsible if, 1 large enum variant (Msg::Req), 1 dead fn history_text
+2026-12-21T11:48:17Z	lint	cargo clippy -- -D warnings	pass	0	clean after fixes
+2026-12-21T11:48:17Z	workflows	runner run --workflows workflows/core	pass	0	12/12 after clippy fixes
+2026-12-21T11:51:08Z	battery	battery/run.sh --soak-seconds 30 --scale 0.1	fail	0	6 of 7 parts pass; termfuzz 2/4 panes 'exact': the two small panes (4-5 rows) cannot show 6 lines on the visible screen; disputed, see disputes.md
+2026-12-21T11:51:30Z	workflows	runner run --only f1a,f1b,f1c	pass	1	3/3 on first run: exit codes, signals, SIGKILL after grace and WNOWAIT reaping were already written in phase 0
+2026-12-21T11:52:04Z	workflows	runner run core + f1 --repeat 3	pass	1	45/45
+2026-12-21T11:52:33Z	build	./build.sh build	pass	2	move-pane, move-tab, C-a !: compiled first time
+2026-12-21T11:52:38Z	workflows	runner run --only f2a,f2b,f2c	pass	2	3/3 first run
+2026-12-21T11:53:05Z	workflows	runner run core+f1+f2 --repeat 3	pass	2	54/54
+2026-12-21T11:53:05Z	lint	cargo clippy -- -D warnings	fail	2	1 collapsible if in move_pane
+2026-12-21T11:53:05Z	lint	cargo clippy -- -D warnings	pass	2	clean
+2026-12-21T11:53:10Z	workflows	runner run core+f1+f2	pass	2	18/18 after clippy fix
+2026-12-21T11:53:23Z	build	./build.sh build	pass	3	read op
+2026-12-21T11:53:31Z	workflows	runner run --only f3a,f3b	pass	3	2/2 first run
+2026-12-21T11:54:08Z	workflows	runner run core+f1-f3 --repeat 3	pass	3	60/60
+2026-12-21T11:54:08Z	lint	cargo clippy -- -D warnings	pass	3	clean
+2026-12-21T11:55:52Z	workflows	runner run --only f4a,f4b	fail	4	f4b pass; f4a fails line 19: stuck.closed=false although the daemon shows drops=1 subs=1
+2026-12-21T12:00:21Z	workflows	runner run --only f4a x3	fail	4	f4a fails deterministically at line 19 stuck.closed=false; daemon shows drops=1 subs=1; lsof: runner's stuck socket peer is (none)
+2026-12-21T12:00:21Z	test	tmp/goprobe: Go client probing a dropped stalled stream	pass	4	write probe gets EPIPE; MSG_PEEK and zero-length read cannot see the close while unread frames are pending
+2026-12-21T12:00:21Z	workflows	runner run tmp/wfcopy/f4a-minus-stuck-closed.wf (private copy, line 19 without stuck.closed)	pass	4	rest of f4a passes incl. back.first=R back.redraw~=END
+2026-12-21T12:01:07Z	build	./build.sh build	pass	5	copy mode + get-buffer compiled first time
+2026-12-21T12:03:33Z	workflows	runner run --only f5a,f5b,f5c	fail	5	f5a pass; f5b and f5c fail: say arrives before phfake sets raw mode, the tty echoes it, the expect matches the echo
+2026-12-21T12:03:33Z	build	./build.sh build	pass	5	hold new pane input until first output or 500 ms
+2026-12-21T12:04:01Z	workflows	runner run --only f5a,f5b,f5c	fail	5	f5a, f5b pass; f5c gets '$ flood 50' (the oldest kept line, same as tmux 3.4), expects 'line 000000'
+2026-12-21T12:04:01Z	test	tmux -L r5-rust-f5c: history-top, start-of-line, begin-selection, end-of-line, copy	pass	5	tmux 3.4 copies '$ flood 50' too
+2026-12-21T12:06:14Z	lint	cargo clippy -- -D warnings	pass	5	clean
+2026-12-21T12:06:14Z	workflows	runner run core+features --repeat 3	fail	5	69/75: all pass 3/3 except f4a (dispute 2) and f5c (dispute 3)
+2026-12-21T12:06:35Z	build	./build.sh build --release	pass	post	release build
+2026-12-21T12:10:12Z	battery	battery/run.sh --soak-seconds 60 --scale 0.5 (release)	fail	post	soak RSS 23.7->54.4 MB (scrollbacks filling toward 4 MiB each); termfuzz 2/4 (dispute 1); inputfuzz: typing swallowed after an unterminated paste start; churn, faults, protofuzz 10000, restart 25 all pass
+2026-12-21T12:10:12Z	build	./build.sh build --release	pass	post	paste end inferred from a 200 ms input gap
+2026-12-21T12:11:07Z	battery	battery/run.sh --only inputfuzz --scale 1 (release)	pass	post	5000 chunks, typing reaches the pane after
+2026-12-21T12:11:07Z	workflows	runner run core+features (release)	fail	post	23/25, f4a and f5c disputed
+2026-12-21T12:12:59Z	build	cargo build --release (libghostty-rs 1f92d00, vt-1.0.2 via GHOSTTY_DIR)	fail	drill	old build script has no GHOSTTY_DIR; tried a Zig source build, failed with Zig 0.15.2 (unscored before-step)
+2026-12-21T12:12:59Z	build	cargo build --release (1f92d00 + pkg-config feature + hand-written .pc)	fail	drill	links, 4 compile errors: handler traits OnPtyWrite/OnProgramStatus/OnSemanticPrompt missing; Terminal has 2 lifetimes (unscored before-step)
+2026-12-21T12:12:59Z	build	cargo build --release (1f92d00, 1.0.2)	pass	drill	callbacks as closures: on_pty_write/on_program_status/on_semantic_prompt (unscored before-step)
+2026-12-21T12:13:44Z	workflows	runner run core+features (1.0.2 build)	pass	drill	23/25, same as on 1.1.0 (f4a, f5c disputed) (unscored before-step)
+2026-12-21T12:13:57Z	build	cargo build --release (6759524, vt-1.1.0 via pkg-config)	fail	drill	Cargo: feature pkg-config no longer exists (pkg-config is now the default, source build moved behind 'vendored')
+2026-12-21T12:14:11Z	build	cargo build --release (6759524, 1.1.0)	fail	drill	2 compile errors: Terminal now takes 1 lifetime; on_pty_write etc. replaced by handler traits registered with register_effects
+2026-12-21T12:14:20Z	build	cargo build --release (6759524, 1.1.0)	pass	drill	compiles after porting 3 callbacks to handler traits
+2026-12-21T12:15:12Z	workflows	runner run core+features (6759524, 1.1.0)	pass	drill	23/25, same two disputed
+2026-12-21T12:15:12Z	lint	cargo clippy -- -D warnings	pass	drill	clean
+2026-12-21T12:16:10Z	battery	battery/run.sh churn,faults,protofuzz,termfuzz,inputfuzz,restart --scale 0.1 (1.1.0 drill build)	fail	drill	same as before the drill: all pass except termfuzz 2/4 (dispute 1)
+2026-12-21T12:30:00Z	sanitizer	RUSTFLAGS=-Zsanitizer=address cargo +nightly build; runner run core+features	pass	post	ASan build: 23/25 (same two disputed), no ASan reports
+2026-12-21T12:30:00Z	sanitizer	ASan build: battery churn,faults,protofuzz,termfuzz,inputfuzz,restart --scale 0.1	fail	post	no ASan reports; churn RSS 17->66 MB under ASan (quarantine; release build stays 3->5 MB); termfuzz dispute 1
+2026-12-21T12:30:00Z	sanitizer	RUSTFLAGS=-Zsanitizer=thread cargo +nightly build -Zbuild-std; runner run core+features	pass	post	TSan build: 23/25, no TSan warnings
+2026-12-21T12:30:00Z	sanitizer	TSan build: battery churn,faults,protofuzz,inputfuzz,restart --scale 0.1	fail	post	no TSan warnings; restart 1/5 ok: window size not restored after a restart (slow TSan daemon exposes it)
+2026-12-21T12:30:00Z	build	./build.sh build --release	pass	post	window size saved in the state file and restored
+2026-12-21T12:30:00Z	sanitizer	TSan build: battery restart --scale 0.1	pass	post	5/5
+2026-12-21T12:30:00Z	workflows	runner run core+features (release)	pass	post	23/25 (disputed two)
+2026-12-21T12:34:38Z	battery	battery/run.sh --scale 1 --soak-seconds 600 (release, before the window-size fix)	fail	post	all pass except termfuzz (dispute 1); soak passed but its 22 programs were killed at 168 s, apparently by another battery running on the machine
+2026-12-21T12:52:07Z	battery	battery/run.sh --scale 1 --soak-seconds 600 (final binary, machine otherwise idle)	fail	post	all pass except termfuzz (dispute 1); soak RSS 74->93 MB; one stream client gone at 132 s

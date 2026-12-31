@@ -1,0 +1,24 @@
+# A client that stops reading for a while (its terminal hangs, the machine
+# is busy) and then goes on. The daemon waits with new frames meanwhile, and
+# when the client has caught up the daemon is still there and the client
+# shows the latest screen.
+ref: own
+size 120 40
+newtab S /bin/sh
+newtab A
+term T 120 40
+expect T.row.0~=" 1 " A.size=118x36
+# A pane lets the client go on, not a step, and says nothing for a while
+# after: a request or output in the moment the client catches up would hide
+# a daemon that ends just then.
+# The runner has written down the client's pid.
+write go-on.sh "sleep 2.5\nkill -CONT $(cat T.pid)\nsleep 2"
+termkill T 17
+say A flood 60000
+expect@20 A.text~="END"
+say A echo said meanwhile
+say S sh go-on.sh
+sleep 3500
+expect T.screen~="│said meanwhile" A.text~="said meanwhile" clients=1
+say A echo and after
+expect T.screen~="│and after"

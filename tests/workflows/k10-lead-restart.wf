@@ -1,0 +1,30 @@
+# The phantom comes back with a restart as any pane does, still behind the φ and with no number, and so does the command
+# that starts it, which is kept with the other settings.
+ref: own
+term T 120 30
+newtab A
+phrun L set "phantom=ph new -n phantom -- claude --session-id phantom-1"
+termkeys T M-0
+expect focus=phantom tabs=3 phantom.tab=3
+termkeys T M-1
+expect focus=p1
+crash
+expect tabs=3 phantom.tab=3
+term U 120 30
+expect@10 U.row.0~=" 2 " U.row.0!~=" 3 "
+termkeys U M-0
+expect focus=phantom
+termkeys U M-0
+expect focus=p1 tabs=3
+# While it is in front too, and then there is no place he came from: the first tab.
+termkeys U M-2 M-0
+expect focus=phantom
+restart
+term V 120 30
+expect focus=phantom tabs=3
+termkeys V M-0
+expect focus=p1
+# And after ph kill-server had it forgotten, the command is still there.
+kill phantom
+termkeys V M-0
+expect@10 focus=phantom tabs=3 unhandled=0

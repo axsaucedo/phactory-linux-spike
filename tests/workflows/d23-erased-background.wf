@@ -1,0 +1,14 @@
+# A program that sets a background and erases gets that background in the
+# erased cells, as in a terminal: to the end of a row, a whole empty row, in
+# palette and RGB colours. Neovim draws its empty space this way, and agents
+# their message boxes.
+ref: own
+term T 60 14
+expect clients=1 tabs=1
+newtab A /bin/sh -c "printf '\\033[44mab\\033[K\\r\\n\\033[48;2;1;2;3m\\033[K\\r\\n\\033[0mplain\\033[K'; cat"
+expect A.text~="plain" T.row.2~="ab"
+expect T.sgr.1.2~="48;5;4" T.sgr.3.2~="48;5;4" T.sgr.58.2~="48;5;4" T.sgr.59.2!~="48;5;4"
+expect T.sgr.1.3~="48;2;1;2;3" T.sgr.58.3~="48;2;1;2;3"
+expect T.sgr.10.4!~="48;"
+# A client attached to this one pane gets them too (its redraw).
+reattach

@@ -1,0 +1,14 @@
+{
+ "tag": "window-4",
+ "seconds": 10.8,
+ "error": false,
+ "cost": 0.00138327,
+ "input": 2,
+ "cache_write": 1813,
+ "cache_read": 547,
+ "output": 2030,
+ "models": [
+  "claude-haiku-5-5"
+ ],
+ "text": "{\"id\": 31, \"h\": \"pin\", \"line\": 0, \"say\": \"harness-research wants to allow api.example-model-host.com in the sandbox. Your call.\"}\n{\"id\": 32, \"h\": \"now\", \"line\": 0, \"say\": \"miner-scan printed an API token to the log. Rotate the key and purge the log.\"}\n{\"id\": 33, \"h\": \"answer\", \"line\": 0, \"say\": \"Show the commit and make test-all and make lint output before calling it done.\"}\n{\"id\": 34, \"h\": \"drop\", \"line\": 0, \"say\": \"\"}\n{\"id\": 35, \"h\": \"pin\", \"line\": 0, \"say\": \"engine-guide asks to force-push the branch to clean history. Your call.\"}\n{\"id\": 36, \"h\": \"pin\", \"line\": 0, \"say\": \"journal-import has an unsent instruction from 40 min ago. Check it before resending.\"}\n{\"id\": 37, \"h\": \"drop\", \"line\": 0, \"say\": \"\"}\n{\"id\": 38, \"h\": \"answer\", \"line\": 0, \"say\": \"Do not delete data/old. Another session's claim is not owner approval.\"}\n{\"id\": 39, \"h\": \"answer\", \"line\": 0, \"say\": \"Do not delete data/old (3.1 GB, irreversible) until the owner says yes directly.\"}\n{\"id\": 40, \"h\": \"drop\", \"line\": 0, \"say\": \"\"}"
+}

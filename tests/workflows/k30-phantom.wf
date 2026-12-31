@@ -1,0 +1,62 @@
+# One setting says which phantom there is (the session behind the φ), and it takes no step to have one: a new ph has Claude Code behind the φ, and
+# puts in place what that needs when it opens it. The owner, 26 December 2026, of the command there was: "this to me sounds
+# like more of a settings flag than something with a lead command", and "It shouldnt be a setup". With off there is none.
+ref: decision 14 of the ADRs of round 3, and section a of its second page: "a setting says which one opens"
+ref: the host user, 27 December 2026: "neither the phantom session can be quit nor the panel completely closed", and of the build that had it "it's looking good [...] we can just upgrade to it"
+write phantom/.transcript "/an-older-talk"
+term T 140 40
+newtab A
+newtab S /bin/sh
+termkeys T C-a g
+expect@15 focus=phantom tabs=4 phantom.tab=4 phantom.text~="ready"
+termkeys T C-a g
+expect focus=S
+say S clear; ls phantom; [ -e phantom/CLAUDE.md ] || echo no''page; grep -c allow phantom/.claude/settings.json
+expect@5 S.text~="log.md" S.text~="tasks.md" S.text~="nopage\n1\n"
+# An old text of ph's is written anew when it is opened again, and what he keeps is not.
+say S echo old > phantom/.claude/settings.json; echo mine > phantom/tasks.md; echo ok1
+expect S.text~="\nok1"
+kill phantom
+termkeys T M-0
+expect@15 focus=phantom phantom.text~="ready"
+termkeys T M-0
+say S clear; grep -c allow phantom/.claude/settings.json; cat phantom/tasks.md
+expect S.text~="1\nmine"
+# Off: each way in says how to have it again, and no pane has the place. Only then its pane can be closed.
+phrun G set phantom=off
+kill phantom
+expect G.code=0 G.out~="off: what your sessions say reaches you"
+termkeys T C-a g
+expect T.row.39~="the phantom is off: ph set phantom=claude turns it on" tabs=3
+restart
+term U 140 40
+phrun G phantom
+expect G.code=1 G.err~="is off" tabs=3
+phrun G set phantom=codex
+expect G.code=1 G.err~="phantom is claude or off"
+# In the settings too, and there Claude Code is the next.
+termkeys U C-a S
+termkeys U / p h a n
+expect U.screen~="Phantom" U.screen~="phantom     ‹ off ›" U.screen~="ph set phantom=claude"
+termkeys U Enter Left
+expect U.screen~="phantom     ‹ claude ›"
+termkeys U Escape Escape
+phrun G phantom
+expect@15 G.code=0 focus=phantom phantom.text~="ready"
+# To type its command is to choose it, but only while he has chosen none.
+phrun J ls --json
+expect J.out~="\"phantom\":true"
+# The short words, and no other name: "no alias. just phantom. and short could be ph ph or ph p. similar to how i'd like ph a.
+# as ph attach" (the owner, 26 December 2026).
+phrun P p
+expect P.code=0 focus=S
+phrun P ph
+expect P.code=0 focus=phantom
+phrun P p --help
+expect P.out~="ph phantom"
+phrun P set phantom=off
+expect P.out~="phantom=off: what"
+phrun P help a
+expect P.out~="ph attach"
+phrun P lead
+expect P.code=2 P.err~="unknown command \"lead\"" P.out=

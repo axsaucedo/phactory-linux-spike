@@ -1,0 +1,15 @@
+# The window that starts the next daemon at ph restart may have been opened without a shell, and so without his
+# PATH: the daemon hands its own on.
+ref: own
+size 120 40
+newtab S /bin/sh
+newtab W /bin/sh
+write env.sh "export PH_SOCK=$PH_RUN_DIR/path-$(cat id 2>/dev/null || { echo $$ > id; echo $$; }).sock PH_DIR=$PWD/path PH_DEFAULT_CMD=/bin/sh; unset PH_PANE"
+say S clear; . ./env.sh; mkdir path; (PATH=/his/own:$PATH $PH_BIN daemon $PH_SOCK path/layout.json path/log restore 2>/dev/null &); while ! $PH_BIN ls >/dev/null 2>&1; do sleep 0.1; done; echo all u''p
+expect@10 S.text~="all up"
+say W . ./env.sh; PATH=/usr/bin:/bin $PH_BIN
+expect@8 W.text~="φactory"
+say S clear; $PH_BIN restart
+expect S.text~="ph restarts"
+say S clear; while ! $PH_BIN ls 2>/dev/null | grep -q '(attached)'; do sleep 0.1; done; $PH_BIN new -n E /bin/sh -c 'env | grep ^PATH=; cat'; for i in $(seq 50); do $PH_BIN read E --history > e.txt; grep ^PATH e.txt && break; sleep 0.1; done; $PH_BIN kill-server; echo end
+expect@10 S.text~="PATH=/his/own:" S.text~="\nend"

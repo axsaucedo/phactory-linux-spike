@@ -1,0 +1,82 @@
+# What the keys and the mouse do to the layout, as commands on a pane by its name:
+# focus, zoom, resize, a pane to a tab of its own or into another, tabs in another
+# order or closed. Asked from a pane, only ph focus moves what the owner looks at.
+# What cannot be done says so and exits with 1.
+ref: own
+size 122 42
+newtab A /bin/sh
+split A h B /bin/sh
+newtab C /bin/sh
+phrun F focus B
+expect F.code=0 F.out=B focus=B active=1
+phrun F focus --tab next
+expect F.out=C active=2
+phrun F focus --tab 1 --json
+expect F.out="{\"pane\":\"B\"}" active=1
+phrun F focus --tab 7
+expect F.code=1 F.err~="ph: tabs are numbered 1 to 2"
+phrun F focus --waiting
+expect F.code=1 F.err~="ph: no other pane is waiting" focus=B
+newtab W fake agent
+expect W.state=idle
+say W ask
+expect W.state=blocked
+focus B
+phrun F focus --waiting
+expect F.code=0 F.out=W focus=W
+kill W
+# Zoom, of a pane that is not in front there, and again changes nothing.
+focus C
+phrun Z zoom A
+expect Z.code=0 tab.1.zoom=A focus=C active=2
+phrun Z zoom A
+expect Z.code=0 tab.1.zoom=A
+phrun J ls --json
+expect J.out~="\"pane\":\"A\",\"parent\":\"\"" J.out~="\"zoomed\":true"
+phrun Z zoom A --off
+expect Z.code=0 tab.1.zoom=
+phrun Z zoom C
+expect Z.code=1 Z.err~="ph: it is alone in its tab, and has all of it"
+expect A.size=59x38 B.size=59x38
+phrun S resize A right
+expect S.code=0 A.size=64x38 B.size=54x38
+phrun S resize B left 10
+expect A.size=54x38 B.size=64x38
+phrun S resize A down
+expect S.code=1 S.err~="no pane above or below A"
+phrun S resize A sideways
+expect S.code=1 S.err~="ph: usage: ph resize <pane> left|right|up|down [CELLS]"
+# To a tab of its own and into another. From a pane he stays where he is.
+say C $PH_BIN move-pane B; $PH_BIN move-pane A 3 --below --json; $PH_BIN move-tab 2 1; echo mo''ved
+expect C.text~="moved" C.text~="3\n" C.text~="{\"tab\":2}" tabs=2 tab.1.panes=B,A tab.2.panes=C focus=C
+phrun M move-pane A
+expect M.code=0 M.out=3 tab.3.panes=A focus=A
+phrun M move-pane A
+expect M.code=0 M.out=3
+phrun M move-pane C 9
+expect M.code=1 M.err~="ph: no tab 9"
+phrun G move left A
+expect G.code=1
+newtab D /bin/sh
+split D v E /bin/sh
+phrun G move up E
+expect G.code=0 focus=D
+# More than one at a time.
+phrun K close-tab 4
+expect K.code=0 tabs=3
+gone D
+gone E
+phrun K close-tab 4
+expect K.code=1 K.err~="ph: tabs are numbered 1 to 3"
+phrun K close A nope C
+expect K.code=1 K.err~="ph: no such pane nope" tabs=1 tab.1.panes=B
+# Any other key of ph's.
+term T 122 42
+phrun P press C-a w
+expect P.code=0 list_at=B
+phrun P press C-a w
+expect P.code=0 list_at=
+phrun P press C-a y
+expect P.code=1 P.err~="no key of ph's"
+phrun P press C-a d
+expect P.code=0 T.alive=false

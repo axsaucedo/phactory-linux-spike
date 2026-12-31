@@ -1,0 +1,15 @@
+# ph with no daemon running starts one in the background, attaches, and
+# the daemon survives its terminal closing. kill-server stops it.
+ref: own
+term T 80 24 @own
+expect@5 T.row.0~=" 1 " T.alive=true
+phrun L @own ls --json
+expect L.code=0 L.out~="\"pane\":\"p1\""
+termclose T
+expect T.alive=false
+phrun L2 @own ls --json
+expect L2.code=0 L2.out~="\"pane\":\"p1\""
+phrun K @own kill-server
+expect K.code=0
+phrun L3 @own ls
+expect L3.code=1

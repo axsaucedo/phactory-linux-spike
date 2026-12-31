@@ -1,0 +1,12 @@
+flowchart TB
+    start["1. Build message history<br/>from memory + user input"]
+    run["2. pydantic_ai.Agent.run()<br/>with UsageLimits"]
+    tools{"Tool calls<br/>needed?"}
+    exec["Execute tools<br/>(MCP or delegation)"]
+    done["3. Return final response<br/>Persist to memory"]
+
+    start --> run
+    run --> tools
+    tools -->|Yes| exec
+    exec --> run
+    tools -->|No| done

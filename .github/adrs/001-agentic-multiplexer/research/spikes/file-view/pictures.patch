@@ -1,0 +1,93 @@
+diff --git a/src/core/pane.rs b/src/core/pane.rs
+index 849eb55..2e03ef5 100644
+--- a/src/core/pane.rs
++++ b/src/core/pane.rs
+@@ -178,6 +178,9 @@ pub struct Pane {
+     /// What the mouse is selecting, or has just copied. Not a mode: no key
+     /// goes to it.
+     pub(super) sel: Option<Copy>,
++    /// Spike: a picture command that is still coming in, and those to pass on.
++    pub(super) apc: Vec<u8>,
++    pub(super) pics: Vec<u8>,
+     /// The first row shown while the view is not live (scrolled back, in
+     /// copy mode or while the mouse selects), followed by the library as output scrolls and old rows
+     /// are trimmed, so new output never moves what the owner is reading.
+@@ -228,7 +231,31 @@ pub struct Pane {
+ impl Pane {
+     /// Feed the program's output to the terminal. `shown`: someone sees this
+     /// pane, so the last frame it finished is kept if another has begun.
++    /// Spike: pictures a program sends by the kitty protocol with placeholders (U=1), or
++    /// takes back, for the terminal of whoever watches. One command can come in many reads.
++    fn pictures(&mut self, b: &[u8]) {
++        for &c in b {
++            let n = self.apc.len();
++            match n {
++                0 if c == 0x1b => self.apc.push(c),
++                0 => {}
++                1 if c == b'_' => self.apc.push(c),
++                2 if c == b'G' => self.apc.push(c),
++                1 | 2 => self.apc.clear(),
++                _ => {
++                    self.apc.push(c);
++                    if self.apc.ends_with(b"\x1b\\") {
++                        self.pics.append(&mut self.apc);
++                    } else if n > 8192 {
++                        self.apc.clear();
++                    }
++                }
++            }
++        }
++    }
++
+     pub(super) fn output(&mut self, b: &[u8], shown: bool) {
++        self.pictures(b);
+         self.input.ready.set(true);
+         // One read of the pty often has the end of a frame and the start of
+         // the next: that is the moment to look, or a program that draws all
+@@ -448,7 +475,7 @@ impl Core {
+                 since: Instant::now(),
+                 exit: String::new(),
+                 copy: None,
+-                sel: None,
++                sel: None, apc: Vec::new(), pics: Vec::new(),
+                 hold: None,
+                 held_alt: false,
+                 msg: String::new(),
+diff --git a/src/core/render.rs b/src/core/render.rs
+index 2a58abb..952350a 100644
+--- a/src/core/render.rs
++++ b/src/core/render.rs
+@@ -150,6 +150,7 @@ impl Core {
+         self.read_front();
+         let mut frames: [Option<(Grid, Cursor)>; 4] = Default::default();
+         let mut dropped = Vec::new();
++        let pics: Vec<u8> = self.panes.values_mut().flat_map(|p| std::mem::take(&mut p.pics)).collect();
+         for i in ready {
+             let (ascii, shader) = (self.ui[i].ascii, self.shader_on(i));
+             let kind = kind(ascii, shader);
+@@ -178,6 +179,9 @@ impl Core {
+                 let end = if cells { bytes.split_off(SYNC.len()) } else { b"\x1b[?2026l".to_vec() };
+                 bytes = [SYNC, &numbers, &end].concat();
+             }
++            if pictures && !pics.is_empty() {
++                bytes = [pics.clone(), bytes].concat();
++            }
+             // A logo goes out once, before the first frame that shows it.
+             let line = draw::quiet(lead);
+             if (cl.logos.0, cl.logos.1) != (cl.win.cell, line) {
+diff --git a/src/draw.rs b/src/draw.rs
+index c3be38c..50a8b8e 100644
+--- a/src/draw.rs
++++ b/src/draw.rs
+@@ -1087,8 +1087,9 @@ pub fn diff(prev: &Grid, next: &Grid, pc: Option<&Cursor>, c: &Cursor, numbers:
+                         other = logo_char(cell, m);
+                         cell = &other;
+                     }
+-                    // Selected, or some program's: there is no such picture.
+-                    (None, _) => {
++                    // Some program's: spike, it names one that was passed on.
++                    (None, Some(_)) => {}
++                    (None, None) => {
+                         other = Cell { st: cell.st, ..Default::default() };
+                         cell = &other;
+                     }

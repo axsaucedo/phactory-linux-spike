@@ -1,0 +1,108 @@
+# The Phactory Floor looks at what waits every few seconds, and not at all while a comment is typed, so a card of a session can show a
+# question that the session has replaced by another one. A yes on it was typed there all the same, as a bare "yes", and counted for the new
+# question. So ph compares what the card says with what waits there now, and types nothing if that is something else.
+# The Floor is a stand-in here (phfake floor), whose title is made as the real one makes it: one line, cut above 180 characters.
+ref: an answer reaches the very question that was shown (adrs/agents.md, "What cannot be taken back is asked on a card of the Phactory Floor")
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent
+write floor.sh "exec $PH_FAKE floor"
+write needs.sh "clear; $PH_FAKE as A $PH_BIN needs \"$(cat $1)\"; echo needs-$1-$?"
+write ph.sh "clear; $PH_FAKE as phantom $PH_BIN waiting \"$@\"; echo \"$1 code $?\""
+# The phantom hears first of what a session needs, and until then only the phantom sees that row and its number.
+write change.sh "n=$($PH_FAKE as phantom $PH_BIN waiting | sed -n 's/.*a login *#//p'); sh ph.sh --change $n 'May it log in to the shop?'"
+write finish.sh "clear; PH_PANE=S $PH_BIN send A finish --enter; echo finish-$?"
+write push "may I push?"
+write delete "may I delete the repo?"
+write login "a login"
+write long "The first line of a long question, which says what was built and what it was tried with, so that the answer is right.\nThe second line asks whether all of it may go out today, to everyone who has asked for it, or only to the few who wait longest?"
+term T 200 45 +shader
+expect clients=1 A.state=idle
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+# 1. It asks something else by now: nothing is typed, nothing is in the ledger, and the new question stays.
+say S sh needs.sh push
+expect@5 S.text~="needs-push-0" A.kind=needs A.msg="may I push?"
+type p4 "title may I push?\r"
+say S sh needs.sh delete
+expect@5 S.text~="needs-delete-0" A.msg="may I delete the repo?"
+type p4 "enter@e1 A A yes yes\r"
+expect@10 p4.text~="it asks something else by now than the card says: may I delete the repo?; nothing"
+expect A.text!~="Given by the host user" A.state=blocked A.kind=needs A.msg="may I delete the repo?" mandate-ledger.md.lines=0
+# The card of that one is answered, and the first question is there again.
+type p4 "title may I delete the repo?\r"
+type p4 "enter@e2 A A no no\r"
+expect@10 p4.text~="entered: taken" A.text~="Given by the host user with their own key on the card of this session" mandate-ledger.md.lines=1 mandate-ledger.md.last~="may I delete the repo?"
+say S sh finish.sh
+expect@5 S.text~="finish-0" A.state=blocked A.kind=needs A.msg="may I push?"
+type p4 "title may I push?\r"
+type p4 "enter@e3 A A yes yes\r"
+expect@10 A.state=working A.kind= mandate-ledger.md.lines=2 mandate-ledger.md.last~="may I push?"
+# 2. It asks nothing any more.
+say S sh finish.sh
+expect@5 S.text~="finish-0" A.state=done
+type p4 "enter@e4 A A yes yes\r"
+expect@10 p4.text~="what the card asks is over, and the session waits for nothing now; nothing was typed"
+expect A.state=done mandate-ledger.md.lines=2
+# 3. What the phantom has put up for a session, which itself needs nothing.
+say S sh ph.sh --add A "Round 2 now?"
+expect@5 S.text~="add code 0"
+type p4 "title Round 1 now?\r"
+type p4 "enter@e5 A A yes yes\r"
+expect@10 p4.text~="than the card says: Round 2 now?; nothing was typed"
+expect A.state=done mandate-ledger.md.lines=2
+type p4 "title Round 2 now?\r"
+type p4 "enter@e6 A A yes yes\r"
+expect@10 A.state=working mandate-ledger.md.lines=3 mandate-ledger.md.last~="Round 2 now?"
+say S sh finish.sh
+expect@5 S.text~="finish-0" A.state=done
+# That question has its answer, so a second yes on the same card is refused.
+type p4 "enter@e6b A A yes yes\r"
+type p4 "enter-ready\r"
+expect@10 p4.text~="enter-ready: "
+expect A.state=done mandate-ledger.md.lines=3
+# 4. A question of two lines that is too long for a title.
+say S sh needs.sh long
+expect@5 S.text~="needs-long-0" A.kind=needs
+type p4 "title The first line of another question, which says what was built and what it was tried with, so that the answer is right. The second line asks whether all of it may go out today, t...\r"
+type p4 "enter@e7 A A yes yes\r"
+expect@10 p4.text~="than the card says: The first line of a long question"
+expect mandate-ledger.md.lines=3
+type p4 "title The first line of a long question, which says what was built and what it was tried with, so that the answer is right. The second line asks whether all of it may go out today, to...\r"
+type p4 "enter@e8 A A yes yes\r"
+expect@10 A.state=working A.kind= mandate-ledger.md.lines=4
+say S sh finish.sh
+expect@5 S.text~="finish-0" A.state=done
+# 5. The phantom has said it in other words, and the card has those.
+say S sh needs.sh login
+expect@5 S.text~="needs-login-0" A.msg="a login"
+say S sh change.sh
+expect@5 S.text~="change code 0"
+type p4 "title May it log in to the shop?\r"
+type p4 "enter@e9 A A yes yes\r"
+expect@10 A.state=working A.kind= mandate-ledger.md.lines=5 mandate-ledger.md.last~="May it log in to the shop?"
+say S sh finish.sh
+expect@5 S.text~="finish-0" A.state=done
+# 6. A yes to what the phantom has put up leaves what the session itself needs.
+# It is there first: put up while the phantom alone has the need, it would be that need in other words.
+say S sh ph.sh --add A "Round 3 now?"
+expect@5 S.text~="add code 0"
+say S sh needs.sh push
+expect@5 S.text~="needs-push-0" A.kind=needs
+type p4 "title Round 3 now?\r"
+type p4 "enter@e10 A A yes yes\r"
+expect@10 A.state=working mandate-ledger.md.lines=6 mandate-ledger.md.last~="Round 3 now?"
+say S sh finish.sh
+expect@5 S.text~="finish-0" A.state=blocked A.kind=needs A.msg="may I push?"
+type p4 "title may I push?\r"
+type p4 "enter@e11 A A yes yes\r"
+expect@10 A.state=working A.kind= mandate-ledger.md.lines=7
+say S sh finish.sh
+expect@5 S.text~="finish-0" A.state=done
+# 7. A comment on a dialog that they have just answered comes behind that answer, with the title of the dialog, which is over, and with no
+# id. It is no answer to what waits, and goes in.
+type p4 "title make all\r"
+type p4 "enter A A yes To your question that I have just answered with yes: only once\r"
+expect@10 A.state=working A.text~="only once" mandate-ledger.md.lines=8 mandate-ledger.md.last~="make all"

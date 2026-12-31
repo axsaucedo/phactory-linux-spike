@@ -1,0 +1,7 @@
+flowchart LR
+    C[Agent request] -->|Authorization + x-agent-authorization| G[Envoy Gateway]
+    G -->|agent and user JWT providers| J[JWT verification]
+    G -->|gRPC ext_authz| P[kaos-pdp / OPA]
+    D[policy.rego + data.json] --> P
+    P -->|allow or deny| G
+    G -->|allowed request| R[Target resource]

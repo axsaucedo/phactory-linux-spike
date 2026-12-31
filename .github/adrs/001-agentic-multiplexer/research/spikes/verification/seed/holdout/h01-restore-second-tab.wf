@@ -1,0 +1,15 @@
+# Crash while working in the second tab, then keep working after restore:
+# close a pane and split again.
+ref: own
+size 120 40
+attach
+newtab A fake agent --session-id S1
+newtab B
+split B h C
+split C v D
+crash
+expect active=2 focus=D
+kill C
+expect tab.2.panes=B,D focus=D D.size=59x38
+keys C-a s
+expect tab.2.panes~="B,D,"

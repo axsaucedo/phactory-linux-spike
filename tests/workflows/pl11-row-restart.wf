@@ -1,0 +1,29 @@
+# A row that he has opened comes back after a restart of ph, and after a crash, in its place: the command that opens it is
+# run again, with its variables. It says unknown until a feed of that name says its key again, which has it back then. A row
+# that is not open is gone until its feed says it.
+ref: own
+newtab S /bin/sh
+write feed.sh "stty -echo; $PH_BIN feed shop; echo it ended; exec cat"
+newtab F /bin/sh feed.sh
+expect@10 feeds~="shop"
+type F "{\"op\":\"row\",\"argv\":[\"/bin/sh\",\"-c\",\"echo opened $PH_PANE as $WHO; exec cat\"],\"cwd\":\"/\",\"env\":{\"WHO\":\"two\"},\"pane\":\"boss\",\"name\":\"the boss\",\"state\":\"idle\"}\r"
+type F "{\"op\":\"row\",\"argv\":[\"/bin/sh\",\"-c\",\"echo opened $PH_PANE as $WHO; exec cat\"],\"cwd\":\"/\",\"env\":{\"WHO\":\"two\"},\"pane\":\"cart\",\"name\":\"fix the cart\",\"state\":\"blocked\",\"text\":\"which shop?\",\"parent\":\"S\"}\r"
+expect@10 unopened~="cart"
+focus cart
+expect tabs=3 cart.text~="opened cart as two" cart.state=blocked
+kill F
+expect cart.state=unknown cart.msg="shop is gone"
+restart
+expect tabs=2 cart.tab=2 tab.2.name="fix the cart" cart.text~="opened cart as two" cart.state=unknown
+newtab G /bin/sh feed.sh
+expect@10 feeds~="shop"
+type G "{\"op\":\"row\",\"argv\":[\"/bin/sh\",\"-c\",\"echo opened $PH_PANE as $WHO; exec cat\"],\"cwd\":\"/\",\"env\":{\"WHO\":\"two\"},\"pane\":\"cart\",\"name\":\"fix the cart\",\"state\":\"working\",\"text\":\"on it\",\"parent\":\"S\"}\r"
+expect tabs=3 cart.state=working cart.msg="on it"
+phrun L ls
+expect L.out!~="boss" L.out!~="not open"
+kill G
+expect feeds!~="shop"
+crash
+expect tabs=2 cart.tab=2 cart.text~="opened cart as two" cart.state=unknown
+phrun M send cart hello --enter
+expect M.code=0 cart.text~="hello"

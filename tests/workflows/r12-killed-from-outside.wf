@@ -1,0 +1,18 @@
+# Something outside of ph ends the shells of many panes and then the daemon. Each shell that
+# ends closes its pane, which would be written out of the saved layout, and after the daemon's
+# end only the few that were left would come back. After a shell
+# ended by a signal the layout is not saved for 10 s, so what follows within them, a kill
+# of the daemon or a stop, brings all back.
+#
+# The shells end themselves with a hangup. The daemon is one of the script's own, stopped by
+# the pid that $! gave: the runner's steps crash and restart ask that the layout is the
+# same as just before, and here it must not be.
+ref: own
+size 150 40
+newtab S /bin/sh
+write out.sh "export PH_SOCK=$PH_RUN_DIR/out-$$.sock PH_DIR=$PWD/out PH_NOW_FILE=$PWD/out/now PH_DEFAULT_CMD=/bin/sh; unset PH_PANE; mkdir -p out\nstart() { $PH_BIN daemon $PH_SOCK out/layout.json out/log restore 2>> out/err & d=$!; for i in $(seq 100); do $PH_BIN ls >/dev/null 2>&1 && break; sleep 0.05; done; }\npanes() { echo $1:$($PH_BIN ls --json | grep -o '\"pane\": *\"[A-E]\"' | grep -o '[A-E]' | sort | tr -d '\\n'); }\nlose() { for n in $*; do $PH_BIN send $n 'kill -HUP $$' --enter >/dev/null; done; for i in $(seq 100); do $PH_BIN ls --json | grep -q '\"pane\": *\"['$(echo $* | tr -d ' ')']\"' || break; sleep 0.05; done; }\nstart; for n in A B C D E; do $PH_BIN new -n $n >/dev/null; done; panes all\nlose A B C; $PH_BIN focus D >/dev/null; panes lost; kill -9 $d; wait $d 2>/dev/null; start; panes killed\nlose A C; panes lost; kill -15 $d; wait $d; start; panes stopped\nlose C; $PH_BIN do $PH_SOCK '{\"op\":\"advance\",\"a\":11000}' >/dev/null; kill -9 $d; wait $d 2>/dev/null; start; panes later\nlose B; $PH_BIN restart >/dev/null 2>&1; wait $d; start; panes restarted\n$PH_BIN kill-server; wait; rm -f $PH_SOCK*; echo over\n"
+say S clear; sh out.sh
+expect@40 S.text~="over"
+expect S.text~="all:ABCDE\nlost:DE\nkilled:ABCDE\nlost:BDE\nstopped:ABCDE"
+# If ph lives on, what he saw go is gone for good, and so it is when he restarts ph himself.
+expect S.text~="later:ABDE\nrestarted:ADE"

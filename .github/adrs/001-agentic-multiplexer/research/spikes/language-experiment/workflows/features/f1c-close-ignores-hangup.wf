@@ -1,0 +1,16 @@
+# Feature 1. Closing a pane whose program ignores the hangup signal (and its
+# terminal going away) still ends the program within 3 seconds.
+ref: own
+size 120 40
+attach
+newtab A
+split A h H fake hupless
+expect H.text~="hupless ready" H.pid>=1
+kill H
+expect tab.1.panes=A
+gone H
+split A v G fake hupless
+expect G.text~="hupless ready" G.pid>=1
+keys C-a x
+expect tab.1.panes=A
+gone G

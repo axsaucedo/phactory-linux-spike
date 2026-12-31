@@ -1,0 +1,3 @@
+# Every worker appends dated lines to these files, so two branches always
+# touch the same spot. Keep both sides instead of raising a conflict.
+.github/adrs/*/learnings/*.md merge=union

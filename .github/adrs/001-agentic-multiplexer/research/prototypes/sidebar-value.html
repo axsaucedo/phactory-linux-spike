@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>phactory: does a sidebar earn its place?</title>
+<style>
+:root { --bg:#f5f4f0; --fg:#1d1d1f; --muted:#67666c; --card:#fff; --line:#e2dfd8; --accent:#0a7fc0; --accent-soft:#e3f1fa; --chip:#f0eee8; --gain:#1c7c43; --prop:#7a4fd1; --prop-soft:#f0eafc; --desk1:#c9d6e3; --desk2:#e9dfd0; --onacc:#fff; }
+html[data-theme="dark"] { --bg:#0f1013; --fg:#e6e6e9; --muted:#9b9ba3; --card:#17181c; --line:#2a2b31; --accent:#3cb4ff; --accent-soft:#132433; --chip:#202127; --gain:#5fd18e; --prop:#b48cff; --prop-soft:#211a30; --desk1:#1b2633; --desk2:#2b2230; --onacc:#0b1118; }
+@media (prefers-color-scheme: dark) { html[data-theme="auto"] { --bg:#0f1013; --fg:#e6e6e9; --muted:#9b9ba3; --card:#17181c; --line:#2a2b31; --accent:#3cb4ff; --accent-soft:#132433; --chip:#202127; --gain:#5fd18e; --prop:#b48cff; --prop-soft:#211a30; --desk1:#1b2633; --desk2:#2b2230; --onacc:#0b1118; } }
+* { box-sizing:border-box; } html { scroll-behavior:smooth; }
+body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+a { color:var(--accent); } .muted { color:var(--muted); }
+code { font:12.5px ui-monospace, "SF Mono", Menlo, monospace; background:var(--chip); border-radius:5px; padding:1px 5px; }
+kbd { display:inline-block; font:600 11.5px ui-monospace, "SF Mono", Menlo, monospace; padding:1px 6px; border-radius:5px; border:1px solid var(--line); border-bottom-width:2px; background:var(--card); color:var(--fg); white-space:nowrap; }
+button { font:inherit; font-size:13px; color:var(--fg); background:var(--card); border:1px solid var(--line); border-radius:8px; padding:5px 11px; cursor:pointer; } button:hover { border-color:var(--accent); }
+button:focus-visible, canvas:focus-visible, textarea:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+header.top, nav.toc > div, main { max-width:1320px; margin:0 auto; padding-left:24px; padding-right:24px; }
+header.top { padding-top:28px; padding-bottom:8px; display:flex; gap:24px; align-items:flex-end; justify-content:space-between; } h1 { margin:0; font-size:28px; letter-spacing:-.01em; } h1 .ghost { color:var(--accent); margin-right:8px; } header.top p { margin:6px 0 0; color:var(--muted); max-width:780px; } .themebtn { white-space:nowrap; }
+nav.toc { position:sticky; top:0; z-index:20; background:color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter:blur(6px); border-bottom:1px solid var(--line); } nav.toc > div { padding-top:8px; padding-bottom:8px; display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+nav.toc a { text-decoration:none; color:var(--muted); font-size:13px; padding:3px 10px; border-radius:20px; border:1px solid transparent; } nav.toc a:hover { border-color:var(--line); color:var(--fg); } nav.toc a.on { border-color:var(--accent); color:var(--fg); background:var(--accent-soft); }
+.seg { display:inline-flex; gap:3px; align-items:center; font-size:12px; color:var(--muted); } .seg b { font-weight:600; margin-right:4px; } .seg button { border-radius:12px; padding:1px 9px; font-size:12px; color:var(--muted); } .seg button.on { color:var(--fg); border-color:var(--accent); background:var(--accent-soft); } nav .seg:first-of-type { margin-left:auto; } nav .seg { margin-left:8px; }
+main { padding-bottom:90px; } section { margin-top:52px; scroll-margin-top:56px; } section h2 { font-size:25px; margin:0 0 6px; letter-spacing:-.01em; } section h3 { font-size:17px; margin:0 0 4px; } .lede { margin:4px 0 14px; max-width:900px; }
+.cards2, .cards3 { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:14px; } .cards3 { grid-template-columns:repeat(3, minmax(0,1fr)); }
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 18px; min-width:0; } .card p { margin:4px 0; } .card.top { border-top:4px solid var(--accent); } .card.top.p { border-top-color:var(--prop); }
+.eye { display:block; font-size:11.5px; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); font-weight:700; margin-bottom:2px; }
+.now, .new { display:inline-block; font-size:11px; font-weight:700; border-radius:5px; padding:0 6px; white-space:nowrap; } .now { background:var(--chip); color:var(--muted); border:1px solid var(--line); } .new { background:var(--prop-soft); color:var(--prop); border:1px dashed var(--prop); } .rec { color:var(--accent); font-size:12px; font-weight:600; }
+.note { border:1px dashed var(--prop); border-radius:10px; padding:10px 14px; margin:14px 0; font-size:14.5px; }
+.stage { position:relative; border-radius:14px; padding:18px 18px 52px; background:linear-gradient(135deg, var(--desk1), var(--desk2)); }
+.win { position:relative; border-radius:10px; overflow:hidden; background:#0a0a0c; box-shadow:0 10px 40px rgba(0,0,0,.35), 0 0 0 1px rgba(43,183,253,.2); width:fit-content; margin:0 auto; } .win.dimmed { filter:brightness(.72); } .win + .win { margin-top:16px; }
+.win .chrome { height:24px; display:flex; align-items:center; gap:7px; padding:0 10px; background:#1d1d22; font-size:12px; color:#8c8c94; } .win .chrome i { width:11px; height:11px; border-radius:50%; background:#ff5f57; } .win .chrome i:nth-child(2) { background:#febc2e; } .win .chrome i:nth-child(3) { background:#28c840; } .win .chrome span { margin:0 auto; transform:translateX(-24px); }
+.scr { width:100%; padding:3px 0; } .stage canvas { display:block; margin:0 auto; outline-offset:-2px; }
+.keycap { position:absolute; left:50%; bottom:9px; transform:translateX(-50%); z-index:5; display:flex; align-items:center; gap:5px; background:rgba(20,20,24,.92); color:#fff; padding:7px 13px; border-radius:10px; font-size:13px; box-shadow:0 6px 24px rgba(0,0,0,.4); white-space:nowrap; pointer-events:none; animation:keyin 1.9s ease-out both; } .keycap kbd { background:#fff; color:#111; border-color:#bbb; font-size:13px; } .keycap span { margin-left:5px; }
+@keyframes keyin { 0% { opacity:0; transform:translate(-50%,8px); } 8%, 80% { opacity:1; transform:translate(-50%,0); } 100% { opacity:0; } }
+.ctl { display:flex; flex-wrap:wrap; gap:8px 18px; margin:0 0 12px; align-items:center; } .keys { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; } .keys button { font-size:12.5px; padding:4px 9px; } .keys kbd { margin-right:5px; }
+.pickbar { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; } .pickbar button.on { border-color:var(--accent); background:var(--accent-soft); box-shadow:inset 0 0 0 1px var(--accent); }
+.scene { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:16px; } .steps { list-style:none; margin:0; padding:0; counter-reset:s; font-size:14px; } .steps li { counter-increment:s; padding:7px 10px 7px 34px; position:relative; border-radius:8px; color:var(--muted); cursor:pointer; border:1px solid transparent; } .steps li::before { content:counter(s); position:absolute; left:8px; top:8px; width:19px; height:19px; border-radius:50%; display:grid; place-items:center; font-size:11px; border:1px solid var(--line); } .steps li.cur { color:var(--fg); background:var(--card); border-color:var(--accent); } .steps li.cur::before { background:var(--accent); color:var(--onacc); border-color:var(--accent); } .steps li:not(.cur):hover { border-color:var(--line); }
+.stepbtns { display:flex; gap:8px; margin-top:10px; align-items:center; } button.main { background:var(--accent); color:var(--onacc); border-color:var(--accent); font-weight:600; } button:disabled { opacity:.4; cursor:default; }
+.vgroup { margin-top:30px; } .vset { display:grid; gap:14px; margin-top:10px; } .v { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px; min-width:0; display:flex; flex-direction:column; } .v.on { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); } .v .vs { background:#0a0a0c; border-radius:8px; overflow:hidden; } .v .vs canvas { display:block; margin:0 auto; } .v h4 { margin:10px 4px 2px; font-size:14.5px; } .v p { margin:0 4px 10px; font-size:13.5px; } .v .acts { margin:auto 4px 2px; display:flex; gap:6px; flex-wrap:wrap; }
+.tw { overflow-x:auto; } table { border-collapse:collapse; width:100%; font-size:14px; } th { text-align:left; font-size:11.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); } th, td { padding:7px 10px 7px 0; border-bottom:1px solid var(--line); vertical-align:top; } tr:last-child td { border-bottom:none; } td:first-child { white-space:nowrap; } .cost > .card { margin-top:14px; } .card ul { margin:6px 0; padding-left:20px; } .card li { margin:4px 0; }
+pre { background:#0a0a0c; color:#c9c9ce; border-radius:8px; padding:10px 14px; font:12.5px/1.5 ui-monospace, "SF Mono", Menlo, monospace; overflow-x:auto; margin:8px 0; } pre b { color:#2bb7fd; font-weight:600; }
+.dec { padding:14px 0; border-top:1px solid var(--line); } .dec:first-child { border-top:none; padding-top:2px; } .dec .opts { display:grid; gap:5px; margin:8px 0; } .dec label { display:flex; gap:9px; align-items:baseline; font-size:14.5px; cursor:pointer; padding:5px 10px; border:1px solid var(--line); border-radius:8px; } .dec label:has(input:checked) { border-color:var(--accent); background:var(--accent-soft); } .dec input { accent-color:var(--accent); }
+textarea { width:100%; min-height:36px; background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:7px 10px; font-family:inherit; font-size:13.5px; line-height:1.4; resize:vertical; } #out { background:var(--bg); color:var(--fg); border:1px solid var(--line); white-space:pre-wrap; overflow-wrap:anywhere; max-height:320px; overflow:auto; }
+.toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--fg); color:var(--bg); padding:8px 14px; border-radius:8px; opacity:0; transition:opacity .2s; pointer-events:none; z-index:50; } .toast.on { opacity:1; }
+@media (max-width:1100px) { .scene { grid-template-columns:minmax(0,1fr); } .scene > div:last-child { order:-1; } .steps { min-height:92px; } .steps li:not(.cur) { display:none; } .steps li.cur::before { content:"›"; } .cards3 { grid-template-columns:minmax(0,1fr); } } @media (max-width:760px) { .cards2 { grid-template-columns:minmax(0,1fr); } .vset { grid-template-columns:minmax(0,1fr) !important; } header.top { flex-direction:column; align-items:flex-start; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto; } }
+
+/* ---- added for the sidebar page ---- */
+.verdict { border:1px solid var(--accent); background:var(--card); border-radius:14px; padding:18px 22px; margin-top:22px; } .verdict h2 { margin:0 0 6px; } .verdict p { margin:6px 0; max-width:960px; font-size:16px; } .verdict p.small { font-size:14.5px; color:var(--muted); }
+.optbar { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:6px; margin-bottom:10px; } .optbar button { padding:8px 6px; font-weight:600; font-size:13px; } .optbar button.on { border-color:var(--accent); background:var(--accent-soft); box-shadow:inset 0 0 0 1px var(--accent); }
+.seg button.on { color:var(--fg); }
+.info { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,2fr); gap:22px; margin-top:14px; } .info h3 { font-size:19px; line-height:1.3; margin-top:4px; } .info dl { margin:0; display:grid; grid-template-columns:110px minmax(0,1fr); gap:7px 12px; font-size:14.5px; } .info dt { color:var(--muted); font-weight:600; } .info dd { margin:0; }
+.scene .stage { align-self:start; }
+.costline { background:var(--chip); border-radius:10px; padding:9px 13px; font-size:14px; margin-top:12px; }
+.sheet { display:grid; grid-template-columns:112px repeat(3, minmax(0,1fr)); gap:10px 12px; align-items:start; } .sheet .h { font-size:12px; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:.06em; } .sheet .l { font-weight:600; font-size:13.5px; padding-top:4px; } .thumb { background:#0a0a0c; border:1px solid var(--line); border-radius:7px; padding:0; overflow:hidden; display:block; width:100%; line-height:0; } .thumb canvas { display:block; margin:0 auto; } .thumb:hover { border-color:var(--accent); }
+td.y { color:var(--gain); font-weight:600; } td.n { color:var(--muted); } td.only { color:var(--accent); font-weight:700; } .wrapcell td:first-child { white-space:normal; min-width:190px; } td { padding-right:14px; }
+.score td, .score th { text-align:center; padding:7px 6px; } .score td:first-child, .score th:first-child { text-align:left; white-space:normal; } .score .best { background:var(--accent-soft); } .dots { letter-spacing:2px; font-size:12px; color:var(--accent); } .dots i { color:var(--line); font-style:normal; } .score tr.sum td { font-weight:700; font-size:16px; border-top:2px solid var(--line); } .score .cost td:first-child { color:var(--muted); }
+.steps li b { font-weight:600; color:inherit; } ol.plain { margin:6px 0; padding-left:22px; } ol.plain li { margin:6px 0; }
+@media (max-width:1100px) { .info { grid-template-columns:minmax(0,1fr); } .optbar { grid-template-columns:repeat(4, minmax(0,1fr)); } #popup .steps li:not(.cur) { display:none; } }
+@media (max-width:760px) { .sheet { grid-template-columns:minmax(0,1fr); } }
+
+</style>
+</head>
+<body>
+<header class="top">
+  <div><h1><span class="ghost">ᗣ</span>Does a sidebar earn its place?</h1>
+  <p>You weren't sure about sidebar against tabs, so we started from what you'd get out of it. There are 6 options you can click and type in, and 6 questions at the end.</p></div>
+  <button class="themebtn" id="themebtn">◐ theme: auto</button>
+</header>
+<nav class="toc"><div id="toc"><a href="#verdict">verdict</a><a href="#needs">what you need</a><a href="#where">where it fits best</a><a href="#try">try the options</a><a href="#all">all at once</a><a href="#compare">scores</a><a href="#popup">quick prompt</a><a href="#decide">your answers</a>
+  <span class="seg" data-look="glow"><b>glow</b><button data-v="0">off</button><button data-v="1">on</button></span><span class="seg" data-look="motion"><b>motion</b><button data-v="0">off</button><button data-v="1">on</button></span></div></nav>
+<main>
+<section id="verdict" class="verdict">
+  <h2>We wouldn't build a sidebar now</h2>
+  <p>What you're missing today is words. You can see that 3 agents are blocked, but you have to visit 3 tabs to read what they want. We'd put those words in the bottom row you already have: it names the agent that has waited longest, says what it asks and for how long. <kbd>C-a w</kbd> raises a list of everyone from that row, and the tabs and pane titles get better at saying who they are. This is option E, and it takes no columns.</p>
+  <p>We found one thing that only a sidebar gives you, which is reading what many agents are doing all day without pressing a key. If you turn out to want that on a wide monitor, we'd build your version (B), where the tabs move into the sidebar, because it's the only one that shows nothing twice.</p>
+  <p class="small">Everything in the drawings is made up. <span class="now">today</span> is what <code>ph</code> does now, and <span class="new">proposed</span> is only drawn.</p>
+</section>
+
+<section id="needs">
+  <h2>What you need to know or do</h2>
+  <p class="lede">We took these from what you've told us, and from playing through 3 panes, 9 tabs and 22 panes with several agents blocked, and coming back after an hour.</p>
+  <div class="card"><div class="tw"><table class="wrapcell"><tr><th>You want to</th><th>Today</th><th>What that costs you</th></tr>
+  <tr><td><b>Notice that somebody waits</b></td><td>Good inside <code>ph</code>. The tab has an amber mark and the bottom right has a count.</td><td>In another app you see nothing. No option here changes that, and the banners of phase 3 are for it.</td></tr>
+  <tr><td><b>Read what each one wants, and pick who's first</b></td><td>Bad. The question is only on the pane's own border, in its own tab.</td><td>One tab visit per agent, and you only find out there if it was urgent. This is the biggest gap.</td></tr>
+  <tr><td><b>Get there, answer and go on</b></td><td>Half. <kbd>C-a N</kbd> takes you to the oldest, but with 3 waiting it goes back and forth between 2 of them.</td><td>The third one stays blocked until you spot its mark yourself.</td></tr>
+  <tr><td><b>Catch up after an hour away</b></td><td>Finished agents keep their mark until you've looked. You don't see when they finished or in which order.</td><td>With 7 that need you, it's 7 visits.</td></tr>
+  <tr><td><b>Find a pane or tab among many</b></td><td>By number, or by reading tab names. At 120 columns 9 short names just fit, and any tab after that is off the edge.</td><td>A few tab switches, and a tab you can't see could be blocked.</td></tr>
+  <tr><td><b>See what working agents do</b></td><td>Only that they're working.</td><td>A visit, but it's rarely urgent.</td></tr>
+  <tr><td><b>Know what the panes in front are about</b></td><td>State, program and folder. 2 agents in one folder look the same.</td><td>You read the pane to remember which one it was.</td></tr>
+  <tr><td><b>Have the shortcuts on screen</b></td><td>The bottom row has them, but without <kbd>C-a N</kbd>.</td><td>You have to remember the most useful one.</td></tr>
+  <tr><td><b>See your usage</b></td><td>You have it on the agent's own last line, at the bottom of its pane.</td><td>Nothing. We leave it out of all the options.</td></tr></table></div></div>
+</section>
+
+<section id="where">
+  <h2>Where each of them fits best</h2>
+  <p class="lede">For each need we asked which part of the screen answers it with the least effort.</p>
+  <div class="card"><div class="tw"><table class="wrapcell"><tr><th>Need</th><th>Tab row</th><th>Pane title</th><th>Bottom row</th><th>List on a key</th><th>Sidebar</th></tr>
+  <tr><td>Notice that somebody waits</td><td class="y">yes, mark and time</td><td class="n">only in this tab</td><td class="y">yes</td><td class="n">you have to press it</td><td>yes, a third time</td></tr>
+  <tr><td>Read what each wants</td><td class="n">no room</td><td class="n">only in this tab</td><td class="y">yes, for the oldest</td><td class="y">yes, for all, in full</td><td>yes for all, but cut at 25 to 30 letters</td></tr>
+  <tr><td>Get there and go on</td><td>click or number</td><td class="n">no</td><td class="y"><kbd>C-a N</kbd> beside the name</td><td class="y">pick anyone</td><td>pick anyone</td></tr>
+  <tr><td>Catch up after an hour</td><td class="n">marks only</td><td class="n">no</td><td class="n">one at a time</td><td class="y">yes, with times and the last rows of each</td><td>yes, without the last rows</td></tr>
+  <tr><td>Find a pane or tab</td><td>up to about 9</td><td class="n">no</td><td class="n">no</td><td class="y">type part of its name</td><td>by reading</td></tr>
+  <tr><td>What the panes in front are about</td><td class="n">no</td><td class="y">yes</td><td class="n">no</td><td class="n">no</td><td class="n">far from the pane</td></tr>
+  <tr><td>What working agents do, when you ask</td><td class="n">no</td><td class="n">only in this tab</td><td class="n">no</td><td class="y">yes</td><td>yes</td></tr>
+  <tr><td>What working agents do, all day, without a key</td><td class="n">no</td><td class="n">no</td><td class="n">no</td><td class="n">no</td><td class="only">only here</td></tr></table></div>
+  <p>So a sidebar is the only answer to the last one. It's a real wish if you like to watch the factory run, but no agent is stuck because of it. And only Claude tells us what it's doing. Codex sends its state without words, so its rows would stay empty.</p></div>
+  <div class="cards2" style="margin-top:14px">
+    <div class="card"><h3>What the columns cost</h3><p>These are the text columns of 2 panes side by side:</p><div class="tw"><table id="widths"></table></div><p>In the narrow window both panes end up below 50 columns, where code and diffs wrap a lot. In the wide one you'd hardly notice.</p></div>
+    <div class="card"><h3>What we saw in other tools</h3><p>herdr, cmux, tuios and workmux all have one, and tmux added a side status line in 3.9. The issues we read are mostly about upkeep: a cmux user measured 65 to 101% of a CPU with the sidebar open and 4 to 12% with it hidden (<a href="https://github.com/manaflow-ai/cmux/issues/2487">#2487</a>), and its message stays after you've dealt with it (<a href="https://github.com/manaflow-ai/cmux/issues/26639">#26639</a>).</p><p>You aren't alone on the compact strip either. herdr has had 3 bugs on marks being cut off or numbers repeating in it (<a href="https://github.com/herdrdev/herdr/issues/1072">#1072</a>, <a href="https://github.com/herdrdev/herdr/issues/1344">#1344</a>, <a href="https://github.com/herdrdev/herdr/issues/3458">#3458</a>), and a user asked for a key that hides it completely (<a href="https://github.com/herdrdev/herdr/issues/4117">#4117</a>). None of the options here has a strip.</p></div>
+  </div>
+</section>
+
+<section id="try">
+  <h2>Try the options</h2>
+  <p class="lede">Click the terminal and use your keys, or use the buttons under it. Try "several blocked at once" with 22 panes, and then switch between the options. All of them except today have the same better tabs and pane titles, so what differs is where you read about the others.</p>
+  <div class="optbar" id="optbar"></div>
+  <div class="ctl" id="ctl"></div>
+  <div class="stage" id="mainstage"></div>
+  <div class="keys" id="keys"></div>
+  <div class="card" style="margin-top:14px"><div class="info" id="info"></div></div>
+  <p class="muted" style="font-size:13.5px">Press <kbd>Enter</kbd> in a blocked pane to say yes. The light round the pane, under the tabs and on amber marks isn't built yet. It needs the Ghostty shader, and in other terminals you'd get the same cells without it.</p>
+</section>
+
+<section id="all">
+  <h2>All of them at once</h2>
+  <p class="lede">4 agents are blocked in each. Click one to open it above.</p>
+  <div class="ctl" id="sheetctl"></div>
+  <div class="sheet" id="sheet"></div>
+</section>
+
+<section id="compare">
+  <h2>Scores</h2>
+  <p class="lede">We gave each option 0 to 3 for each need. The last 3 rows are what an option costs you, so more dots there means that it costs less. The scores are our judgement and nobody has used any of this yet, so tell us where you disagree.</p>
+  <div class="card"><div class="tw"><table class="score" id="score"></table></div>
+  <p>E comes first, and it stays first when we leave out any one row. A is close behind because E is A with one more row of text, and that row gives you the oldest question without a key. Among the sidebars B and C are ahead of D, which spends its columns on where things are and not on what they want.</p></div>
+  <div class="cards2" style="margin-top:14px">
+    <div class="card"><h3>What we'd build, in this order</h3><ol class="plain">
+      <li><b>The bottom row that speaks,</b> with <kbd>C-a N</kbd> going round everyone who waits. The daemon already has the words, and only has to remember since when.</li>
+      <li><b>Tabs and pane titles.</b> Names that stay, the time on a waiting tab, and tabs that shrink before they fall off the edge.</li>
+      <li><b>The list on <kbd>C-a w</kbd>,</b> with the last rows of the pane you're on. That also covers Codex, which doesn't say what it wants.</li>
+      <li><b>The quick prompt,</b> which can use the same popup drawing.</li></ol><p>The first 2 are small changes to rows we already draw.</p></div>
+    <div class="card"><h3>What we wouldn't build</h3><ul><li>A compact strip, in any form.</li><li>D, because it repeats the tabs, and the detail in it is already on the agent's own last line.</li><li>F, because it covers your work by itself.</li><li>A panel on the right for the agent you're in. You're already looking at that agent.</li><li>Answering from the list. You go to the pane, where you can read all of it.</li></ul></div>
+    <div class="card"><h3>What would change our mind</h3><ul><li>You open the list many times a day, read it and close it without going anywhere. Then you want it in view, and we'd build B for windows of 180 columns or more.</li><li>You keep <code>ph</code> on a second monitor only to watch it.</li><li>You usually have more than 12 tabs, so the names don't fit on one row.</li><li>Codex starts to say what it's doing, which would make C worth more.</li></ul></div>
+    <div class="card"><h3>What this leaves for spaces</h3><p>With E the right end of the tab row is free, and the list can get one more heading per space. With B they'd go above the tabs. Neither needs anything from us now.</p></div>
+  </div>
+</section>
+
+<section id="popup">
+  <h2>The quick prompt</h2>
+  <p class="lede">This one has nothing to do with the sidebar. You write the prompt first, and you pick the place when you run it.</p>
+  <div class="scene"><div class="stage" id="popstage"></div><div><ol class="steps" id="steps"></ol><div class="stepbtns"><button id="prev">Back</button><button id="next" class="main">Next</button><span class="muted" id="stepn"></span></div></div></div>
+  <div class="card" style="margin-top:14px"><p><b>One thing about the key.</b> You asked for <kbd>C-t</kbd>, so that's what we drew, but programs in your panes would no longer get it. Claude Code uses it for its task list, and fzf uses it in the shell. <kbd>C-a t</kbd> is free if you'd miss those.</p>
+  <p><b>Left for later:</b> picking another project in the popup (that needs the finder of phase 2), choosing Codex or a model, and a list of old throwaways.</p></div>
+</section>
+
+<section id="decide">
+  <h2>Your answers</h2>
+  <p class="lede">We've marked what we'd do. Leave anything open that you'd rather talk about. Your answers stay in this browser.</p>
+  <div class="card"><div id="decs"></div>
+    <div class="dec"><h3>Anything else</h3><textarea data-c="other" aria-label="Anything else" placeholder="Something we missed, something that looks wrong, the key for the quick prompt"></textarea></div>
+    <div class="stepbtns"><button id="copy" class="main">Copy my answers</button><button id="clear">Clear all answers</button><span class="muted" id="cnt"></span></div><pre id="out"></pre></div>
+</section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+"use strict";
+/* ======================================================================
+   A grid of character cells and the code that paints it on a canvas, the
+   way Ghostty paints what the daemon sends. Everything on the mocks goes
+   through put(), so nothing here can be drawn that a terminal can't draw.
+   ====================================================================== */
+const C = {
+  active: "#2bb7fd", blocked: "#fbb729", done: "#29c979", popup: "#c58dfb", // the 4 colours reserved for the shader
+  working: "#4fa3ff", idle: "#8a8a8a", error: "#ff5c5c", unknown: "#b48cff", none: "#6c6c6c",
+  grey: "#4a4a50", dim: "#969696", faint: "#66666c", bright: "#ececec", text: "#c9c9ce",
+  bg: "#0a0a0c", bar: "#1c1c22", tab: "#2c2c34", sel: "#17303f", claude: "#e8875a", codex: "#5cc2d1", mode: "#f0c85a", pop: "#121217",
+};
+const MARK = { working: "◐", blocked: "▲", done: "●", idle: "○", error: "✕", unknown: "?", none: "·", parked: "‖" };
+const FACE = { working: "(•ᴗ•)", blocked: "(°□°)", done: "(^ᴗ^)", idle: "(-ᴗ-)", error: "(×_×)", unknown: "(•_•)?" };
+const FONT = '"JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace';
+const LOOK = { glow: 1, motion: true };
+const calm = () => !LOOK.motion || matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+class Grid {
+  constructor(w, h) { this.w = w; this.h = h; this.rows = Array.from({ length: h }, () => Array(w).fill(null)); this.zones = []; this.frames = []; this.cursor = null; }
+  // s at x,y in style {fg,bg,b,g}; clipped at max. Returns the column after it.
+  put(x, y, s, st, max) {
+    max = Math.min(max == null ? this.w : max, this.w);
+    const row = this.rows[y];
+    for (const c of s) { if (x >= max) break; if (row && x >= 0) row[x] = { c, ...st, bg: st.bg || (st.keep && row[x] ? row[x].bg : null) }; x++; }
+    return x;
+  }
+  // text that ends with … when it doesn't fit
+  fit(x, y, s, st, max) { const a = [...s], n = max - x; if (n <= 0) return x; return this.put(x, y, a.length > n ? a.slice(0, Math.max(0, n - 1)).join("") + "…" : s, st, max); }
+  fill(x, y, w, h, bg) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (this.rows[j] && i >= 0 && i < this.w) this.rows[j][i] = { c: " ", bg }; }
+  tint(x, y, w, bg) { for (let i = x; i < x + w; i++) { const r = this.rows[y]; if (r && i < this.w) r[i] = { ...(r[i] || { c: " " }), bg }; } }
+  fade(x, y, w, h) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) { const c = this.rows[j] && this.rows[j][i]; if (c) { c.o = .38; c.g = false; } } }
+  box(x, y, w, h, st) {
+    if (w < 2 || h < 2) return;
+    this.put(x, y, "╭" + "─".repeat(w - 2) + "╮", st); this.put(x, y + h - 1, "╰" + "─".repeat(w - 2) + "╯", st);
+    for (let j = y + 1; j < y + h - 1; j++) { this.put(x, j, "│", st); this.put(x + w - 1, j, "│", st); }
+  }
+  zone(x, y, w, h, fn, data) { this.zones.push({ x, y, w, h, fn, ...data }); }
+  hit(x, y) { for (let i = this.zones.length - 1; i >= 0; i--) { const z = this.zones[i]; if (x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h) return z; } return null; }
+  text() { return this.rows.map(r => r.map(c => c ? c.c : " ").join("").trimEnd()).join("\n"); }
+}
+
+const BOX = { "─": [1, 0, 1, 0], "│": [0, 1, 0, 1], "╭": "tl", "╮": "tr", "╰": "bl", "╯": "br", "├": [0, 1, 1, 1], "┤": [1, 1, 0, 1], "━": "bar" };
+function strokePath(ctx, c, x, y, w, h) {
+  const mx = x + w / 2, my = y + h / 2, k = BOX[c], r = Math.min(w, h) / 2;
+  if (k === "tl") { ctx.moveTo(mx, y + h); ctx.lineTo(mx, my + r); ctx.quadraticCurveTo(mx, my, mx + r, my); ctx.lineTo(x + w, my); }
+  else if (k === "tr") { ctx.moveTo(mx, y + h); ctx.lineTo(mx, my + r); ctx.quadraticCurveTo(mx, my, mx - r, my); ctx.lineTo(x, my); }
+  else if (k === "bl") { ctx.moveTo(mx, y); ctx.lineTo(mx, my - r); ctx.quadraticCurveTo(mx, my, mx + r, my); ctx.lineTo(x + w, my); }
+  else if (k === "br") { ctx.moveTo(mx, y); ctx.lineTo(mx, my - r); ctx.quadraticCurveTo(mx, my, mx - r, my); ctx.lineTo(x, my); }
+  else { if (k[0]) { ctx.moveTo(x, my); ctx.lineTo(mx, my); } if (k[1]) { ctx.moveTo(mx, y); ctx.lineTo(mx, my); } if (k[2]) { ctx.moveTo(mx, my); ctx.lineTo(x + w, my); } if (k[3]) { ctx.moveTo(mx, my); ctx.lineTo(mx, y + h); } }
+}
+
+/* One canvas that shows a grid. compose() is asked for a fresh grid on every frame that needs one. */
+const VIEWS = [];
+class View {
+  constructor(host, opt) {
+    this.opt = opt; this.fs = opt.fs || 12.2;
+    this.cv = document.createElement("canvas"); host.append(this.cv); this.ctx = this.cv.getContext("2d");
+    this.host = host; this.dirty = true; this.seen = false; this.frame = null;
+    VIEWS.push(this);
+    View.io.observe(this.cv); this.cv._view = this;
+  }
+  measure() {
+    this.ctx.font = this.fs + "px " + FONT;
+    this.cw = this.ctx.measureText("MMMMMMMMMM").width / 10; this.ch = Math.round(this.fs * 1.42);
+  }
+  // how many columns fit the host at this font size
+  fitCols() { this.measure(); return Math.floor(this.host.clientWidth / this.cw); }
+  draw(now) {
+    const g = this.grid = this.opt.compose(); if (!g) return;
+    this.measure();
+    const crop = this.opt.crop || [0, 0, g.w, g.h], dpr = Math.max(window.devicePixelRatio || 1, this.opt.minDpr || 1);
+    const W = crop[2] * this.cw, H = crop[3] * this.ch, ctx = this.ctx, { cw, ch } = this;
+    if (this.cv.width !== Math.round(W * dpr) || this.cv.height !== Math.round(H * dpr)) { this.cv.width = Math.round(W * dpr); this.cv.height = Math.round(H * dpr); this.cv.style.width = W + "px"; this.cv.style.height = H + "px"; }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+    ctx.translate(-crop[0] * cw, -crop[1] * ch);
+    // backgrounds, one rectangle per run
+    for (let y = 0; y < g.h; y++) { const r = g.rows[y]; let x = 0; while (x < g.w) { const b = r[x] && r[x].bg; if (!b) { x++; continue; } let e = x + 1; while (e < g.w && r[e] && r[e].bg === b) e++; ctx.fillStyle = b; ctx.fillRect(x * cw, y * ch, (e - x) * cw + .4, ch + .4); x = e; } }
+    // lines, joined into one path per colour, so the glow is drawn once per colour
+    const paths = new Map(), breathe = calm() ? 1 : .72 + .28 * Math.sin(now / 480);
+    for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
+      const c = g.rows[y][x]; if (!c || !BOX[c.c]) continue;
+      if (c.c === "━") { ctx.globalAlpha = c.o || 1; ctx.fillStyle = c.fg; ctx.fillRect(x * cw, y * ch + ch * .36, cw + .3, ch * .28); ctx.globalAlpha = 1; continue; }
+      const k = c.fg + (c.g ? "|g" : "") + (c.o ? "|o" : ""); let p = paths.get(k); if (!p) paths.set(k, p = { c, cells: [] }); p.cells.push([c.c, x, y]);
+    }
+    for (const { c, cells } of paths.values()) {
+      ctx.beginPath(); for (const [s, x, y] of cells) strokePath(ctx, s, x * cw, y * ch, cw, ch);
+      ctx.strokeStyle = c.fg; ctx.lineWidth = Math.max(1, this.fs / 11); ctx.globalAlpha = c.o || 1;
+      if (c.g && LOOK.glow) { ctx.shadowColor = c.fg; ctx.shadowBlur = 9 * LOOK.glow * breathe * dpr; ctx.stroke(); }
+      ctx.stroke(); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+    }
+    this.drawFrame(g.frames[0], now, dpr);
+    // labels sit on top of the lines, then the text itself, which never glows
+    for (let y = 0; y < g.h; y++) {
+      const r = g.rows[y]; let x = 0;
+      while (x < g.w) {
+        const c = r[x]; if (!c || c.c === " " && !c.cut || BOX[c.c]) { x++; continue; }
+        if (c.cut) { ctx.fillStyle = c.bg || C.bg; ctx.fillRect(x * cw, y * ch + 1, cw + .4, ch - 2); }
+        if (c.c === " ") { x++; continue; }
+        let s = c.c, e = x + 1;
+        if (c.c < "\x7f" && !c.cut) while (e < g.w && r[e] && r[e].c < "\x7f" && !r[e].cut && r[e].fg === c.fg && !!r[e].b === !!c.b && r[e].o === c.o && !r[e].g === !c.g) { s += r[e].c; e++; }
+        ctx.font = (c.b ? "700 " : "") + this.fs + "px " + FONT; ctx.fillStyle = c.fg || C.text; ctx.globalAlpha = c.o || 1; ctx.textBaseline = "middle";
+        if (c.g && LOOK.glow) { ctx.shadowColor = c.fg; ctx.shadowBlur = 8 * LOOK.glow * breathe * dpr; }
+        if (s.length > 1 || c.c < "\x7f") { ctx.textAlign = "left"; ctx.fillText(s, x * cw, y * ch + ch / 2 + .5); }
+        else { ctx.textAlign = "center"; ctx.fillText(s, x * cw + cw / 2, y * ch + ch / 2 + .5); }
+        ctx.shadowBlur = 0; ctx.globalAlpha = 1; x = e;
+      }
+    }
+    if (g.cursor) { ctx.fillStyle = this.opt.focused && !this.opt.focused() ? "rgba(236,236,236,.35)" : "#ececec"; ctx.fillRect(g.cursor[0] * cw, g.cursor[1] * ch + 1, Math.max(2, cw * .9), ch - 2); }
+  }
+  // the one bright frame: it travels to wherever the focus goes
+  drawFrame(f, now, dpr) {
+    if (!f) { this.frame = null; return; }
+    const { cw, ch, ctx } = this, to = [(f.x + .5) * cw, (f.y + .5) * ch, (f.w - 1) * cw, (f.h - 1) * ch], key = to.map(Math.round).join() + f.id;
+    if (!this.frame || calm() || this.opt.still) this.frame = { key, to, from: to, at: -1e9 };
+    else if (this.frame.key !== key) this.frame = { key, to, from: this.at(now), at: now };
+    const [x, y, w, h] = this.at(now), t = calm() || this.opt.still ? .9 : now / 10000 * Math.PI * 2;
+    const gr = ctx.createConicGradient(t, x + w / 2, y + h / 2);
+    if (LOOK.glow) for (const [o, c] of [[0, "#00b0ff"], [.33, "#ff5e87"], [.66, "#b087ff"], [1, "#00b0ff"]]) gr.addColorStop(o, c); else { gr.addColorStop(0, C.active); gr.addColorStop(1, C.active); }
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, 5); ctx.strokeStyle = gr; ctx.lineWidth = Math.max(1.4, this.fs / 8);
+    if (LOOK.glow) { ctx.save(); ctx.globalAlpha = .3 * LOOK.glow; ctx.lineWidth = 7 * this.fs / 12; ctx.filter = "blur(" + 4 * this.fs / 12 * dpr + "px)"; ctx.stroke(); ctx.restore(); }
+    ctx.stroke();
+  }
+  at(now) { const f = this.frame, t = Math.min(1, (now - f.at) / 190), e = 1 - Math.pow(1 - t, 3); return f.to.map((v, i) => f.from[i] + (v - f.from[i]) * e); }
+}
+View.io = new IntersectionObserver(es => es.forEach(e => { e.target._view.seen = e.isIntersecting; e.target._view.dirty = true; }), { rootMargin: "120px" });
+function loop(now) {
+  for (const v of VIEWS) {
+    if (!v.seen || !v.cv.isConnected) continue;
+    const moving = v.opt.moving && v.opt.moving(now) || v.frame && now - v.frame.at < 220;
+    if (v.dirty || moving || (!v.opt.still && !calm() && now - (v.last || 0) > 60) || (!v.opt.still && now - (v.last || 0) > 1000)) { v.dirty = false; v.last = now; v.draw(now); }
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ======================================================================
+   What the daemon would hold: panes, tabs, spaces. All names are made up.
+   ====================================================================== */
+const RANK = { blocked: 6, error: 5, done: 4, working: 3, unknown: 2, idle: 1, none: 0 };
+const clock = () => performance.now() / 1000;
+const isAgent = p => p.prog === "claude" || p.prog === "codex";
+const ago = s => s < 45 ? "now" : s < 3600 ? Math.max(1, Math.floor(s / 60)) + "m" : s < 86400 ? Math.floor(s / 3600) + "h" : Math.floor(s / 86400) + "d";
+
+// [folder, program, state, minutes in it, context %, branch, prompt, message, what it did]
+const AG = {
+  price:   ["price-svc", "claude", "working", 4, 62, "fix-tax-rounding", "round tax per line, then fix the tests", "", ["Read(src/tax/lines.ts)", "Edit(src/tax/lines.ts) +14 -6", "Bash(npm test tax) 41 passed, 2 failed"]],
+  cart:    ["cart-ui", "codex", "idle", 22, 31, "main", "why does the drawer lose focus?", "", ["Read drawer.tsx, focus.ts", "The trap is set before the drawer is in the page."]],
+  pay:     ["payments", "claude", "done", 6, 48, "retry-webhooks", "add a retry with backoff to the webhook sender", "Retries added, 18 tests pass", ["Edit(src/webhook/send.ts) +52 -9", "Bash(npm test webhook) 18 passed"]],
+  mail:    ["receipts", "codex", "working", 11, 20, "new-template", "move the receipt mail to the new template", "", ["Read templates/receipt.html", "Edited 3 files +88 -120"]],
+  stock:   ["stock-sync", "claude", "blocked", 9, 71, "batch-import", "import the stock file in batches", "run make migrate?", ["Read(jobs/import.py)", "Edit(jobs/import.py) +37 -12"], "make migrate"],
+  rank:    ["ranking", "codex", "working", 17, 55, "click-model", "train on last week's clicks and compare", "", ["Ran python compare.py --week 50", "nDCG 0.412 before, 0.437 after"]],
+  index:   ["indexer", "claude", "working", 2, 12, "main", "find out why the rebuild takes 40 minutes", "", ["Bash(py-spy record ...)", "Read(indexer/merge.py)"]],
+  syn:     ["synonyms", "claude", "idle", 65, 80, "main", "list synonyms nobody has used this year", "", ["Bash(python usage.py --since 1y)", "214 of 1,930 synonyms had no hits."]],
+  deploy:  ["deploy-bot", "claude", "error", 14, 44, "canary", "roll the canary to 10%", "API error, retried 10 times", ["Bash(./canary status)", "Read(deploy/canary.yaml)"]],
+  tf:      ["terraform", "codex", "blocked", 3, 27, "eu-bucket", "add the backup bucket", "apply this plan?", ["Ran terraform plan", "Plan: 3 to add, 0 to change, 0 to destroy."], "terraform apply"],
+  tide:    ["tide-app", "claude", "idle", 180, 38, "main", "draw the tide as a curve", "", ["Edit(src/chart.ts) +61 -20", "The curve is on the home page now."]],
+  a11y:    ["cart-ui", "claude", "working", 7, 34, "a11y", "go through the checkout with a screen reader in mind", "", ["Read(src/form/*.tsx)", "Edit(src/form/field.tsx) +9 -3"]],
+  load:    ["load-test", "claude", "working", 31, 66, "main", "find the request rate where checkout breaks", "", ["Bash(k6 run ramp.js)", "p95 is 480 ms at 900 requests a second."]],
+  docs:    ["handbook", "codex", "done", 25, 18, "api-guide", "write the guide for the webhook API", "Draft is in docs/webhooks.md", ["Edited docs/webhooks.md +140"]],
+  feat:    ["features", "codex", "working", 1, 9, "main", "add recency as a feature", "", ["Read features/base.py"]],
+  evals:   ["evals", "claude", "done", 2, 58, "gold-set", "label the new gold set with the rubric", "300 queries labelled, 12 unsure", ["Bash(python label.py --n 300)", "Write(gold/week50.jsonl)"]],
+  lead:    ["release", "claude", "working", 1, 23, "main", "get 4.2 out: start whoever you need in this space", "", ["Read(RELEASE.md)", "Bash(ph new --space release -c ~/shop/changelog claude)"]],
+  change:  ["changelog", "claude", "working", 0, 8, "4.2", "write the 4.2 changelog from the merged pull requests", "", ["Bash(gh pr list --state merged)"]],
+  smoke:   ["smoke-test", "codex", "working", 0, 6, "4.2", "run the smoke tests against staging", "", ["Ran make smoke ENV=staging"], "make reset-staging"],
+  regex:   ["~", "claude", "working", 0, 3, "no repository", "explain this regex: ^(?!-)[a-z0-9-]{1,63}$", "", []],
+  alerts:  ["alerts", "claude", "working", 5, 41, "main", "drop alerts nobody has acted on", "", ["Read(alerts/*.yaml)", "Bash(python acted.py --days 90)"]],
+};
+const SH = {
+  test: ["price-svc", "sh", ["dim|~/shop/price-svc ❯ npm run dev", "", "ok|  ready in 412 ms", "  local  http://localhost:5173/", "dim|  10:42:07 page reload src/tax/lines.ts"], true],
+  vim:  ["price-svc", "nvim", ["dim|  1 " + "import { lines } from './lines'", "dim|  2", "  3 export function tax(order) {", "  4   return lines(order)", "  5     .map(l => round(l.net * l.rate))", "  6     .reduce((a, b) => a + b, 0)", "  7 }", "dim|~", "dim|~", "mode| NORMAL  src/tax/index.ts        5:12"]],
+  logs: ["cluster", "sh", ["dim|~/ops/cluster ❯ kubectl logs -f checkout-7d9", "10:41:58 GET /cart 200 12ms", "10:41:59 POST /pay 200 88ms", "10:42:01 GET /cart 200 9ms", "warn|10:42:03 POST /pay 502 2004ms", "10:42:05 GET /health 200 1ms"], true],
+  note: ["notes", "nvim", ["# this week", "", "- tax rounding, then the canary", "- ask about the click model", "", "dim|~", "mode| NORMAL  week.md                1:1"]],
+  gpu:  ["ranking", "sh", ["dim|~/search/ranking ❯ watch gpustat", "", "[0] 71C  98%  22.1 / 24.0 GB", "[1] 69C  97%  21.8 / 24.0 GB"], true],
+};
+
+// an earlier turn, so a pane looks like somebody has worked in it; temporary ones start empty
+const PAST = [
+  ["look around and tell me how this is laid out", "Explored 23 files", "The entry point is src/main. Config is read once at start,|and most of the logic sits in 3 modules.", "are the tests any good?", "Ran the tests, 212 passed in 8.4 s", "They cover the happy path well. Nothing checks what happens|when the other side is slow or returns half an answer."],
+  ["what changed here since last week?", "Read the log, 14 commits", "Mostly the new retry code. 2 commits touch the public API,|and one of them renames a field without a fallback.", "put the fallback back", "Edited 1 file +6 -1", "Done. Old clients can read both names now."],
+  ["start with the smallest thing that could work", "Read 6 files", "I'd change one function and leave the rest. That's about|30 lines, and we can see from it if the idea holds.", "ok, go", "Edited 2 files +31 -4", "It holds for the 3 cases you gave me. I haven't tried it|on the full set yet."],
+];
+function past(p) { if (p.key === "regex" || p.key === "change" || p.key === "smoke" || p.key === "lead") return []; const h = PAST[[...p.dir].reduce((a, c) => a + c.charCodeAt(0), 0) % 3], cx = p.prog === "codex", d = cx ? "• " : "⏺ ", say = s => s.split("|").map((x, i) => "dim|" + (i ? "  " : d) + x); return ["dim|" + (cx ? "› " : "> ") + h[0], "", "dim|" + d + h[1], ...say(h[2]), "", "dim|" + (cx ? "› " : "> ") + h[3], "", "dim|" + d + h[4], ...say(h[5])]; }
+
+class World {
+  constructor() { this.panes = {}; this.tabs = {}; this.spaces = []; this.n = 0; this.tn = 0; this.sn = 0; }
+  agent(k) { const a = AG[k], id = "p" + ++this.n; this.panes[id] = { id, key: k, dir: a[0], prog: a[1], st: a[2], at: clock() - a[3] * 60, ctx: a[4], branch: a[5], ask: a[6], msg: a[7], acts: a[8], cmd: a[9], seq: a[3], typed: "" }; return id; }
+  shell(k) { const a = SH[k], id = "p" + ++this.n; this.panes[id] = { id, dir: a[0], prog: a[1], st: "none", at: clock() - 3600, body: a[2], run: a[3], typed: "" }; return id; }
+  fresh(dir) { const id = "p" + ++this.n; this.panes[id] = { id, dir, prog: "sh", st: "none", at: clock(), body: [], typed: "", born: performance.now() }; return id; }
+  tab(space, name, root) { const id = "t" + ++this.tn; this.tabs[id] = { id, name, root, focus: leaves(root)[0], zoom: null }; space.tabs.push(id); return id; }
+  space(name, o) { const s = { id: "s" + ++this.sn, name, tabs: [], temp: false, parked: false, ...o }; this.spaces.push(s); return s; }
+  live() { return this.spaces.filter(s => !s.parked); }
+  sp(id) { return this.spaces.find(s => s.id === id); }
+  spaceOf(tab) { return this.spaces.find(s => s.tabs.includes(tab)); }
+  tabOf(pane) { return Object.values(this.tabs).find(t => leaves(t.root).includes(pane)); }
+  panesOf(s) { return s.tabs.flatMap(t => leaves(this.tabs[t].root)).map(p => this.panes[p]); }
+  // blocked first, then error and done not yet seen, oldest first: the order C-a N uses today
+  waiting() { return this.live().flatMap(s => this.panesOf(s)).filter(p => RANK[p.st] >= 4 && !p.seen).sort((a, b) => (b.st === "blocked") - (a.st === "blocked") || a.at - b.at); }
+  counts(ps) { const c = {}; for (const p of ps) if (isAgent(p)) c[p.st] = (c[p.st] || 0) + 1; return c; }
+  set(p, st, msg) { p.st = st; p.seen = false; p.at = clock(); p.msg = msg || ""; }
+}
+// a tab is a tree of splits: "p1" or [direction, share of the first, a, b]
+const leaves = n => typeof n === "string" ? [n] : [...leaves(n[2]), ...leaves(n[3])];
+const swapLeaf = (n, id, to) => typeof n === "string" ? (n === id ? to : n) : [n[0], n[1], swapLeaf(n[2], id, to), swapLeaf(n[3], id, to)];
+function dropLeaf(n, id) { if (typeof n === "string") return n === id ? null : n; const a = dropLeaf(n[2], id), b = dropLeaf(n[3], id); return !a ? b : !b ? a : [n[0], n[1], a, b]; }
+function rects(n, x, y, w, h, out) {
+  if (typeof n === "string") { out[n] = { x, y, w, h }; return out; }
+  if (n[0] === "h") { const a = Math.round(w * n[1]); rects(n[2], x, y, a, h, out); rects(n[3], x + a, y, w - a, h, out); }
+  else { const a = Math.round(h * n[1]); rects(n[2], x, y, w, a, out); rects(n[3], x, y + a, w, h - a, out); }
+  return out;
+}
+
+const WORLDS = {
+  one() { const w = new World(), s = w.space("main"); w.tab(s, "price-svc", ["h", .56, w.agent("price"), ["v", .55, w.agent("cart"), w.shell("test")]]); return w; },
+  day() {
+    const w = new World(); let s = w.space("checkout");
+    w.tab(s, "price-svc", ["h", .56, w.agent("price"), ["v", .55, w.agent("cart"), w.shell("test")]]);
+    w.tab(s, "payments", ["h", .5, w.agent("pay"), w.agent("mail")]); w.tab(s, "editor", w.shell("vim"));
+    s = w.space("search"); w.tab(s, "stock-sync", w.agent("stock")); w.tab(s, "ranking", ["h", .6, w.agent("rank"), ["v", .6, w.agent("index"), w.shell("gpu")]]);
+    s = w.space("ops"); w.tab(s, "canary", ["h", .55, w.agent("deploy"), w.shell("logs")]); w.tab(s, "notes", w.shell("note"));
+    return w;
+  },
+  floor() {
+    const w = new World(); let s = w.space("checkout");
+    w.tab(s, "price-svc", ["h", .56, w.agent("price"), ["v", .55, w.agent("cart"), w.shell("test")]]);
+    w.tab(s, "payments", ["h", .5, w.agent("pay"), w.agent("mail")]); w.tab(s, "quality", ["h", .5, w.agent("a11y"), w.agent("load")]); w.tab(s, "editor", w.shell("vim"));
+    s = w.space("search"); w.tab(s, "stock-sync", w.agent("stock")); w.tab(s, "ranking", ["h", .6, w.agent("rank"), ["v", .6, w.agent("index"), w.shell("gpu")]]); w.tab(s, "evals", ["h", .5, w.agent("evals"), ["v", .5, w.agent("feat"), w.agent("syn")]]);
+    s = w.space("ops"); w.tab(s, "canary", ["h", .55, w.agent("deploy"), w.shell("logs")]); w.tab(s, "infra", ["h", .5, w.agent("tf"), w.agent("alerts")]); w.tab(s, "notes", w.shell("note"));
+    s = w.space("side"); w.tab(s, "tide-app", w.agent("tide")); w.tab(s, "handbook", w.agent("docs"));
+    return w;
+  },
+};
+
+/* ======================================================================
+   One window: which space and tab it shows, how its sidebar stands, the
+   keys, and compose(), which draws all of it into a grid.
+   ====================================================================== */
+const PICKS = { side: "left", rest: "open", tabs: "keep", content: "both", closed: "chip" }; // our recommendation
+const SIDE_W = 34, STRIP_W = 6, NARROW = 110;
+const count = (n, one) => n + " " + one + (n === 1 ? "" : "s");
+
+class Win {
+  constructor(world, o) {
+    Object.assign(this, { world, cfg: PICKS, cols: 160, rows: 40, open: true, over: false, inside: false, prefix: false, prompt: null, note: null, sel: null, unfold: new Set(), fold: new Set(), at: {}, last: null, w: null }, o);
+    this.space = this.space || world.live()[0].id;
+  }
+  sp() { return this.world.sp(this.space); }
+  tab() { const s = this.sp(); if (!s.tabs.includes(this.at[s.id])) this.at[s.id] = s.tabs[0]; return this.world.tabs[this.at[s.id]]; }
+  pane() { return this.world.panes[this.tab().focus]; }
+  form() { return this.cfg.rest === "hidden" ? "none" : this.open && this.cols >= NARROW ? "open" : "strip"; }
+  say(t) { this.note = { t, at: performance.now() }; }
+
+  /* ---------- moving around ---------- */
+  // with one space the level isn't drawn at all, so nothing changes for somebody who never makes a second
+  alone() { return this.world.spaces.length === 1; }
+  see() { const p = this.pane(); if (p && (p.st === "done" || p.st === "error") && !this.inside) { if (p.st === "done") p.st = "idle"; else p.seen = true; } }
+  go(paneId) { const t = this.world.tabOf(paneId), s = t && this.world.spaceOf(t.id); if (!s) return; this.space = s.id; this.at[s.id] = t.id; if (t.zoom && t.zoom !== paneId) t.zoom = null; t.focus = paneId; this.leave(); this.see(); }
+  goTab(id) { const s = this.world.spaceOf(id); this.space = s.id; this.at[s.id] = id; this.leave(); this.see(); }
+  goSpace(id) { const s = this.world.sp(id); if (s.parked) return this.unpark(s); this.space = id; this.leave(); this.see(); }
+  leave() { this.inside = false; this.over = false; this.prefix = false; }
+  enter(toTree) {
+    if (this.form() !== "open") this.over = true;
+    this.inside = true; const w = this.world.waiting(), q = this.cfg.content !== "tree" && w.length && !toTree;
+    this.sel = q ? "q:" + (w.find(p => p.id !== this.pane().id) || w[0]).id : this.cfg.content === "queue" ? null : "t:" + this.tab().id;
+  }
+  toggle() { if (this.cfg.rest === "hidden" || this.cols < NARROW) { if (this.over) this.leave(); else this.enter(true); } else { this.open = !this.open; this.leave(); } }
+  next() { const w = this.world.waiting().filter(p => p.id !== this.pane().id); if (!w.length) return this.say("nobody else is waiting on you"); this.go(w[0].id); }
+  cycle(d) { const l = this.world.live(), i = l.findIndex(s => s.id === this.space); this.goSpace(l[(i + d + l.length) % l.length].id); }
+  move(dir) {
+    const t = this.tab(); if (t.zoom) return; const r = rects(t.root, 0, 0, 1000, 1000, {}), f = r[t.focus]; let best = null;
+    for (const id in r) { if (id === t.focus) continue; const b = r[id], ov = dir === "h" || dir === "l" ? Math.min(b.y + b.h, f.y + f.h) - Math.max(b.y, f.y) : Math.min(b.x + b.w, f.x + f.w) - Math.max(b.x, f.x); const near = { h: b.x + b.w === f.x, l: f.x + f.w === b.x, k: b.y + b.h === f.y, j: f.y + f.h === b.y }[dir]; if (near && ov > 0 && (!best || ov > best[1])) best = [id, ov]; }
+    if (best) { t.focus = best[0]; this.see(); }
+  }
+
+  /* ---------- changing things ---------- */
+  split(d) { const t = this.tab(), id = this.world.fresh(this.pane().dir); t.zoom = null; t.root = swapLeaf(t.root, t.focus, [d, .5, t.focus, id]); t.focus = id; }
+  newTab() { const s = this.sp(), dir = this.pane().dir, t = this.world.tab(s, dir, this.world.fresh(dir)); this.at[s.id] = t; }
+  newSpace(name, temp) { const w = this.world, s = w.space(name, { temp }), dir = temp ? "~" : this.pane().dir; const t = w.tab(s, temp ? "shell" : dir, w.fresh(dir)); this.space = s.id; this.at[s.id] = t; this.leave(); return s; }
+  closePane() { const t = this.tab(), s = this.sp(), id = t.focus; if (leaves(t.root).length === 1 && s.tabs.length === 1) return this.askClose(s); this.world.panes[id].gone = true; const root = dropLeaf(t.root, id); if (root) { t.root = root; t.focus = leaves(root)[0]; t.zoom = null; } else s.tabs = s.tabs.filter(x => x !== t.id); delete this.world.panes[id]; this.see(); }
+  askClose(s) {
+    if (this.world.live().length === 1 && !s.parked) return this.say("this is the last space, so it stays");
+    this.prompt = s.temp ? { kind: "ask", title: "close " + s.name, id: s.id, lines: ["This space is temporary. Wipe it, or keep it?"], sel: 0, opts: [["wipe it", () => this.drop(s)], ["keep it as a space", () => { this.prompt = { kind: "name", title: "keep it as", text: "", keep: s }; }], ["go back", () => { }]] }
+      : { kind: "ask", title: "close " + s.name, lines: [this.what(s) + " will be stopped."], sel: 0, opts: [["close it", () => this.drop(s)], ["park it instead", () => this.park(s)], ["go back", () => { }]] };
+  }
+  what(s) { const ps = this.world.panesOf(s), c = this.world.counts(ps); return count(ps.length, "pane") + (c.working ? ", " + c.working + " still working," : ""); }
+  drop(s) { const w = this.world; for (const t of s.tabs) { for (const p of leaves(w.tabs[t].root)) delete w.panes[p]; delete w.tabs[t]; } w.spaces = w.spaces.filter(x => x !== s); if (this.space === s.id) { this.space = w.live()[0].id; } this.leave(); this.say(s.name + (s.temp ? " wiped" : " closed")); }
+  park(s) {
+    const w = this.world, busy = w.counts(w.panesOf(s)).working;
+    if (w.live().length === 1) return this.say("this is the last space, so it stays");
+    const doit = () => { s.parked = true; w.spaces = [...w.spaces.filter(x => x !== s), s]; if (this.space === s.id) this.space = w.live()[0].id; if (this.inside) this.sel = "s:" + s.id; this.say(s.name + " parked: its programs are stopped, its layout is kept"); };
+    if (!busy) return doit();
+    this.prompt = { kind: "ask", title: "park " + s.name, lines: [count(busy, "agent") + (busy === 1 ? " is" : " are") + " still working here."], sel: 0, opts: [["stop and park, resume later", doit], ["go back", () => { }]] };
+  }
+  unpark(s) { const w = this.world; s.parked = false; w.spaces = [...w.spaces.filter(x => !x.parked && x !== s), s, ...w.spaces.filter(x => x.parked)]; for (const p of w.panesOf(s)) { p.st = isAgent(p) ? "idle" : "none"; p.at = clock(); if (isAgent(p)) p.resumed = true; else { p.body = null; p.run = false; p.prog = "sh"; } } this.space = s.id; this.leave(); this.say(s.name + " is back: agents resumed, shells in their folders"); }
+  moveTab(tabId, to) {
+    const w = this.world, from = w.spaceOf(tabId), t = w.tabs[tabId]; if (from === to) return; const last = from.tabs.length === 1;
+    from.tabs = from.tabs.filter(x => x !== tabId); to.tabs.push(tabId);
+    if (last) { w.spaces = w.spaces.filter(x => x !== from); if (this.space === from.id) { this.space = to.id; this.at[to.id] = tabId; } }
+    this.say(t.name + " moved to " + to.name); if (this.inside) this.sel = "t:" + tabId, this.unfold.add(to.id);
+  }
+  askMove(tabId) { const from = this.world.spaceOf(tabId); this.prompt = { kind: "ask", title: "move " + this.world.tabs[tabId].name + " to", lines: [], sel: 0, opts: [...this.world.live().filter(s => s !== from).map(s => [s.name, () => this.moveTab(tabId, s)]), ["a new space", () => { this.prompt = { kind: "name", title: "new space", text: "", tab: tabId }; }]] }; }
+  answer(p) { this.world.set(p, "working"); p.acts = [...p.acts, p.cmd ? "Ran " + p.cmd : "Went on"]; p.until = clock() + 9; }
+
+  /* ---------- keys. Returns what the key did, or null when it did nothing. ---------- */
+  key(k) {
+    const pr = this.prompt;
+    if (pr) {
+      if (k === "Escape") { this.prompt = null; return "go back"; }
+      if (pr.kind === "name") {
+        if (k === "Enter") { const name = pr.text.trim() || this.pane().dir.replace("~", "home"); this.prompt = null; if (pr.keep) { pr.keep.temp = false; pr.keep.name = name; this.say("kept as " + name); } else if (pr.rename) pr.rename.name = name; else if (pr.tab) this.moveTab(pr.tab, this.world.space(name)); else this.newSpace(name, false); return "ok"; }
+        if (k === "Backspace") pr.text = pr.text.slice(0, -1); else if (k.length === 1) pr.text = (pr.text + k).slice(0, 18); return "";
+      }
+      const n = pr.opts.length;
+      if (k === "j" || k === "ArrowDown") { pr.sel = (pr.sel + 1) % n; return "down"; } if (k === "k" || k === "ArrowUp") { pr.sel = (pr.sel + n - 1) % n; return "up"; }
+      const i = k === "Enter" ? pr.sel : /^[1-9]$/.test(k) && +k <= n ? +k - 1 : -1;
+      if (i >= 0) { this.prompt = null; pr.opts[i][1](); return pr.opts[i][0]; } return null;
+    }
+    if (k === "C-a") { if (this.prefix) { this.prefix = false; return "a literal C-a"; } this.prefix = true; return ""; }
+    if (this.prefix) return this.prefixKey(k);
+    const alt = /^M-([1-9])$/.exec(k); if (alt) return this.nth(+alt[1]);
+    if (this.inside) return this.insideKey(k);
+    if (/^C-[hjkl]$/.test(k)) { this.move(k[2]); return "move"; }
+    const p = this.pane();
+    if (p.st === "blocked") { if (k === "Enter" || k === "1") { this.answer(p); return "yes"; } return null; }
+    if (k === "Enter") { if (isAgent(p) && p.typed) { p.ask = p.typed; p.acts = []; p.resumed = false; this.world.set(p, "working"); p.until = clock() + 9; } else if (p.typed) p.body = [...(p.body || []), "dim|" + (p.dir === "~" ? "~" : "~/" + p.dir) + " ❯ " + p.typed]; p.typed = ""; return ""; }
+    if (k === "Backspace") { p.typed = p.typed.slice(0, -1); return ""; }
+    if (k.length === 1 && p.prog !== "nvim") { p.typed = (p.typed + k).slice(-60); return ""; }
+    return null;
+  }
+  nth(n) { const t = this.sp().tabs[n - 1]; if (t) this.goTab(t); return "tab " + n; }
+  prefixKey(k) {
+    this.prefix = false; const t = this.tab();
+    if (/^[1-9]$/.test(k)) return this.nth(+k);
+    const step = d => { const l = this.sp().tabs, i = l.indexOf(t.id); this.goTab(l[(i + d + l.length) % l.length]); };
+    const K = {
+      s: ["split right", () => this.split("h")], i: ["split below", () => this.split("v")], c: ["new tab", () => this.newTab()], x: ["close the pane", () => this.closePane()],
+      z: ["zoom", () => { t.zoom = t.zoom ? null : t.focus; }], n: ["next tab", () => step(1)], p: ["previous tab", () => step(-1)], N: ["next that needs you", () => this.next()], d: ["detach", () => this.say("detached: in the real thing you'd be back in your shell")],
+      b: ["sidebar", () => this.toggle()], w: ["who's waiting", () => this.enter()], ")": ["next space", () => this.cycle(1)], "(": ["previous space", () => this.cycle(-1)],
+      S: ["new space", () => { this.leave(); this.prompt = { kind: "name", title: "new space", text: "" }; }], T: ["throwaway space", () => { const n = this.world.spaces.filter(s => s.temp).length + 1; this.newSpace("~scratch" + (n > 1 ? n : ""), true); }], m: ["move this tab", () => this.askMove(t.id)],
+    };
+    if (!K[k]) return null; K[k][1](); return K[k][0];
+  }
+  insideKey(k) {
+    const rows = this.list().filter(r => r.key), i = rows.findIndex(r => r.key === this.sel), r = rows[i];
+    const s = r && (r.space || (r.tab ? this.world.spaceOf(r.tab) : this.world.spaceOf(this.world.tabOf(r.pane).id))), tab = r && (r.tab || r.pane && this.world.tabOf(r.pane).id);
+    if (k === "j" || k === "ArrowDown") { this.sel = (rows[Math.min(rows.length - 1, i + 1)] || {}).key; return "down"; }
+    if (k === "k" || k === "ArrowUp") { this.sel = (rows[Math.max(0, i - 1)] || {}).key; return "up"; }
+    if (k === "Escape" || k === "q") { this.leave(); return "back to the pane"; }
+    if (/^[1-9]$/.test(k)) { const x = this.world.live()[+k - 1]; if (x) this.goSpace(x.id); return "space " + k; }
+    if (k === "n") { this.prompt = { kind: "name", title: "new space", text: "" }; return "new space"; }
+    if (!r) return null;
+    if (k === "Enter") { if (r.pane) this.go(r.pane); else if (r.tab) this.goTab(r.tab); else this.goSpace(r.space.id); return "go"; }
+    if (k === "l" || k === "ArrowRight") { const id = r.tab || r.space && r.space.id; if (id) { this.unfold.add(id); this.fold.delete(id); } return "open"; }
+    if (k === "h" || k === "ArrowLeft") { const id = r.pane && r.key[0] === "p" ? tab : r.tab && !this.shown(r.tab) ? s.id : r.tab || r.space && r.space.id; if (id) { this.unfold.delete(id); this.fold.add(id); this.sel = (this.world.tabs[id] ? "t:" : "s:") + id; } return "fold"; }
+    if (k === "m" && tab) { this.askMove(tab); return "move the tab"; }
+    if (k === "p") { if (s.parked) this.unpark(s); else this.park(s); return "park"; }
+    if (k === "r") { this.prompt = { kind: "name", title: "rename " + s.name, text: "", rename: s }; return "rename"; }
+    if (k === "x") { this.askClose(s); return "close"; }
+    return null;
+  }
+
+  /* ---------- the sidebar's rows, used for drawing and for the keys ---------- */
+  shown(id) { if (this.fold.has(id)) return false; if (this.unfold.has(id)) return true; return id === this.space || id === this.tab().id && this.world.spaceOf(id) === this.sp(); }
+  queue() { const q = this.world.waiting(), max = this.cfg.content === "queue" ? 9 : this.rows < 30 ? 2 : 4; return { q: q.slice(0, max), more: q.length - Math.min(max, q.length) }; }
+  tree() {
+    const out = [], w = this.world;
+    const one = this.alone(); w.spaces.forEach(s => { if (!one) out.push({ key: "s:" + s.id, space: s }); if (!s.parked && (one || this.shown(s.id))) for (const t of s.tabs) { out.push({ key: "t:" + t, tab: t }); const ls = leaves(w.tabs[t].root); if (this.shown(t) && ls.length > 1) for (const p of ls) out.push({ key: "p:" + p, pane: p }); } });
+    return out;
+  }
+  list() { const a = this.cfg.content === "tree" ? [] : this.queue().q.map(p => ({ key: "q:" + p.id, pane: p.id })); return this.cfg.content === "queue" ? a : [...a, ...this.tree()]; }
+
+  /* ---------- drawing ---------- */
+  sideCols(now) {
+    const to = { open: SIDE_W, strip: STRIP_W, none: 0 }[this.form()];
+    if (this.w == null || calm()) { this.w = to; this.wf = null; }
+    if (this.wf ? this.wf.to !== to : this.w !== to) this.wf = { from: this.w, to, at: now };
+    if (this.wf) { const t = Math.min(1, (now - this.wf.at) / 170), e = 1 - Math.pow(1 - t, 3); this.w = Math.round(this.wf.from + (to - this.wf.from) * e); if (t === 1) this.wf = null; }
+    return this.w;
+  }
+  busy(now) { return !!this.wf || this.note && now - this.note.at < 4200; }
+  compose() {
+    const now = performance.now(), g = new Grid(this.cols, this.rows), cfg = this.cfg, W = this.cols, H = this.rows, left = cfg.side === "left";
+    if (this.note && now - this.note.at > 4000) this.note = null;
+    if (!this.world.sp(this.space) || this.sp().parked) this.space = this.world.live()[0].id;
+    const sw = this.sideCols(now), bar = cfg.tabs === "keep" ? 1 : 0, top = bar, h = H - 1 - bar;
+    const px = left ? sw : 0, pw = W - sw;
+    if (bar) this.tabBar(g, sw);
+    const t = this.tab(), rs = t.zoom ? { [t.zoom]: { x: px, y: top, w: pw, h } } : rects(t.root, px, top, pw, h, {});
+    for (const id in rs) this.drawPane(g, this.world.panes[id], rs[id], id === t.focus);
+    if (!this.inside && rs[t.focus]) g.frames = [{ ...rs[t.focus], id: "" }];
+    if (sw) { const x = left ? 0 : W - sw; if (sw > SIDE_W / 2 || this.form() === "open" && sw > STRIP_W) this.sidebar(g, x, top, sw, h); else this.strip(g, x, top, sw, h); }
+    if (this.over) { g.fade(0, top, W, h); g.cursor = null; const sx = left ? 0 : W - SIDE_W; g.fill(sx, top, SIDE_W, h, C.bg); g.zones = g.zones.filter(z => z.y < top); this.zoneAll(g, 0, top, W, h); this.sidebar(g, sx, top, SIDE_W, h); }
+    this.statusLine(g);
+    if (this.prompt) this.popup(g);
+    return g;
+  }
+  zoneAll(g, x, y, w, h) { g.zone(x, y, w, h, () => this.leave()); }
+  marks(g, x, y, ps, st, max) { for (const p of ps) if (isAgent(p)) x = g.put(x, y, MARK[p.st], { fg: C[p.st], ...st, g: p.st === "blocked" }, max); return x; }
+  // "▲1 ●2 ◐3"; returns the text's width so it can be set flush right
+  tally(ps, only) { const c = this.world.counts(ps); return ["blocked", "error", "done", "working"].filter(s => c[s] && (!only || only.includes(s))).map(s => [s, c[s]]); }
+  putTally(g, xr, y, tl, st) { let w = tl.reduce((a, [, n]) => a + String(n).length + 2, -1), x = xr - Math.max(0, w); const x0 = x; for (const [s, n] of tl) { x = g.put(x, y, MARK[s], { fg: C[s], ...st, g: s === "blocked" }); x = g.put(x, y, String(n) + " ", { fg: s === "working" ? C.dim : C[s], ...st }, xr); } return x0; }
+
+  tabBar(g, sw) {
+    const w = this.world, s = this.sp(), cfg = this.cfg, W = this.cols; g.fill(0, 0, W, 1, C.bar);
+    const open = sw > STRIP_W && cfg.side === "left"; let x = 0;
+    const chip = (sp, on) => { const x0 = x; x = g.put(x, 0, " " + sp.name + " ", on ? { fg: "#0a0a0c", bg: sp.temp ? C.popup : C.active, b: true, cut: true } : { fg: C.dim, bg: C.bar }); if (!on) { const tl = this.tally(w.panesOf(sp), ["blocked", "error", "done"]); for (const [st, n] of tl) x = g.put(x, 0, MARK[st] + n + " ", { fg: C[st], bg: C.bar }); } g.zone(x0, 0, x - x0, 1, () => on ? this.enter(true) : this.goSpace(sp.id), { space: sp }); };
+    if (this.alone()) { if (open) x = sw + 1; }
+    else if (cfg.closed === "all" && this.form() !== "open") { for (const sp of w.live()) chip(sp, sp === s); x = g.put(x, 0, "│ ", { fg: C.grey, bg: C.bar }); }
+    else if (cfg.closed !== "count" || open) { chip(s, true); if (open) x = Math.max(x, sw); x++; }
+    s.tabs.forEach((id, i) => {
+      const t = w.tabs[id], ps = leaves(t.root).map(p => w.panes[p]), on = t === this.tab(), bg = on ? C.tab : C.bar, r = ps.filter(isAgent).reduce((a, p) => RANK[p.st] > RANK[a] ? p.st : a, "none"), x0 = x, st = { bg, b: on };
+      x = g.put(x, 0, " " + (i + 1) + " ", { fg: on ? C.active : C.faint, ...st }); x = g.put(x, 0, t.name, { fg: RANK[r] >= 4 ? C[r] : on ? C.bright : C.dim, ...st }); if (t.zoom) x = g.put(x, 0, " Z", { fg: C.mode, ...st }); x = g.put(x, 0, " ", st); const x1 = x; x = this.marks(g, x, 0, ps, st); if (x > x1) x = g.put(x, 0, " ", st);
+      g.zone(x0, 0, x - x0, 1, () => this.goTab(id), { tab: id }); x++;
+    });
+    // other spaces that need you, at the right end, only while the sidebar isn't there to say it
+    if (cfg.closed === "chip" && this.form() !== "open") {
+      let xr = W - 1; for (const sp of w.live().filter(o => o !== s).reverse()) { const tl = this.tally(w.panesOf(sp), ["blocked", "error", "done"]); if (!tl.length) continue; const len = sp.name.length + 1 + tl.reduce((a, [, n]) => a + String(n).length + 2, 0); if (xr - len < x) break; const x0 = xr - len; let y = g.put(x0, 0, sp.name + " ", { fg: C.dim, bg: C.bar }); for (const [st, n] of tl) y = g.put(y, 0, MARK[st] + n + " ", { fg: C[st], bg: C.bar, g: st === "blocked" }); g.zone(x0, 0, len, 1, () => this.goSpace(sp.id), { space: sp }); xr = x0 - 2; }
+    }
+  }
+
+  title(g, x, y, w, parts) { let i = g.put(x + 2, y, " ", { cut: true }); for (const [s, st] of parts) i = g.fit(i, y, s, { cut: true, ...st }, x + w - 3); g.put(i, y, " ", { cut: true }); }
+  drawPane(g, p, r, on) {
+    if (!p) return; const line = { fg: C.grey }; g.box(r.x, r.y, r.w, r.h, line);
+    const txt = { fg: on ? C.bright : C.dim }, st = { fg: C[p.st] };
+    const lab = isAgent(p) ? [[FACE[p.st] + " " + MARK[p.st] + " " + p.st, { ...st, g: p.st === "blocked" }], [" · " + p.prog + (p.msg && RANK[p.st] >= 4 ? " · " + p.msg : "") + " · " + p.dir, txt]] : [[p.prog + " · " + p.dir, txt]];
+    this.title(g, r.x, r.y, r.w, lab);
+    g.zone(r.x, r.y, r.w, r.h, () => this.go(p.id));
+    const x = r.x + 2, mx = r.x + r.w - 2, y0 = r.y + 1, yb = r.y + r.h - 2, L = [];
+    const put = (y, s) => { let c = "text"; const m = /^(\w+)\|/.exec(s); if (m) { c = m[1]; s = s.slice(m[0].length); } const col = { dim: C.faint, ok: C.done, warn: C.error, acc: p.prog === "codex" ? C.codex : C.claude, user: C.bright, mode: C.mode, sel: C.active, text: C.text, rule: C.grey }[c] || C.text; if (c === "user") g.tint(x - 1, y, mx - x + 2, "#1b1b20"); g.fit(x, y, s, { fg: col, keep: true, b: c === "mode" }, mx); };
+    let cur = null;
+    if (isAgent(p)) {
+      const cx = p.prog === "codex", ar = cx ? "› " : "> ", dot = cx ? "• " : "⏺ ";
+      if (p.resumed) L.push("dim|resumed with " + (cx ? "codex resume" : "claude --resume"), "", ...past(p), ""); else L.push("dim|" + (cx ? ">_ Codex" : "✻ Claude Code") + "  ~/" + p.dir, "", ...past(p), "");
+      L.push("user|" + ar + p.ask); for (const a of p.acts) L.push(dot + a); L.push("");
+      if (p.st === "working") L.push("acc|" + (cx ? "◦ Working" : "✻ Brewing…") + " (" + ago(clock() - p.at).replace("now", Math.floor(clock() - p.at) + "s") + " · esc to interrupt)", "");
+      if (p.st === "error") L.push("warn|⎿ " + (p.msg || "API error, retried 10 times"), "");
+      if (p.st === "blocked") { L.push("acc|" + (p.cmd ? "Run this command?" : "A question for you")); if (p.cmd) L.push("  $ " + p.cmd); L.push("", "sel|❯ 1. Yes", "  2. Yes, and don't ask again", "  3. No, do something else"); if (on) cur = null; }
+      else { L.push("rule|" + "─".repeat(Math.max(0, mx - x)), ar + p.typed, "rule|" + "─".repeat(Math.max(0, mx - x)), "dim|" + (p.ctx ? p.ctx + "% context · " : "") + p.branch); cur = [x + 2 + [...p.typed].length, -2]; }
+      const n = Math.min(L.length, yb - y0 + 1), l = L.slice(L.length - n), y1 = yb - n + 1; l.forEach((s, i) => put(y1 + i, s)); if (cur && on) g.cursor = [Math.min(cur[0], mx - 1), yb - 2];
+      if (n < 4) g.cursor = null;
+    } else {
+      const b = [...(p.body || [])], pr = p.dir === "~" ? "~" : "~/" + p.dir; if (p.prog === "sh" && !p.run) { b.push("dim|" + pr + " ❯ " + p.typed); if (on) cur = 1; }
+      const l = b.slice(-(yb - y0 + 1)); l.forEach((s, i) => put(y0 + i, s)); if (cur) g.cursor = [Math.min(mx - 1, x + [...l[l.length - 1]].length - 4), y0 + l.length - 1];
+    }
+    if (this.inside || this.prompt) g.cursor = null;
+  }
+
+  /* the open sidebar: what waits, the spaces, this pane, the plans. Lower boxes go first when rows run out. */
+  sidebar(g, x, y, w, h) {
+    const cfg = this.cfg, wd = this.world, inner = x + 2, xr = x + w - 2, sel = k => this.inside && this.sel === k;
+    const bot = y + h, p = this.pane(); let yb = bot;
+    const plans = [["plan A", 71, "3d"], ["plan B", null, "$18 today"], ["plan C", 38, "5d"]];
+    if (h >= 34) { yb -= 5; g.box(x, yb, w, 5, { fg: C.grey }); this.title(g, x, yb, w, [["plans", { fg: C.dim }]]); plans.forEach(([n, pc, r], i) => { g.put(inner, yb + 1 + i, n, { fg: C.dim }); if (pc != null) { this.meter(g, inner + 12, yb + 1 + i, 8, pc); g.put(inner + 21, yb + 1 + i, pc + "%", { fg: C.text }, xr); } g.put(xr - r.length, yb + 1 + i, r, { fg: C.faint }, xr); }); }
+    if (h >= 26) {
+      const s = isAgent(p), n = s ? 5 : 3; yb -= n; g.box(x, yb, w, n, { fg: C.grey }); this.title(g, x, yb, w, [["this pane", { fg: C.dim }]]);
+      g.fit(inner, yb + 1, (s ? { claude: "claude opus", codex: "codex" }[p.prog] : p.prog) + " · " + p.dir, { fg: C.text }, xr);
+      if (s) { g.put(inner, yb + 2, "context", { fg: C.dim }); this.meter(g, inner + 9, yb + 2, 14, p.ctx); g.put(xr - String(p.ctx).length - 1, yb + 2, p.ctx + "%", { fg: C.text }, xr); g.fit(inner, yb + 3, p.st + " " + ago(clock() - p.at) + " · " + p.branch, { fg: C.dim }, xr); }
+    }
+    let y0 = y;
+    if (cfg.content !== "tree") {
+      const { q, more } = this.queue(), n = cfg.content === "queue" ? yb - y : (q.length ? q.length * 2 + (more ? 1 : 0) : 1) + 2, hot = q.some(a => a.st === "blocked"), nx = wd.waiting().find(a => a.id !== p.id);
+      g.box(x, y, w, n, { fg: hot ? C.blocked : C.grey, g: hot }); this.title(g, x, y, w, [["waiting on you", { fg: q.length ? C.bright : C.dim, b: q.length }], q.length ? [" " + (q.length + more), { fg: C.blocked, b: true }] : ["", {}]]);
+      if (!q.length) g.put(inner, y + 1, "nobody, all quiet", { fg: C.faint });
+      q.forEach((a, i) => {
+        const yy = y + 1 + i * 2, k = "q:" + a.id; if (sel(k)) { g.tint(x + 1, yy, w - 2, C.sel); g.tint(x + 1, yy + 1, w - 2, C.sel); } const keep = { keep: true }, t = ago(clock() - a.at), sp = wd.spaceOf(wd.tabOf(a.id).id);
+        g.put(inner, yy, MARK[a.st], { fg: C[a.st], g: a.st === "blocked", ...keep }); let c = g.put(inner + 2, yy, a.dir, { fg: C.bright, b: true, ...keep }, xr - 5); g.fit(c + 1, yy, sp.name, { fg: C.faint, ...keep }, xr - 4); g.put(xr - t.length, yy, t, { fg: C.dim, ...keep }, xr);
+        const jump = a === nx ? "C-a N" : ""; g.fit(inner + 2, yy + 1, a.msg, { fg: C[a.st], ...keep }, xr - (jump ? 6 : 0)); if (jump) g.put(xr - 5, yy + 1, jump, { fg: C.active, ...keep }, xr);
+        g.zone(x, yy, w, 2, () => this.go(a.id));
+      });
+      if (more && cfg.content === "both") g.put(inner + 2, y + n - 2, "and " + more + " more", { fg: C.faint });
+      if (this.inside && String(this.sel)[0] === "q") g.frames = [{ x, y, w, h: n, id: "side" }]; y0 = y + n;
+    }
+    if (cfg.content !== "queue") {
+      const n = yb - y0; g.box(x, y0, w, n, { fg: C.grey }); this.title(g, x, y0, w, [[this.alone() ? "tabs" : "spaces", { fg: C.dim }]]);
+      const rows = this.tree(), room = n - 2; let from = 0; if (rows.length > room) { const i = Math.max(0, rows.findIndex(r => this.inside ? r.key === this.sel : r.key === "t:" + this.tab().id)); from = Math.max(0, Math.min(rows.length - room, i - Math.floor(room / 2))); }
+      rows.slice(from, from + room).forEach((r, i) => {
+        const yy = y0 + 1 + i; if (sel(r.key)) g.tint(x + 1, yy, w - 2, C.sel); const keep = { keep: true };
+        if (r.space) {
+          const s = r.space, on = s === this.sp(), num = s.parked ? MARK.parked : wd.live().indexOf(s) + 1;
+          if (on) g.put(x + 1, yy, "▌", { fg: C.active, g: true, ...keep });
+          g.put(inner, yy, String(num), { fg: on ? C.active : C.faint, b: on, ...keep }); const ps = wd.panesOf(s), tl = s.parked ? [] : this.tally(ps); const xt = this.putTally(g, xr, yy, tl, keep);
+          const c = g.fit(inner + 2, yy, s.name, { fg: s.parked ? C.faint : s.temp ? C.popup : on ? C.bright : C.text, b: !s.parked, ...keep }, xt - 1); if (s.parked) g.put(xr - 6, yy, "parked", { fg: C.faint, ...keep }); else if (s.temp) g.fit(c + 1, yy, "wiped on close", { fg: C.faint, ...keep }, xt - 1);
+          g.zone(x, yy, w, 1, () => this.goSpace(s.id), { space: s });
+        } else if (r.tab) {
+          const t = wd.tabs[r.tab], s = wd.spaceOf(r.tab), on = s === this.sp() && t === this.tab(), ps = leaves(t.root).map(a => wd.panes[a]); g.put(inner + 2, yy, String(s.tabs.indexOf(r.tab) + 1), { fg: on ? C.active : C.faint, ...keep });
+          const m = ps.filter(isAgent).length; g.fit(inner + 4, yy, t.name, { fg: on ? C.bright : C.dim, b: on, ...keep }, xr - m - 1); this.marks(g, xr - m, yy, ps, keep, xr);
+          g.zone(x, yy, w, 1, () => this.goTab(r.tab), { tab: r.tab, space: s });
+        } else {
+          const a = wd.panes[r.pane], t = isAgent(a) ? ago(clock() - a.at) : "", f = wd.tabOf(a.id) === this.tab() && a.id === this.tab().focus; g.put(inner + 4, yy, isAgent(a) ? MARK[a.st] : "·", { fg: C[a.st], g: a.st === "blocked", ...keep });
+          const c = g.fit(inner + 6, yy, a.dir, { fg: f ? C.active : C.dim, ...keep }, xr - 4); g.fit(c + 1, yy, a.prog, { fg: C.faint, ...keep }, xr - 4); g.put(xr - t.length, yy, t, { fg: C.faint, ...keep }, xr);
+          g.zone(x, yy, w, 1, () => this.go(a.id), { tab: wd.tabOf(a.id).id, space: wd.spaceOf(wd.tabOf(a.id).id) });
+        }
+      });
+      if (from + room < rows.length) this.foot(g, x, y0 + n - 1, w, "+" + (rows.length - from - room) + " more");
+      if (this.inside && !g.frames.some(f => f.id === "side")) g.frames = [{ x, y: y0, w, h: n, id: "side" }];
+    } else if (this.inside && !g.frames.length) g.frames = [{ x, y, w, h: yb - y, id: "side" }];
+  }
+  foot(g, x, y, w, s) { g.put(x + w - s.length - 4, y, " " + s + " ", { fg: C.faint, cut: true }); }
+  meter(g, x, y, w, pc) { const n = Math.round(w * pc / 100); g.put(x, y, "━".repeat(n), { fg: pc >= 85 ? C.error : pc >= 60 ? C.unknown : C.done }); g.put(x + n, y, "━".repeat(w - n), { fg: "#2c2c32" }); }
+
+  /* the sidebar folded: one number per space and one mark per agent */
+  strip(g, x, y, w, h) {
+    const wd = this.world, edge = this.cfg.side === "left" ? x + w - 1 : x, x0 = this.cfg.side === "left" ? x : x + 1; for (let j = y; j < y + h; j++) g.put(edge, j, "│", { fg: C.grey });
+    const q = wd.waiting(); let yy = y; g.zone(x, y, w, h, () => this.toggle());
+    g.put(x0, yy, q.length ? " " + MARK[q[0].st] + q.length : " · ", { fg: q.length ? C[q[0].st] : C.faint, b: true, g: q.length && q[0].st === "blocked" }); g.zone(x, yy, w, 1, () => this.enter()); yy += 2;
+    for (const s of wd.spaces) {
+      const y1 = yy; if (yy >= y + h - 1) break; const on = s === this.sp(), ps = s.parked ? [] : wd.panesOf(s).filter(isAgent);
+      if (!this.alone()) { if (on) g.put(x0, yy, "▌", { fg: C.active, g: true }); g.put(x0 + 1, yy, s.parked ? MARK.parked : s.temp ? "~" : String(wd.live().indexOf(s) + 1), { fg: on ? C.bright : s.temp ? C.popup : C.dim, b: on }); }
+      ps.forEach((p, i) => { const cx = x0 + 1 + i % 3, cy = yy + 1 + Math.floor(i / 3); if (cy < y + h) { g.put(cx, cy, MARK[p.st], { fg: C[p.st], g: p.st === "blocked" }); } });
+      yy += 1 + Math.ceil(ps.length / 3); g.zone(x, y1, w, yy - y1, () => this.goSpace(s.id), { space: s }); yy++;
+    }
+  }
+
+  statusLine(g) {
+    const W = this.cols, y = this.rows - 1; g.fill(0, y, W, 1, C.bar); const bg = C.bar; let x = 0;
+    const c = this.tally(Object.values(this.world.panes).filter(p => { const t = this.world.tabOf(p.id), s = t && this.world.spaceOf(t.id); return s && !s.parked; }), ["blocked", "error", "done"]);
+    const rw = c.reduce((a, [s, n]) => a + s.length + String(n).length + 5, 0); let hints;
+    if (this.prefix) { x = g.put(x, y, " C-a ", { fg: "#0a0a0c", bg: C.active, b: true }); hints = [["N", "next waiting"], ["w", "who's waiting"], ["b", "sidebar"], [")", "next space"], ["m", "move tab"], ["S", "new space"], ["T", "throwaway"], ["s", "split right"], ["i", "split below"], ["c", "new tab"], ["x", "close"], ["z", "zoom"], ["d", "detach"]]; }
+    else if (this.prompt) hints = this.prompt.kind === "name" ? [["type", "a name"], ["enter", "ok"], ["esc", "back"]] : [["j k", "pick"], ["enter", "ok"], ["esc", "back"]];
+    else if (this.inside) hints = [["j k", "move"], ["enter", "go"], ["h l", "fold, open"], ["m", "move tab"], ["p", "park"], ["x", "close"], ["n", "new space"], ["r", "rename"], ["esc", "back"]];
+    else if (this.note) { g.fit(1, y, this.note.t, { fg: C.bright, bg }, W - rw - 1); hints = []; }
+    else hints = [["C-a N", "next waiting"], ["C-a w", "who's waiting"], ["C-a b", "sidebar"], ...(this.alone() ? [] : [["C-a )", "next space"]]), ["C-a T", "throwaway"], ["C-a s", "split"], ["C-a d", "detach"]];
+    for (const [k, d] of hints) { if (x + k.length + d.length + 3 > W - rw) break; x = g.put(x, y, " " + k, { fg: C.bright, bg }); x = g.put(x, y, " " + d + " ", { fg: C.dim, bg }); }
+    x = W - rw; for (const [s, n] of c) x = g.put(x, y, " " + MARK[s] + " " + n + " " + s + " ", { fg: C[s], bg });
+  }
+  popup(g) {
+    const p = this.prompt, w = Math.min(this.cols - 4, Math.max(46, ...(p.lines || []).map(l => l.length + 6))), h = p.kind === "name" ? 5 : p.lines.length + p.opts.length + 3 + (p.lines.length ? 1 : 0), x = Math.floor((this.cols - w) / 2), y = Math.max(2, Math.floor(this.rows * .28));
+    g.fade(0, 0, this.cols, this.rows - 1); g.frames = []; g.cursor = null; g.zone(0, 0, this.cols, this.rows, () => { this.prompt = null; }); g.fill(x, y, w, h, C.pop); g.box(x, y, w, h, { fg: C.popup, g: true, bg: C.pop }); this.title(g, x, y, w, [[p.title, { fg: C.popup, b: true, bg: C.pop }]]); g.zone(x, y, w, h, () => { });
+    if (p.kind === "name") { const e = g.put(x + 3, y + 2, "› " + p.text, { fg: C.bright, bg: C.pop }); g.cursor = [e, y + 2]; if (!p.text) g.put(e + 2, y + 2, "type a name, or enter for the folder's", { fg: C.faint, bg: C.pop }, x + w - 2); return; }
+    let yy = y + 1; for (const l of p.lines) g.fit(x + 3, yy++, l, { fg: C.text, bg: C.pop }, x + w - 2); if (p.lines.length) yy++;
+    p.opts.forEach(([s, fn], i) => { const on = i === p.sel; g.tint(x + 1, yy, w - 2, on ? C.sel : C.pop); g.put(x + 3, yy, (on ? "❯ " : "  ") + (i + 1) + "  " + s, { fg: on ? C.bright : C.dim, keep: true, b: on }, x + w - 2); g.zone(x, yy, w, 1, () => { this.prompt = null; fn(); }); yy++; });
+  }
+}
+/* Work the window's owner started comes to an end by itself, as it would. */
+function tick(world, wins) { for (const p of Object.values(world.panes)) if (p.until && clock() > p.until) { p.until = 0; world.set(p, "done", "Finished"); p.acts = [...p.acts, "Finished."]; wins.forEach(w => { if (w.focused && w.pane() === p) w.see(); }); } }
+
+/* ======================================================================
+   One space, at 3 sizes and in 4 moments. We only show words that an agent
+   gives us: Claude Code says what it's doing and what it asks, and titles
+   its session. Codex only gives its state.
+   ====================================================================== */
+const TOPIC = { price: "Round tax per line", pay: "Webhook retry with backoff", stock: "Import stock in batches", index: "Why the rebuild takes 40 minutes", syn: "Unused synonyms", deploy: "Canary to 10%", tide: "Tide as a curve", a11y: "Checkout with a screen reader", load: "Where checkout breaks", evals: "Label the gold set", alerts: "Alerts nobody acts on" };
+const NOW = { price: "Running the tax tests", pay: "Editing src/webhook/send.ts", stock: "Reading jobs/import.py", index: "Profiling the merge step", syn: "Counting hits per synonym", deploy: "Checking the canary", tide: "Editing src/chart.ts", a11y: "Reading src/form", load: "Running k6 at 900 a second", evals: "Labelling 300 queries", alerts: "Reading alerts/*.yaml" };
+const ASKS = { stock: ["approve Bash: make migrate", "make migrate"], evals: ["answer: Drop the 12 unsure ones? (Yes · No)", ""], tf: ["", "terraform apply"], rank: ["", "python train.py --full"], cart: ["", "npm run test:e2e"], deploy: ["approve Bash: ./canary rollback", "./canary rollback"] };
+const words = p => p.st === "blocked" ? p.msg || "wants a permission" : p.st === "error" ? "stopped with an error" : p.st === "done" ? "finished" : p.st === "working" ? p.now || "" : "";
+const topic = p => p.temp ? p.ask : TOPIC[p.key] || "";
+
+// who is in which state, and for how many minutes. Everybody else is working, or idle when listed in QUIET.
+const QUIET = { cart: 22, syn: 65, tide: 180, docs: 95 };
+const MOMENTS = {
+  normal: ["an ordinary moment", { stock: ["blocked", 9], pay: ["done", 6] }],
+  many: ["several blocked at once", { stock: ["blocked", 9], evals: ["blocked", 5], tf: ["blocked", 3], cart: ["blocked", 1], pay: ["done", 6] }],
+  away: ["back after an hour", { stock: ["blocked", 52], tf: ["blocked", 31], deploy: ["error", 44], pay: ["done", 57], evals: ["done", 38], cart: ["done", 25], index: ["done", 12] }],
+  quiet: ["nobody waits", {}],
+};
+const SIZES = {
+  three: ["3 panes", w => { const s = w.space("main"); w.tab(s, "price-svc", ["h", .56, w.agent("price"), ["v", .55, w.agent("cart"), w.shell("test")]]); }],
+  nine: ["9 tabs", w => {
+    const s = w.space("main"), t = (n, r) => w.tab(s, n, r); t("price-svc", ["h", .56, w.agent("price"), ["v", .55, w.agent("cart"), w.shell("test")]]); t("payments", ["h", .5, w.agent("pay"), w.agent("mail")]); t("editor", w.shell("vim")); t("stock-sync", w.agent("stock"));
+    t("ranking", ["h", .6, w.agent("rank"), w.shell("gpu")]); t("evals", w.agent("evals")); t("canary", ["h", .55, w.agent("deploy"), w.shell("logs")]); t("infra", w.agent("tf")); t("notes", w.shell("note"));
+  }],
+  floor: ["22 panes", w => {
+    const s = w.space("main"), t = (n, r) => w.tab(s, n, r), three = (a, b, c) => ["h", .5, a, ["v", .5, b, c]]; t("price-svc", ["h", .56, w.agent("price"), ["v", .55, w.agent("cart"), w.shell("test")]]); t("payments", three(w.agent("pay"), w.agent("mail"), w.agent("docs"))); t("quality", three(w.agent("a11y"), w.agent("load"), w.shell("vim")));
+    t("stock-sync", three(w.agent("stock"), w.agent("feat"), w.agent("syn"))); t("ranking", three(w.agent("rank"), w.agent("index"), w.shell("gpu"))); t("canary", three(w.agent("deploy"), w.agent("tf"), w.shell("logs"))); t("evals", three(w.agent("evals"), w.agent("alerts"), w.shell("note"))); t("tide-app", w.agent("tide"));
+  }],
+};
+function makeWorld(size, moment) {
+  const w = new World(); SIZES[size][1](w); const M = MOMENTS[moment][1];
+  for (const p of Object.values(w.panes)) if (isAgent(p)) {
+    const m = M[p.key] || (QUIET[p.key] ? ["idle", QUIET[p.key]] : ["working", p.st === "working" ? AG[p.key][3] : 2 + p.key.length]), ask = ASKS[p.key] || ["", ""];
+    p.st = m[0]; p.at = clock() - m[1] * 60; p.now = NOW[p.key] || ""; p.cmd = m[0] === "blocked" ? ask[1] : ""; p.msg = m[0] === "blocked" ? ask[0] : m[0] === "error" ? "stopped with an error" : "";
+  }
+  return w;
+}
+
+/* ======================================================================
+   One window under one of the options. Keys, splits and the drawing of a
+   pane come from the earlier page's Win. What is new here is the tab bar,
+   the pane titles, the bottom row, the panels, the list and the popup.
+   ====================================================================== */
+const PANEL = { B: { w: 32, left: true }, C: { w: 36, left: false }, D: { w: 36, left: true } };
+const PBG = "#131319", PSEL = "#1f2a36", HOT = "#2b2211", GOOD = "#12251b";
+const HINTS = { old: [["C-a s", "split"], ["C-a i", "split below"], ["C-a c", "new tab"], ["C-a d", "detach"], ["C-h/j/k/l", "move"], ["M-1..9", "tab"], ["C-a x", "close"]], tail: [["C-t", "quick prompt"], ["C-a s", "split"], ["C-a i", "split below"], ["C-a c", "new tab"], ["C-a z", "zoom"], ["C-a d", "detach"]] };
+function wrap(s, n, max) { const out = [""]; for (const w of s.split(" ")) { const l = out[out.length - 1]; if (!l) out[out.length - 1] = w; else if (l.length + 1 + w.length <= n) out[out.length - 1] += " " + w; else out.push(w); } if (out.length > max) { out.length = max; out[max - 1] = out[max - 1].slice(0, n - 1) + "…"; } return out; }
+
+class Desk extends Win {
+  constructor(world, o) { super(world, { cfg: PICKS, find: "", quick: null, eases: {}, ...o }); }
+  // a number on its way to `to`; the first call is there at once
+  ease(k, to, now, ms = 170) {
+    let e = this.eases[k]; if (!e || calm() || this.still) { this.eases[k] = { from: to, to, at: -1e9, ms }; return to; }
+    const v = t => { const u = Math.min(1, (t - e.at) / e.ms); return e.from + (e.to - e.from) * (1 - Math.pow(1 - u, 3)); };
+    if (e.to !== to) e = this.eases[k] = { from: v(now), to, at: now, ms }; return v(now);
+  }
+  busy(now) { return Object.values(this.eases).some(e => now - e.at < e.ms + 40) || super.busy(now); }
+  sleeve() { return this.opt === "A" || this.opt === "E"; } // the options with a list on a key
+  others() { return this.world.waiting().filter(p => p.id !== this.pane().id); }
+  leave() { super.leave(); this.find = ""; }
+  answer(p) { super.answer(p); p.now = p.cmd ? "Running " + p.cmd : "Going on"; p.msg = ""; }
+  meter(g, x, y, w, pc) { const n = Math.round(w * pc / 100); g.put(x, y, "━".repeat(n), { fg: C.dim }); g.put(x + n, y, "━".repeat(w - n), { fg: "#2c2c34" }); }
+
+  /* ---------- keys ---------- */
+  next() {
+    if (this.opt === "today") return super.next();
+    const w = this.world.waiting(), i = w.findIndex(p => p.id === this.pane().id); if (!w.length || w.length === 1 && i === 0) return this.say("nobody else is waiting on you"); this.go(w[(i + 1) % w.length].id);
+  }
+  enter() {
+    const none = { today: "there is no list today", F: "nobody is waiting on you" }[this.opt]; if (none && !(this.opt === "F" && this.others().length)) return this.say(none);
+    if (PANEL[this.opt]) this.open = true; this.inside = true; this.find = ""; const l = this.list().filter(r => r.key), cur = this.others()[0]; this.sel = (l.find(r => cur && (r.pane === cur.id || r.tab === this.world.tabOf(cur.id).id)) || l[0] || {}).key;
+  }
+  toggle() { if (!PANEL[this.opt]) return this.say("this option has no sidebar"); this.open = !this.open; this.leave(); }
+  key(k) {
+    if (this.quick) return this.quickKey(k);
+    if (k === "C-t" && !this.prompt && this.opt !== "today") { this.leave(); this.quick = { text: "", here: false }; return "quick prompt"; }
+    return super.key(k);
+  }
+  prefixKey(k) {
+    if (k === "K") { this.prefix = false; const p = this.pane(); if (!p.temp) { this.say("this one is kept already"); return "keep"; } this.askKeep(p); return "keep it"; }
+    if ("()STm".includes(k)) { this.prefix = false; return null; }
+    return super.prefixKey(k);
+  }
+  askKeep(p) { this.prompt = { kind: "name", title: "keep it as", text: "", rename: { set name(v) { const t = p.home; p.dir = v; p.temp = false; if (t && t.name[0] === "~") t.name = v; } } }; }
+  closePane() { const p = this.pane(); if (p.temp) { const s = p.here ? "wiped: the conversation. The folder is your project's, so it stays" : "wiped: the conversation and its empty folder"; super.closePane(); this.say(s); } else super.closePane(); }
+  insideKey(k) {
+    const rows = this.list().filter(r => r.key), i = Math.max(0, rows.findIndex(r => r.key === this.sel)), r = rows[i], typing = this.sleeve(), to = j => { this.sel = (rows[Math.max(0, Math.min(rows.length - 1, j))] || {}).key; };
+    if (k === "ArrowDown" || k === "C-j" || !typing && k === "j") { to(i + 1); return "down"; }
+    if (k === "ArrowUp" || k === "C-k" || !typing && k === "k") { to(i - 1); return "up"; }
+    if (k === "Escape" || !typing && k === "q") { this.leave(); return "back to the pane"; }
+    if (k === "Enter") { if (!r) return null; if (r.pane) this.go(r.pane); else this.goTab(r.tab); return "go"; }
+    if (typing && (k === "Backspace" || k.length === 1)) { this.find = k === "Backspace" ? this.find.slice(0, -1) : this.find + k; this.sel = (this.list().find(x => x.key) || {}).key; return ""; }
+    return null;
+  }
+  quickKey(k) {
+    const q = this.quick, at = { Enter: "right", "C-x": "below", "C-t": "tab" }[k];
+    if (k === "Escape") { this.quick = null; return "never mind"; }
+    if (k === "Tab" || k === "C-p") { q.here = !q.here; return "where it works"; }
+    if (k === "Backspace") { q.text = q.text.slice(0, -1); return ""; }
+    if (at) { if (!q.text.trim()) return null; this.run(q, at); return { right: "run it to the right", below: "run it below", tab: "run it in a new tab" }[at]; }
+    if (k.length === 1) { q.text = (q.text + k).slice(0, 220); return ""; } return null;
+  }
+  run(q, at) {
+    const w = this.world, dir = q.here ? this.pane().dir : "scratch"; if (at === "tab") this.newTab(); else this.split(at === "right" ? "h" : "v");
+    const p = this.pane(), t = this.tab(); Object.assign(p, { key: "regex", prog: "claude", dir, temp: true, here: q.here, ask: q.text.trim(), acts: [], ctx: 2, branch: q.here ? "main" : "wiped when you close it", now: "Thinking", msg: "", until: clock() + 9 }); if (at === "tab") { t.name = "~" + dir; p.home = t; } w.set(p, "working"); this.quick = null;
+  }
+
+  /* ---------- the rows of a panel or list, for drawing and for the keys ---------- */
+  list() {
+    const w = this.world, all = this.sp().tabs.flatMap(t => leaves(w.tabs[t].root)).map(p => w.panes[p]), row = p => ({ key: "p:" + p.id, pane: p.id }), wait = w.waiting(), old = (a, b) => a.at - b.at;
+    if (this.opt === "B") return this.sp().tabs.map(t => ({ key: "t:" + t, tab: t }));
+    if (this.opt === "D") return this.tree();
+    if (this.opt === "F") return wait.filter(p => p.id !== this.pane().id).slice(0, 3).map(row);
+    const f = this.find.toLowerCase(), hit = p => !f || [p.dir, p.prog, p.branch, words(p), topic(p), w.tabOf(p.id).name].join(" ").toLowerCase().includes(f), busy = all.filter(p => p.st === "working").sort(old), rest = all.filter(p => !wait.includes(p) && !busy.includes(p));
+    return [["waiting on you", wait], ["working", busy], ["quiet", rest]].flatMap(([t, ps]) => { ps = ps.filter(hit); return ps.length && !(this.opt === "C" && t === "quiet") ? [{ head: t, n: ps.length }, ...ps.map(row)] : []; });
+  }
+  tree() { const w = this.world; return this.sp().tabs.flatMap(t => { const ls = leaves(w.tabs[t].root); return [{ key: "t:" + t, tab: t }, ...(ls.length > 1 ? ls.map(p => ({ key: "p:" + p, pane: p })) : [])]; }); }
+
+  /* ---------- drawing ---------- */
+  compose() {
+    const now = performance.now(), W = this.cols, H = this.rows, g = new Grid(W, H), o = this.opt, P = PANEL[o]; g.glows = []; g.bars = [];
+    if (this.note && now - this.note.at > 4000) this.note = null;
+    const sw = P ? Math.round(this.ease("side", this.open ? P.w : 0, now)) : 0, vert = o === "B" && this.open, top = vert ? 0 : 1, h = H - 1 - top, px = P && P.left ? sw : 0, pw = W - sw, t = this.tab();
+    if (!vert) if (o === "today") this.tabBar(g, 0); else this.newBar(g);
+    const rs = t.zoom ? { [t.zoom]: { x: px, y: top, w: pw, h } } : rects(t.root, px, top, pw, h, {});
+    for (const id in rs) { this.lab = this.world.panes[id]; this.drawPane(g, this.lab, rs[id], id === t.focus); this.lab = null; }
+    if (!this.inside && !this.quick && !this.prompt && rs[t.focus]) g.frames = [{ ...rs[t.focus], id: "" }];
+    if (this.quick) g.cursor = null;
+    if (sw > 4) { const x = P.left ? 0 : W - sw; g.fill(x, top, sw, h, PBG); g.zones = g.zones.filter(z => z.y < top || z.x < x || z.x >= x + sw); this[{ B: "tabsPanel", C: "queuePanel", D: "treePanel" }[o]](g, x, top, sw, h); }
+    if (this.inside && this.sleeve()) this.overlay(g, now); else delete this.eases.rise;
+    if (o === "F") this.card(g, now);
+    this.statusLine(g);
+    if (this.quick) this.quickPopup(g, now); else delete this.eases.pop;
+    if (this.prompt) this.popup(g);
+    return g;
+  }
+
+  /* No tab ever falls off: when the row is full, tabs shrink to their number and mark, the quiet ones first. */
+  newBar(g) {
+    const w = this.world, W = this.cols, act = this.sp().tabs.indexOf(this.tab().id); g.fill(0, 0, W, 1, C.bar);
+    const T = this.sp().tabs.map((id, i) => {
+      const t = w.tabs[id], ps = leaves(t.root).map(p => w.panes[p]).filter(isAgent), wait = ps.filter(p => RANK[p.st] >= 4 && !p.seen).sort((a, b) => RANK[b.st] - RANK[a.st] || a.at - b.at), busy = ps.filter(p => p.st === "working").length, st = wait[0] ? wait[0].st : busy ? "working" : "";
+      const n = wait.length || busy, badge = st ? MARK[st] + (n > 1 ? n : "") : "", time = wait[0] ? " " + ago(clock() - wait[0].at) : ""; return { id, i, on: i === act, st, name: t.name + (t.zoom ? " Z" : ""), badge, time, wait: wait.length, dist: Math.abs(i - act), short: false };
+    });
+    const len = t => (t.short ? 3 + String(t.i + 1).length + [...t.badge].length - (t.badge ? 0 : 1) : 4 + String(t.i + 1).length + t.name.length + (t.badge ? 1 + [...t.badge].length + t.time.length : 0) - 1) + 1, sum = () => T.reduce((a, t) => a + len(t), 0);
+    for (const t of [...T].filter(t => !t.on).sort((a, b) => !!a.wait - !!b.wait || !!a.st - !!b.st || b.dist - a.dist)) { if (sum() <= W) break; t.short = true; }
+    let x = 0;
+    for (const t of T) {
+      const bg = t.on ? C.tab : t.wait ? (t.st === "done" ? GOOD : HOT) : C.bar, st = { bg, b: t.on }, x0 = x;
+      x = g.put(x, 0, " " + (t.i + 1), { fg: t.on ? C.active : C.dim, ...st }); if (!t.short) x = g.put(x, 0, " " + t.name, { fg: t.wait && !t.on ? C[t.st] : t.on ? C.bright : C.text, ...st });
+      if (t.badge) x = g.put(x, 0, (t.short ? "" : " ") + t.badge, { fg: C[t.st], ...st, g: t.st === "blocked" }); if (!t.short) x = g.put(x, 0, t.time, { fg: C[t.st], ...st, b: false }); x = g.put(x, 0, " ", st);
+      if (t.on) g.glows.push({ x: x0, y: 0, w: x - x0, c: C.active, on: true }); else if (t.st === "blocked") g.glows.push({ x: x0, y: 0, w: x - x0, c: C.blocked });
+      g.zone(x0, 0, x - x0, 1, () => this.goTab(t.id)); x++;
+    }
+  }
+
+  // a pane says who it is and what it's about first, and the program and the time stand at the right end
+  title(g, x, y, w, parts) {
+    const p = this.lab; if (!p || this.opt === "today") return super.title(g, x, y, w, parts);
+    const on = p.id === this.pane().id, a = isAgent(p), hot = RANK[p.st] >= 4, right = a ? p.prog + " " + ago(clock() - p.at) : p.prog, room = w > right.length + 30, say = words(p), about = hot ? say : topic(p) || say;
+    super.title(g, x, y, room ? w - right.length - 3 : w, [...(a ? [[FACE[p.st] + " " + MARK[p.st] + " ", { fg: C[p.st], g: p.st === "blocked" }]] : []), ...(p.temp ? [["~", { fg: C.popup, b: true }]] : []), [p.dir, { fg: on ? C.bright : C.text, b: true }], [about ? " · " + about : "", { fg: hot ? C[p.st] : C.dim }]]);
+    if (room) g.put(x + w - right.length - 4, y, " " + right + " ", { fg: C.dim, cut: true }, x + w - 2);
+  }
+
+  statusLine(g) {
+    const W = this.cols, y = this.rows - 1, bg = C.bar, o = this.opt; g.fill(0, y, W, 1, bg); let x = 0, hints;
+    const c = this.tally(this.world.panesOf(this.sp()).filter(p => !p.seen), ["blocked", "error", "done"]), rw = c.reduce((a, [s, n]) => a + s.length + String(n).length + 5, 0), P = PANEL[o];
+    const q = this.others(), find = [["C-a N", "next waiting"], ...(this.sleeve() ? [["C-a w", "everyone"]] : P ? [["C-a w", "into the sidebar"], ["C-a b", this.open ? "close it" : "sidebar"]] : [])];
+    if (this.quick) hints = [["enter", "right"], ["^x", "below"], ["^t", "new tab"], ["tab", "where it works"], ["esc", "back"]];
+    else if (this.prompt) hints = this.prompt.kind === "name" ? [["type", "a name"], ["enter", "ok"], ["esc", "back"]] : [["j k", "pick"], ["enter", "ok"], ["esc", "back"]];
+    else if (this.prefix) { x = g.put(x, y, " C-a ", { fg: "#0a0a0c", bg: C.active, b: true }); hints = [["N", "next waiting"], ...(o === "today" ? [] : [["w", this.sleeve() ? "everyone" : "into it"]]), ...(P ? [["b", "sidebar"]] : []), ["s", "split right"], ["i", "split below"], ["c", "new tab"], ["x", "close"], ["z", "zoom"], ["K", "keep"], ["d", "detach"]]; }
+    else if (this.inside) hints = this.sleeve() ? [["type", "to find"], ["up down", "pick"], ["enter", "go there"], ["esc", "back"]] : [["j k", "pick"], ["enter", "go there"], ["esc", "back"]];
+    else if (this.note) { g.fit(1, y, this.note.t, { fg: C.bright, bg }, W - rw - 1); hints = []; }
+    else if (o === "today") hints = HINTS.old;
+    else if (o === "E" && q.length) {
+      // the row speaks for whoever waits longest, and the keys that matter now stand beside it
+      const p = q[0], hot = p.st !== "done", b = hot ? HOT : GOOD, t = ago(clock() - p.at), keys = [["C-a N", "go"], ["C-a w", q.length > 1 ? "all " + q.length : "everyone"]], kl = keys.reduce((a, [k, d]) => a + k.length + d.length + 3, 0), max = Math.min(W - rw - kl - 1, 100);
+      x = g.put(0, y, " " + MARK[p.st] + " ", { fg: C[p.st], bg: b, b: true, g: hot }); x = g.fit(x, y, p.dir, { fg: C.bright, bg: b, b: true }, max); x = g.fit(x, y, "  " + words(p), { fg: C[p.st], bg: b }, max - t.length - 3); x = g.put(x, y, "  " + t + " ", { fg: C.dim, bg: b }, max); g.zone(0, y, x, 1, () => this.go(p.id)); hints = [...keys, ...HINTS.tail];
+    } else hints = [...find, ...HINTS.tail];
+    for (const [k, d] of hints) { if (x + k.length + d.length + 3 > W - rw) break; x = g.put(x, y, " " + k, { fg: C.bright, bg }); x = g.put(x, y, " " + d + " ", { fg: C.dim, bg }); }
+    x = W - rw; for (const [s, n] of c) x = g.put(x, y, " " + MARK[s] + " " + n + " " + s + " ", { fg: C[s], bg }); if (rw && this.sleeve()) g.zone(W - rw, y, rw, 1, () => this.enter());
+  }
+
+  /* ---------- the panels ---------- */
+  pick(g, x, y, w, r, n = 1) { const on = this.inside && this.sel === r.key; if (on) for (let i = 0; i < n; i++) g.tint(x, y + i, w, PSEL); g.zone(x, y, w, n, () => r.pane ? this.go(r.pane) : this.goTab(r.tab)); return on; }
+  mark(g, xr, y, p, keep) { const t = RANK[p.st] >= 4 ? " " + ago(clock() - p.at) : "", x = xr - 1 - t.length; g.put(x, y, MARK[p.st], { fg: C[p.st], g: p.st === "blocked", ...keep }); g.put(x + 1, y, t, { fg: C[p.st], ...keep }); return x; }
+
+  tabsPanel(g, x, y, w, h) {
+    const wd = this.world, k = { keep: true }, xr = x + w - 2, tabs = this.sp().tabs.map(id => { const t = wd.tabs[id], ps = leaves(t.root).map(p => wd.panes[p]), ag = ps.filter(isAgent).sort((a, b) => (b.seen ? 0 : RANK[b.st]) - (a.seen ? 0 : RANK[a.st]) || a.at - b.at), p = ag[0], hot = p && RANK[p.st] >= 4 && !p.seen, two = p && words(p) && p.st !== "idle" ? words(p) : ""; return { id, t, ps, p, hot, two }; });
+    const n = tabs.length; let gap = 1, sub = 2; const need = () => 1 + n * (1 + gap) + (sub === 2 ? tabs.filter(t => t.two).length : tabs.filter(t => t.hot).length); if (need() > h) gap = 0; if (need() > h) sub = 1;
+    let yy = y + 1;
+    tabs.forEach(({ id, t, ps, p, hot, two }, i) => {
+      if (yy >= y + h) return; const on = t === this.tab(), lines = two && (sub === 2 || hot) ? 2 : 1; if (on) for (let j = 0; j < lines; j++) g.tint(x, yy + j, w, C.tab); this.pick(g, x, yy, w, { key: "t:" + id, tab: id }, lines);
+      if (on) g.bars.push({ x, y: yy, h: lines });
+      g.put(x + 2, yy, String(i + 1), { fg: on ? C.active : C.faint, b: on, ...k }); let m = xr; if (hot) m = this.mark(g, xr, yy, p, k); else { const b = ps.filter(a => a.st === "working").length; if (b) { const s = MARK.working + (b > 1 ? b : ""); m = xr - [...s].length; g.put(m, yy, s, { fg: C.working, ...k }); } }
+      g.fit(x + 5, yy, t.name + (t.zoom ? " Z" : ""), { fg: on ? C.bright : hot ? C[p.st] : C.text, b: on || hot, ...k }, m - 1); if (lines === 2) g.fit(x + 5, yy + 1, two, { fg: hot ? C[p.st] : C.dim, ...k }, xr); yy += lines + gap;
+    });
+  }
+
+  queuePanel(g, x, y, w, h) {
+    const wd = this.world, k = { keep: true }, x0 = x + 2, xr = x + w - 2, rows = this.list(), end = y + h - 1; let yy = y + 1, left = 0; const tall = r => r.head ? 1 : 1 + (words(wd.panes[r.pane]) ? wrap(words(wd.panes[r.pane]), w - 7, RANK[wd.panes[r.pane].st] >= 4 ? 2 : 1).length : 0), air = rows.reduce((a, r) => a + tall(r) + 1, 4) < h ? 1 : 0;
+    if (!wd.waiting().length) { g.put(x0, yy, "waiting on you", { fg: C.faint, ...k }); g.put(x0, yy + 1, "nobody", { fg: C.dim, ...k }); yy += 3; }
+    for (const r of rows) {
+      if (r.head) { if (yy > y + 1 && r.head === "working" && !air) yy++; if (yy >= end - 1) { left = 1; break; } g.put(x0, yy, r.head, { fg: r.head === "working" ? C.dim : C.bright, b: true, ...k }); g.put(xr - String(r.n).length, yy, String(r.n), { fg: r.head === "working" ? C.dim : C.blocked, b: true, ...k }); yy += 1 + air; continue; }
+      const p = wd.panes[r.pane], hot = RANK[p.st] >= 4, l = words(p) ? wrap(words(p), w - 7, hot ? 2 : 1) : [], n = 1 + l.length; if (yy + n > end) { left++; continue; }
+      this.pick(g, x, yy, w, r, n); g.put(x0, yy, MARK[p.st], { fg: C[p.st], g: p.st === "blocked", ...k }); const t = ago(clock() - p.at); g.fit(x0 + 2, yy, p.dir, { fg: hot ? C.bright : C.text, b: hot, ...k }, xr - 5); g.put(xr - t.length, yy, t, { fg: C.dim, ...k }); l.forEach((s, i) => g.put(x0 + 2, yy + 1 + i, s, { fg: hot ? C[p.st] : C.dim, ...k }, xr)); yy += n + air;
+    }
+    if (left) g.put(x0, y + h - 1, "more below", { fg: C.faint, ...k });
+    else if (yy + 1 < end) { const q = wd.panesOf(this.sp()).filter(p => isAgent(p) && p.st === "idle").length; if (q) g.put(x0, yy + 1, q + " idle", { fg: C.faint, ...k }); }
+  }
+
+  treePanel(g, x, y, w, h) {
+    const wd = this.world, k = { keep: true }, x0 = x + 2, xr = x + w - 2, rows = this.list(), dh = h > 24 ? 8 : 0, room = h - dh - 1, cur = Math.max(0, rows.findIndex(r => this.inside ? r.key === this.sel : r.pane === this.pane().id || r.tab === this.tab().id)), from = Math.max(0, Math.min(rows.length - room, cur - (room >> 1)));
+    rows.slice(from, from + room).forEach((r, i) => {
+      const yy = y + 1 + i; if (r.tab) { const t = wd.tabs[r.tab], on = t === this.tab(), ls = leaves(t.root), p = wd.panes[ls[0]]; if (on) { g.tint(x, yy, w, C.tab); g.bars.push({ x, y: yy, h: 1 }); } this.pick(g, x, yy, w, r); g.put(x0, yy, String(this.sp().tabs.indexOf(r.tab) + 1), { fg: on ? C.active : C.faint, ...k }); g.fit(x0 + 3, yy, t.name, { fg: on ? C.bright : C.text, b: true, ...k }, xr - 5); if (ls.length === 1 && isAgent(p)) this.mark(g, xr, yy, p, k); return; }
+      const p = wd.panes[r.pane]; this.pick(g, x, yy, w, r); const f = r.pane === this.pane().id; let m = xr; if (isAgent(p)) m = this.mark(g, xr, yy, p, k); const c = g.fit(x0 + 5, yy, p.dir, { fg: f ? C.active : C.dim, ...k }, m - 1); g.fit(c + 1, yy, p.prog, { fg: C.faint, ...k }, m - 1);
+    });
+    if (from + room < rows.length) g.put(x0 + 5, y + room, "+" + (rows.length - from - room + 1) + " more" + " ".repeat(30), { fg: C.faint, ...k }, xr + 1);
+    if (!dh) return; const p = this.pane(), a = isAgent(p); let yy = y + h - dh + 1; g.put(x, yy - 1, "─".repeat(w), { fg: "#2a2a33", ...k }); g.fit(x0, yy, p.dir, { fg: C.bright, b: true, ...k }, xr - 8); g.put(xr - p.prog.length, yy, p.prog, { fg: C.dim, ...k }); yy += 1; if (!a) return;
+    if (topic(p)) g.fit(x0, yy, topic(p), { fg: C.text, ...k }, xr); yy += 2; for (const [n, v] of [["state", p.st + ", " + ago(clock() - p.at)], ["branch", p.branch], ["context", ""]]) { g.put(x0, yy, n, { fg: C.faint, ...k }); if (n === "context") { this.meter(g, x0 + 9, yy, 14, p.ctx); g.put(x0 + 25, yy, p.ctx + "%", { fg: C.text, ...k }); } else g.fit(x0 + 9, yy, v, { fg: C.text, ...k }, xr); yy++; }
+  }
+
+  /* ---------- the list on a key: a popup in A, a drawer in E ---------- */
+  overlay(g, now) {
+    const W = this.cols, H = this.rows, A = this.opt === "A", rows = this.list(), wide = W >= 150;
+    const w = A ? Math.min(118, W - 8) : W, ph = wide && !A ? 0 : 8, full = Math.min(Math.floor((H - 2) * (A ? .82 : .66)), Math.max(wide ? 16 : 8, rows.length + 3) + ph), h = Math.round(this.rise(now, full)), x = (W - w) >> 1, y = A ? Math.max(1, (H - full) >> 1) : H - 1 - h;
+    if (!A) g.fade(0, 1, W, Math.max(0, y - 1)); else g.fade(0, 0, W, H - 1); g.cursor = null; g.frames = []; g.glows = g.glows.filter(() => !A); g.zone(0, 0, W, H - 1, () => this.leave()); g.fill(x, y, w, A ? full : h, C.pop); g.zone(x, y, w, full, () => { });
+    if (A) g.box(x, y, w, full, { fg: C.popup, g: true, bg: C.pop }); else g.put(0, y, "─".repeat(W), { fg: C.popup, g: true, bg: C.pop });
+    const k = { keep: true }, lw = ph ? w : Math.floor(w * .56), lh = full - 2 - ph - (A ? 1 : 0); let c = g.put(x + 2, y, " › ", { fg: C.popup, b: true, cut: true, bg: C.pop }); c = g.put(c, y, this.find, { fg: C.bright, b: true, cut: true, bg: C.pop }); g.cursor = [c, y]; g.put(c, y, " ", { cut: true, bg: C.pop }); if (!this.find) g.put(c + 1, y, " type to find ", { fg: C.dim, cut: true, bg: C.pop }); else g.put(c + 1, y, " ", { cut: true, bg: C.pop });
+    const cur = Math.max(0, rows.findIndex(r => r.key === this.sel)), from = Math.max(0, Math.min(rows.length - lh, cur - (lh >> 1))); if (!rows.length) g.put(x + 4, y + 2, "nothing here has that in it", { fg: C.dim, ...k });
+    rows.slice(from, from + lh).forEach((r, i) => {
+      const yy = y + 1 + i, xr = x + lw - 2; if (yy >= H - 1) return; if (r.head) { g.put(x + 3, yy, r.head, { fg: C.faint, ...k }); return; }
+      const p = this.world.panes[r.pane], hot = RANK[p.st] >= 4 && !p.seen, on = this.pick(g, x + 1, yy, lw - 2, r), t = isAgent(p) ? ago(clock() - p.at) : "", n = this.sp().tabs.indexOf(this.world.tabOf(p.id).id) + 1; if (on) g.put(x + 1, yy, "▌", { fg: C.popup, ...k });
+      g.put(x + 3, yy, MARK[p.st], { fg: C[p.st], g: p.st === "blocked", ...k }); g.put(x + 5, yy, String(n), { fg: C.faint, ...k }); g.fit(x + 8, yy, (p.temp ? "~" : "") + p.dir, { fg: hot || on ? C.bright : C.text, b: hot, ...k }, x + 20); g.fit(x + 21, yy, p.prog, { fg: C.faint, ...k }, x + 28);
+      let e = g.fit(x + 29, yy, hot ? words(p) : words(p) || topic(p), { fg: hot ? C[p.st] : C.dim, ...k }, xr - 5); if (words(p) && topic(p) && e + 12 < xr - 5) g.fit(e + 2, yy, topic(p), { fg: C.faint, ...k }, xr - 5); g.put(xr - t.length, yy, t, { fg: C.dim, ...k });
+    });
+    const r = rows.find(z => z.key === this.sel); if (!r) return; // when nothing is picked there is nothing to show. Else: the last rows of that pane, as they are on its screen
+    const vx = ph ? x + 1 : x + lw, vy = ph ? y + full - ph - (A ? 1 : 0) : y + 1, vw = ph ? w - 2 : w - lw, vh = ph ? ph : full - 2; if (ph) g.put(x + 1, vy, "─".repeat(w - 2), { fg: "#33333d", ...k }); else for (let j = y + 1; j < Math.min(H - 1, y + full); j++) g.put(vx, j, "│", { fg: "#33333d", ...k });
+    const tmp = new Grid(vw + 2, 60); super.drawPane(tmp, this.world.panes[r.pane], { x: 0, y: 0, w: vw + 2, h: 60 }, false); let last = 58; while (last > 0 && tmp.rows[last].slice(1, vw).every(c => !c || c.c === " ")) last--; const show = ph ? vh - 1 : vh;
+    for (let j = 0; j < show; j++) { const s = tmp.rows[last - show + 1 + j]; if (!s || last - show + 1 + j < 1 || vy + 1 + j >= H - 1) continue; for (let i = 2; i < vw - 1; i++) if (s[i] && s[i].c !== " ") g.put(vx + i, vy + (ph ? 1 : 0) + j, s[i].c, { ...s[i], bg: C.pop }); }
+    if (rows.length > from + lh) g.put(x + 3, y + lh + 1 - (ph ? 0 : 1), " " + (rows.length - from - lh) + " more below ", { fg: C.dim, bg: C.pop });
+  }
+  rise(now, to) { if (!this.eases.rise) this.eases.rise = { from: 2, to, at: this.still ? -1e9 : now, ms: 160 }; return this.ease("rise", to, now, 160); }
+
+  /* F: a card that comes when somebody waits and leaves when nobody does */
+  card(g, now) {
+    const q = this.others(), l = q.slice(0, 3), n = l.length; if (!n) { this.eases.card = { from: 0, to: 0, at: -1e9, ms: 200 }; return; }
+    const w = 48, more = q.length > 3 ? 1 : 0, h = n * 2 + 2 + more, x = this.cols - Math.round((w + 1) * this.ease("card", 1, now, 200)), y = 2, k = { keep: true }, hot = q[0].st !== "done", c = hot ? C.blocked : C.done, wd = this.world;
+    g.fill(x, y, w, h, C.pop); g.box(x, y, w, h, { fg: c, g: true, bg: C.pop }); g.put(x + 2, y, " " + count(q.length, "agent") + (q.length === 1 ? " waits " : " wait "), { fg: c, b: true, cut: true, bg: C.pop }); g.put(x + w - 16, y, " C-a N goes ", { fg: C.dim, cut: true, bg: C.pop }, x + w - 2);
+    if (g.cursor && g.cursor[0] >= x && g.cursor[1] >= y && g.cursor[1] < y + h) g.cursor = null;
+    l.forEach((p, i) => { const yy = y + 1 + i * 2, r = { key: "p:" + p.id, pane: p.id }, t = ago(clock() - p.at); this.pick(g, x + 1, yy, w - 2, r, 2); g.put(x + 2, yy, MARK[p.st], { fg: C[p.st], g: p.st === "blocked", ...k }); g.put(x + 4, yy, p.dir, { fg: C.bright, b: true, ...k }); g.put(x + w - 2 - t.length, yy, t, { fg: C.dim, ...k }); g.fit(x + 4, yy + 1, words(p), { fg: C[p.st], ...k }, x + w - 2); });
+    if (more) g.put(x + 4, y + h - 2, "and " + (q.length - 3) + " more", { fg: C.dim, ...k });
+  }
+
+  /* ---------- the quick prompt ---------- */
+  quickPopup(g, now) {
+    const q = this.quick, W = this.cols, H = this.rows, w = Math.min(80, W - 6), h = 16, x = (W - w) >> 1, y = Math.max(1, Math.round((H - h) * .4) + Math.round(this.eases.pop ? this.ease("pop", 0, now, 150) : (this.eases.pop = { from: this.still ? 0 : 3, to: 0, at: now, ms: 150 }).from)), k = { keep: true }, xr = x + w - 3;
+    g.fade(0, 0, W, H - 1); g.frames = []; g.glows = []; g.zone(0, 0, W, H, () => { this.quick = null; }); g.fill(x, y, w, h, C.pop); g.box(x, y, w, h, { fg: C.popup, g: true, bg: C.pop }); g.zone(x, y, w, h, () => { }); g.put(x + 2, y, " quick prompt ", { fg: C.popup, b: true, cut: true, bg: C.pop });
+    const L = wrap(q.text || "", w - 9, 4), typed = q.text.endsWith(" ") ? 1 : 0; g.put(x + 3, y + 2, "›", { fg: C.popup, b: true, ...k }); L.forEach((s, i) => g.put(x + 5, y + 2 + i, s, { fg: C.bright, ...k })); if (!q.text) g.put(x + 7, y + 2, "ask something, or say what to do", { fg: C.faint, ...k }); g.cursor = [Math.min(xr, x + 5 + L[L.length - 1].length + typed), y + 1 + L.length];
+    g.put(x + 3, y + 7, "works in", { fg: C.faint, ...k }); const chip = (cx, s, on) => { const e = g.put(cx, y + 7, " " + s + " ", on ? { fg: C.bright, bg: "#3a2a4d", b: true } : { fg: C.dim, ...k }); g.zone(cx, y + 7, e - cx, 1, () => { q.here = s !== "an empty folder"; }); return e + 1; }; let cx = chip(x + 12, "an empty folder", !q.here); cx = chip(cx, this.pane().dir, q.here); g.put(xr - 11, y + 7, "tab switches", { fg: C.faint, ...k });
+    const t = this.tab(), r = rects(t.root, 0, 1, W, H - 2, {})[t.focus], tw = Math.floor((w - 6) / 3);
+    [["enter", "right", "Enter", (r.w - Math.round(r.w / 2)) - 2 + " columns"], ["^x", "below", "C-x", (r.h - Math.round(r.h / 2)) - 2 + " rows"], ["^t", "new tab", "C-t", W - 2 + " columns"]].forEach(([key, name, press, size], i) => {
+      const bx = x + 3 + i * tw, by = y + 9; g.box(bx, by, 11, 5, { fg: C.dim, bg: C.pop }); const f = [[5, 1, 5, 3], [1, 2, 9, 2], [1, 1, 9, 3]][i]; g.fill(bx + f[0], by + f[1], f[2], f[3], "#6b4a8f"); if (i === 2) g.put(bx + 1, by, "▂▂", { fg: C.popup, ...k });
+      g.put(bx + 13, by + 1, key, { fg: C.bright, b: true, ...k }); g.put(bx + 13, by + 2, name, { fg: C.text, ...k }); g.put(bx + 13, by + 3, size, { fg: C.faint, ...k }, bx + tw); g.zone(bx, by, tw - 1, 5, () => this.quickKey(press));
+    });
+  }
+}
+
+/* The thin lights along the tab bar, which the looks spike draws in a shader. The active one slides. */
+class LookView extends View {
+  draw(now) {
+    super.draw(now); const g = this.grid, { ctx, cw, ch } = this; if (!g || !g.glows) return;
+    for (const b of g.bars) { ctx.save(); ctx.fillStyle = C.active; if (LOOK.glow) { ctx.shadowColor = C.active; ctx.shadowBlur = 9 * (window.devicePixelRatio || 1); } ctx.fillRect(b.x * cw, b.y * ch, 3, b.h * ch); ctx.restore(); }
+    for (const l of g.glows) {
+      let x = l.x * cw, w = l.w * cw; if (l.on) { const m = this.slide; if (!m || calm() || this.opt.still) this.slide = { x, w, fx: x, fw: w, at: -1e9 }; else { const at = t => { const u = 1 - Math.pow(1 - Math.min(1, (t - m.at) / 190), 3); return [m.fx + (m.x - m.fx) * u, m.fw + (m.w - m.fw) * u]; }; if (m.x !== x || m.w !== w) { const [fx, fw] = at(now); this.slide = { x, w, fx, fw, at: now }; } else [x, w] = at(now); if (this.slide.at === now) { x = this.slide.fx; w = this.slide.fw; } } }
+      ctx.save(); ctx.fillStyle = l.c; ctx.globalAlpha = l.on || calm() ? 1 : .7 + .3 * Math.sin(now / 480); if (LOOK.glow) { ctx.shadowColor = l.c; ctx.shadowBlur = 9 * (window.devicePixelRatio || 1); } ctx.fillRect(x, (l.y + 1) * ch - 2, w, 2); ctx.restore();
+    }
+  }
+}
+
+/* ======================================================================
+   What the page says about each option, the needs, the scores, the questions.
+   ====================================================================== */
+const INFO = {
+  today: { short: "Today", name: "Today", line: "What <code>ph</code> draws now, to compare with.", rows: [
+    ["Shows", "Every tab with one mark per agent, the agent's words on its own pane, and how many agents need you at the bottom right."],
+    ["Misses", "You can't read what an agent in another tab wants, or how long it has waited. When the tab row is full, the last tabs run off the edge."],
+    ["Keys", "<kbd>C-a N</kbd> goes to whoever waits longest. With 3 waiting it only goes back and forth between the 2 oldest."]] },
+  A: { short: "A. Popup list", name: "A. No sidebar: better tabs and titles, and a list on a key", line: "Nothing takes room. <kbd>C-a w</kbd> opens a popup with everyone in it, whoever waits first.", rows: [
+    ["Shows", "Tabs with their name, their most urgent mark and how long it has waited. The list has every pane, and under it the last rows of the one you're on, so you can read what you'd be approving."],
+    ["Opens, closes", "<kbd>C-a w</kbd> opens it, <kbd>Esc</kbd> closes it, and going somewhere closes it too."],
+    ["Keyboard", "Type to find, arrows or <kbd>^j</kbd> <kbd>^k</kbd> to pick, <kbd>Enter</kbd> to go there."],
+    ["Mouse", "Click a row to go there, click outside to close, click a tab as today."],
+    ["Motion", "The popup rises over a dimmed screen, and the light under the tabs slides to the one you pick. The shader spike showed both."],
+    ["Adds", "With 4 waiting in 4 tabs you read all 4 with one key, where today it takes a visit to each. You still have to think of pressing it."]] },
+  B: { short: "B. Tabs move in", name: "B. Your idea: tabs in the sidebar while it's open, on the top row while it's closed", line: "Each tab is drawn once, and beside its name there's room for what its agent says. Closed means gone, with no compact strip.", rows: [
+    ["Shows", "Number, name, mark and time for each tab, and a second line with the words of its most urgent agent. When rows run out, the second lines of working agents go first."],
+    ["Opens, closes", "<kbd>C-a b</kbd>. Every program in front is resized once each time, and your tabs move from one place to the other."],
+    ["Keyboard", "<kbd>C-a w</kbd> goes in, <kbd>j</kbd> <kbd>k</kbd> pick, <kbd>Enter</kbd> goes there. <kbd>M-1</kbd> to <kbd>M-9</kbd> work as always."],
+    ["Mouse", "Click a tab."],
+    ["Motion", "It slides in and the panes make room, as in the sidebar clip of the shader spike. The active tab's light runs down its left edge."],
+    ["Adds", "It's the best sidebar of the 3, since nothing is shown twice. About 25 letters fit beside a name, so longer questions are cut, and a tab with 2 waiting agents only says one of them. Later, spaces would have the right end of the top row, or a place above the tabs."]] },
+  C: { short: "C. Queue", name: "C. A sidebar with only who waits and who's working", line: "Your tabs stay on top, and the right side is a live queue.", rows: [
+    ["Shows", "Who waits, with 2 lines of what they ask, and below that who's working and on what."],
+    ["Opens, closes", "<kbd>C-a b</kbd>, with one resize each time."],
+    ["Keyboard", "<kbd>C-a w</kbd> goes in, <kbd>j</kbd> <kbd>k</kbd> pick, <kbd>Enter</kbd> goes there."],
+    ["Mouse", "Click a row."],
+    ["Motion", "A blocked agent climbs to the top of the list, and its row leaves when you've answered."],
+    ["Adds", "It's the clearest view of the queue without a key. On a quiet day the top is empty and the rest is a list of agents that don't need you. Codex sends no words with its state, so its rows only have a name and a time."]] },
+  D: { short: "D. Tree and detail", name: "D. A sidebar with all tabs and panes, and detail for the one you're in", line: "The one most tools have. Your tabs stay on top, so they're shown twice.", rows: [
+    ["Shows", "Each tab with its panes and marks, and at the bottom the title, state, branch and context of the pane you're in."],
+    ["Opens, closes", "<kbd>C-a b</kbd>, with one resize each time."],
+    ["Keyboard", "<kbd>C-a w</kbd> goes in, <kbd>j</kbd> <kbd>k</kbd> pick, <kbd>Enter</kbd> goes there."],
+    ["Mouse", "Click a tab or a pane."],
+    ["Motion", "Slides in, and otherwise stays still."],
+    ["Adds", "You can point at any pane. It tells you where things are, but you'd have to go there to read what they want. Branch and context are already on the agent's own last line, and context only reaches us through a statusline script."]] },
+  E: { short: "E. Row that speaks", name: "E. The bottom row says who needs you, and a list rises from it", line: "The better tabs and titles of A, and the row you already have tells you who waits and what for. No columns and no new rows.", rows: [
+    ["Shows", "While somebody waits, the left of the bottom row has the name, the words and the time of whoever waited longest, with the 2 keys that matter beside it. When nobody waits it has your key hints, as today."],
+    ["Opens, closes", "The row changes by itself, over 120 ms. <kbd>C-a w</kbd> raises the list over the lower part of the screen and <kbd>Esc</kbd> drops it. Your panes keep their size."],
+    ["Keyboard", "<kbd>C-a N</kbd> goes to the one in the row, and again to the next one, round and round. In the list you type to find, pick with the arrows, and <kbd>Enter</kbd> goes there."],
+    ["Mouse", "Click the row to go to that agent, or the counts at the right to raise the list."],
+    ["Motion", "Amber breathes for 6 seconds when somebody new gets blocked and then stays still. The list rises in 160 ms. Both are in the shader spike's clips."],
+    ["Adds", "You read the oldest question from any tab without pressing anything, and the full width fits questions that a sidebar cuts. The price is that most key hints go away while somebody waits, and only one agent is in the row at a time."]] },
+  F: { short: "F. Card by itself", name: "F. A card that comes when somebody needs you and leaves when nobody does", line: "Nothing on a quiet day, and up to 3 agents with their words when they wait.", rows: [
+    ["Shows", "Who waits, what for and how long, in the top right corner."],
+    ["Opens, closes", "By itself. We tried it over the panes, because taking columns would resize your programs each time an agent asks something."],
+    ["Keyboard", "<kbd>C-a N</kbd> goes to the first, <kbd>C-a w</kbd> goes into the card."],
+    ["Mouse", "Click an agent."],
+    ["Motion", "It slides in from the right edge."],
+    ["Adds", "You can't miss it, but it covers the pane on the right at a moment you didn't choose, for as long as somebody waits. With many panes somebody nearly always does."]] },
+};
+const ORDER = ["today", "A", "B", "C", "D", "E", "F"];
+
+// [id, weight, need, scores in the order of ORDER, 0 to 3]
+const NEEDS = [
+  ["notice", 3, "Notice that somebody waits", [2, 2, 3, 3, 2, 3, 3]],
+  ["read", 3, "Read what each one wants, and pick who's first", [0, 2, 2, 3, 1, 3, 2]],
+  ["go", 2, "Get there, answer and go on", [1, 3, 2, 3, 2, 3, 3]],
+  ["back", 2, "Catch up after an hour away", [1, 3, 2, 3, 1, 3, 2]],
+  ["find", 2, "Find a pane or tab among many", [1, 3, 2, 1, 3, 3, 1]],
+  ["doing", 1, "See what working agents do", [0, 1, 2, 2, 0, 1, 0]],
+  ["where", 1, "Know what the panes in front are about", [1, 3, 3, 3, 3, 3, 3]],
+  ["keys", 1, "Have the shortcuts on screen", [2, 2, 2, 2, 2, 1, 2]],
+  ["room", 3, "Leave the width to the agents", [3, 3, 1, 1, 1, 3, 2]],
+  ["still", 2, "Stay still: nothing covers or resizes your work by itself", [3, 3, 3, 2, 3, 3, 0]],
+  ["small", 2, "Stay small to build and to learn", [3, 2, 1, 1, 1, 2, 1]],
+];
+
+const DECS = [
+  { id: "first", q: "What do we build?", opts: [["E", "E: the row that speaks, the list on <kbd>C-a w</kbd>, better tabs and pane titles"], ["A", "A: the same without the row"], ["B", "B: your idea, tabs in the sidebar"], ["C", "C: the queue in a sidebar"], ["D", "D: the tree in a sidebar"], ["F", "F: the card that comes by itself"]], rec: "E", why: "If you like parts of 2 options, pick the closest one and say so in the comment." },
+  { id: "side", q: "And the sidebar?", opts: [["later", "Not now. We look again after you've used the list for 2 weeks"], ["both", "Build B too, for wide windows"], ["never", "Drop it"]], rec: "later", why: "The log would tell us how often you open the list and leave it without going anywhere, which is the sign that you want it in view all the time." },
+  { id: "row", q: "When somebody waits, what happens to the key hints?", opts: [["share", "The agent has the left of the row, and the hints get what's left"], ["two", "Use a second row, so both stay"], ["count", "Leave the hints alone, only the counts as today"]], rec: "share", why: "A second row would come and go, and resize every program each time." },
+  { id: "list", q: "What does <kbd>C-a w</kbd> show?", opts: [["all", "Everyone, with whoever waits on top, and you can type to find"], ["wait", "Only who waits"]], rec: "all", why: "It's the same list with more rows, and then it's also how you find a tab." },
+  { id: "place", q: "In the quick prompt, where does <kbd>Enter</kbd> run it?", opts: [["right", "In a split to the right, with <kbd>^x</kbd> for below and <kbd>^t</kbd> for a new tab"], ["tab", "In a new tab, with keys for the splits"], ["last", "Wherever the last one went"]], rec: "right", why: "You see the answer next to your work. If you have 2 panes side by side in a narrow window, a split only gets about 30 columns, which is too little to read. The popup shows that number, and you'd press <kbd>^t</kbd> there." },
+  { id: "wipe", q: "What goes away when you close a throwaway?", opts: [["both", "Its conversation and its own folder, and we ask first if there are files in the folder"], ["folder", "Only the folder. The conversation can still be found"], ["week", "Nothing at once. Both go after 7 days"]], rec: "both", why: "We'd never delete files in a project's folder, whichever you pick." },
+];
+
+/* the quick prompt, step by step */
+const ASK = "why would a fetch hang only behind a proxy?";
+const STEPS = [
+  ["You're working in evals and something else comes to mind."],
+  ["<b>You press <kbd>C-t</kbd>.</b> The popup opens with the cursor in it, and nothing behind it moves.", ["C-t"]],
+  ["<b>You write the prompt.</b> It works in an empty folder unless you press <kbd>Tab</kbd>, which gives it the folder of the pane you came from.", null, w => { w.quick.text = ASK; }],
+  ["<b>You pick where it runs, and that starts it.</b> <kbd>Enter</kbd> is a split to the right, <kbd>^x</kbd> is below and <kbd>^t</kbd> is a new tab. Each one says how much room it would get.", ["Enter"]],
+  ["<b>It answers beside your work.</b> The purple ~ says it's a throwaway. In every other way it's a normal pane.", null, w => { const p = w.pane(); p.until = 0; p.acts = ["The proxy ends idle connections after 60 s.", "Your client keeps them open for 90 s.", "Set keepAlive to 55 s and it should stop."]; w.world.set(p, "done"); w.see(); }],
+  ["<b>You close it with <kbd>C-a x</kbd> and it's gone,</b> with its conversation and its folder. If there are files in that folder, it asks first.", ["C-a", "x"]],
+  ["<b>Or you keep it with <kbd>C-a K</kbd></b> and give it a name. The ~ goes away, its folder moves in with your projects, and it comes back after a restart as other sessions do.", null, w => { w.quick = { text: ASK, here: false }; w.quickKey("Enter"); const p = w.pane(); p.until = 0; p.acts = ["The proxy ends idle connections after 60 s.", "Your client keeps them open for 90 s.", "Set keepAlive to 55 s and it should stop."]; w.world.set(p, "idle"); w.key("C-a"); w.key("K"); for (const c of "proxy-notes") w.key(c); }],
+  ["<b>Now it's a session like the others.</b>", ["Enter"]],
+];
+
+/* ======================================================================
+   The page: the stages, the switches, the drawings, the scores, the answers.
+   ====================================================================== */
+const $ = s => document.querySelector(s), el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const store = { get: (k, d) => { try { return localStorage.getItem("phactory-sidebar-" + k) ?? d; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem("phactory-sidebar-" + k, v); } catch (e) { } } };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])), plain = s => el("i", "", s).textContent;
+const WIN = { narrow: ["narrow", 120, 34], wide: ["wide", 200, 46] };
+
+class Stage {
+  constructor(host, live) { this.host = host; this.live = live; }
+  show(world, o) {
+    this.host.innerHTML = ""; this.world = world; for (let i = VIEWS.length - 1; i >= 0; i--) if (!VIEWS[i].cv.isConnected) VIEWS.splice(i, 1);
+    const box = el("div", "win"); box.append(el("div", "chrome", "<i></i><i></i><i></i><span></span>")); const scr = el("div", "scr"); box.append(scr); this.host.append(box);
+    const w = this.win = new Desk(world, o), v = this.view = new LookView(scr, { compose: () => { box.querySelector(".chrome span").textContent = "ph · " + w.tab().name; return w.compose(); }, moving: n => w.busy(n), focused: () => !this.live || document.activeElement === v.cv }); w.focused = true; this.box = box;
+    v.cv.setAttribute("role", "img"); v.cv.setAttribute("aria-label", "A mock of a phactory window. The keys are listed on the page."); if (this.live) this.wire(v, w); this.size();
+  }
+  size() { const v = this.view, w = this.win; this.box.style.width = "100%"; v.fs = 12.6; const c = v.fitCols(); if (w.cols > c) v.fs *= c / w.cols; v.measure(); while (v.cw * w.cols > v.host.clientWidth) { v.fs -= .02; v.measure(); } this.box.style.width = Math.ceil(w.cols * v.cw) + "px"; v.draw(performance.now()); }
+  dirty() { this.view.dirty = true; if (this.onpress) this.onpress(); }
+  press(k) { const w = this.win, was = w.prefix && !w.prompt && !w.quick, what = w.key(k); if (what && (was || k.length > 1 || w.inside)) this.cap(was ? ["C-a", k] : [k], what); this.dirty(); }
+  cap(keys, what) { this.host.querySelectorAll(".keycap").forEach(e => e.remove()); const e = el("div", "keycap", keys.map(k => `<kbd>${esc(k)}</kbd>`).join("") + (what ? `<span>${esc(what)}</span>` : "")); this.host.append(e); e.addEventListener("animationend", () => e.remove()); }
+  wire(v, w) {
+    const cv = v.cv; cv.tabIndex = 0; cv.setAttribute("role", "application"); const hit = e => { const r = cv.getBoundingClientRect(); return v.grid && v.grid.hit(Math.floor((e.clientX - r.left) / v.cw), Math.floor((e.clientY - r.top) / v.ch)); };
+    cv.addEventListener("focus", () => this.dirty()); cv.addEventListener("blur", () => this.dirty());
+    cv.addEventListener("pointermove", e => { cv.style.cursor = hit(e) ? "pointer" : "default"; }); cv.addEventListener("click", e => { const z = hit(e); if (z) z.fn(); this.dirty(); });
+    cv.addEventListener("keydown", e => { if (e.metaKey || e.key === "Tab" && !w.quick || ["Shift", "Control", "Alt", "Meta", "Dead"].includes(e.key)) return; const d = /^Digit(\d)$/.exec(e.code), k = e.altKey && d ? "M-" + d[1] : e.ctrlKey ? "C-" + e.key.toLowerCase() : e.key; e.preventDefault(); this.press(k); });
+  }
+}
+
+/* ---------- the main mock ---------- */
+const main = new Stage($("#mainstage"), true), S = { opt: "E", size: "nine", win: "narrow", moment: "many" };
+const seg = (name, opts, cur, fn) => { const s = el("span", "seg", `<b>${name}</b>`); opts.forEach(([v, t]) => { const b = el("button", v === cur ? "on" : "", t); b.dataset.v = v; b.setAttribute("aria-pressed", v === cur); b.onclick = () => fn(v); s.append(b); }); return s; };
+function reset() { main.show(makeWorld(S.size, S.moment), { opt: S.opt, cols: WIN[S.win][1], rows: WIN[S.win][2] }); cost(); }
+function set(o) { Object.assign(S, o); if (Object.keys(o).join() === "opt") { const w = main.win; w.leave(); w.opt = S.opt; w.open = true; w.quick = w.prompt = w.note = null; w.eases = {}; main.dirty(); } else reset(); controls(); }
+function controls() {
+  const b = $("#optbar"); b.innerHTML = ""; for (const k of ORDER) { const x = el("button", k === S.opt ? "on" : "", INFO[k].short); x.dataset.v = k; x.setAttribute("aria-pressed", k === S.opt); x.onclick = () => set({ opt: k }); b.append(x); }
+  const c = $("#ctl"); c.innerHTML = ""; c.append(seg("running", Object.entries(SIZES).map(([k, v]) => [k, v[0]]), S.size, v => set({ size: v })), seg("window", Object.entries(WIN).map(([k, v]) => [k, v[0] + ", " + v[1] + " columns"]), S.win, v => set({ win: v })), seg("moment", Object.entries(MOMENTS).map(([k, v]) => [k, v[0]]), S.moment, v => set({ moment: v })));
+  const i = INFO[S.opt]; $("#info").innerHTML = `<div><span class="${S.opt === "today" ? "now" : "new"}">${S.opt === "today" ? "exists today" : "proposed"}</span>${S.opt === "E" ? ' <span class="rec">what we\'d build</span>' : ""}<h3>${i.name}</h3><p>${i.line}</p><div class="costline" id="cost"></div></div><dl>${i.rows.map(([a, t]) => `<dt>${a}</dt><dd>${t}</dd>`).join("")}</dl>`; cost();
+}
+// text columns of the panes of the first tab, with a panel of `sw` columns
+const widths = (cols, sw) => { const w = makeWorld("nine", "quiet"), t = w.tabs[w.spaces[0].tabs[0]], r = rects(t.root, 0, 1, cols - sw, 30, {}), l = leaves(t.root); return [r[l[0]].w - 2, r[l[1]].w - 2]; };
+function cost() {
+  const e = $("#cost"); if (!e) return; const w = main.win, P = PANEL[S.opt], W = w.cols; if (!P) { e.textContent = { today: "Takes 1 row for the tabs and 1 at the bottom.", F: "Takes no columns, but the card covers up to 48 columns and 9 rows of your right pane." }[S.opt] || "Takes no columns and no rows on top of today's."; return; }
+  if (!w.open) { e.textContent = "Closed it takes nothing."; return; } const t = w.tab(), a = rects(t.root, 0, 0, W, 30, {})[t.focus].w - 2, b = rects(t.root, 0, 0, W - P.w, 30, {})[t.focus].w - 2; e.textContent = `Takes ${P.w} of ${W} columns${S.opt === "B" ? " and gives 1 row back" : ""}. The pane you're in goes from ${a} to ${b} columns.`;
+}
+function askSomething() { const ps = main.world.panesOf(main.win.sp()).filter(p => isAgent(p) && !p.temp && (p.st === "working" || p.st === "idle") && p !== main.win.pane()), far = ps.filter(p => main.world.tabOf(p.id) !== main.win.tab()), p = (far.length ? far : ps)[0]; if (!p) { main.win.say("everybody waits already"); return main.dirty(); } p.until = 0; p.cmd = "git push origin " + p.branch; main.world.set(p, "blocked", p.prog === "claude" ? "approve Bash: " + p.cmd : ""); main.dirty(); }
+function keyButtons() {
+  const k = $("#keys"), ev = el("button", "main", "Let an agent ask you something"); ev.id = "ask"; ev.onclick = askSomething; k.append(ev);
+  [[["C-a", "N"], "next waiting"], [["C-a", "w"], "the list, or into the sidebar"], [["C-a", "b"], "sidebar"], [["C-t"], "quick prompt"], [["C-a", "n"], "next tab"], [["C-a", "s"], "split"], [["C-a", "z"], "zoom"], [["C-a", "x"], "close"], [["ArrowDown"], "down"], [["ArrowUp"], "up"], [["Enter"], "go, yes"], [["Escape"], "back"]].forEach(([keys, t]) => { const b = el("button", "", keys.map(x => `<kbd>${esc(x.replace("Arrow", ""))}</kbd>`).join("") + t); b.onclick = () => { keys.forEach(x => main.press(x)); main.view.cv.focus({ preventScroll: true }); }; k.append(b); });
+  const r = el("button", "", "Start over"); r.id = "reset"; r.onclick = reset; k.append(r);
+}
+
+/* ---------- all of them at once ---------- */
+let SHEET = [], shWin = "narrow", shKey = "rest";
+function sheet() {
+  const c = $("#sheetctl"); c.innerHTML = ""; c.append(seg("window", [["narrow", "narrow"], ["wide", "wide"]], shWin, v => { shWin = v; sheet(); }), seg("drawn", [["rest", "at rest"], ["key", "after C-a w"]], shKey, v => { shKey = v; sheet(); }));
+  const g = $("#sheet"); g.innerHTML = ""; SHEET = []; for (let i = VIEWS.length - 1; i >= 0; i--) if (!VIEWS[i].cv.isConnected) VIEWS.splice(i, 1);
+  g.append(el("div", "h", ""), ...Object.values(SIZES).map(s => el("div", "h", s[0])));
+  for (const o of ORDER) { g.append(el("div", "l", INFO[o].short)); for (const s in SIZES) { const b = el("button", "thumb"); b.setAttribute("aria-label", "Open " + INFO[o].short + " with " + SIZES[s][0] + " in the mock"); g.append(b); const w = new Desk(makeWorld(s, "many"), { opt: o, cols: WIN[shWin][1], rows: WIN[shWin][2], still: true }); if (shKey === "key" && o !== "today") w.enter(); const v = new LookView(b, { compose: () => w.compose(), still: true, minDpr: 2 }); SHEET.push(() => { v.fs = 12; v.measure(); v.fs = 12 * b.clientWidth / (w.cols * v.cw) * .998; v.draw(performance.now()); }); b.onclick = () => { set({ opt: o, size: s, win: shWin, moment: "many" }); $("#try").scrollIntoView(); }; } }
+  SHEET.forEach(f => f());
+}
+
+/* ---------- the quick prompt ---------- */
+const sc = new Stage($("#popstage"), false); let at = 0;
+function build() { sc.show(makeWorld("nine", "normal"), { opt: "E", cols: 132, rows: 34 }); sc.win.goTab(sc.win.sp().tabs[5]); sc.dirty(); }
+function doStep(i, quiet) { const [, keys, pre] = STEPS[i]; sc.host.querySelectorAll(".keycap").forEach(e => e.remove()); if (pre) pre(sc.win); if (keys) { keys.forEach(k => sc.win.key(k)); if (!quiet) sc.cap(keys, ""); } sc.dirty(); }
+function goStep(i) { if (i < at) { build(); at = 0; } while (at < i) { at++; doStep(at, at < i); } $("#steps").querySelectorAll("li").forEach((li, j) => li.classList.toggle("cur", j === at)); $("#prev").disabled = !at; $("#next").disabled = at === STEPS.length - 1; $("#stepn").textContent = at + 1 + " of " + STEPS.length; }
+
+/* ---------- widths and scores ---------- */
+function tables() {
+  $("#widths").innerHTML = `<tr><th>Window</th><th>Today, and with A, E or F</th><th>With B open</th><th>With C or D open</th></tr>` + Object.values(WIN).map(([n, c]) => `<tr><td>${n}, ${c} columns</td>` + [0, PANEL.B.w, PANEL.C.w].map(s => `<td>${widths(c, s).join(" and ")}</td>`).join("") + "</tr>").join("");
+  const sum = skip => ORDER.map((_, i) => NEEDS.reduce((a, n, j) => a + (j === skip ? 0 : n[1] * n[3][i]), 0)), T = sum(-1), max = NEEDS.reduce((a, n) => a + n[1] * 3, 0), best = T.indexOf(Math.max(...T));
+  const dots = n => `<span class="dots" aria-label="${n} of 3">${"●".repeat(n)}<i>${"●".repeat(3 - n)}</i></span>`, cls = i => i === best ? ' class="best"' : "";
+  $("#score").innerHTML = `<tr><th></th><th>weight</th>${ORDER.map((o, i) => `<th${cls(i)}>${o === "today" ? "today" : o}</th>`).join("")}</tr>` + NEEDS.map(([id, w, t, s]) => `<tr${["room", "still", "small"].includes(id) ? ' class="cost"' : ""}><td>${t}</td><td>×${w}</td>${s.map((n, i) => `<td${cls(i)}>${dots(n)}</td>`).join("")}</tr>`).join("") + `<tr class="sum"><td>Out of ${max}</td><td></td>${T.map((n, i) => `<td${cls(i)}>${n}</td>`).join("")}</tr>`;
+  window.SCORES = { T, best: ORDER[best], alwaysFirst: NEEDS.every((_, j) => { const s = sum(j); return s[best] === Math.max(...s); }), flat: ORDER.map((_, i) => NEEDS.reduce((a, n) => a + n[3][i], 0)) };
+}
+
+/* ---------- answers ---------- */
+let A = {}; try { A = JSON.parse(store.get("answers", "{}")); } catch (e) { A = {}; }
+function decisions() {
+  $("#decs").innerHTML = DECS.map((d, i) => `<div class="dec"><h3>${i + 1}. ${d.q}</h3><div class="muted" style="font-size:14px">${d.why}</div><div class="opts">${d.opts.map(([v, t]) => `<label><input type="radio" name="d-${d.id}" value="${v}"><span>${t}${v === d.rec ? ' <span class="rec">we\'d pick this</span>' : ""}</span></label>`).join("")}</div><textarea data-c="${d.id}" aria-label="Comment on question ${i + 1}" placeholder="Comment (optional)"></textarea></div>`).join("");
+  document.querySelectorAll("#decs input").forEach(r => r.onchange = () => { A[r.name.slice(2)] = r.value; save(); }); document.querySelectorAll("textarea[data-c]").forEach(t => t.oninput = () => { A["c:" + t.dataset.c] = t.value; save(); });
+}
+function save() { store.set("answers", JSON.stringify(A)); showAnswers(); }
+const flat = s => (s || "").trim().replace(/\s*\n\s*/g, " ");
+function answersText() {
+  const L = ["# phactory, does a sidebar earn its place: my answers", ""];
+  DECS.forEach((d, i) => { const o = d.opts.find(x => x[0] === A[d.id]), rec = d.opts.find(x => x[0] === d.rec); L.push(`${i + 1}. ${plain(d.q)}`, "   " + (o ? plain(o[1]) + (o === rec ? " (as recommended)" : " (recommended was: " + plain(rec[1]) + ")") : "OPEN")); const c = flat(A["c:" + d.id]); if (c) L.push("   Comment: " + c); });
+  L.push("", "Anything else: " + (flat(A["c:other"]) || "nothing")); return L.join("\n");
+}
+function showAnswers() {
+  document.querySelectorAll("#decs input").forEach(r => r.checked = A[r.name.slice(2)] === r.value); document.querySelectorAll("textarea[data-c]").forEach(t => { const v = A["c:" + t.dataset.c] || ""; if (t.value !== v) t.value = v; });
+  $("#out").textContent = answersText(); $("#cnt").textContent = DECS.filter(d => A[d.id]).length + " of " + DECS.length + " answered";
+}
+function toast(t) { const e = $("#toast"); e.textContent = t; e.classList.add("on"); setTimeout(() => e.classList.remove("on"), 1800); }
+
+/* ---------- start ---------- */
+(function boot() {
+  const look = (k, v) => { LOOK[k] = k === "glow" ? +v : v === "1"; store.set(k, v); document.querySelectorAll(`[data-look="${k}"] button`).forEach(b => b.classList.toggle("on", b.dataset.v === v)); VIEWS.forEach(x => x.dirty = true); };
+  for (const k of ["glow", "motion"]) { look(k, store.get(k, "1")); document.querySelectorAll(`[data-look="${k}"] button`).forEach(b => b.onclick = () => look(k, b.dataset.v)); }
+  const themes = ["auto", "light", "dark"]; let th = store.get("theme", "auto"); const theme = () => { document.documentElement.dataset.theme = th; $("#themebtn").textContent = "◐ theme: " + th; }; $("#themebtn").onclick = () => { th = themes[(themes.indexOf(th) + 1) % 3]; store.set("theme", th); theme(); }; theme();
+  reset(); controls(); keyButtons(); main.onpress = cost; tables(); sheet(); decisions(); showAnswers();
+  $("#steps").innerHTML = STEPS.map(s => `<li tabindex="0">${s[0]}</li>`).join(""); $("#steps").querySelectorAll("li").forEach((li, j) => { li.onclick = () => goStep(j); li.onkeydown = e => { if (e.key === "Enter") goStep(j); }; }); build(); goStep(0); $("#prev").onclick = () => goStep(at - 1); $("#next").onclick = () => goStep(at + 1);
+  document.querySelectorAll("[data-go]").forEach(a => a.onclick = () => set(JSON.parse(a.dataset.go)));
+  let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { main.size(); sc.size(); SHEET.forEach(f => f()); }, 120); });
+  setInterval(() => { for (const s of [main, sc]) { const n = Object.values(s.world.panes).filter(p => p.until && clock() > p.until).length; if (n) { tick(s.world, [s.win]); s.dirty(); } } }, 500);
+  $("#copy").onclick = () => { const t = answersText(), ok = () => toast("Copied. Paste it into the Claude session."), old = () => { const a = el("textarea"); a.value = t; document.body.append(a); a.select(); let done = false; try { done = document.execCommand("copy"); } catch (e) { } a.remove(); if (done) ok(); else toast("The browser didn't let us copy. The text is under the button."); }; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, old); else old(); };
+  $("#clear").onclick = () => { if (confirm("Clear every answer and comment on this page?")) { A = {}; save(); } };
+  const links = [...document.querySelectorAll("#toc a")], io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) links.forEach(a => a.classList.toggle("on", a.hash === "#" + e.target.id)); }), { rootMargin: "-40% 0px -55% 0px" }); links.forEach(a => io.observe($(a.hash)));
+  requestAnimationFrame(loop);
+})();
+
+</script>
+</body>
+</html>

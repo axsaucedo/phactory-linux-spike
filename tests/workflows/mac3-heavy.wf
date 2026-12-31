@@ -1,0 +1,51 @@
+# `ph heavy` runs a command at low priority once the Mac has room and one of a few places is free (slot.N). They are shared
+# with the script `heavy` that came before it, which takes them with lockf(1). Here they are in a folder of the test's
+# own (HEAVY_DIR), and the load is a number in a file (PH_LOAD_FILE): no test makes any.
+ref: the design record, the features page of the global session, G1
+size 120 40
+write load 3.5
+write how.sh "echo ran >> ran.txt; echo $1; exit $2"
+phrun A heavy sh how.sh "two words" 0
+expect A.code=0 A.err= A.out="two words"
+phrun A heavy sh how.sh x 3
+expect A.code=3
+# The script took a command that ends with 75 for a slot that is taken, and ran it again in the next one.
+phrun A heavy sh how.sh x 75
+expect A.code=75 A.err=
+phrun A heavy sh -c "kill -9 $$"
+expect A.code=137
+phrun A heavy no-such-command
+expect A.code!~="0"
+phrun A heavy
+expect A.code=1 A.err~="usage: ph heavy COMMAND"
+newtab S /bin/sh
+write lower.sh "a=$(ps -o nice= -p $$); b=$($PH_BIN heavy sh -c 'ps -o nice= -p $$'); [ $b -gt $a ] && echo low-priority"
+say S clear; sort ran.txt | uniq -c; sh lower.sh
+expect S.text~="3 ran" S.text~="low-priority\n"
+# Two parallel jobs, unless it was told another number; and a slot that ph has is one that the script does not get.
+write ours.sh "unset CARGO_BUILD_JOBS MAKEFLAGS; $PH_BIN heavy sh -c 'echo $CARGO_BUILD_JOBS $MAKEFLAGS'; CARGO_BUILD_JOBS=7 MAKEFLAGS=-j9 $PH_BIN heavy sh -c 'echo $CARGO_BUILD_JOBS $MAKEFLAGS; lockf -k -s -t 0 heavy/slot.1 true; echo taken=$?'; lockf -k -s -t 0 heavy/slot.1 true; echo free=$?"
+say S clear; sh ours.sh
+expect S.text~="2 -j2\n7 -j9\ntaken=75\nfree=0\n"
+# Without HEAVY_DIR the slots are in ph's own folder: ~/.ph/heavy, or PH_DIR/heavy. If that is a link, they are where it leads.
+# So it can be a link to a folder that other scripts use, and both count together. ph knows no such folder by its path.
+write home.sh "mkdir -p plain linked/.ph locks other; ln -s $PWD/locks linked/.ph/heavy; for h in plain linked; do env -u HEAVY_DIR -u PH_DIR HOME=$PWD/$h $PH_BIN heavy true; done; env -u HEAVY_DIR PH_DIR=$PWD/other $PH_BIN heavy true; find plain locks other -name 'slot.*'"
+say S clear; sh home.sh
+expect S.text~="plain/.ph/heavy/slot.1\nlocks/slot.1\nother/heavy/slot.1"
+# The load is too high: it says so once and waits. Then the script has all three places that there are at a low load.
+# 28 December 2026: nothing begins above 120, and there are three places and no longer six; until then it was a load of 80 (mac6).
+write load 125.2
+# It says so once it has all three: a place that is still free lets the first one through. It waits for a minute at most, or a test that fails would leave it waiting for ever.
+write hold.sh "touch hold; for i in 1 2 3; do lockf -k -s -t 0 heavy/slot.$i sh -c 'n=0; touch held.$0; while [ -e hold ] && [ $n -lt 600 ]; do sleep 0.1; n=$((n+1)); done' $i & done; until [ -e held.1 ] && [ -e held.2 ] && [ -e held.3 ]; do sleep 0.1; done; echo all-taken"
+say S clear; w=went; $PH_BIN heavy echo $w-on
+expect@5 S.text~="ph heavy: waiting, the load is 125, above 120"
+newtab H /bin/sh
+say H sh hold.sh
+expect H.text~="\nall-taken"
+write load 39.9
+newtab U /bin/sh
+say U w=went; $PH_BIN heavy echo $w-on
+# Who comes later waits for its turn (mac9), and that a place is missing is said in mac7.
+expect@5 U.text~="ph heavy: waiting, others came before it"
+expect S.text!~="went-on" S.text!~="places"
+say H rm hold
+expect@25 S.text~="went-on" U.text~="went-on" S.text!~="places"

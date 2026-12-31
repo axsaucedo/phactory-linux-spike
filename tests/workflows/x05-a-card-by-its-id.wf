@@ -1,0 +1,57 @@
+# The phantom names a card of the Phactory Floor by its ID, as #q4d, and that is a link: a click on it opens the card there and brings the
+# Floor to the front. It holds in the pane of the phantom, whatever the program there does with the mouse, and only for an ID that the
+# Floor has said it can open. So the #123 of a pull request, a longer word and an address stay as they are, and so does all in other
+# panes. What a program made a link itself stays that one. The Floor is a stand-in here (phfake floor), and the test plays its two
+# files: .ids, which ph reads, and .open, which it writes.
+ref: own
+size 200 45
+newtab S /bin/sh
+write floor.sh "exec $PH_FAKE floor"
+write look.sh "cat phantom/board/.open 2>&1 | tail -c 40; echo \" looked-$((1+1))\""
+write says "\x1b[?1000h\x1b[?1006hcard #q4d and #k7m.\n#123 #q4dx a#q4d /#q4d #zz9\n\x1b]8;;https://example.com/a\x1b\\#q4d\x1b]8;;\x1b\\\nready"
+say S mkdir -p phantom/board; echo ma''de
+expect@5 S.text~="made"
+write phantom/.transcript "/an-older-talk"
+write phantom/board/.ids "q4d\nk7m"
+newtab O /bin/sh -c "printf 'here is #q4d too'; exec cat"
+term T 200 45 +shader
+expect clients=1 O.text~="#q4d"
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+expect P.code=0
+termkeys T C-a g
+expect@15 focus=phantom tab.3.panes=phantom,p4 T.screen~="FLOOR"
+say phantom dialog ../says
+# The first row has two, the second none, and the third is the program's own.
+expect@5 phantom.text~="ready" T.links="6-9,2 ph:card/q4d, 15-18,2 ph:card/k7m, 1-4,4 https://example.com/a"
+# These two have a line under them, from the # to the last sign. The #123 and the program's own link have none.
+expect T.sgr.6.2="\x1b[0;4m" T.sgr.9.2="\x1b[0;4m" T.sgr.5.2="\x1b[0m" T.sgr.10.2="\x1b[0m" T.sgr.1.3="\x1b[0m" T.sgr.1.4="\x1b[0m"
+# A click on the second one, whatever the program does with the mouse.
+termraw T "\x1b[<0;18;3M"
+expect focus=phantom
+termraw T "\x1b[<0;18;3m"
+expect@5 focus=p4
+say S clear; sh look.sh
+expect@5 S.text~="k7m looked-2"
+# The click that brings the phantom to the front does only that.
+termraw T "\x1b[<0;9;3M\x1b[<0;9;3m"
+expect focus=phantom
+say S clear; sh look.sh; echo front-$((1+1))
+expect@5 S.text~="front-2" S.text~="k7m looked-2"
+termraw T "\x1b[<0;9;3M\x1b[<0;9;3m"
+expect@5 focus=p4
+say S clear; sh look.sh
+expect@5 S.text~="q4d looked-2"
+# What is no card is the program's.
+focus phantom
+termraw T "\x1b[<0;3;4M\x1b[<0;3;4m"
+expect focus=phantom
+# The Floor says anew what it can open, and what stands there already follows. What the program printed as a link stays that.
+write phantom/board/.ids "zz9"
+write says "\x1b[?1000h\x1b[?1006hcard #q4d and #k7m.\n#123 #q4dx a#q4d /#q4d #zz9\n\x1b]8;;https://example.com/a\x1b\\#q4d\x1b]8;;\x1b\\\nready again"
+expect@5 phantom.text~="ready again" T.links="24-27,3 ph:card/zz9, 1-4,4 https://example.com/a"
+# The program heard of one click only, the one on what is no card.
+type phantom "\r"
+expect@5 phantom.text~="pressed " phantom.text~="[<0;2;2M" phantom.text~="[<0;2;2m" phantom.text!~=";1M" phantom.text!~=";1m"
+# In another pane it is text.
+tab 2
+expect focus=O T.links=

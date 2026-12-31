@@ -1,0 +1,161 @@
+# Something has to come of a yes on a card, and ph looks whether it has: the question has left the screen, the session goes on, or the
+# phantom has read it. If nothing has within a minute, the answer says so with the reason, its card is back, and the phantom is told
+# once. ph never presses again for that. One way after the other, each with the effect and with the effect held back.
+ref: a yes does what it says, or its card says that it did not (adrs/agents.md, "An answer on the Floor has a state")
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent
+write floor.sh "exec $PH_FAKE floor"
+write see.sh "jq -r '.answers[] | [.id, .state, .why] | join(\" \") | rtrimstr(\" \")' phantom/answers.json; echo seen-$((1+1))"
+write asks.sh "jq -r '.[] | \"card \" + .pane + \" gone=\" + (.gone|tostring) + \" failed=\" + .failed' phantom/asks.json; echo listed-$((1+1))"
+write told.sh "grep -c 'is stuck' phantom/.post; grep -o 'is stuck.*' phantom/.post | tail -1; echo told-$((1+1))"
+write perm "────────────────────────────────────────────────────────────\n Bash command\n\n   make lamp\n   Light it\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n\n Esc to cancel\n"
+write ask "⏺ I stopped there.\n\n╭ Run anyway? Auto mode blocked it: Destructive or Unwanted Actions\n│ Claude says: Light the lamp\n│ │ make lamp\n╰ ctrl+x o once · ctrl+x d deny · https://code.claude.com/docs/en/permission-modes\n────────────────────────────────────────────────────────────\n❯ \n────────────────────────────────────────────────────────────\n"
+write went "# Went on.\n────────────────────────────────────────────────────────────\n❯ \n────────────────────────────────────────────────────────────\n"
+write recent "[[\"Light the lamp\",\"make lamp\"]]"
+write put.sh "cp $1 now; echo put-$1-$((1+1))"
+term T 200 45 +shader
+expect clients=1 A.state=idle
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR" phantom.state=working
+# 1. A dialog on a screen. Its yes is done when the question has left. The same id again presses nothing.
+say S clear; sh put.sh perm
+expect@5 S.text~="put-perm-2"
+say A dialog now
+expect@5 A.state=blocked
+advance 1500
+expect@10 asks~="A dialog"
+type p4 "yes@d1\r"
+expect@5 A.text~="pressed" p4.text~="A has the yes"
+advance 1500
+say S clear; sh see.sh
+expect@5 S.text~="d1 done the question has left its screen\nseen-2"
+type p4 "yes@d1\r"
+expect@5 p4.text~="the id d1 stands for another answer already"
+expect mandate-ledger.md.lines=1
+# Held back: its keys are not heard. Meanwhile there is no card, and then it is back and says why.
+say A finish
+expect@5 A.state=done
+write stays ""
+say A dialog now
+expect@5 A.state=blocked
+advance 1500
+expect@10 asks~="A dialog"
+type p4 "yes@d2\r"
+expect@5 p4.text~="A has the yes"
+advance 20000
+say S clear; sh see.sh; sh asks.sh
+expect@5 S.text~="d2 pressed\nseen-2\nlisted-2"
+advance 21000
+say S clear; sh see.sh; sh asks.sh; sh told.sh
+expect@5 S.text~="d2 not known the keys were pressed, and the question still stands on its screen\nseen-2\ncard A gone=false failed=the keys were pressed" S.text~="1\nis stuck (not known): the keys were pressed, and the question still stands on its screen. ph does not press or send it again. It may have gone in all the same, so nobody asks them for a second answ" S.text~="Look at its tab first" S.text~="told-2"
+expect mandate-ledger.md.lines=2
+# The phantom hears it once.
+advance 60000
+say S clear; sh told.sh; echo once-$((1+1))
+expect@5 S.text~="once-2" S.text~="1\nis stuck" S.text~="told-2"
+# Another key of theirs on that card counts.
+say S clear; rm stays; echo gone-$((1+1))
+expect@5 S.text~="gone-2"
+type p4 "yes@d3\r"
+expect@5 A.text~="pressed"
+advance 1500
+say S clear; sh see.sh; sh asks.sh
+expect@5 S.text~="d3 done the question has left its screen\nseen-2\nlisted-2"
+# 2. What auto mode has refused, with its question on the screen: the session has to go on.
+say A finish
+say S clear; sh put.sh ask
+expect@5 S.text~="put-ask-2" A.state=done
+say A dialog now
+advance 1500
+expect@10 asks~="A dialog"
+type p4 "yes@b1\r"
+expect@5 A.text~="pressed" A.state=working
+advance 1500
+say S clear; sh see.sh; sh asks.sh
+expect@5 S.text~="b1 done its session goes on\nseen-2\nlisted-2"
+# 3. And once the question has gone, from the list. Held back: r was pressed, and the session does not go on.
+say A finish
+expect@5 A.state=done
+write stays ""
+say A dialog now
+advance 1500
+expect@10 asks~="A dialog"
+say S clear; sh put.sh went
+expect@5 S.text~="put-went-2" A.text~="Went on"
+advance 1500
+say S clear; rm stays; echo gone-$((1+1))
+expect@5 S.text~="gone-2"
+type A "\r"
+expect@5 A.text~="pressed"
+say A finish
+expect@5 A.state=done
+write stays ""
+advance 11000
+expect@10 asks~="A gone"
+type p4 "yes@g1\r"
+expect@10 p4.text~="A may try it again, once" A.text~="let go: [make lamp]"
+advance 20000
+say S clear; sh see.sh; sh asks.sh
+expect@5 S.text~="g1 pressed\nseen-2\nlisted-2"
+advance 21000
+say S clear; sh see.sh; sh asks.sh; sh told.sh
+expect@5 S.text~="g1 no effect the keys were pressed, and its session has not gone on\nseen-2\ncard A gone=true failed=the keys were pressed, and its session has not gone on\nlisted-2\n2\n"
+say S clear; rm stays; echo gone-$((1+1))
+expect@5 S.text~="gone-2"
+type p4 "yes@g2\r"
+expect@10 A.state=working
+advance 1500
+say S clear; sh see.sh; sh asks.sh
+expect@5 S.text~="g2 done its session goes on\nseen-2\nlisted-2"
+# One that does not go in at all says so at once, and is told once if they do not mend it.
+say A finish
+expect@5 A.state=done
+# 4. One of the five acts, which the hook holds.
+say A "permit Bash {\"command\":\"gh repo delete me/lamp --yes\"}"
+expect@5 A.state=blocked
+expect@10 asks~="A held"
+type p4 "yes@h1\r"
+expect@5 p4.text~="A has the yes" A.state=working A.text~="hook: "
+advance 2500
+say S clear; sh see.sh
+expect@5 S.text~="h1 done Claude Code has taken it\nseen-2"
+# 5. For the phantom: while it works nothing is wrong. At rest it has to read it within a minute.
+type p4 "send@p1 Light the lamp: yes\r"
+expect@5 p4.text~="sent p1: typed, in the file: arrived"
+advance 300000
+say S clear; sh see.sh
+expect@5 S.text~="p1 arrived\nseen-2"
+say phantom finish
+expect@5 phantom.state=done
+advance 20000
+say S clear; sh see.sh; echo still-$((1+1))
+expect@5 S.text~="still-2" S.text~="p1 arrived\nseen-2"
+advance 21000
+say S clear; sh see.sh
+expect@5 S.text~="p1 arrived the phantom is not at work and has not read it\nseen-2"
+phbg W phantom-wait
+expect@15 W.code=2 W.err~="Light the lamp: yes"
+say S clear; sh see.sh
+expect@5 S.text~="p1 read\nseen-2"
+# 6. A stop of ph between the key and what comes of it: it is not known, nothing is pressed again, and the phantom is told.
+say S clear; sh put.sh perm
+expect@5 S.text~="put-perm-2"
+write stays ""
+say A finish
+say A dialog now
+expect@5 A.state=blocked
+advance 1500
+expect@10 asks~="A dialog"
+type p4 "yes@r1\r"
+expect@5 p4.text~="A has the yes"
+crash
+term U 200 45 +shader
+expect@20 U.screen~="FLOOR"
+say S clear; sh see.sh
+expect@5 S.text~="r1 not known ph stopped before it saw what came of it\nseen-2"
+advance 41000
+say S clear; sh told.sh
+expect@5 S.text~="is stuck (not known): ph stopped before it saw what came of it. ph does not press or send it again. It may have gone in all the same" S.text~="told-2"

@@ -1,0 +1,20 @@
+--- a/tools/runner/cmd/phfake/main.go
++++ b/tools/runner/cmd/phfake/main.go
+@@ -365,6 +365,8 @@
+ 		}
+ 	}
+ 	rawMode()
++	win := make(chan os.Signal, 4)
++	signal.Notify(win, syscall.SIGWINCH)
+ 	f.cols, f.rows = size()
+ 	if f.kind == "hupless" {
+ 		signal.Ignore(syscall.SIGHUP, syscall.SIGTERM)
+@@ -396,8 +398,6 @@
+ 	case "hostile":
+ 		go hostile(seed)
+ 	}
+-	win := make(chan os.Signal, 4)
+-	signal.Notify(win, syscall.SIGWINCH)
+ 	in := make(chan []byte)
+ 	go func() {
+ 		b := make([]byte, 4096)

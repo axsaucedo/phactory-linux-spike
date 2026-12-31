@@ -1,0 +1,28 @@
+# To the shader a page that comes over a pane has been in that place all along: it is there at once, and
+# nothing slides in, as a new split does, or closes over the pane that is no longer seen. The same when
+# it goes. Only the line round the box in front, which is where it was, is told that another has it.
+# With C-a z it is what floats, as a zoomed pane is, and lifts and settles in the same way.
+ref: own
+newtab S /bin/sh
+write doc.md "# Plan\n\nFirst we build it."
+write view.sh "PH_PANE=$1 $PH_BIN view doc.md"
+term G 160 40 +shader
+expect clients=1 tabs=1
+split S h B /bin/sh
+expect G.fx.panes=2 G.fx.moving=0
+focus S
+expect G.fx.active=1 G.fx.ring~="rest"
+phrun V view doc.md
+expect p3.over=S G.fx.panes=2 G.fx.pane.1=80,1,80,38 G.fx.pane.2=0,1,80,38 G.fx.pane.2.from=0,1,80,38 G.fx.active=2 G.fx.popup=none G.fx.ring="rest 0,1,80,38" G.screen~="q closes"
+termkeys G q
+expect focus=S G.fx.panes=2 G.fx.pane.1=0,1,80,38 G.fx.pane.1.from=0,1,80,38 G.fx.active=1
+# One that waits beside him comes in the same way, and the light stays with him.
+say S clear; sh view.sh B
+expect focus=S p4.over=B G.fx.panes=2 G.fx.pane.2=80,1,80,38 G.fx.pane.2.from=80,1,80,38 G.fx.active=1
+termkeys G C-l C-a z
+expect p4.size=158x36 G.fx.popup="open rest 0,1,160,38" G.fx.panes=1 G.fx.moving=0
+termkeys G C-a z
+expect G.fx.popup=none G.fx.panes=2 G.fx.pane.2=80,1,80,38 G.fx.active=2
+# Taken out it goes from there to its own place.
+termkeys G C-a s
+expect p4.over= G.fx.panes=3 G.fx.pane.3=120,1,40,38 G.fx.pane.3.from=80,1,80,38 G.fx.moving=0

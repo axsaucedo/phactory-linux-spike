@@ -1,0 +1,30 @@
+# The first line of ph project is the folder his projects are in, so that Enter
+# twice after cdp goes there: the folder in his home that most projects are under,
+# not the one with a single repository, nor a hidden one. It is there while the
+# rest is still being read: here somebody else holds the index.
+ref: own
+size 120 40
+attach
+newtab S /bin/sh
+write fix.sh "t() { $PH_FAKE transcript \"$@\"; }\nh=$PWD/home; for d in Code/shop Code/notes Code/web Music/songs .dots/a .dots/b .dots/c .dots/d; do mkdir -p $h/$d/.git; done\nt claude aaa-1 $h/Code/shop cli 3d 'make the basket round prices up'\nt claude bbb-2 $h/Code/notes cli 2h 'the login page is slow'\nt claude bbb-3 $h/Code/web cli 5h 'the logo is too big'\nt claude ccc-3 $h/Music/songs cli 1h 'name the songs'\nfor d in a b c d; do t claude ddd-$d $h/.dots/$d cli 1h 'dots'; done\necho made\n"
+write fn.sh "cdp() { local d; d=$($PH_BIN project) && cd \"$d\"; }\nexport HOME=$PWD/home PH_DIR=$PWD/own"
+say S sh fix.sh; . ./fn.sh; clear
+# The first time ever nothing is known, and it comes with the list.
+say S cdp
+expect@10 S.text~="projects>" S.text~="~/Code/notes"
+expect S.text~="▌      folder Code" S.text~="~/Music/songs"
+type S "\r"
+expect@5 S.cwd~="/home/Code" S.cwd!~="/Code/"
+# Cut short only once the lock is held: the ph index of the first pick goes on after
+# it, and would write the whole of it back.
+write slow.sh "cd ..; cd ..\n/usr/bin/perl -e 'use Fcntl qw(:flock); open(F, \">>\", \"own/index/lock\"); flock(F, LOCK_EX); system(\"head -1 own/index/sessions.jsonl > one; mv one own/index/sessions.jsonl\"); $|=1; print \"held\\n\"; sleep 12' &\n"
+# The list must come while the index is held, so it waits for the lock, not for a time.
+say S . ../../slow.sh; cd /
+expect@10 S.text~="held"
+say S clear
+expect S.text!~="held"
+say S cdp
+within@2 S.text~="projects>" S.text~="▌      folder Code"
+expect S.text!~="Code/notes"
+type S "\r"
+within@2 S.cwd~="/home/Code" S.cwd!~="/Code/"

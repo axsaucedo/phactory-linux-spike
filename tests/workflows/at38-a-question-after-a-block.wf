@@ -1,0 +1,64 @@
+# After a block Claude Code has ended its turn and asks above its usual line. Its state says done, and it is a question all the same: only the
+# keyboard of the host user answers it, as every other. What sessions send there goes in again once the question has gone, and a message by
+# ph tell goes in as ever, since it is typed into the line.
+ref: a question that a session asks is answered by the keyboard of the host user and by nothing else (at01, adrs/agents.md)
+size 160 40
+newtab S /bin/sh
+newtab A fake:claude agent
+write ask "⏺ I stopped there.\n\n╭ Run anyway? Auto mode blocked it: Destructive or Unwanted Actions\n│ Claude says: Light the lamp\n│ │ make lamp\n╰ ctrl+x o once · ctrl+x d deny · https://code.claude.com/docs/en/permission-modes\n────────────────────────────────────────────────────────────\n❯ \n────────────────────────────────────────────────────────────\n"
+term T 160 40
+expect clients=1 A.state=idle
+# Such a window types into it, as long as nothing is asked. C-x is a command of Claude Code, and theirs at any time.
+write before.sh "(sleep 1; printf 'by-hand'; sleep 1; printf '\\001d'; sleep 1) | script -q /dev/null \"$PH_BIN\" attach A > before 2>&1; echo before-$((1+1))"
+say S sh before.sh
+expect@15 S.text~="before-2" A.text~="by-hand"
+keys Enter
+expect@5 A.text~="said: by-hand"
+phrun P send A --key C-x
+expect P.code=1 P.err~="C-x begins a command of Claude Code in A, and only the host user's keyboard does that"
+say A dialog ask
+expect@5 A.state=done A.text~="Run anyway?"
+# ph send, by its key and by its text.
+phrun P send A --key C-x
+expect P.code=1 P.err~="A asks the host user something on its screen, and only their keyboard answers there"
+phrun P send A --key o
+expect P.code=1
+phrun P send A hello --enter
+expect P.code=1
+# The raw requests, where the question is in front.
+focus A
+write raw.sh "d=\"$PH_BIN do $PH_SOCK\"; $d '{\"op\":\"send\",\"pane\":\"A\",\"data\":\"GG8=\",\"hand\":true}'; $d '{\"op\":\"input\",\"data\":\"GG8=\",\"hand\":true}'; echo raw-$((1+1))"
+say S clear; sh raw.sh
+expect@5 S.text~="raw-2" focus=A
+# A window that a program opens and types into.
+write below.sh "(sleep 1; printf '\\030o'; sleep 1; printf '\\001d'; sleep 1) | script -q /dev/null \"$PH_BIN\" attach A > below 2>&1; echo below-$((1+1))"
+say S clear; sh below.sh
+expect@15 S.text~="below-2"
+expect A.text~="Run anyway?" A.text!~="pressed"
+# The keyboard does, and then the pane takes what sessions send again.
+termkeys T C-x o
+expect@5 A.text~="pressed"
+say A finish
+expect@5 A.state=done
+phrun P send A finish --enter
+expect P.code=0
+# A session that only writes such words asks nothing.
+say A echo Press Enter to retry
+expect@5 A.text~="Press Enter to retry"
+phrun P send A finish --enter
+expect P.code=0
+expect@5 A.state=done
+# The same in its list of blocked actions, which they have opened.
+write recent "[[\"Light the lamp\",\"make lamp\"]]"
+type A "/permissions\r"
+expect@5 A.text~="r to retry"
+phrun P send A --key r
+expect P.code=1 P.err~="only their keyboard answers there" A.text!~="let go: ["
+termkeys T Escape
+expect@5 A.text!~="r to retry"
+# A message goes in as ever.
+say A dialog ask
+expect@5 A.state=done A.text~="Run anyway?"
+advance 11000
+phrun P tell A "go on"
+expect@5 P.out!~="held" A.text~="go on"

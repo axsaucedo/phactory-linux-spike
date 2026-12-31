@@ -1,0 +1,77 @@
+time	kind	command	outcome	feature	note
+2026-12-21T11:37:58Z	workflows	./wf.sh all	fail	0	baseline: starting core, unchanged
+2026-12-21T11:40:29Z	build	./build.sh build -o bin/ph .	pass	1	pid, exit, SIGKILL after 1s, PH_DEFAULT_CMD
+2026-12-21T11:40:35Z	workflows	./wf.sh all --only w01-permission-roundtrip,w02-split-sizes,w03-shift-enter-split,w04-paste,w05-close-focus,w06-reattach,w07-crash-restore,w08-agent-dies,w09-next-needy-oldest,w10-slow-client,w11-query-replies,w12-tabs-keys,f1a-exit-codes,f1b-killed-by-signal,f1c-close-ignores-hangup	pass	1	core + f1 after first implementation
+2026-12-21T11:40:42Z	lint	./build.sh vet ./...	pass	1	go vet
+2026-12-21T11:40:43Z	build	./build.sh build -race -o bin/ph-race .	pass	1	race build
+2026-12-21T11:40:50Z	sanitizer	./wf.sh all	fail	1	all workflows against the -race daemon
+2026-12-21T11:41:38Z	sanitizer	./race.sh all --only w01-permission-roundtrip,w02-split-sizes,w03-shift-enter-split,w04-paste,w05-close-focus,w06-reattach,w07-crash-restore,w08-agent-dies,w09-next-needy-oldest,w10-slow-client,w11-query-replies,w12-tabs-keys,f1a-exit-codes,f1b-killed-by-signal,f1c-close-ignores-hangup	pass	1	race daemon, core + f1
+2026-12-21T11:42:22Z	build	./build.sh build -o bin/ph .	pass	2	move-pane, move-tab, C-a !
+2026-12-21T11:42:25Z	workflows	./wf.sh all --only w01-permission-roundtrip,w02-split-sizes,w03-shift-enter-split,w04-paste,w05-close-focus,w06-reattach,w07-crash-restore,w08-agent-dies,w09-next-needy-oldest,w10-slow-client,w11-query-replies,w12-tabs-keys,f1a-exit-codes,f1b-killed-by-signal,f1c-close-ignores-hangup,f2a-move-pane,f2b-reorder-tabs,f2c-move-then-crash	pass	2	core + f1 + f2
+2026-12-21T11:42:34Z	lint	./build.sh vet ./...	pass	2	go vet
+2026-12-21T11:42:34Z	build	./build.sh build -race -o bin/ph-race .	pass	2	race build
+2026-12-21T11:42:37Z	sanitizer	./race.sh all --only w01-permission-roundtrip,w02-split-sizes,w03-shift-enter-split,w04-paste,w05-close-focus,w06-reattach,w07-crash-restore,w08-agent-dies,w09-next-needy-oldest,w10-slow-client,w11-query-replies,w12-tabs-keys,f1a-exit-codes,f1b-killed-by-signal,f1c-close-ignores-hangup,f2a-move-pane,f2b-reorder-tabs,f2c-move-then-crash	pass	2	race daemon, core+f1+f2
+2026-12-21T11:43:25Z	build	./build.sh build -o bin/ph .	pass	3	byte-capped scrollback, read op, visible-only text
+2026-12-21T11:43:28Z	workflows	./wf.sh all --only w01-permission-roundtrip,w02-split-sizes,w03-shift-enter-split,w04-paste,w05-close-focus,w06-reattach,w07-crash-restore,w08-agent-dies,w09-next-needy-oldest,w10-slow-client,w11-query-replies,w12-tabs-keys,f1a-exit-codes,f1b-killed-by-signal,f1c-close-ignores-hangup,f2a-move-pane,f2b-reorder-tabs,f2c-move-then-crash,f3a-history-read,f3b-history-cap	pass	3	core + f1-f3
+2026-12-21T11:43:38Z	lint	./build.sh vet ./...	pass	3	go vet
+2026-12-21T11:43:38Z	build	./build.sh build -race -o bin/ph-race .	pass	3	race build
+2026-12-21T11:43:41Z	sanitizer	./race.sh all --only w01-permission-roundtrip,w02-split-sizes,w03-shift-enter-split,w04-paste,w05-close-focus,w06-reattach,w07-crash-restore,w08-agent-dies,w09-next-needy-oldest,w10-slow-client,w11-query-replies,w12-tabs-keys,f1a-exit-codes,f1b-killed-by-signal,f1c-close-ignores-hangup,f2a-move-pane,f2b-reorder-tabs,f2c-move-then-crash,f3a-history-read,f3b-history-cap	pass	3	race daemon, core+f1-f3
+2026-12-21T11:44:36Z	build	./build.sh build -o bin/ph .	pass	4	per-pane streams with byte budget
+2026-12-21T11:44:43Z	workflows	./wf.sh all --only w01-permission-roundtrip,w02-split-sizes,w03-shift-enter-split,w04-paste,w05-close-focus,w06-reattach,w07-crash-restore,w08-agent-dies,w09-next-needy-oldest,w10-slow-client,w11-query-replies,w12-tabs-keys,f1a-exit-codes,f1b-killed-by-signal,f1c-close-ignores-hangup,f2a-move-pane,f2b-reorder-tabs,f2c-move-then-crash,f3a-history-read,f3b-history-cap,f4a-stream-backpressure,f4b-stream-per-pane	fail	4	core + f1-f4
+2026-12-21T11:45:26Z	workflows	./wf.sh features --only f4a-stream-backpressure	fail	4	f4a alone, to see state
+2026-12-21T11:46:35Z	build	./build.sh build -o bin/ph .	pass	4	debug prints for drops
+2026-12-21T11:46:38Z	workflows	./wf.sh features --only f4a-stream-backpressure	fail	4	f4a with debug prints
+2026-12-21T11:50:18Z	workflows	./wf.sh all --only w01-permission-roundtrip,w02-split-sizes,w03-shift-enter-split,w04-paste,w05-close-focus,w06-reattach,w07-crash-restore,w08-agent-dies,w09-next-needy-oldest,w10-slow-client,w11-query-replies,w12-tabs-keys,f1a-exit-codes,f1b-killed-by-signal,f1c-close-ignores-hangup,f2a-move-pane,f2b-reorder-tabs,f2c-move-then-crash,f3a-history-read,f3b-history-cap,f4a-stream-backpressure,f4b-stream-per-pane	fail	4	core + f1-f4 after removing debug prints
+2026-12-21T11:50:56Z	lint	./build.sh vet ./...	pass	4	go vet
+2026-12-21T11:50:56Z	build	./build.sh build -race -o bin/ph-race .	pass	4	race build
+2026-12-21T11:50:59Z	sanitizer	./race.sh all --only w01-permission-roundtrip,w02-split-sizes,w03-shift-enter-split,w04-paste,w05-close-focus,w06-reattach,w07-crash-restore,w08-agent-dies,w09-next-needy-oldest,w10-slow-client,w11-query-replies,w12-tabs-keys,f1a-exit-codes,f1b-killed-by-signal,f1c-close-ignores-hangup,f2a-move-pane,f2b-reorder-tabs,f2c-move-then-crash,f3a-history-read,f3b-history-cap,f4a-stream-backpressure,f4b-stream-per-pane	fail	4	race daemon, core+f1-f4
+2026-12-21T11:52:17Z	battery	./battery.sh --scale 0.1 --soak-seconds 30	fail	4	quick battery after feature 4 (scale 0.1, soak 30 s)
+2026-12-21T11:56:32Z	build	./build.sh build -o bin/ph .	pass	5	copy mode
+2026-12-21T11:56:35Z	workflows	./wf.sh all --only w01-permission-roundtrip,w02-split-sizes,w03-shift-enter-split,w04-paste,w05-close-focus,w06-reattach,w07-crash-restore,w08-agent-dies,w09-next-needy-oldest,w10-slow-client,w11-query-replies,w12-tabs-keys,f1a-exit-codes,f1b-killed-by-signal,f1c-close-ignores-hangup,f2a-move-pane,f2b-reorder-tabs,f2c-move-then-crash,f3a-history-read,f3b-history-cap,f4a-stream-backpressure,f4b-stream-per-pane,f5a-copy-line,f5b-copy-wrap-wide,f5c-copy-history	fail	5	core + f1-f5
+2026-12-21T11:57:40Z	workflows	./wf.sh features --only f5a-copy-line,f5b-copy-wrap-wide,f5c-copy-history --repeat 5	fail	5	f5 x5 to see if the f5b/f5c failures are a race
+2026-12-21T11:59:13Z	build	./build.sh build -o bin/ph .	pass	5	hold input until a new program's first output
+2026-12-21T11:59:15Z	workflows	./wf.sh all --only w01-permission-roundtrip,w02-split-sizes,w03-shift-enter-split,w04-paste,w05-close-focus,w06-reattach,w07-crash-restore,w08-agent-dies,w09-next-needy-oldest,w10-slow-client,w11-query-replies,w12-tabs-keys,f1a-exit-codes,f1b-killed-by-signal,f1c-close-ignores-hangup,f2a-move-pane,f2b-reorder-tabs,f2c-move-then-crash,f3a-history-read,f3b-history-cap,f4a-stream-backpressure,f4b-stream-per-pane,f5a-copy-line,f5b-copy-wrap-wide,f5c-copy-history	fail	5	core + f1-f5 with held first input
+2026-12-21T12:00:02Z	build	./build.sh build -o bin/ph .	pass	5	gofmt
+2026-12-21T12:00:04Z	lint	./build.sh vet ./...	pass	5	go vet
+2026-12-21T12:00:04Z	build	./build.sh build -race -o bin/ph-race .	pass	5	race build
+2026-12-21T12:00:07Z	sanitizer	./race.sh all	fail	5	race daemon, all workflows
+2026-12-21T12:01:11Z	workflows	./wf.sh features --only f5a-copy-line,f5b-copy-wrap-wide --repeat 5	pass	5	f5a,f5b x5 with held first input
+2026-12-21T12:02:47Z	build	./build.sh build -o bin/ph .	pass	R	robustness: framing, deadlines, socket, names, save errors, restore, paste, shutdown
+2026-12-21T12:02:54Z	workflows	./wf.sh all	fail	R	all after robustness changes
+2026-12-21T12:03:34Z	lint	./build.sh vet ./...	pass	R	go vet
+2026-12-21T12:03:35Z	build	./build.sh build -race -o bin/ph-race .	pass	R	race build
+2026-12-21T12:03:38Z	sanitizer	./race.sh all	fail	R	race daemon, all workflows
+2026-12-21T12:04:41Z	battery	./battery.sh --scale 0.1 --soak-seconds 30	fail	R	quick battery after robustness fixes (scale 0.1, soak 30 s)
+2026-12-21T12:07:52Z	build	./build.sh build -o bin/ph .	pass	drill	before (unscored): pin go-libghostty 5bbe1d0 + vt-1.0.2
+2026-12-21T12:08:06Z	workflows	./wf.sh all	fail	drill	before (unscored): all workflows on vt-1.0.2
+2026-12-21T12:08:55Z	build	./build.sh build -o bin/ph .	pass	drill	move (scored): go-libghostty cb560b3 + vt-1.1.0
+2026-12-21T12:08:58Z	workflows	./wf.sh all	fail	drill	move (scored): all workflows on vt-1.1.0
+2026-12-21T12:10:00Z	test	go run tmp/drillcheck (calls ModifyOtherKeysState2, Mode(ModeWin32Input), MouseShiftCapture)	pass	drill	new 1.1.0 API reachable through cb560b3
+2026-12-21T12:10:00Z	lint	./build.sh vet ./...	pass	drill	go vet on 1.1.0
+2026-12-21T12:10:01Z	build	./build.sh build -race -o bin/ph-race .	pass	drill	race build on 1.1.0
+2026-12-21T12:10:01Z	sanitizer	./race.sh all	fail	drill	race daemon on 1.1.0, all workflows
+2026-12-21T12:11:12Z	build	./build.sh build -o bin/ph-clean .	pass	R	clean build timing (fresh GOCACHE)
+2026-12-21T12:11:28Z	build	./build.sh build -o bin/ph .	pass	R	incremental build timing after touching core.go
+2026-12-21T11:46:30Z	test	python tmp/man/stuck.py (hand stalled client, ~/.r5-go-man.sock)	pass	4	logged afterwards (run outside rec.sh): daemon closes stalled client, lsof shows it gone
+2026-12-21T11:47:00Z	test	python tmp/man/stuck.py with poll/send probes	pass	4	logged afterwards: POLLHUP, EPIPE, EOF after 7371 bytes
+2026-12-21T11:47:55Z	workflows	PH_VERBOSE=1 ./wf.sh features --only f4a-stream-backpressure (debug build with timestamps)	fail	4	logged afterwards: drop at +1.6 s, runner still reports stuck.closed=false
+2026-12-21T11:48:00Z	build	./build.sh build -o bin/ph . (debug timestamps)	pass	4	logged afterwards
+2026-12-21T11:49:00Z	workflows	./wf.sh features --only f4a-stream-backpressure (with lsof on runner)	fail	4	logged afterwards: runner's stalled socket shows peer (none)
+2026-12-21T11:50:00Z	build	./build.sh build -o bin/ph . (debug prints removed)	pass	4	logged afterwards
+2026-12-21T11:58:00Z	test	python tmp/man/echo.py (send right after newtab)	pass	5	logged afterwards: shows the pty's own echo of early input
+2026-12-21T11:59:00Z	test	python tmp/man/copy.py (f5b and f5c by hand, waiting 0.3 s)	pass	5	logged afterwards: copy logic right; g lands on the prompt row
+2026-12-21T12:05:00Z	test	python tmp/man/hostile.py (4 hostile panes, random sizes)	pass	R	logged afterwards: all panes exact at full size
+2026-12-21T12:06:00Z	test	python tmp/man/hostile.py 40 14 (end small)	pass	R	logged afterwards: 5-row panes show KNOWN 2.., matches battery's termfuzz finding
+2026-12-21T12:12:00Z	build	./build.sh build after a one-line edit to core.go, then reverted, rebuilt, and a stripped build	pass	R	logged afterwards: timing and size measurements (3 builds)
+2026-12-21T12:11:37Z	battery	./battery.sh --scale 1 --soak-seconds 600 --json tmp/battery-final.json	fail	R	final full battery (scale 1, soak 600 s)
+2026-12-21T12:25:44Z	build	./build.sh build -o bin/ph .	pass	R2	pty input written by a per-pane goroutine, not under the core lock
+2026-12-21T12:25:46Z	workflows	./wf.sh all	fail	R2	all workflows
+2026-12-21T12:27:01Z	build	./build.sh build -o bin/ph .	pass	R2	SIGTERM exits within 3 s even if the core is stuck
+2026-12-21T12:27:03Z	battery	./battery.sh --only inputfuzz --scale 1	pass	R2	inputfuzz at full scale after the fix
+2026-12-21T12:27:11Z	workflows	./wf.sh all	fail	R2	all workflows after the SIGTERM change
+2026-12-21T12:27:50Z	lint	./build.sh vet ./...	pass	R2	go vet
+2026-12-21T12:27:51Z	build	./build.sh build -race -o bin/ph-race .	pass	R2	race build
+2026-12-21T12:27:53Z	sanitizer	./race.sh all	fail	R2	race daemon, all workflows
+2026-12-21T12:29:02Z	battery	./battery.sh --scale 1 --soak-seconds 600 --json tmp/battery-final2.json	fail	R2	final full battery after the deadlock fix (scale 1, soak 600 s)
+2026-12-21T12:43:15Z	test	runner run w02 through tmp/racewrap.sh (prints the daemon env)	pass	R2	GORACE log_path reaches the daemon through the runner, so race.sh's no-race result is real
+2026-12-21T12:43:15Z	sanitizer	./race.sh features --only f3b-history-cap	pass	R2	logged afterwards: run while checking the env; no race

@@ -1,0 +1,5 @@
+state=done|msg=Two ways of asking are ready to try
+
+* 60 pictures, no texts yet. For the spike "alt-texts" I want to try 2 ways of
+  asking on 5 pictures: 5 short runs on the Claude plan, nothing else.
+* May I make these 5 runs? I wait since {-22}.

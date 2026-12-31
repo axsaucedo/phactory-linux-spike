@@ -1,0 +1,69 @@
+{
+  "jobs": {
+    "arrange": {
+      "median": 215.86125,
+      "ms": 187.933416,
+      "programs": 30,
+      "requests": 60,
+      "slowest": 243.67091699999997
+    },
+    "open": {
+      "median": 513.0394590000001,
+      "ms": 501.60312500000003,
+      "programs": 16,
+      "requests": 32,
+      "slowest": 536.8304579999999
+    },
+    "read": {
+      "median": 100.65266700000001,
+      "ms": 90.086083,
+      "programs": 15,
+      "requests": 30,
+      "slowest": 117.3095
+    },
+    "recovery": {
+      "median": 499.74704199999996,
+      "ms": 488.02945800000003,
+      "programs": 32,
+      "requests": 64,
+      "slowest": 517.224916
+    },
+    "recovery as it was done": {
+      "median": 846.486625,
+      "ms": 765.7710410000001,
+      "programs": 61,
+      "requests": 152,
+      "slowest": 886.973459
+    },
+    "recovery with ph apply": {
+      "median": 483.685166,
+      "ms": 462.822875,
+      "programs": 2,
+      "requests": 96,
+      "slowest": 534.728375
+    },
+    "send": {
+      "median": 108.925833,
+      "ms": 92.560542,
+      "programs": 15,
+      "requests": 60,
+      "slowest": 154.11087500000002
+    },
+    "tell": {
+      "median": 318.302833,
+      "ms": 314.37737500000003,
+      "programs": 1,
+      "requests": 30,
+      "slowest": 334.171125
+    },
+    "wait": {
+      "median": 0.980084,
+      "ms": 0.685458,
+      "programs": 1,
+      "requests": 2,
+      "slowest": 1.752291
+    }
+  },
+  "load for each processor": 1.76005859375,
+  "start": 6.1068750000000005
+}

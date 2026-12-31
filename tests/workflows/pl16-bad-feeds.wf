@@ -1,0 +1,31 @@
+# What a broken feed does costs only itself: one that floods waits while ph answers others, one whose events nobody reads
+# holds nobody up, and half a line, no text at all and wrong kinds of value are each answered in words, and the next line
+# counts again. One whose input is over ends well, and one that ph left does not.
+ref: own
+term T 140 40
+newtab S /bin/sh
+write flood.sh "yes '{\"op\":\"row\",\"pane\":\"flip\",\"state\":\"idle\",\"argv\":[\"cat\"]}\n{\"op\":\"row\",\"pane\":\"flip\",\"state\":\"working\",\"argv\":[\"cat\"]}' | head -30000 | $PH_BIN feed flood > flood.out; echo ended with $?"
+write bad.sh "{ printf '{\"op\":\"entry\",\"text\":7}\\n[1]\\n\\377\\n{\"op\":\"entry\",\"text\":\"fine\"}\\n{\"op\":\"entry\"'; } | $PH_BIN feed bad | jq -r 'select(.ok == false) | .err'; exec cat"
+newtab D /bin/sh -c "sleep 100 | $PH_BIN feed deaf | sleep 100"
+newtab F /bin/sh -c "/bin/sh flood.sh; exec cat"
+# Once the flood has begun, which takes longer on a busy Mac, ph still answers others.
+say S clear; until $PH_BIN ls | grep -q flip; do sleep 0.1; done; echo it be''gan
+expect@15 S.text~="it began"
+phrun L ls
+within@2 L.code=0 L.out~="flip"
+type S "echo still ''here\r"
+within@1 S.text~="still here"
+expect@90 F.text~="ended with 0"
+phrun L ls
+expect L.out~="flood is gone"
+newtab B /bin/sh bad.sh
+expect B.text~="bad request: invalid type: integer `7`, expected a string" B.text~="integer `1`" B.text~="expected value at line 1" B.text~="EOF while parsing an object"
+phrun X feed deaf
+expect X.code=1
+newtab N /bin/sh -c "$PH_BIN feed '' < /dev/null; $PH_BIN plugins restart ''; echo '{\"op\":\"row\",\"pane\":\"\",\"state\":\"idle\"}' | $PH_BIN feed nameless | grep -v event; exec cat"
+expect N.text~="ph feed" N.text~="ph plugins restart" N.text~="a row needs pane, its key"
+signal D 9
+phbg Q feed
+expect@10 feeds~="-"
+crash
+expect@5 Q.code=1 Q.err~="the connection to ph has ended" Q.out~="\"event\":\"opened\""

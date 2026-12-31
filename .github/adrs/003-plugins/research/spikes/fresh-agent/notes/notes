@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""ph notes: keep short notes, print them, and pick them over in a popup."""
+import contextlib
+import fcntl
+import os
+import select
+import sys
+import termios
+import tty
+import unicodedata
+
+PH_DIR = os.environ.get("PH_DIR") or os.path.expanduser("~/.ph")
+DATA = os.path.join(PH_DIR, "plugins-data", "notes")
+FILE = os.path.join(DATA, "notes.txt")
+USAGE = "usage: ph notes [add TEXT...]"
+
+
+def load():
+    try:
+        with open(FILE, encoding="utf-8", errors="replace", newline="\n") as f:
+            return [line for line in f.read().split("\n") if line]
+    except FileNotFoundError:
+        return []
+
+
+@contextlib.contextmanager
+def changing():
+    """The notes, to change in place; one writer at a time, never half a file."""
+    os.makedirs(DATA, mode=0o700, exist_ok=True)
+    with open(FILE + ".lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        notes = load()
+        yield notes
+        with open(FILE + ".new", "w", encoding="utf-8", errors="replace") as f:
+            f.write("".join(note + "\n" for note in notes))
+        os.replace(FILE + ".new", FILE)
+
+
+def clean(text):
+    """One line with nothing in it that a terminal would act on."""
+    return "".join(" " if unicodedata.category(c) == "Cc" else c for c in text).strip()
+
+
+def delete(index, text):
+    with changing() as notes:
+        # Another program may have changed the list since it was drawn.
+        if not (index < len(notes) and notes[index] == text):
+            if text not in notes:
+                return
+            index = notes.index(text)
+        del notes[index]
+
+
+def fit(text, width):
+    """text cut to width columns; wide characters take two."""
+    widths = [0 if unicodedata.combining(c)
+              else 2 if unicodedata.east_asian_width(c) in "WF" else 1
+              for c in text]
+    if sum(widths) <= width:
+        return text
+    used, out = 0, ""
+    for c, w in zip(text, widths):
+        if used + w > width - 1:
+            break
+        used += w
+        out += c
+    return out + "…" if width > 0 else ""
+
+
+def draw(notes, selected, top, size):
+    width, height = size
+    rows = max(height - 1, 1)
+    out = ["\x1b[H\x1b[2J"]
+    if not notes:
+        out.append(fit("No notes. Add one: ph notes add TEXT", width))
+    for y, note in enumerate(notes[top:top + rows]):
+        mark = "> " if top + y == selected else "  "
+        line = fit(mark + note, width)
+        if top + y == selected:
+            line = "\x1b[7m" + line + "\x1b[0m"
+        out.append("\x1b[%d;1H%s" % (y + 1, line))
+    if height > 1:
+        hint = fit("j/k move  d delete  q/Esc leave", width)
+        out.append("\x1b[%d;1H\x1b[2m%s\x1b[0m" % (height, hint))
+    os.write(1, "".join(out).encode("utf-8", "replace"))
+
+
+def view():
+    fd = sys.stdin.fileno()
+    before = termios.tcgetattr(fd)
+    selected = top = 0
+    shown = None
+    try:
+        tty.setcbreak(fd)
+        os.write(1, b"\x1b[?1049h\x1b[?25l")
+        while True:
+            notes = load()
+            size = os.get_terminal_size(1)
+            selected = max(0, min(selected, len(notes) - 1))
+            rows = max(size.lines - 1, 1)
+            top = max(0, min(top, selected, len(notes) - rows))
+            if selected >= top + rows:
+                top = selected - rows + 1
+            if (notes, selected, top, size) != shown:
+                draw(notes, selected, top, size)
+                shown = (notes, selected, top, size)
+            # The timeout is how a new size or a new note is seen.
+            if not select.select([fd], [], [], 0.2)[0]:
+                continue
+            keys = os.read(fd, 1024)
+            if not keys or keys == b"\x1b":
+                return 0
+            if keys in (b"\x1b[B", b"\x1bOB"):
+                keys = b"j"
+            elif keys in (b"\x1b[A", b"\x1bOA"):
+                keys = b"k"
+            elif keys.startswith(b"\x1b"):
+                continue
+            for key in keys.decode("utf-8", "ignore"):
+                if key == "q":
+                    return 0
+                if key == "j":
+                    selected = min(selected + 1, max(len(notes) - 1, 0))
+                elif key == "k":
+                    selected = max(selected - 1, 0)
+                elif key == "d" and notes:
+                    delete(selected, notes[selected])
+                    notes = load()
+                    selected = max(0, min(selected, len(notes) - 1))
+    finally:
+        os.write(1, b"\x1b[?25h\x1b[?1049l")
+        termios.tcsetattr(fd, termios.TCSADRAIN, before)
+
+
+def main(args):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if not args:
+        for note in load():
+            print(note)
+        return 0
+    if args == ["--view"]:
+        return view()
+    if args[0] == "add":
+        text = clean(" ".join(args[1:]))
+        if not text:
+            print("ph notes add: no text. " + USAGE, file=sys.stderr)
+            return 2
+        with changing() as notes:
+            notes.append(text)
+        return 0
+    print(USAGE, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (BrokenPipeError, KeyboardInterrupt):
+        os._exit(1)
+    except OSError as e:
+        print("ph notes: %s" % e, file=sys.stderr)
+        sys.exit(1)

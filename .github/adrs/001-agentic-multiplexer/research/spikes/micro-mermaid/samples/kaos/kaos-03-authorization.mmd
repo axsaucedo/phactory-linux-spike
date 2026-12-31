@@ -1,0 +1,24 @@
+flowchart TB
+  U["Users"]
+  GW["Gateway Mesh"]
+  UAuth["User Identity Service<br>(Keycloak, OIDC, etc)"]
+  AAuth["Agent Identity Service<br>(ServiceAcct, OIDC, etc)"]
+  Authz["KAOS Authz Service<br>(User+Agent Resource Access)"]
+  TPE["Agent Impersonation Service<br>(Covered in Part 5)"]
+  KAOS["KAOS Resources<br>(Agents, MCPs, Models)"]
+  OP["⠀<br><b>KAOS Operator</b><br><br>(Syncs Identity<br> Tokens & Authorization<br> Graphs)<br>⠀"]
+
+  subgraph req["Request path"]
+    U --> GW
+    GW --> KAOS
+  end
+
+  subgraph auth["Auth & Identity Providers"]
+    UAuth ~~~ AAuth
+    Authz ~~~ TPE
+  end
+
+  req <--> auth
+
+  classDef part5 fill:#eeeeee,stroke:#bbbbbb,color:#999999,stroke-dasharray:4 3
+  class TPE part5

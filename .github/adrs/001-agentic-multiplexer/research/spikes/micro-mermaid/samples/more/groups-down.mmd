@@ -1,0 +1,15 @@
+flowchart TD
+    user(A person) --> gate{Is it<br/>allowed?}
+    gate -- yes --> api
+    gate -->|no| stop(Refused)
+    subgraph service["The service"]
+        api["The door"] --> work["The worker"]
+        subgraph store["What it keeps"]
+            db["Rows"]
+            files["Files"]
+        end
+        work ==> db
+        work -.-> files
+    end
+    files --- backup["A copy, each night"]
+    api --> backup

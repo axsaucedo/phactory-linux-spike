@@ -1,0 +1,8 @@
+state=done|msg=Parser is finished, 41 tests pass, committed
+
+$ python3 -m pytest tests/test_rules.py
+........................................ 41 passed in 2.31s   ({-53})
+$ git commit -m "feat: parser for price rules, 41 tests pass"
+
+* The parser is finished. 41 tests pass, committed on main at {-52}.
+  Nothing is open.

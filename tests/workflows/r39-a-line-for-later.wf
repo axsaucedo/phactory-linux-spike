@@ -1,0 +1,31 @@
+# A session that hears of a restart and has work left leaves itself a line, ph then "TEXT", and ends its turn. After the restart it has that
+# line as a message, once, with when it was left and when ph stopped. The last one counts, "" takes it back, and it holds after a
+# crash too. One that rests without a line is told nothing. A shell and a pane that is none cannot leave one, nor can one session for another.
+ref: the coordinator of ph, 28 December 2026: the phantom had to send some on by hand
+size 160 40
+newtab S /bin/sh
+newtab A fake:claude agent --session-id s-a
+newtab B fake:claude agent --session-id s-b
+newtab C fake:claude agent --session-id s-c
+expect A.state=idle B.state=idle C.state=idle
+write leave.sh "$PH_FAKE as A $PH_BIN then 'not this one'; $PH_FAKE as A $PH_BIN then 'build the third piece'; $PH_FAKE as B $PH_BIN then 'nothing after all'; $PH_FAKE as B $PH_BIN then ''; echo left $?; $PH_BIN then 'in a shell'; echo shell $?; $PH_FAKE as C $PH_BIN do $PH_SOCK '{\"op\":\"then\",\"pane\":\"B\",\"text\":\"for another\"}'"
+say S clear; sh leave.sh
+expect@10 S.text~="left 0" S.text~="no agent runs there" S.text~="shell 1" S.text~="only the session in a pane says that of itself"
+restart
+expect@20 A.state=working A.text~="You left yourself this line at " A.text~="(ph then), and ph was started again after it stopped at " A.text~=": build the third piece"
+expect A.text!~="not this one" A.text!~="First look at" B.state=idle B.text!~="took " C.text!~="took "
+# Once: the next restart tells it nothing.
+say A finish
+expect A.state=done
+restart
+expect@10 A.text~="resumed s-a" A.state=idle
+sleep 1000
+expect A.text!~="You left yourself"
+# After a crash, and one that is in a turn has its line in place of ph's words.
+write again.sh "$PH_FAKE as C $PH_BIN then 'read the log'; echo again $?"
+say S clear; sh again.sh
+expect@10 S.text~="again 0"
+say C work
+expect C.state=working
+crash
+expect@20 C.state=working C.text~=": read the log" C.text!~="First look at"

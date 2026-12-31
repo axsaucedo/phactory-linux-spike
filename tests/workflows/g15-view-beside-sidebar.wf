@@ -1,0 +1,29 @@
+# With the sidebar open, the popup of `ph view` lies over a part of it,
+# and that part is the popup's: a heading is selected from its first letter there, and the
+# wheel and a click turn and mark the page and not the list behind it. The owner, 2026-12-26:
+# "why can't i select the whole title '2. how...' i can only select from 'w..'" and "i click
+# on the popup and the things behind it click, like folders, this is a bug". The w was the
+# first letter to the right of the sidebar. A click to the right of the popup closes it, as before.
+# Restated 2026-12-27 for md-editor, which took the place of ph's own reader. The host user: "yes", to replacing ph view "as
+# soon as it can do all that ph view does".
+ref: own
+newtab S /bin/sh
+newtab T /bin/sh
+tab 1
+write doc.md "# Guide\n\n## 2. How it fits together\n\nA project knows nothing about terminals.\n\nAnother one."
+term G 140 40 +shader
+expect clients=1 tabs=2 active=1
+phrun R set group=tabs sidebar=on width=20
+expect side=20
+phrun V view --full doc.md
+expect popup=p3 G.screen~="q closes"
+termraw G "\x1b[<0;190;400M\x1b[<32;300;400M\x1b[<32;1500;400M\x1b[<0;1500;400m"
+expect G.screen~="copied" G.clip="2. How it fits together" popup=p3 focus=p3 side_at=
+# A click on every row of the sidebar's columns that the popup covers.
+termraw G "\x1b[<0;168;148M\x1b[<0;168;148m\x1b[<0;168;181M\x1b[<0;168;181m\x1b[<0;168;214M\x1b[<0;168;214m\x1b[<0;168;247M\x1b[<0;168;247m\x1b[<0;168;280M\x1b[<0;168;280m\x1b[<0;168;313M\x1b[<0;168;313m\x1b[<0;168;346M\x1b[<0;168;346m\x1b[<0;168;379M\x1b[<0;168;379m\x1b[<0;168;412M\x1b[<0;168;412m\x1b[<0;168;445M\x1b[<0;168;445m\x1b[<0;168;478M\x1b[<0;168;478m\x1b[<0;168;511M\x1b[<0;168;511m"
+type p3 "\rstill here"
+expect popup=p3 focus=p3 active=1 tabs=2 side_at= G.screen~="COMMENT"
+termkeys G Enter
+expect G.screen~="kept in"
+termraw G "\x1b[<0;2210;400M\x1b[<0;2210;400m"
+expect popup=

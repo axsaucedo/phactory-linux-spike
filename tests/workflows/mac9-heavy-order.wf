@@ -1,0 +1,24 @@
+# Heavy commands begin in the order in which they came: each has a ticket, looks every 2 seconds whether it is its turn, and takes a place only if nobody who came
+# before still waits. Before, whoever looked first after a place was free had it, and one that had just come went before one that had waited
+# for 15 minutes. A suite, and one with a limit of its own (HEAVY_LOAD), do not hold up the others: they wait for more than those.
+ref: the coordinator of ph, 28 December 2026: "yes, well seen", on two commands that had begun 9 and 11 minutes after one that still waited
+size 150 40
+newtab S /bin/sh
+# Whatever waits here ends by itself, or a test that fails would leave it waiting for ever: ph heavy by an alarm, a job after a minute.
+write h.sh "exec perl -e 'alarm 90; exec @ARGV' $PH_BIN heavy \"$@\""
+write job.sh "echo $1 >> ran; n=0; while [ -e hold.$1 ] && [ $n -lt 600 ]; do sleep 0.1; n=$((n+1)); done"
+# There is one place at this load, and first has it. The others come more than a second apart, since a place in the row is by the second.
+write load "100 50 1"
+write order.sh "touch hold.first; : > ran; sh h.sh sh job.sh first & until grep -q first ran; do sleep 0.1; done; sh h.sh sh job.sh a 2> said.a & until [ -s said.a ]; do sleep 0.1; done; sleep 1.1; sh h.sh sh job.sh b 2> said.b & until [ -s said.b ]; do sleep 0.1; done; sleep 1.1; sh h.sh sh job.sh c 2> said.c & until [ -s said.c ]; do sleep 0.1; done; cat said.a said.b said.c; rm hold.first; wait; echo order: $(cat ran)"
+say S clear; sh order.sh
+expect@60 S.text~="order: first a b c"
+expect S.text~="ph heavy: waiting, the one place at this load is taken\nph heavy: waiting, others came before it\nph heavy: waiting, others came before it\n"
+# The tickets are gone. One of somebody who was killed is taken away when it is old, and holds nobody up once it was not touched for 30 s.
+write dead.sh "ls heavy/next | wc -l | tr -d ' '; touch -t 202612010000 heavy/next/1.1; sh h.sh true; ls heavy/next | wc -l | tr -d ' '; touch heavy/next/1.1; touch -A -000100 heavy/next/1.1; sh h.sh echo went past the dead one; touch heavy/next/1.1; sh h.sh echo not yet 2> said.d & until [ -s said.d ]; do sleep 0.1; done; cat said.d; rm heavy/next/1.1; wait; ls heavy/next | wc -l | tr -d ' '; echo ov''er"
+say S clear; sh dead.sh
+expect@25 S.text~="0\n0\nwent past the dead one\nph heavy: waiting, others came before it\nnot yet\n0\nover"
+# A suite, for which the load is too high, and one that wants a load below 50 wait on their own, and another one goes.
+write past.sh "touch hold.end; : > ran; sh h.sh sh job.sh suite test-all 2> /dev/null & HEAVY_LOAD=50 sh h.sh sh job.sh calm 2> /dev/null & sleep 1; sh h.sh sh job.sh plain; echo past: $(cat ran); echo '30 50 1' > load; wait; echo all: $(sort ran)"
+say S clear; sh past.sh
+expect@10 S.text~="past: plain"
+expect@25 S.text~="all: calm plain suite"

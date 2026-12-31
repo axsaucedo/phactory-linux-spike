@@ -1,0 +1,31 @@
+[package]
+name = "ph"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "Apache-2.0"
+description = "A terminal multiplexer made for agents: panes, tabs and who needs you, drawn in Ghostty"
+
+# libghostty-vt through our own thin binding (src/vt.rs), linking the signed
+# prebuilt library that `make setup` fetches (see the Makefile and build.rs).
+[dependencies]
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+base64 = "0.22"
+
+# Only the ph of `make fast` has it, in a crate of its own (tools/fast/ph). Here it is known, so that lint lets it stand, and cannot be switched on.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("forks"))'] }
+
+[profile.release]
+strip = true
+
+# The ph of the tests while one works (make test-quick), there 3 to 4 s after a change. The macros and the crates of others are built
+# with optimisation once: that is where a build without it takes its time.
+[profile.dev]
+debug = 0
+[profile.dev.build-override]
+opt-level = 3
+[profile.dev.package."*"]
+opt-level = 3

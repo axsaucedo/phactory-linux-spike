@@ -1,0 +1,14 @@
+# Feature 2. Moves and reorders are saved: after the daemon is killed and
+# restarted, tabs come back in the new order with the moved panes, and
+# agents resume by session id.
+ref: own
+size 120 40
+attach
+newtab A fake agent --session-id S1
+split A h B fake agent --session-id S2
+newtab C
+move B 2 v
+movetab 2 1
+expect tab.1.panes=C,B tab.2.panes=A focus=B active=1 B.size=120x18
+crash
+expect tab.1.panes=C,B tab.2.panes=A active=1 focus=B B.text~="resumed S2" A.text~="resumed S1"

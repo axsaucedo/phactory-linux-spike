@@ -1,0 +1,60 @@
+# Only the keys of a window of a terminal app answer a session's question, and what is such an app is said by who signed the program that
+# runs, which macOS's codesign looks up, and never by its path. While macOS has not said it, or could not, ph says so and asks again at
+# the next key: the host user's keys are never refused without a word. The program that types here has a name of its own
+# (phfake-terminal) and is looked at as a terminal app is; codesign is the real one first, and then a stand-in for its answer. Never a
+# stand-in under the name or in the folder of a real app: macOS would tell the person at the Mac that the app is damaged.
+ref: own
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent
+# What is typed before the window is there is thrown away (client.rs), so the first key comes once ph has it in its log.
+write look.sh "mkdir -p own; rm -f own/phfake-terminal; cp $PH_FAKE own/phfake-terminal; n=$(grep -c '\"op\":\"ui\"' ph.log); (for i in $(seq 200); do [ $(grep -c '\"op\":\"ui\"' ph.log) -gt $n ] && break; sleep 0.1; done; printf 'y\\r'; sleep 1; printf 'y\\r'; sleep 1; printf '\\001d'; sleep 1) | env -u PH_PANE own/phfake-terminal ghostty $PH_BIN attach A > /dev/null 2>&1; echo $1-$((1+1))"
+write says.sh "rm -f codesign; printf '#!/bin/sh\\necho \"$*\" >> asked\\n%s\\n' \"$1\" > codesign; chmod +x codesign; echo says-$((1+1))"
+term T 200 45
+expect clients=1
+# The real codesign: a program that the terminal's team has not signed.
+say S clear; ln -s /usr/bin/codesign codesign; echo real-$((1+1))
+expect S.text~="real-2"
+say A ask
+expect@5 A.state=blocked
+say S clear; sh look.sh first
+expect@20 S.text~="first-2"
+expect A.state=blocked A.text!~="approved"
+# It could not say: ph tells it, and asks again at the next key, which is not the one that counts.
+say S clear; sh says.sh 'exit 1'
+expect S.text~="says-2"
+say S clear; sh look.sh second
+expect@20 T.screen~="macOS could not say who signed the app of this window"
+expect@20 S.text~="second-2"
+expect A.state=blocked A.text!~="approved"
+say S clear; wc -l < asked | tr -d ' '
+expect S.text~="3"
+# It says it late, when the file is there: a key before that is told so, the next one counts, which is typed once ph has heard it.
+write late.sh "mkdir -p own; rm -f own/phfake-terminal; cp $PH_FAKE own/phfake-terminal; n=$(grep -c '\"op\":\"ui\"' ph.log); (for i in $(seq 200); do [ $(grep -c '\"op\":\"ui\"' ph.log) -gt $n ] && break; sleep 0.1; done; printf 'y\\r'; until grep -q '\"terminal\":true' ph.log; do sleep 0.1; done; printf 'y\\r'; sleep 1; printf '\\001d'; sleep 1) | env -u PH_PANE own/phfake-terminal ghostty $PH_BIN attach A > /dev/null 2>&1; echo third-$((1+1))"
+# It ends by itself in less than a minute, or it would go on for ever after a run that ended red before the file is written.
+say S clear; sh says.sh 'for i in $(seq 400); do [ -e tell ] && exit 0; sleep 0.1; done; exit 1'
+expect S.text~="says-2"
+say S clear; sh late.sh
+expect@20 T.screen~="macOS has not said yet who signed the app of this window; press it again in a moment"
+write tell yes
+expect@20 S.text~="third-2"
+expect A.state=working A.text~="approved"
+# What it is asked: the running program, by its team and its name.
+say S clear; tail -1 asked
+expect S.text~="--verify -R =anchor apple generic and certificate leaf[subject.OU] = \"24VZTF6M5V\" and identifier \"com.mitchellh.ghostty\""
+# And the log has it, for whoever finds that his keys do not count.
+readlog
+expect log~="\"terminal\":false,\"window\":\"phfake-terminal\"" log~="\"terminal\":null,\"window\":\"phfake-terminal\"" log~="\"terminal\":true,\"window\":\"phfake-terminal\""
+# A program in such a window that gives the client a terminal of its own to read from, and types there. From a pipe ph does not start.
+say A finish
+expect A.state=done
+say A ask
+expect@5 A.state=blocked
+write pair.py "import os, subprocess, sys, time\nm, s = os.openpty()\np = subprocess.Popen([os.environ['PH_BIN'], 'attach', 'A'], stdin=s)\nfor wait, keys in ((2, b'y\\r'), (1, b'\\x01d')):\n    time.sleep(wait)\n    os.write(m, keys)\nsys.exit(p.wait())"
+write pairs.sh "sleep 7 | env -u PH_PANE own/phfake-terminal ghostty /usr/bin/python3 pair.py > out-pair 2>&1; echo paired-$((1+1))"
+say S clear; sh says.sh 'exit 0'
+expect S.text~="says-2"
+say S clear; sh pairs.sh
+expect@20 T.screen~="a question is answered only by keys from a window of a terminal app that ph knows"
+expect@20 S.text~="paired-2"
+expect A.state=blocked

@@ -1,0 +1,20 @@
+# As i09, with the Enter from another session (ph send --key Enter): it has no room and says so, and the line of the host user is still theirs.
+ref: own
+size 200 40
+write fill.sh "x=$(head -c 900000 /dev/zero | tr '\\0' '\\1'); for i in 1 2 3 4; do $PH_BIN send A \"$x\"; done; $PH_BIN send A \"$(head -c 594304 /dev/zero | tr '\\0' '\\1')\"; echo \"filled code $?\"; $PH_BIN send A --key Enter; echo \"enter code $?\""
+newtab A fake agent --paste
+newtab S /bin/sh
+expect A.state=idle
+attach
+focus A
+keys h a l f
+expect A.text~="> half"
+write deaf ""
+say S clear; sh fill.sh
+expect@20 S.text~="enter code"
+expect S.text~="filled code 0" S.text~="4194304 bytes" S.text~="enter code 1"
+write hears ""
+sleep 1000
+advance 60000
+phrun P tell A "me too"
+expect@10 P.code=0 P.out="A held" A.text~="> half" A.text!~="me too"

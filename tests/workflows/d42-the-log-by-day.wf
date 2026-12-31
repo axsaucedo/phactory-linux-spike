@@ -1,0 +1,19 @@
+# The log of ph is of today. With the first line of a new day, in UTC, that of the last one gets its name and is packed beside it, and no
+# line is lost. So it is too after a start some days later. A file that has the name already is never written over.
+ref: own
+size 100 30
+newtab S /bin/sh
+newtab A fake agent
+expect A.state=idle
+write look.sh "sleep 1; ls ph-*; for f in ph-*.log.gz; do gunzip -c $f | grep -c '\"pane\":\"A\"' | sed 's/^/old: /'; done; grep -c '\"pane\":\"A\"' ph.log | sed 's/^/now: /'; echo looked-$((1+1))"
+advance 86400000
+say A work
+expect@5 A.state=working
+say S clear; sh look.sh
+expect@15 S.text~=".log.gz\n" S.text~="old: " S.text!~="old: 0" S.text!~="now: 0" S.text~="looked-2"
+# As after some days away: the day is that of its last line.
+say S clear; touch -t 202001021200 ph.log; echo touched-$((1+1))
+expect@5 S.text~="touched-2"
+crash
+say S clear; sh look.sh
+expect@15 S.text~="ph-2020-01-02.log.gz" S.text~="looked-2"

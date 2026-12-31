@@ -1,0 +1,34 @@
+# A question whose session goes on with an error, as Claude Code's dialog about its limit when it is closed, waits for nobody any more: its row
+# goes, and the error has one of its own. When the session works again that one goes too, and nothing is left.
+ref: own, 30 December 2026: such a row stood under "Blocking" for half an hour after the question was closed, and neither a new turn nor the phantom took it away
+newtab S /bin/sh
+newtab A fake:claude agent --session-id s-a
+expect A.state=idle
+say A ask
+expect@5 A.state=blocked
+phrun W waiting
+expect W.out~="edit main.go"
+say A fail
+expect@5 A.state=error
+phrun W waiting
+expect W.out!~="edit main.go" W.out~="ended with an error"
+say A work
+expect@5 A.state=working
+phrun W waiting
+expect W.out="no pane is waiting for you"
+# The list of a ph from before, in which such a row was left: A has finished something since it was asked, so its question goes at the start.
+# B has not, so nobody has answered that one, and it stays (a04). What the phantom has put up for it to look at is no sign.
+newtab B fake:claude agent --session-id s-b
+expect B.state=idle
+say A ask
+say B ask
+expect@5 A.state=blocked B.state=blocked
+write later.sh "add() { row=$(grep \"\\\"pane\\\":\\\"$1\\\"\" waiting.jsonl | grep 'edit main.go' | tail -1); echo \"$row\" | jq -c \".n = $2 | .group = \\\"read\\\" | .kind = \\\"\\\" | .says = \\\"finished\\\" | .left = .since | .how = \\\"$3\\\"\" > later; echo >> waiting.jsonl; cat later >> waiting.jsonl; }; add A 900 'told the phantom'; add B 901 'read'; echo rows-$(grep -cE '\"n\":90[01]' waiting.jsonl)"
+say S clear; sh later.sh
+expect@5 S.text~="rows-2"
+phrun W waiting --json
+expect W.out~="\"pane\":\"A\"" W.out~="\"pane\":\"B\""
+crash
+expect@20 A.state=idle B.state=idle
+phrun W waiting --json
+expect W.out!~="\"pane\":\"A\"" W.out~="\"pane\":\"B\""

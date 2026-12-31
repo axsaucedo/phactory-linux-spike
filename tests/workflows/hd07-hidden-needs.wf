@@ -1,0 +1,44 @@
+# A question of a hidden session, all the way: `ph needs` typed in its own pane, the row in the sidebar with its name, the banner that
+# names it, and ph focus --waiting that goes there. In the owner's first trial none of it came, since the stand-in in that demo ran no `ph` at all. His
+# rows said `phfake`, the program, and he looked for `water`. So the sessions here are a shell, and an agent that ph does not know.
+# 27 December 2026: the newest is at the top, and what is dealt with stays, dim. The owner: "this is more of a rolling menu, where as soon as i press enter or dismiss in one of those, then it gets marked as red, so it goes dim".
+# 27 December 2026: one group, "needs you", the newest at the top. The owner, of a second one: "later sounds uselss tho. no? Either it needs me or i've dismissed it."
+# 27 December 2026: every row of the list has a notification, and nothing else has one, wherever he is. The owner: "any notifications that i get should get banners. no choosing of one vs other. etc."
+ref: the owner, 2026-12-26, after his first trial: "i ran water and got two, none whihc ewer sound", "I didnt get a banner if you mean notifiaction. c-a N doesnt take me to wter" and "being capital N makes no sense. just make it c-A n"
+size 110 36
+term T 110 36
+phrun L set sidebar=on width=20
+phrun N set mode=on wait=1 sound=blocked
+phrun N new --hidden -n water -c . /bin/sh
+expect N.code=0
+phrun N new --hidden -n sound -c . fake agent
+phrun N new --hidden -n mixer -c . claude agent --session-id s-mixer
+expect sound.state=idle mixer.state=idle
+say water "$PH_BIN" needs The water shader needs a 40 MB texture pack. Download it, or not?
+expect@5 water.kind=needs
+advance 3000
+expect@5 T.screen~="│ NEEDS YOU      1 │" T.screen~=" water      now │" T.screen~="│  The water       │" T.screen~="│  shader needs a  │" T.screen!~="or not?" T.row.35~="1 blocked" banners.lines=1 banners.last~="post	water	water	" banners.last~="	water · " banners.last~="The water shader needs a 40 MB texture pack."
+say sound work
+say sound finish
+expect sound.state=done
+advance 30000
+expect T.screen~="│ NEEDS YOU      2 │" T.screen~="sound      now │" T.screen!~="phfake     now" banners.lines=2
+say mixer work
+say mixer needs Louder?
+expect@5 mixer.kind=needs
+advance 3000
+expect@5 banners.lines=3 banners.last~="	mixer · claude	" banners.last~="Louder?"
+# To the one that has waited longest, and round.
+phrun GO focus --waiting
+expect focus=water T.row.0~="· water"
+phrun GO focus --waiting
+expect focus=mixer
+phrun GO focus --waiting
+expect focus=sound T.screen~="│ NEEDS YOU      2 │" T.row.35!~="done"
+# Settled where it was asked.
+say water "$PH_BIN" needs --done
+expect@5 water.kind= T.screen~="│ NEEDS YOU      1 │" T.screen~=" water      "
+say mixer needs --done
+expect@5 mixer.kind=
+phrun GO focus --waiting
+expect T.row.35~="waiting no pane is waiting for you" unhandled=0

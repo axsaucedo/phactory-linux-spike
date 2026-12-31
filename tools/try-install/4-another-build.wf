@@ -1,0 +1,18 @@
+# Another build of the Floor takes the place of the one that is installed: it is there when the Floor is opened anew, and ph goes on.
+ref: own
+size 200 45
+newtab S /bin/sh
+term T 200 45 +shader
+expect clients=1
+phrun P set panel=floor
+termkeys T C-a g
+write see.sh "f=phantom/board/.shown.txt; until grep -q \"^program .* of $1\\$\" $f; do sleep 0.2; done; ps -o ppid= -p $PPID; echo it is $1-$((1+1))"
+say S clear; ps -o ppid= -p $$ > ph-pid; sh see.sh $(cat $HOME/build)
+expect@30 S.text~="-2"
+say S clear; p=$HOME/.local/share/ph/shipped; rm -r $p/floor; cp -R $HOME/floor-2 $p/floor; echo put-$((1+1))
+expect S.text~="put-2"
+phrun P set panel=on
+phrun P set panel=floor
+expect P.code=0
+say S clear; sh see.sh 9.9.9; [ "$(ps -o ppid= -p $$)" = "$(cat ph-pid)" ] && echo the same ph-$((1+1))
+expect@30 S.text~="it is 9.9.9-2" S.text~="the same ph-2"

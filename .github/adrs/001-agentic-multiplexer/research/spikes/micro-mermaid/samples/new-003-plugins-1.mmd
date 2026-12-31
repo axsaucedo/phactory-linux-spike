@@ -1,0 +1,15 @@
+flowchart LR
+    conf["plugin.conf<br/>what this plugin offers"]
+    command["Its command<br/>a program in your pane"]
+    view["Its view<br/>a program in a pane of its own"]
+    feed["Its feed<br/>a program that stays on"]
+    ph["ph<br/>sidebar, status line, rows"]
+    you["You"]
+    conf -->|ph NAME| command
+    conf -->|key, opens| view
+    conf -->|feed| feed
+    view -->|draws its pane| ph
+    feed -->|words, as lines| ph
+    ph -->|what happens in ph| feed
+    ph -->|shows| you
+    you -->|keys| ph

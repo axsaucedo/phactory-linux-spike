@@ -1,0 +1,59 @@
+# The Mac slept, or ph was not running, while it was due twice: one run makes up for
+# both, the ledger has each time that was missed, and he is told once, by a row of its own.
+# 27 December 2026: every row of the list has a notification, and nothing else has one, wherever he is. The owner: "any notifications that i get should get banners. no choosing of one vs other. etc."
+ref: own
+write now "2026-12-24 15:30"
+newtab S
+phrun A auto add morning --when "daily 07:00" "Sum up the night id=m-1"
+expect A.out~="next 2026-12-25 07:00"
+write now "2026-12-26 10:15"
+expect morning.state=working auto/runs.jsonl.lines=3
+phrun G auto log morning
+expect G.out~="2026-12-25 07:00  missed" G.out~="2026-12-26 07:00  missed" G.out~="2026-12-26 10:15  running" G.out~="the Mac slept or ph was not running"
+advance 2500
+expect@5 notify.jsonl.lines=1 notify.jsonl~="missed 2 times, runs now" notify.jsonl~="morning · claude"
+phrun W waiting --json
+expect W.out~="\"message\":\"missed 2 times, runs now\"" W.out~="\"group\":\"read\""
+advance 600
+expect auto/runs.jsonl.lines=3
+# It finishes, which he hears of by the name of the automation, and that is told as
+# of any agent.
+write auto/runs/morning-20261226-1015/outcome "nothing-to-do"
+say morning finish
+advance 2700
+expect@6 auto/runs.jsonl.last~="\"outcome\":\"nothing-to-do\"" notify.jsonl.last~="\"title\":\"morning · claude\"" notify.jsonl.last~=": nothing to do"
+# ph was not running: the same when it is back.
+write now "2026-12-26 10:16"
+restart
+write now "2026-12-27 12:00"
+expect auto/runs.jsonl.lines=5 auto/runs.jsonl~="morning-20261227-1200" morning.state=working
+crash
+expect auto/runs.jsonl.last~="\"resumed_from\":\"morning-20261227-1200\"" auto/runs.jsonl.lines=6 morning.text~="started you again"
+# One that is on time is not late, though the time before it was missed.
+say morning finish
+advance 2700
+expect@6 auto/runs.jsonl.last~="\"outcome\":\"ok\""
+write now "2026-12-29 07:01"
+expect auto/runs.jsonl.lines=8 auto/runs.jsonl.last~="morning-20261229-0701"
+phrun G auto log morning
+expect G.out~="2026-12-28 07:00  missed" G.out!~="2026-12-29 07:00  missed"
+# A command that fails, one that ends well and one that needs him.
+phrun A auto add cmd --when "daily 23:00" --cmd "exit 4"
+phrun R auto run cmd
+expect@6 auto/runs.jsonl.last~="\"outcome\":\"failed\""
+advance 7000
+expect@5 notify.jsonl~="\"pane\":\"cmd\"" notify.jsonl~="failed: ended with 4"
+write c.sh "echo blocked-on-owner which of the two > $PH_RUN_DIR/outcome"
+phrun E auto edit cmd --cmd "sh c.sh"
+phrun R auto run cmd
+expect@6 auto/runs.jsonl.last~="\"outcome\":\"blocked-on-owner\""
+advance 7000
+expect@5 notify.jsonl~="unfinished: which of the two"
+# One that ends well: its pane has gone, and the row says so.
+phrun A auto add long --when "daily 23:00" --cmd "true"
+phrun R auto run long
+expect@6 auto/runs.jsonl.last~="\"outcome\":\"ok\""
+advance 3000
+expect@5 notify.jsonl.last~="\"title\":\"long\"" notify.jsonl.last~="\"body\":\"finished\""
+phrun W waiting
+expect W.out~="long " W.out~="finished"

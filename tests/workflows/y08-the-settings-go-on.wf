@@ -1,0 +1,15 @@
+# The settings that go on under the edge say so: how many are out of view, and which groups, as the overview does (o22). A click there goes to
+# them. The plugins stand first.
+ref: the coordinator of ph, 28 December 2026, looking at it: who opens the settings does not find the plugins
+size 160 40
+newtab S /bin/sh
+term T 160 24
+termkeys T C-a S
+expect@5 view=settings list_at=shader T.screen~="│ ↓  " T.screen~=" more below: " T.screen~="Notifications, Phantom, Mac, Keys" T.screen~="│ Plugins " T.screen!~="more above" T.screen!~="│ Keys "
+# A click on it goes on, and then the one above says what is there.
+termraw T "\x1b[<0;20;18M\x1b[<0;20;18m"
+expect T.screen~=" more above: Plugins" T.screen~=" more below: "
+# In a window with room for all there is nothing to say.
+termsize T 160 80
+expect T.screen!~=" more " T.screen~="│ Look " T.screen~="│ Plugins " T.screen~="│ Keys " T.screen~="all keys"
+termkeys T Escape

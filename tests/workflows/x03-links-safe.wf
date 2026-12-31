@@ -1,0 +1,23 @@
+# A program must not reach his terminal through a link. The emulator keeps any byte
+# from 0x7f on in an address, and some terminals take 0x9b for CSI and 0x9c for the
+# end of the sequence, so what follows would be commands to them. Such a link is
+# dropped and its text stays. The runner checks after every step that nothing but
+# printable ASCII was ever sent in one. A letter that is not ASCII goes as in a URL,
+# and one that is too long is dropped: Ghostty would leave it out, and the one before
+# it would go on.
+ref: own
+write bad.sh "stty -echo raw; l() { printf '\\033]8;;'; printf \"$1\"; printf '\\033\\\\%s\\033]8;;\\033\\\\ ' \"$2\"; }\nstep() { head -c1 >/dev/null; printf '\\r\\n'; }\nl 'https://example.com/ok' ok; l 'https://example.com/\\234\\233\\061;1H\\235' st; l 'https://example.com/\\302\\233\\062J' csi; l 'https://example.com/\\177' del; l 'https://example.com/\\377' ff; l 'https://example.com/ok' ok\nstep; l 'https://example.com/\\001\\t\\n' c0; l 'https://example.com/\\033[2Jx' esc\nstep; l 'file:///tmp/caf\\303\\251 au;lait' cafe\nstep; a=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; a=$a$a$a$a; a=$a$a$a$a$a; l \"https://e.com/$a$a\" long; l 'https://example.com/ok' ok; l \"https://e.com/$a\" fits\nexec cat"
+size 80 18
+newtab A /bin/sh bad.sh
+term T 80 18
+expect clients=1 T.row.2~="│ok st csi del ff ok" T.links="1-2,2 https://example.com/ok, 18-19,2 https://example.com/ok" T.row.4~="│    "
+# These the emulator takes out itself: a control character, and the end at an escape,
+# whose sequence is then one of the pane's own.
+type A 1
+expect T.screen~="xesc" T.links~=" https://example.com/" T.row.0~="1 " T.row.1~="╭"
+type A 2
+expect T.screen~="cafe" T.links~="file:///tmp/caf%C3%A9 au;lait"
+type A 3
+expect T.screen~="long ok fits" T.links~="6-7,5 https://example.com/ok, 9-12,5 https://e.com/aaaa" T.links!~="1-4,5" T.links!~="1-7,5"
+term U 80 18
+samescreen T U

@@ -1,0 +1,7 @@
+graph LR
+    A[User Request] --> B[KAOS Monkey Agent]
+    B --> C[Mock LLM Response]
+    C --> D{Tool Call?}
+    D -->|Yes| E[Kubernetes MCP Server]
+    E --> F[Kubernetes API]
+    D -->|No| G[Final Response]

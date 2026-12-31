@@ -1,0 +1,2 @@
+{"key":"cart","name":"fix the cart","project":"/tmp","state":"blocked","kind":"question","words":"which shop?","children":2,"lead":"","config":"/tmp/claude-work","open":["/bin/sh","-c","echo $CLAUDE_CONFIG_DIR asks: which shop?; read -r answer; printf '\\033]7501;state=done\\033\\\\'; echo you said $answer; exec cat"]}
+{"key":"docs","name":"write the docs","project":"/tmp","state":"working","words":"","children":0,"lead":"cart","config":"/tmp/claude-home","open":["/bin/cat"]}

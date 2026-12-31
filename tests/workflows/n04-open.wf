@@ -1,0 +1,42 @@
+# ph open brings back a past session: a shell in its folder, with the command
+# typed into it that restore would type. If ph saw the session run, that is the
+# rule in resume.conf that fits its command line; if not, the first * rule, and
+# for a session in another folder of the agent's (a profile) the rule that names
+# that folder, or the folder itself. It opens in a new tab, beside or below a
+# pane, or in a pane's own shell. A folder that is gone gives way to its project.
+ref: own
+size 200 50
+attach
+newtab S /bin/sh
+write fix.sh "t() { $PH_FAKE transcript \"$@\"; }\nadd() { for f in claude/projects/*/$1.jsonl; do echo \"$2\" >> $f; done; }\nrepo() { mkdir -p $1/.git; }\ntree() { mkdir -p $1/.git/worktrees/$2 $1/.trees/$2; echo \"gitdir: $PWD/$1/.git/worktrees/$2\" > $1/.trees/$2/.git; }\nrepo shop; repo notes; tree shop fix\nt claude aaa-1 shop cli 3d 'make the basket round prices up' 'now the tests of the Zanzibar rate'\nadd aaa-1 '{\"type\":\"ai-title\",\"aiTitle\":\"Basket rounding\",\"sessionId\":\"aaa-1\"}'\nt claude bbb-2 shop/.trees/fix cli 2h 'the login page is slow'\nt claude ccc-3 notes sdk-cli 1h 'summarise the Zanzibar notes'\nt codex 11111111-2222-4333-8444-555555555555 notes cli 5h 'which index does the search use'\nt codex 11111111-2222-4333-8444-666666666666 notes exec 1h 'count the words'\nSTORE=other t claude eee-5 notes cli 1d 'an okapi'\nSTORE=third t claude fff-6 notes cli 1d 'a tapir'\nrm -r shop/.trees/fix\necho \"claude seen WHO=seen claude --resume {id}\nclaude * WHO=rest claude --resume {id}\nclaude never CLAUDE_CONFIG_DIR=$PWD/other claude --resume {id}\n# claude * CLAUDE_CONFIG_DIR=$PWD/nowhere x\" > resume.conf\necho made\n"
+say S sh fix.sh
+expect S.text~="made"
+newtab A /bin/sh
+say A cd notes; claude --session-id aaa-1 seen
+expect A.session=aaa-1
+phrun F find --live
+expect F.out~="[A idle]"
+say A quit
+expect@5 A.session= A.text~="bye"
+phrun O open aaa-1
+expect O.code=0 O.out=p3 tabs=3 focus=p3 p3.cwd~="/shop"
+expect p3.text~="WHO=seen claude --resume aaa-1"
+phrun P open bbb-2 --right
+expect P.out=p4 tab.3.panes=p3,p4 p4.cwd~="/shop" p4.text~="WHO=rest claude --resume bbb-2"
+phrun Q open 11111111-2222-4333-8444-555555555555 --below
+expect tab.3.panes=p3,p4,p5 p5.cwd~="/notes" p5.text~="codex resume 11111111-2222-4333-8444-555555555555"
+phrun R open eee-5
+expect tabs=4 p6.text~="/other claude --resume eee-5"
+focus A
+phrun H open ccc-3 --here
+expect tabs=4 focus=A A.cwd~="/notes" A.text~="resumed ccc-3"
+phrun I open bbb-2x --here
+expect I.code=1 I.err~="no session or project"
+phrun K open 11111111-2222-4333-8444-666666666666 --here
+expect K.code=1 K.err~="A runs claude, not a shell"
+say S clear; $PH_BIN open notes --here
+expect S.cwd~="/notes"
+say S clear; $PH_BIN open ../shop
+expect S.text~="p7\n" tabs=5 p7.cwd~="/shop" tab.5.name=shop focus=A
+phrun M open eee-5 --nowhere
+expect M.code=1 M.err~="unknown option --nowhere"

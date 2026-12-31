@@ -1,0 +1,41 @@
+# A session that has only just started does not wake the phantom with "quit". An agent forks as it comes up, and until 27 December
+# 2026 ph took such a fork, which has the agent's name, for the one that had reported: a second later that was gone, and the new
+# worker, alive and at its first prompt, had "quit". And one that did quit in its work, but runs again before the phantom is
+# told, is not told either. One that is gone for good is.
+ref: the phantom, 27 December 2026: woken with quit for sessions that had each just started with a brief
+size 130 50
+newtab S /bin/sh
+phrun P setup --phantom
+expect P.code=0
+phbg W phantom-wait
+expect@10 waits>=1
+write helper 700
+phrun N new -n X claude "read the brief and begin"
+phrun M new -n Y claude "read the other brief"
+expect N.code=0 M.code=0 X.state=working Y.state=working
+# The program that the stand-in starts beside itself has to be gone, and no state shows that.
+sleep 1500
+# The next output, at which ph looks who runs there. The fork is gone by then.
+type X "\r"
+type Y "\r"
+sleep 2300
+expect W.code=
+expect X.state=working X.shown=working Y.state=working Y.shown=working
+# It quits in its work, and is started again at once.
+say S claude --session-id one-1
+expect@5 S.session=one-1 S.state=idle
+say S work
+expect S.state=working
+say S quit
+expect@5 S.text~="bye" S.state=none
+say S claude --session-id one-2
+expect@3 S.session=one-2 S.state=idle
+sleep 1900
+expect W.code=
+# It quits and stays away.
+say S work
+expect S.state=working
+say S quit
+expect@5 S.state=none S.shown=none
+expect@15 W.code=2 W.err~="ph woke you: this needs the host user or stands still.\n- " W.err~=" S \"" W.err~="\" quit\n" W.err!~=" X " W.err!~=" Y "
+expect unhandled=0

@@ -1,0 +1,70 @@
+# A view in a tab, or beside or below a pane, is there once: its key opens it, and from anywhere else goes to it. When it
+# has ended the key opens it again. After a restart it runs again, as its plugin.conf says then, and the key finds it.
+# Restated 2026-12-26: until then a restart left a shell in its place, and the key opened a second one.
+ref: own
+term T 120 40
+newtab S /bin/sh
+say S mkdir -p plugins/one; echo ma''de
+expect S.text~="made"
+write plugins/one/plugin.conf "key = t\nplace = tab\nview = /bin/sh -c cat"
+termkeys T C-a t
+expect tabs=3 focus=p3 tab.3.panes=p3
+termkeys T C-a 1
+expect focus=p1
+termkeys T C-a t
+expect tabs=3 focus=p3
+termkeys T C-a t
+expect tabs=3 focus=p3
+tab 2
+phrun P popup /bin/cat
+expect popup=p4
+termkeys T C-a t
+expect tabs=3 focus=p3 popup=
+# It has been moved beside another pane: there it is still the same.
+move p3 1
+tab 2
+termkeys T C-a t
+expect tabs=2 focus=p3 tab.1.panes=p1,p3
+kill p3
+termkeys T C-a t
+expect tabs=3 focus=p5
+# One that failed stays to be read, and the key tries again in its place.
+kill p5
+write plugins/one/plugin.conf "key = t\nplace = tab\nview = /bin/ls /no-such-folder"
+termkeys T C-a t
+expect tabs=3 focus=p6 p6.exit=1 p6.text~="No such file"
+write plugins/one/plugin.conf "key = t\nplace = tab\nview = /bin/cat"
+termkeys T C-a 1 C-a t
+expect tabs=3 focus=p7
+expect p7.exit=
+crash
+expect tabs=3 p7.text!~="No such file"
+term U 120 40
+termkeys U C-a 1 C-a t
+expect tabs=3 focus=p7
+termkeys U h i Enter
+expect p7.text~="hi\nhi"
+# Beside a pane, with the variables of a plugin, and as its plugin.conf says now.
+focus S
+say S mkdir plugins/two; echo ma''de2
+expect S.text~="made2"
+write two.sh "echo $1 $PH_PLUGIN; [ -x \"$PH_BIN\" ] && echo has-ph; read x"
+write plugins/two/plugin.conf "key = T\nplace = right\nview = /bin/sh two.sh before"
+termkeys U C-a T
+expect tab.2.panes=S,p8 focus=p8 p8.text~="before two\nhas-ph"
+focus S
+termkeys U C-a T
+expect tab.2.panes=S,p8 focus=p8
+write plugins/two/plugin.conf "key = T\nplace = right\nview = /bin/sh two.sh after"
+restart
+expect tab.2.panes=S,p8 p8.text~="after two\nhas-ph" p8.text!~="before"
+term V 120 40
+focus S
+termkeys V C-a T
+expect tab.2.panes=S,p8 focus=p8
+# Without the plugin it is a shell.
+say S rm -r plugins/two; echo go''ne
+expect S.text~="gone"
+crash
+say p8 echo plain
+expect tab.2.panes=S,p8 p8.text~="$ echo plain\nplain\n$" p8.text!~="two"

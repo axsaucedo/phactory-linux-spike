@@ -1,0 +1,35 @@
+# What a list has lit, for the shader: in the sidebar the pane in front, and
+# what is selected once the list has the keys; in the overview's popup what is
+# selected. The rows and the width are those of the list, the light is at rest
+# where the selection is, and no cell has a ground of its own for it. Without
+# the shader the row stands on one.
+# Rewritten on 26 December 2026: the sidebar has a row lit only when the pane in front has one there, or for what is selected. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+ref: own
+term G 120 40 +shader
+phrun L set group=tabs
+term T 120 40
+expect clients=2 tabs=1 G.fx.row=none
+newtab B fake agent
+newtab C fake agent
+phrun L set sidebar=on
+expect L.code=0 G.fx.row=none
+say C ask
+expect G.fx.row~="sidebar 8+2x32" G.fx.row!~="selected"
+say C y
+expect C.state=working G.fx.row=none
+termkeys G C-a m
+expect G.fx.row~="sidebar 2+1x32 selected"
+termkeys G Escape
+termkeys G C-a w
+expect G.fx.row~="popup " G.fx.row~=" selected" T.screen~="▌"
+expect G.screen!~="▌"
+say B ask
+expect G.fx.row~="popup " G.fx.row~="+1x"
+# B is on top now (o34), over the first tab and this one, each with its heading.
+termkeys G Up Up Up Up
+expect G.fx.row~="popup " G.fx.row~="+2x" G.fx.row~=" selected"
+termkeys G Escape
+expect G.fx.row=none
+phrun L set sidebar=off
+expect side=0 G.fx.row=none

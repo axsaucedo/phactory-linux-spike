@@ -1,0 +1,64 @@
+# Where the pointer is with no button down (mode 1003) the terminal is asked for only while a
+# program in front asks for it, and that program alone hears of it. So a chart can show what is
+# under the pointer. For all else it is as if the pointer had not moved: C-a waits for its key,
+# a drag selects, no window takes over, and a program that asked only for drags hears nothing.
+# The host user, 28 December 2026: "ok but let's explore this addition, seems owrth it".
+ref: own
+term G 120 30 +shader
+expect clients=1 tabs=1 p1.text~="$" G.modes~="mouse=1" G.modes!~="any=1"
+say p1 echo alpha beta gamma
+# With exec the shell starts no job: for one the sh of macOS now and then says "child setpgid: Operation not permitted", between the words looked for here.
+split p1 h M /bin/sh
+# Its answer, and not only the line that was typed: a drag over a row that is still empty copies nothing.
+expect M.size=58x26 p1.text~="\nalpha beta gamma"
+say M stty raw -echo; printf '\033[?1002h\033[?1006h'; printf rea''dy; exec cat -v
+expect M.text~="ready" G.modes!~="any=1"
+split M v A /bin/sh
+expect A.size=58x12 M.size=58x12
+say A stty raw -echo; printf '\033[?1003h\033[?1006h'; printf ready; exec cat -v
+expect A.text~="ready" G.modes~="any=1"
+# Its first cell is column 62 and row 17. The pane above asked for drags only, and p1 for nothing.
+termraw G "\x1b[<35;5;5M\x1b[<35;70;5M\x1b[<35;64;18M\x1b[<35;65;18M\x1b[<35;65;16M"
+expect A.text~="[<35;3;2M^[[<35;4;2M" A.text!~="[<35;4;1M" M.text!~="[<35" p1.text!~="35" focus=A
+# In cells there is no word for that the pointer has left.
+expect A.text!~="288"
+# C-a waits for its key while the pointer moves.
+termkeys G C-a
+termraw G "\x1b[<35;66;18M"
+termkeys G z
+expect tab.1.zoom=A unhandled=0
+termkeys G C-a z
+expect tab.1.zoom= A.size=58x12 A.text!~="z"
+# A click, a drag and the wheel are what they were, there and beside it.
+termraw G "\x1b[<0;64;19M\x1b[<32;66;19M\x1b[<0;66;19m\x1b[<64;64;19M"
+expect A.text~="[<0;3;3M^[[<32;5;3" A.text~="[<0;5;3m^[[<64;3;3M"
+termraw G "\x1b[<0;64;5M\x1b[<32;66;5M\x1b[<0;66;5m\x1b[<65;64;5M"
+expect M.text~="[<32;5;3M^[[<0;5;3m^[[<65;3;3M"
+termraw G "\x1b[<0;2;4M\x1b[<32;6;4M\x1b[<32;11;4M\x1b[<0;11;4m"
+expect G.clip="alpha beta" focus=p1 p1.mode=
+# Not in front, nobody asks. Back in front, it does again.
+newtab N
+expect active=2 G.modes!~="any=1" G.modes~="mouse=1"
+tab 1
+expect active=1 G.modes~="any=1"
+# The pointer passes over a window that he is not in: it does not take the size of the layout.
+term S 90 24
+expect clients=2 p1.size=43x20
+termraw G "\x1b[<0;2;4M\x1b[<0;2;4m"
+expect p1.size=58x26 S.modes~="any=1"
+termraw S "\x1b[<35;70;18M"
+termraw S "\x1b[<35;71;18M"
+responsive 500
+expect p1.size=58x26
+termclose S
+kill A
+expect G.modes!~="any=1" G.modes~="mouse=1"
+# In pixels it also hears that the pointer has left it, as kitty says it (288).
+split M v B /bin/sh
+say B stty raw -echo; printf '\033[?1003h\033[?1006h\033[?1016h'; printf ready; exec cat -v
+expect B.text~="ready" G.modes~="any=1 pixels=1"
+# Its corner is at 61 x 16 and 16 x 33 pixels.
+termraw G "\x1b[<35;1000;600M\x1b[<35;1001;601M\x1b[<35;1000;100M\x1b[<35;1000;90M"
+expect B.text~="[<35;24;72M^[[<35;25;73M^[[<288;0;0M" B.text!~="288;0;0M^" M.text!~="288"
+kill B
+expect G.modes!~="any=1" G.modes!~="pixels"

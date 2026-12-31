@@ -1,0 +1,14 @@
+graph LR
+  subgraph agent["Agent pod"]
+    rt["Runtime (pais)<br/>RemoteMemory client"]
+  end
+  subgraph svc["Memory service (MemoryStore)"]
+    st["Short-term window<br/>(relational)"]
+    mt["Medium-term digest<br/>(relational)"]
+    lt["Long-term facts<br/>(Mem0 → vector store)"]
+  end
+  store[("Storage<br/>local: SQLite + Chroma<br/>external: Postgres + pgvector")]
+  rt -->|recall / write / forget| svc
+  st --- store
+  mt --- store
+  lt --- store

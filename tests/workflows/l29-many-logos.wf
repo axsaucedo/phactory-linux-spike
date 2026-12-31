@@ -1,0 +1,39 @@
+# A tab shows at most 6 logos and then how many more agents there are. Who needs
+# the owner least is left out: idle ones before those at work, and never one that
+# waits while another does not. Those shown keep the order of the panes. What the
+# shader is told of agents at work counts them all.
+ref: own
+term G 240 60 +shader
+term T 240 60
+expect clients=2 tabs=1
+split p1 h A fake:claude agent
+kill p1
+phrun R rename-tab 1 many
+split A h B fake:codex agent
+split A v C fake:claude agent
+split B v D fake:codex agent
+split A h E fake:claude agent
+split B h F fake:copilot agent
+expect G.logos.0="claude idle, claude idle, claude idle, codex idle, copilot idle, codex idle" G.row.0!~="+"
+split C h H fake:copilot agent
+split D h I fake:codex agent
+expect T.row.0~=" +2" G.row.0~="+2"
+expect G.logos.0="claude idle, claude idle, claude idle, copilot idle, codex idle, copilot idle"
+# The last pane asks, and the one before it works: both are there now.
+say I ask
+say D work
+expect I.shown=blocked D.shown=working G.logos.0="claude idle, claude idle, claude idle, copilot idle, codex working, codex blocked" T.row.0~=" ✻ ✻ ✻ ∞ ⬢ ⬢ +2"
+say A work
+say E work
+say C work
+say H work
+say B work
+say F work
+expect F.shown=working G.logos.0~="codex blocked" G.logos.0!~="idle" G.row.0~="+2" G.fx.counts="7 1"
+# With no room for the whole name of ph a logo has one cell, and all is there.
+termsize G 40 60
+termsize T 40 60
+expect cols=40 G.fx.apart=1
+termsize G 32 60
+termsize T 32 60
+expect cols=32 G.fx.apart=0 G.logos.0~="codex blocked narrow" T.row.0~=" ✻✻" T.row.0~="⬢+2"

@@ -1,0 +1,10 @@
+# What ph keeps is forced to the disk within about a second of a change, all of a second at once, and not while nothing changes. That
+# the Mac loses its power cannot be tried here: `forced` in the state counts how often it was done.
+ref: the owner, 27 December 2026: the state to disk once a second, on a thread
+newtab A /bin/sh
+expect@5 forced>=1
+# at rest it stays what it is
+sleep 2500
+write count.sh "n() { $PH_BIN do $PH_SOCK '{\"op\":\"state\"}' | grep -oE 'forced.{2}:[0-9]+' | cut -d: -f2; }\na=$(n); sleep 3; b=$(n); echo rest $((b-a))\nfor i in 1 2 3 4 5 6 7 8; do $PH_BIN rename-tab 1 t$i > /dev/null; done; sleep 2.5; c=$(n); [ $((c-b)) -ge 1 ] && [ $((c-b)) -le 3 ] && echo together || echo \"eight changes: $((c-b))\"; echo over"
+say A clear; sh count.sh
+expect@20 A.text~="rest 0\ntogether\nover"

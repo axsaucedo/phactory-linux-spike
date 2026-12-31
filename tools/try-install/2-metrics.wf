@@ -1,0 +1,30 @@
+# Without phactory-metrics the key s opens nothing and the Floor goes on. With it, s opens the metrics in the place of the Floor.
+ref: own
+size 200 45
+newtab S /bin/sh
+term T 200 45 +shader
+expect clients=1
+phrun P set panel=floor
+termkeys T C-a g
+write kids.sh "f=phantom/board/.shown.txt; until grep -q '^the list' $f; do sleep 0.2; done; echo ready-$((1+1)); read x; F=$(sed -n '1s/^program \\([0-9]*\\).*/\\1/p' $f); ps -A -o ppid=,command= | sed -n \"s/^ *$F //p\" | grep -c ' floor'; kill -0 $F && echo looked-$((1+1))"
+say S clear; sh kids.sh
+expect@30 S.text~="ready-2"
+sleep 3000
+focus p3
+termkeys T s
+sleep 2000
+type S "\r"
+expect@5 S.text~="0\nlooked-2"
+say S clear; cp $HOME/metrics $HOME/.local/bin/phactory-metrics; rm phantom/board/.shown.txt; echo put-$((1+1))
+expect S.text~="put-2"
+phrun P set panel=on
+phrun P set panel=floor
+expect P.code=0
+say S clear; sh kids.sh
+expect@30 S.text~="ready-2"
+sleep 3000
+focus p5
+termkeys T s
+sleep 2000
+type S "\r"
+expect@5 S.text~="1\nlooked-2"

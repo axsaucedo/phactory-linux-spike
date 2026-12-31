@@ -1,0 +1,5 @@
+# The binding at rev 6759524 declares rust-version 1.96; the machine default is 1.95.
+# 1.96 was added with rustup as an extra toolchain; the default was not changed.
+[toolchain]
+channel = "1.96"
+components = ["clippy"]

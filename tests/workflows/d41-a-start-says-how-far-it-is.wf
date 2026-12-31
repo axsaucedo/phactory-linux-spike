@@ -1,0 +1,11 @@
+# Each start of the daemon says when it begins, when it has its socket and when all is back, with the time: a new one had been silent
+# for 15 seconds once, and nothing told where it stood.
+ref: own
+size 100 30
+newtab S /bin/sh
+write count.sh "for w in 'pid [0-9]* begins' 'pid [0-9]* has its socket after [0-9]* ms' 'daemon pid [0-9]* on .* after [0-9]* ms'; do grep -c \"^ph: $w\" daemon.stderr; done | tr '\n' ' '; echo counted-$((1+1))"
+say S clear; sh count.sh
+expect@5 S.text~="1 1 1 counted-2"
+crash
+say S clear; sh count.sh
+expect@5 S.text~="2 2 2 counted-2"

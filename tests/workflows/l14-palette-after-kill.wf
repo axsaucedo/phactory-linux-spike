@@ -1,0 +1,23 @@
+# A client that is killed with SIGKILL cannot give the palette back, so its
+# terminal keeps the numbers. The next ph in that window gives it back first:
+# a client, one that draws in cells or shows one pane too, and ph set and ph look.
+# 26 December 2026: 3 lines more, or the setting that the list has more now (side) pushes this one out of view.
+ref: own
+term J 100 30 +shader
+expect J.fx=on tabs=1
+termkill J 9
+expect J.alive=false J.fx.set=240 clients=0
+phrun L set shader=off
+expect L.code=0
+term G 100 30 +killed
+expect clients=1 G.row.0~=" 1 " G.fx.set=0
+term A 100 30 +killed attach p1
+expect clients=2 A.fx.set=0
+term K 100 33 +killed set glow=high
+expect K.alive=false K.code=0 K.screen~="glow=high" K.fx.set=0
+term M 100 33 +killed look
+expect M.alive=false M.code=0 M.screen~="now:" M.fx.set=0
+# With the shader on, the numbers that follow are the new client's own.
+phrun L set shader=on
+term H 100 30 +killed
+expect H.fx=on H.fx.set=240 H.fx.panes=1

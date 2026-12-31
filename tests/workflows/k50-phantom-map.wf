@@ -1,0 +1,35 @@
+# Tab on the page beside the phantom shows a second view in its place, such as a map of the sessions, once ph knows its
+# command, and the end of that leads back to the page as it was. Without one Tab only says so. In a note Tab is no switch.
+ref: the host user, 27 December 2026: "we can make it tab to switch instead of m, similar to the ohther tab func in the sidebar"
+write phantom/.transcript "/an-older-talk"
+newtab S /bin/sh
+write map.sh "echo the map is here; read x; echo over > over"
+term T 200 45 +shader
+expect clients=1 tabs=1
+termkeys T C-a g
+expect@15 focus=phantom tab.2.panes=phantom,p3
+expect@10 T.screen~="q closes" T.screen!~="Tab switches"
+type p3 "\t"
+expect T.screen~="READING  tasks.md" T.screen!~="the map is here"
+# The open page begins anew with it, and he stays where he is.
+phrun M set "map=sh $PH_DIR/map.sh"
+expect M.code=0 M.out~="Tab on the page beside the phantom shows it" tab.2.panes=phantom,p4 focus=phantom
+expect@10 T.screen~="Tab switches"
+type p4 "G"
+expect T.screen!~="  1/" T.screen~="q closes"
+type p4 "\t"
+expect T.screen~="the map is here"
+type p4 "\r"
+expect T.screen!~="the map is here" T.screen~="Tab switches"
+expect T.screen!~="  1/"
+# Kept over a restart.
+restart
+term U 200 45 +shader
+expect@20 U.screen~="Tab switches" tab.2.panes=phantom,p4
+type p4 "\t"
+expect U.screen~="the map is here"
+type p4 "\r"
+expect U.screen~="Tab switches"
+phrun M set map=off
+expect M.code=0 M.out~="map=off" tab.2.panes=phantom,p5
+expect@10 U.screen~="q closes" U.screen!~="Tab switches"

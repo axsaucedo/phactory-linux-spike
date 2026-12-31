@@ -1,0 +1,33 @@
+# `ph set` lists all that he can set, by group, and changes several of any group at once. A word that is wrong, before or
+# after the others, changes nothing of the look and the notifications. A command of the phantom's keeps its blanks, and a word that is
+# neither a choice nor a command is refused. ph look, ph notify, ph phantom and ph keys change nothing.
+ref: own
+term T 120 40
+phrun L set
+expect L.code=0 L.out~="Look\nshader   on " L.out~="\nLayout\n" L.out~="\nNotifications\nmode     log " L.out~="\nPhantom\nphantom " L.out~="model    claude-opus-5-6 " L.out~="map      off " L.out~="\nMac\nawake    off " L.out~="\nKeys\nprefix   C-a "
+phrun L set glow=high wait=9 awake=working prefix=C-b
+expect L.code=0 L.out~="awake=working: no agent works" L.out~="prefix=C-b" L.out~="glow=high" L.out~="wait=9"
+phrun L set --json
+expect L.code=0 L.out~="\"glow\":\"high\"" L.out~="\"wait\":\"9\"" L.out~="\"awake\":\"working\"" L.out~="\"prefix\":\"C-b\"" L.out~="\"pins\":[]"
+phrun L set glow=low wait=soon
+expect L.code=1 L.err~="wait is a number"
+phrun L set glow=low nothing=1
+expect L.code=1 L.err~="no setting \"nothing\"; there are shader, "
+phrun L set glow
+expect L.code=1 L.err~="say for example glow=high"
+phrun L set phantom=clod
+expect L.code=1 L.err~="or a command of your own"
+phrun L set "map=echo two words"
+expect L.code=0 L.out~="map=echo two words: Tab"
+phrun L set
+expect L.out~="glow     high " L.out~="wait     9 " L.out~="map      echo two words "
+phrun L look glow=low
+expect L.code=1
+phrun L notify wait=3
+expect L.code=1 L.err~="ph set changes them"
+phrun L phantom off
+expect L.code=1
+phrun L keys prefix=C-g
+expect L.code=1
+phrun L set
+expect L.out~="glow     high " L.out~="wait     9 " L.out~="prefix   C-b " unhandled=0

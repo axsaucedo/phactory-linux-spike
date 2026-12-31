@@ -1,0 +1,44 @@
+# The wheel over a shell pane, whose program did not ask for the mouse,
+# scrolls that pane's history, one row for every report the terminal sends
+# (Ghostty sends one for each row of a swipe). While it is scrolled back the
+# border says how far and how to get back, new output does not move the
+# view, and a typed key goes to the program and brings the view back to live.
+# Wheeling back down to the bottom is live again too.
+ref: own
+term T 120 24
+expect clients=1 tabs=1
+say p1 flood 100
+expect p1.text~="END" p1.scroll=
+termraw T "\x1b[<64;10;10M"
+expect p1.scroll="1/83" T.screen~="1/83 back · esc returns" T.row.2~="line 000081" T.cursor_visible=false
+termraw T "\x1b[<64;10;10M\x1b[<64;10;10M"
+expect p1.scroll="3/83" T.row.2~="line 000079" T.row.19~="line 000096"
+expect T.row.23=
+say p1 echo arrived later
+expect p1.text~="arrived later" p1.scroll="5/85" T.row.2~="line 000079" T.screen!~="arrived later"
+termraw T "\x1b[<65;10;10M"
+expect p1.scroll="4/85" T.row.2~="line 000080"
+termkeys T x
+expect p1.scroll= T.screen~="arrived later" T.screen!~="esc returns" p1.text~="$ x" T.cursor_visible=true
+termraw T "\x1b[<64;10;10M"
+expect p1.scroll="1/85"
+termraw T "\x1b[<65;10;10M"
+expect p1.scroll= T.screen!~="esc returns"
+termraw T "\x1b[<65;10;10M"
+expect p1.scroll=
+# q is a letter like any other: the program gets it, so a word that starts
+# with it is whole.
+termkeys T Backspace
+termraw T "\x1b[<64;10;10M"
+expect p1.scroll="1/85"
+termkeys T q u i t
+expect p1.scroll= T.screen!~="esc returns" p1.text~="$ quit"
+# Escape only goes back to live: the program does not get it.
+termkeys T Backspace Backspace Backspace Backspace
+termraw T "\x1b[<64;10;10M"
+expect p1.scroll="1/85"
+termkeys T Escape
+expect p1.scroll=
+# Live, they are keys like any other.
+termkeys T q x
+expect p1.text~="$ qx"

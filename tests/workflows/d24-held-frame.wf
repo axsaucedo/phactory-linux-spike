@@ -1,0 +1,30 @@
+# A program can hold its screen while it draws (synchronised output, mode
+# 2026), as Claude Code does. Until it lets go the client keeps the last
+# whole frame of that pane, cursor included, while other panes go on. A
+# program that never lets go is shown as it is after a second. The program
+# ends the client itself inside that second, so what the client last drew
+# can be looked at after, however slow the machine is.
+ref: tmux
+size 100 20
+# The client to end is known by its pid, which the runner has written down.
+write held.sh "stty -echo; printf 'old frame'\nread x; c=$(cat T.pid)\nprintf '\\033[?2026h\\033[2J\\033[Hhalf '; : > held; sleep 0.4; kill -9 $c\nread x; printf 'whole\\033[?2026l'\nread x; c=$(cat U.pid)\nprintf '\\033[?2026h\\033[2J\\033[Hsecond \\033[?2026l\\033[?2026h\\033[2J\\033[Hthird '; sleep 0.4; kill -9 $c\nread x; echo; cat"
+newtab O /bin/sh -c "while [ ! -f held ]; do sleep 0.02; done; echo out$((40+2)); cat"
+split O h H /bin/sh held.sh
+term T 100 20
+expect@10 clients=1 T.screen~="old frame" focus=H T.cursor="60,2"
+say H go
+expect@10 T.alive=false T.screen~="out42" T.screen~="old frame" T.screen!~="half" T.cursor="60,2"
+term U 100 20
+say H go
+expect U.screen~="half whole"
+# One frame ends and the next begins in the same output: the one that ended
+# is shown.
+say H go
+expect@10 U.alive=false U.screen~="second" U.screen!~="third" U.screen!~="whole"
+# The one that began never ends: it is shown all the same, and what the
+# program prints after it.
+term V 100 20
+expect@5 V.screen~="third" V.screen!~="second"
+say H go
+type H "typed\r"
+expect V.screen~="typed"

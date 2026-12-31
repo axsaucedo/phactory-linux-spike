@@ -1,0 +1,11 @@
+# A bell in any pane rings the owner's terminal, once, as tmux does, and
+# the window title names the tab in front.
+ref: tmux
+term T 100 30
+expect clients=1 tabs=1 T.title~="ph · " T.bells=0
+newtab B /bin/sh
+expect T.title~="ph · " T.bells=0
+say B printf '\a'
+expect T.bells=1
+phrun R rename-tab 2 bells
+expect T.title="ph · bells"

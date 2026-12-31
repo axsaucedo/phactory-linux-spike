@@ -1,0 +1,17 @@
+# Hold-out, feature 4.
+ref: own
+size 120 40
+attach
+newtab A
+split A h B
+stream s1 A stall
+stream s2 B stall
+stream ok B 0
+say A flood 120000
+say B flood 120000
+responsive 300
+expect@40 s1.closed=true s2.closed=true ok.closed=false ok.last=119999 ok.gaps=0 drops>=2
+expect A.text~="END" B.text~="END"
+stream r1 A 0
+say A echo back again
+expect r1.first=R r1.redraw~="END" r1.out~="back again" r1.closed=false

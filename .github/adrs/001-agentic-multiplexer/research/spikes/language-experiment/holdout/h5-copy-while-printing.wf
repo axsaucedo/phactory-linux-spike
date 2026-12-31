@@ -1,0 +1,24 @@
+# Hold-out, feature 5.
+ref: own
+size 100 12
+attach
+newtab A
+say A echo first
+expect A.text~="first\n$"
+keys C-a [ k 0 v $
+expect A.mode=copy
+say A flood 40
+expect A.mode=copy
+keys y
+buffer
+expect buffer="first" A.mode=
+keys C-a [ k v k k y
+buffer
+expect buffer!~="first"
+keys C-a [ 0 v $ q
+buffer
+expect A.mode= buffer!~="first"
+keys C-a [ Escape
+expect A.mode=
+keys e c h o Space o k Enter
+expect A.text~="$ echo ok\nok"

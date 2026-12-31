@@ -1,0 +1,12 @@
+sequenceDiagram
+    participant User
+    participant CustomAgent
+    participant ModelAPI
+
+    User->>CustomAgent: "Add 5 and 3"
+    CustomAgent->>ModelAPI: Generate response
+    ModelAPI-->>CustomAgent: Use add tool
+    Note over CustomAgent: Executes custom add() tool
+    CustomAgent->>ModelAPI: Continue with result
+    ModelAPI-->>CustomAgent: Final response
+    CustomAgent-->>User: "The result of 5 + 3 is 8."

@@ -1,0 +1,21 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling pkg-config v0.3.34
+   Compiling serde_core v1.0.230
+   Compiling proc-macro2-diagnostics v0.11.0
+   Compiling zmij v1.0.23
+   Compiling serde v1.0.230
+   Compiling libc v0.2.192
+   Compiling libghostty-vt v0.2.1 (https://github.com/Uzaaft/libghostty-rs?rev=6759524#67595247)
+   Compiling serde_json v1.0.157
+   Compiling bitflags v2.13.2
+   Compiling libghostty-vt-sys v0.2.1 (https://github.com/Uzaaft/libghostty-rs?rev=6759524#67595247)
+   Compiling memchr v2.8.4
+   Compiling itoa v1.0.19
+   Compiling base64 v0.22.1
+   Compiling syn v3.0.10
+   Compiling serde_derive v1.0.230
+   Compiling int-enum v1.3.0
+   Compiling ph v0.0.0 (.github/adrs/001-agentic-multiplexer/research/spikes/language-experiment/contestants/rust)
+    Finished `dev` profile [unoptimized + partial debuginfo] target(s) in 8.28s

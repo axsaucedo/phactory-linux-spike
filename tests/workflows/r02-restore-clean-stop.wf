@@ -1,0 +1,17 @@
+# The same after a clean stop (SIGTERM, as at logout or a reboot) and a
+# start, without kill-server: agents resumed by their own session ids, in
+# their folders; a pane that ran another program comes back as a shell.
+ref: own
+size 120 40
+attach
+newtab A /bin/sh
+split A v B /bin/sh
+newtab C fake keys
+say A cd /usr
+say A claude --session-id S1
+say B codex --session-id C2
+expect A.text~="agent S1 ready" B.text~="agent C2 ready" C.text~="keys ready"
+expect A.session=S1 B.session~="C2000" A.cwd=/usr
+restart
+expect tabs=2 tab.1.panes=A,B tab.2.panes=C A.cwd=/usr
+expect A.text~="resumed S1" B.text~="codex resume C2000" B.text~="resumed C2000" C.text!~="keys ready" C.text~="$"

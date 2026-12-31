@@ -1,0 +1,44 @@
+#!/bin/sh
+# view FILE [--line N] [--diff REF] [--right | --below | --tab] [--wait]
+# Open a file to read over what is in front, in a popup of ph. Prints the pane's name and
+# returns at once. With --wait it returns when the reader closes it, and prints his notes.
+#   in it: q close, / search, ] and [ next and previous heading, Enter follow a link,
+#          V then y copy, c note on this line, s and i move it to a split
+# A spike: `ph view` would be this. It needs nvim, and render-markdown.nvim in VIEW_RENDER.
+set -e
+die() { echo "view: $1" >&2; exit 1; }
+self=$(cd "$(dirname "$0")" && pwd); ph=${VIEW_PH:-ph}; nvim=$(command -v nvim) || die "needs nvim"
+file= line=1 ref= diff= place=popup wait= again=
+while [ $# -gt 0 ]; do case $1 in
+  --line) line=$2; shift;; --diff) diff=1; ref=$2; shift;; --wait) wait=1;; --again) again=1;;
+  --right | --below | --tab) place=${1#--};; -*) die "no option $1";; *) file=$1;;
+esac; shift; done
+[ -n "$file" ] || [ -n "$diff" ] || die "which file?"
+[ -z "$file" ] || [ -e "$file" ] || die "no file $file"
+case $file in *.html | *.htm | *.pdf | *.png | *.jpg | *.svg) die "$file is not text; open it with: open $file";; esac
+tmp=${VIEW_TMP:-${TMPDIR:-/tmp}}; mkdir -p "$tmp"
+[ -n "$again" ] && notes=$VIEW_NOTES || notes=$(mktemp "$tmp/view-notes-XXXXXX")
+title=${file:-changes since $ref}; show=$file; ft=
+if [ -n "$diff" ]; then
+  show=$(mktemp "$tmp/view-diff-XXXXXX"); git diff "$ref" -- ${file:+"$file"} > "$show"
+  [ -s "$show" ] || die "nothing has changed since $ref"
+  title="${file:-all files} since $ref"; ft="set ft=diff"
+fi
+# The pane under the popup: a split is made of that one, not of the popup.
+from=${VIEW_FROM:-$PH_PANE}
+set -- env VIEW_SELF="$self/view" VIEW_PH="$ph" VIEW_FROM="$from" VIEW_FILE="$title" VIEW_NOTES="$notes" VIEW_TMP="$tmp" \
+  VIEW_RENDER="${VIEW_RENDER:-$self/../../../../../../tmp/render-markdown.nvim}" \
+  "$nvim" -R -i NONE -u "$self/view.lua" ${ft:+-c "$ft"} "+$line" "$show"
+case $place in
+  popup) pane=$("$ph" popup --size 90x92 --title "$title" -c "$PWD" "$@");;
+  tab) pane=$("$ph" new -n "$(basename "$title")" -c "$PWD" "$@");;
+  *) pane=$("$ph" new "--$place" $from -c "$PWD" "$@");;
+esac
+[ "$place" = popup ] || "$ph" focus "$pane" > /dev/null
+[ -z "$again" ] || echo "$pane" > "$notes.next" # a --wait goes on with the split
+[ -n "$wait" ] || { echo "$pane"; echo "notes: $notes" >&2; exit 0; }
+# ph wait ends when the pane is closed, however it is closed.
+while "$ph" wait "$pane" --state closed --timeout "${VIEW_TIMEOUT:-3600}" > /dev/null 2>&1 || true; [ -s "$notes.next" ]; do
+  pane=$(cat "$notes.next"); rm "$notes.next"
+done
+if [ -s "$notes" ]; then cat "$notes"; else echo "closed without notes"; fi

@@ -1,0 +1,11 @@
+cycle 1: open 2080ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 2: open 1997ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 3: open 2237ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 4: open 2454ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 5: open 2277ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 6: open 2225ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 7: open 2597ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 8: open 2593ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 9: open 2151ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 10: open 2106ms, panes with a view 9/9, detached 9, panes alive 9
+ok 10/10

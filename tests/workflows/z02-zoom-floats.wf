@@ -1,0 +1,51 @@
+# C-a z lets the focused pane float over its tab at nearly full size, and again
+# puts it back. Its program is told each size; the others keep theirs and are in
+# view round it, dimmed. A movement key unzooms and moves, a click beside it only
+# unzooms, and it comes back floating after a restart. A popup goes over it.
+ref: own
+term T 120 40
+expect clients=1 tabs=1
+termkeys T C-a s
+termkeys T C-a i
+expect tab.1.panes=p1,p2,p3 focus=p3 p1.size=58x36 p2.size=58x17 p3.size=58x17
+termkeys T C-a z
+expect tab.1.zoom=p3 p3.box=4,3,112,34 p3.size=110x32 p3.prog=110x32 p1.size=58x36 p1.prog=58x36 p2.size=58x17 focus=p3
+expect T.row.0~=" Z" T.row.1~="╮╭" T.row.3~="╭─ phfake" T.sgr.4.3~="38;2;43;183;253" T.sgr.0.1!~="38;2;88;88;92"
+termkeys T e c h o Space z o o m e d Enter
+expect p3.text~="zoomed" p1.text!~="zoomed"
+# The mouse in it, at its edge and beside it.
+termraw T "\x1b[<0;8;5M\x1b[<32;11;5M\x1b[<0;11;5m"
+expect T.clip~="echo" tab.1.zoom=p3
+termraw T "\x1b[<0;5;10M\x1b[<32;20;10M\x1b[<0;20;10m"
+expect p1.size=58x36 p3.size=110x32
+termraw T "\x1b[<64;2;10M"
+expect p1.scroll= tab.1.zoom=p3
+termkeys T Escape
+expect tab.1.zoom=p3
+termraw T "\x1b[<0;2;10M\x1b[<0;2;10m"
+expect tab.1.zoom= focus=p3 p3.size=58x17 p3.prog=58x17
+termkeys T C-a z
+expect tab.1.zoom=p3
+# A popup over it, and back to it.
+phrun P popup --title over fake sh
+expect popup=p4 focus=p4 T.row.3~="╭─ phfake" T.row.5~="╭─ over ─" p3.size=110x32
+termkeys T Escape
+expect popup= tab.1.zoom=p3 focus=p3
+termkeys T C-a w
+expect list_at=p3
+termkeys T Escape
+newtab N
+tab 1
+expect tab.1.zoom=p3
+term U 120 40
+samescreen T U
+termclose U
+crash
+expect tab.1.zoom=p3 p3.size=110x32
+term V 120 40
+termkeys V C-k
+expect tab.1.zoom= focus=p2 p3.size=58x17
+termkeys V C-a z
+expect tab.1.zoom=p2 p2.size=110x32
+termkeys V C-a i
+expect tab.1.zoom= focus=p6

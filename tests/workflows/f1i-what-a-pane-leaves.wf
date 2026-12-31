@@ -1,0 +1,64 @@
+# A pane is closed, its program ends, and what that had started ignores the hangup: it ran on with nobody to see it. It has the same second to
+# end as the program. That holds for the group of the program, and for the job that is in front in a shell, which has a group of its own.
+# A job that was put in the background there with nohup is meant to stay, and stays, as in any terminal. The time limit of an automation
+# ends what it started too. Each stand-in ends by itself after a minute.
+ref: own, 30 December 2026: programs stay behind after a pane is closed
+size 120 30
+newtab S /bin/sh
+write stay.sh "trap '' HUP; echo $$ > $1.id; i=0; while [ $i -lt 60 ]; do sleep 1; i=$((i+1)); done"
+write group.sh "sh stay.sh group & wait"
+write gone.sh "i=0; while kill -0 $(cat $1.id) 2> null && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done; kill -0 $(cat $1.id) 2> null && echo $1-stays-$((1+1)) || echo $1-gone-$((1+1))"
+write up.sh "until [ -s $1.id ]; do sleep 0.1; done; echo $1-up-$((1+1))"
+newtab G /bin/sh group.sh
+say S clear; sh up.sh group
+expect@5 S.text~="group-up-2"
+kill G
+gone G
+say S clear; sh gone.sh group
+expect@10 S.text~="group-gone-2"
+newtab F /bin/sh
+say F sh stay.sh front
+say S clear; sh up.sh front
+expect@5 S.text~="front-up-2"
+kill F
+gone F
+say S clear; sh gone.sh front
+expect@10 S.text~="front-gone-2"
+# The first command of a job names its group, and may have ended long before.
+newtab P /bin/sh
+say P echo x | sh stay.sh pipe
+say S clear; sh up.sh pipe
+expect@5 S.text~="pipe-up-2"
+kill P
+gone P
+say S clear; sh gone.sh pipe
+expect@10 S.text~="pipe-gone-2"
+newtab N /bin/sh
+say N nohup sh stay.sh behind > out 2>&1 &
+say S clear; sh up.sh behind
+expect@5 S.text~="behind-up-2"
+kill N
+gone N
+say S clear; sh gone.sh behind
+expect@15 S.text~="behind-stays-2"
+say S clear; kill -9 $(cat behind.id); echo ended-$((1+1))
+expect@5 S.text~="ended-2"
+phrun A auto add job --when "daily 07:00" --cmd "sh stay.sh limit & wait" --timeout 30s
+phrun R auto run job
+say S clear; sh up.sh limit
+expect@5 S.text~="limit-up-2"
+advance 30000
+expect@20 auto/runs.jsonl.last~="over its time limit of 30 s"
+say S clear; sh gone.sh limit
+expect@10 S.text~="limit-gone-2"
+# When ph stops, the pane comes back, and a job in it is left as it is.
+newtab R /bin/sh
+say R sh stay.sh stop
+say S clear; sh up.sh stop
+expect@5 S.text~="stop-up-2"
+restart
+newtab V /bin/sh
+say V sh gone.sh stop
+expect@15 V.text~="stop-stays-2"
+say V clear; kill -9 $(cat stop.id); echo ended-$((1+1))
+expect@5 V.text~="ended-2"

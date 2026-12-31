@@ -1,0 +1,19 @@
+# Copy mode holds on to its text while the program keeps printing past the
+# history cap (the runner's 4 MiB, about 3,650 rows here): the oldest rows
+# are trimmed under it, and the cursor and the selection stay on the same
+# lines.
+ref: tmux
+size 120 30
+attach
+newtab A
+say A flood 3000
+expect A.text~="END"
+keys C-a [ k k k 0 v $
+expect A.mode=copy A.scroll="0/2977"
+say A flood 1500
+expect@20 A.text~="line 001499"
+history A
+expect A.hist.first>=200 A.hist.first<=2900
+keys y
+buffer
+expect buffer~="line 002998 xxxxxxxxxx" buffer!~="\n" buffer!~="line 002999" A.mode= A.scroll=

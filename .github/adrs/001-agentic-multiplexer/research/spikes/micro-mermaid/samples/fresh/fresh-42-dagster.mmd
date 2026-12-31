@@ -1,0 +1,30 @@
+%%{
+  init: {
+    'theme': 'base',
+    'themeVariables': {
+      'primaryColor': '#4F43DD',
+      'primaryTextColor': '#FFFFFF',
+      'primaryBorderColor': '#231F1B',
+      'lineColor': '#DEDDFF',
+      'secondaryColor': '#BDBAB7',
+      'tertiaryColor': '#FFFFFF'
+    }
+  }
+}%%
+  graph LR
+    style Asset fill:#BDBAB7,stroke:#BDBAB7,stroke-width:2px
+    style Graph fill:#BDBAB7,stroke:#BDBAB7,stroke-width:2px
+    style Config fill:#BDBAB7,stroke:#BDBAB7,stroke-width:2px
+    style Schedule fill:#BDBAB7,stroke:#BDBAB7,stroke-width:2px
+    style Sensor fill:#BDBAB7,stroke:#BDBAB7,stroke-width:2px
+    style Definitions fill:#BDBAB7,stroke:#BDBAB7,stroke-width:2px
+
+    Asset -.-> Job
+    Config -.-> Job
+    Graph -.-> Job
+
+    Job(Job)
+
+    Job -.-> Schedule
+    Job -.-> Sensor
+    Job ==> Definitions

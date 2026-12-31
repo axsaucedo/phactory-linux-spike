@@ -1,0 +1,13 @@
+flowchart TD
+    write["The agent writes<br/>plugin.conf and a program"]
+    list["ph plugins"]
+    open["ph press, ph NAME<br/>opens it as you would"]
+    read["ph read, ph ls --json"]
+    you["You look and feel"]
+    write --> list
+    list -->|text: each problem and what to do| write
+    list -->|no problem listed| open
+    open -->|text: why it did not open| write
+    open -->|its pane is there| read
+    read -->|text: what the pane shows, each state| write
+    read -->|the text is as expected| you

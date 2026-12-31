@@ -1,0 +1,28 @@
+flowchart 
+    subgraph agent
+        agent:node_spec("node event")
+        agent:node_config_spec("CiliumBGPNodeConfig event")
+        agent:signal("control loop")
+    end
+    agent:node_spec---agent:signal
+    agent:node_config_spec---agent:signal
+
+    subgraph manager
+        manager:router_manager("router manager")
+        manager:reconcilers("reconcilers")
+        manager:servers("server configs")
+    end
+    agent:signal---manager:router_manager
+    manager:router_manager-->manager:servers
+    manager:router_manager-->manager:reconcilers
+
+    subgraph types
+        types:bgp("cilium bgp")
+        types:router("bgp interface")
+    end
+
+    subgraph gobgp
+    gobgp:gobgp("gobgp client")
+    end
+
+    manager:reconcilers-->gobgp:gobgp

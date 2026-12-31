@@ -1,0 +1,21 @@
+flowchart LR
+  alice["alice<br/><i>group: researchers</i>"]
+  bob["bob<br/><i>group: support</i>"]
+  RES["researcher<br/><i>agent</i>"]
+  NR["autobot<br/><i>autonomous agent</i>"]
+  MCP["echo-mcp<br/><i>tool</i>"]
+  MODEL["model-api<br/><i>model</i>"]
+
+  alice --> RES
+  bob -->|"deny"| RES
+  RES --> MCP
+  RES --> MODEL
+  NR --> MODEL
+
+  classDef dim fill:#eeeeee,stroke:#bbbbbb,color:#999999
+  class alice,NR,MCP,MODEL dim
+  linkStyle 0 stroke:#dddddd,color:#bbbbbb
+  linkStyle 1 stroke:#c62828,stroke-width:2px,stroke-dasharray:5 4
+  linkStyle 2 stroke:#dddddd,color:#bbbbbb
+  linkStyle 3 stroke:#dddddd,color:#bbbbbb
+  linkStyle 4 stroke:#dddddd,color:#bbbbbb

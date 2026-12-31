@@ -1,0 +1,12 @@
+# Feature 5. Copy mode reaches into the scrollback: g goes to the oldest
+# line kept. That line is the shell's own '$ flood 50' row, so the selection
+# runs from it down one row (tmux 3.4 copies the same two rows; referee fix).
+ref: own
+size 100 10
+attach
+newtab A
+say A flood 50
+expect A.text~="END"
+keys C-a [ g 0 v j $ y
+buffer
+expect buffer~="flood 50\nline 000000 xxxxxxxxxx" buffer!~="line 000001" A.mode=

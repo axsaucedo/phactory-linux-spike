@@ -1,0 +1,27 @@
+# The rows of a session that is closed are read, whoever closed it, also those of a question such as
+# "trust this folder". Enter on such a row still brings the session back.
+# 27 December 2026: one group, "needs you", the newest at the top. The owner, of a second one: "later sounds uselss tho. no? Either it needs me or i've dismissed it."
+ref: the brief of 2026-12-27, point 7: "A closed session takes its rows with it", and after it: "A closed session's rows are marked read, they do not vanish."
+size 140 40
+newtab S /bin/sh
+newtab A fake:claude agent --session-id s-a
+newtab B fake:claude agent --session-id s-b
+newtab C fake:claude agent --session-id s-c
+term T 140 40
+phrun L set sidebar=on
+focus S
+say A ask
+expect@5 A.kind=permission T.row.7~="NEEDS YOU                    1"
+phrun U level A worker --under B
+say S $PH_FAKE as B $PH_BIN close A
+gone A
+expect@5 T.row.8~="Nothing waits for you." T.screen~="permission: edit main.go"
+# One that worked: it is written down who closed it, and nothing waits.
+say C work
+expect@5 C.state=working
+phrun U level C worker --under B
+say S $PH_FAKE as B $PH_BIN close C
+gone C
+expect@5 T.row.8~="Nothing waits for you." T.screen~="closed by B at "
+termkeys T C-a m C-j k k Enter
+expect@8 focus=p5 side_at= p5.text~="resumed s-c" unhandled=0

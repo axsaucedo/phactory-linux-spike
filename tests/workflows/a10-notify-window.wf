@@ -1,0 +1,74 @@
+# A click on a notification raises the Ghostty window that ph is in, and not only
+# Ghostty: the app asks Ghostty to focus the terminal with the tty of the
+# attached client. With two windows it is the one he was in last, and one that
+# shows a single other pane does not count. If macOS does not let the app
+# control Ghostty, Ghostty comes forward as it did before, and ph notify says
+# where to allow it. The app here is the real one, which writes the script down
+# in place of running it: nothing asks Ghostty anything in a test.
+ref: own
+size 120 30
+newtab S /bin/sh
+newtab A /bin/sh
+newtab B /bin/sh
+write click.sh "$PH_NOTIFY_HELPER click $1@$PH_SOCK 2>&1; echo went to $1"
+# A terminal that is not Ghostty cannot be asked for: nothing changes for it.
+term I 120 30
+focus S
+say S sh click.sh A
+expect@5 S.text~="went to A" focus=A banners.lines=1 banners.last="open	com.mitchellh.ghostty"
+# One Ghostty window: it is raised, and nothing else is needed.
+term T 120 30 +ghostty
+expect T.device~="/dev/ttys"
+focus S
+say S clear; sh click.sh A
+expect@5 S.text~="went to A" focus=A banners.lines=2
+expect banners.last~="script	tell application id \"com.mitchellh.ghostty\" to focus (first terminal whose tty is \"/dev/ttys" banners.last~=$T.device
+# A second one, attached later; then he comes back to the first.
+term U 120 30 +ghostty
+focus S
+say S clear; sh click.sh B
+expect@5 S.text~="went to B" focus=B banners.lines=3 banners.last~=$U.device
+termraw U "\x1b[O"
+termraw T "\x1b[I"
+focus S
+say S clear; sh click.sh A
+expect@5 S.text~="went to A" focus=A banners.lines=4 banners.last~=$T.device
+# To leave a window is not to be in it.
+termraw U "\x1b[O"
+focus S
+say S clear; sh click.sh B
+expect@5 S.text~="went to B" banners.lines=5 banners.last~=$T.device
+# A window with one pane is raised for that pane, not for another.
+term P 120 30 +ghostty attach B
+expect@5 clients=4
+focus S
+say S clear; sh click.sh A
+expect@5 S.text~="went to A" banners.lines=6 banners.last~=$T.device
+focus S
+say S clear; sh click.sh B
+expect@5 S.text~="went to B" banners.lines=7 banners.last~=$P.device
+termclose P
+# The window he was in last is gone: the one that is left.
+termclose T
+expect@5 clients=2
+focus S
+say S clear; sh click.sh A
+expect@5 S.text~="went to A" banners.lines=8 banners.last~=$U.device
+phrun N notify
+expect N.code=0 N.out!~="click:"
+# He said no: as before, and ph notify says so, also after a restart.
+focus S
+say S clear; PH_NOTIFY_REFUSED=1 sh click.sh B
+expect@5 S.text~="went to B" focus=B banners.lines=10 banners.last="open	com.mitchellh.ghostty"
+phrun N notify
+expect N.out~="click: φactory may not control Ghostty" N.out~="System Settings, Privacy & Security, Automation"
+restart
+phrun N notify
+expect N.out~="click: φactory may not control Ghostty"
+# He has allowed it: the next click works, and the line is gone.
+term V 120 30 +ghostty
+focus S
+say S clear; sh click.sh A
+expect@5 S.text~="went to A" banners.lines=11 banners.last~=$V.device
+phrun N notify
+expect N.out!~="click:"

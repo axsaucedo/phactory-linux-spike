@@ -1,0 +1,19 @@
+# What a session needs him for is still there after a restart of ph: the agent comes back
+# where it was, and nobody has answered.
+ref: own
+size 120 40
+newtab S /bin/sh
+newtab A /bin/sh
+say A claude agent --session-id a1
+expect@5 A.shown=idle
+say A needs your word on the plan
+expect@5 A.state=blocked A.kind=needs
+# Noted once ph has seen which session runs there.
+advance 1500
+expect@5 A.session=a1
+restart
+expect@8 A.session=a1 A.state=blocked A.kind=needs A.msg="your word on the plan"
+term T 120 40
+focus A
+termkeys T o k Enter
+expect@5 A.state=idle A.kind=

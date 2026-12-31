@@ -1,0 +1,51 @@
+# One line of what each session is about and where it ends, under its row in the sidebar,
+# the overview and ph ls, so that "what is running?" is answered by looking. The one who
+# leads sets it, or an agent for its own pane, and it is there after a restart.
+# Rewritten on 26 December 2026: the list of all panes left the sidebar and is in the overview only (C-a w), so what is said here of it is checked there. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+ref: own
+term T 140 40
+expect clients=1 tabs=1
+newtab A fake agent
+expect A.state=idle
+phrun R about A "round 3, ends at the ADRs"
+expect R.code=0 R.out=
+phrun L ls
+expect L.out~="\n            round 3, ends at the ADRs"
+termkeys T C-a w
+expect T.screen~="   round 3, ends at the ADRs"
+# A search finds it.
+termkeys T / A D R s
+expect list_at=A
+termkeys T Escape
+# What its agent asks comes under it.
+say A ask
+expect A.state=blocked T.screen~="   round 3, ends at the ADRs"
+# Its own pane is meant where none is named. One line, whatever was sent.
+newtab B /bin/sh
+say B $PH_BIN about "$(printf 'the parser,\n research  first')"; echo told-$((1+1))
+expect B.text~="told-2"
+phrun J ls --json
+expect J.out~="\"about\":\"the parser, research first\"" J.out~="\"about\":\"round 3, ends at the ADRs\""
+# With the pane from the start.
+phrun N new -n C --about "the docs, ends at a pull request" /bin/sh
+expect N.code=0 N.out=C
+termsize T 96 40
+# One that is a little too long for a line has two: the start says what it is, and the end where it stops.
+phrun R about A "the basket of the shop, ends at a pull request"
+expect T.screen~="   the basket of the shop, ends" T.screen~="   at a pull request"
+# Longer than that: cut in the list, whole for an agent.
+phrun R about A "the harness of the lead, round 3 of 5, ends when all of the acceptance file is green"
+expect T.screen~="   the harness of the lead" T.screen~="…" T.screen!~="acceptance file"
+phrun J ls --json
+expect J.out~="ends when all of the acceptance file is green\""
+restart
+phrun J ls --json
+expect J.out~="ends when all of the acceptance file is green\"" J.out~="\"about\":\"the parser, research first\"" J.out~="\"about\":\"the docs, ends at a pull request\""
+# And away with it.
+phrun R about A ""
+phrun J ls --json
+expect J.out!~="acceptance file"
+phrun X about nope-7 x
+phrun Y about p99 x
+expect X.code=1 X.err~="not in a pane of ph" Y.code=1 Y.err~="no such pane p99"

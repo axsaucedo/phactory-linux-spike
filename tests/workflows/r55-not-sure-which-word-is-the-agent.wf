@@ -1,0 +1,69 @@
+# With --session-id in a command whose agent ph could not make out, all of it was started again after a restart, and the agent got its first
+# prompt a second time. Now nothing starts there, also not by Enter: the pane says why, and how to resume the session without that prompt.
+# A: a path behind an option of another program, which could be a value of it. B: two paths. C: a script that has the name of no agent, in which ph saw one. N: one that ph saw no session of.
+# D and E are sure and come back as before. So does a program that has --session-id and no agent (M), and one without it (P) is not run again.
+# Q was held before too, since another program is round it: the pane still names the option that ph does not know, without its value.
+# Each stand-in writes a line as it starts, so starts has how often that was.
+ref: own
+size 300 40
+write bin/claude "#!/bin/sh\necho agent-$PH_PANE >> $PH_DIR/starts; exec claude \"$@\""
+write bin/prog "#!/bin/sh\necho prog-$PH_PANE >> $PH_DIR/starts; shift 4; exec \"$@\""
+write bin/mine "#!/bin/sh\necho mine-$PH_PANE >> $PH_DIR/starts; exec cat"
+write no/claude "#!/bin/sh\necho no-$PH_PANE >> $PH_DIR/starts; exec cat"
+write bin/with "#!/bin/sh\necho with-$PH_PANE >> $PH_DIR/starts; shift 3; exec claude --session-id s-3 \"$1\""
+write new.sh "clear; chmod +x bin/* no/*; b=$PWD/bin; new() { $PH_BIN new -n \"$@\"; echo new-$1-$?; }\ncase $1 in\nA) new A env -v $b/claude --model M --session-id s-1 'a secret first';;\nB) new B $b/prog --bind /x/claude /x/claude --flag $b/claude --model M --session-id s-2 'a secret first';;\nC) new C $b/with --session-id s-3 'a secret first' 'a secret first';;\nM) new M $b/mine --session-id s-6;;\nQ) new Q env N=1 claude 'a first id=s-7' --brand-new=secret;;\nD) new D env -C $b claude --model M --session-id s-4 'a first';;\nE) new E claude --model M --session-id s-5 'a first';;\nN) new N env -v $PWD/no/claude --session-id s-8 'a secret first';;\nP) new P $b/mine plain;;\nesac"
+# A script can begin a moment after ph new has ended, so it waits for as many lines as there have to be.
+write count.sh "clear; for i in $(seq 40); do [ $(cat starts | wc -l) -ge $1 ] && break; sleep 0.1; done; echo $(sort starts); echo counted"
+newtab S /bin/sh
+say S sh new.sh A
+expect@10 S.text~="new-A-0" A.session=s-1
+say S sh new.sh B
+expect@10 S.text~="new-B-0" B.session=s-2
+say S sh new.sh C
+expect@10 S.text~="new-C-0" C.session=s-3
+say S sh new.sh M
+expect@10 S.text~="new-M-0"
+say S sh new.sh Q
+expect@10 S.text~="new-Q-0" Q.session=s-7
+say S sh new.sh D
+expect@10 S.text~="new-D-0" D.session=s-4
+say S sh new.sh E
+expect@10 S.text~="new-E-0" E.session=s-5
+say S sh new.sh N
+expect@10 S.text~="new-N-0"
+say S sh new.sh P
+expect@10 S.text~="new-P-0"
+say S sh count.sh 7
+expect@5 S.text~="agent-A agent-B mine-M mine-P no-N prog-B with-C\ncounted"
+advance 1500
+crash
+expect@10 A.text~="claude is not started again by itself, since ph is not sure which word of the command it is. ph cannot give it again: what env gave it, in which it ran. With that, start it as: claude --model M --resume s-1" A.text!~="secret" A.text!~="Enter"
+expect@10 B.text~="since ph is not sure which word of the command it is. ph cannot give it again: what prog gave it, in which it ran" B.text~="start it as: claude --model M --resume s-2" B.text!~="secret" B.text!~="Enter"
+expect@10 C.text~="since ph is not sure which word of the command it is. ph cannot give it again: what with gave it, in which it ran. With that, start it as: claude --resume s-3" C.text!~="secret" C.text!~="Enter"
+expect@10 N.text~="ph is not sure which word of the command it is, and had not learned its session. If something was said in it, ph find WORDS finds it" N.text!~="secret" N.text!~="Enter"
+expect@10 Q.text~="ph cannot give it again: what env gave it, in which it ran, --brand-new. With that, start it as: claude --resume s-7" Q.text!~="secret"
+expect@10 D.text~="resumed s-4" E.text~="resumed s-5" told-args-D="--model|M|--resume|s-4" told-args-E="--model|M|--resume|s-5"
+expect@10 P.text~="this ran here and is not run again by itself" P.text!~="not sure"
+newtab T /bin/sh
+say T sh count.sh 8
+expect@5 T.text~="agent-A agent-B mine-M mine-M mine-P no-N prog-B with-C\ncounted"
+# Once more, before anybody has typed there.
+advance 1500
+crash
+expect@10 A.text~="ph is not sure which word" A.text!~="Enter" B.text~="ph is not sure which word" B.text!~="Enter" C.text~="ph is not sure which word" C.text!~="Enter" N.text~="ph is not sure which word" N.text!~="Enter"
+expect@10 D.text~="resumed s-4" E.text~="resumed s-5" told-args-A="--model|M|--session-id|s-1|a secret first"
+say T sh count.sh 9
+expect@5 T.text~="agent-A agent-B mine-M mine-M mine-M mine-P no-N prog-B with-C\ncounted"
+# Enter as the first key goes to the shell alone. It is phfake's, which would say of a command that it is not found.
+focus A
+keys Enter
+focus N
+keys Enter
+sleep 300
+expect A.text!~="not found" A.text!~="secret" N.text!~="not found" N.text!~="secret"
+# And once more after that.
+advance 1500
+crash
+expect@10 A.text~="ph is not sure which word" A.text!~="Enter" A.text!~="secret" N.text!~="Enter" N.text!~="secret" E.text~="resumed s-5"
+say T sh count.sh 10
+expect@5 T.text~="agent-A agent-B mine-M mine-M mine-M mine-M mine-P no-N prog-B with-C\ncounted"

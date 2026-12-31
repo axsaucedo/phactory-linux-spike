@@ -1,0 +1,6 @@
+---
+interface Props { id: string; n: string; title: string; ask: string; was?: string }
+const { id, n, title, ask, was } = Astro.props;
+for (const [k, v] of Object.entries({ id, n, title, ask })) if (!v) throw new Error(`Card ${id ?? title}: ${k} is missing`);
+---
+<review-card id={id} was={was}><h3>{n}. {title}</h3><blockquote><p set:html={ask} /></blockquote><slot /></review-card>

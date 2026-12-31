@@ -1,0 +1,27 @@
+# The border names the program in front also when that program starts later
+# and prints nothing. The client is ended by a pane, not a step, so what it
+# last drew is what the owner would see: a request in between could make
+# the daemon draw again and hide an old name.
+ref: own
+size 120 40
+newtab S /bin/bash --norc
+newtab K /bin/sh
+term T 120 40
+# The program comes 1.5 s after the last output, later than ph looks again after
+# output (1 s), and prints nothing.
+write later.sh "sleep 1.5\necho $$ > later.pid; exec tail -f /dev/null"
+# The client is ended by its pid, which the runner has written down. Two seconds after the
+# program is there, which is time enough to see it and draw.
+write stop.sh "for i in $(seq 150); do ps -o command= -p $(cat later.pid 2>/dev/null || echo 0) 2>/dev/null | grep -qx 'tail -f /dev/null' && break; sleep 0.1; done\nsleep 2\nkill -9 $(cat T.pid)"
+focus S
+expect T.row.1~=" bash · "
+say K sh stop.sh
+say S bash later.sh
+termwait T 25
+expect T.alive=false T.row.1~=" tail · "
+# With a client that stays: into another folder and back at the prompt.
+term U 120 40
+expect U.row.1~=" tail · "
+keys C-c
+say S cd /usr
+expect U.row.1~=" bash · usr" U.row.0~=" 1 d19-border"

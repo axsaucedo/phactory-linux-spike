@@ -1,0 +1,30 @@
+# A window whose Ghostty runs the shader of another ph (after an upgrade,
+# until ph setup --shader, a reload and a new window) gets no numbers: that
+# shader could misread them, or not know a style. It is drawn in cells, and
+# ph look says why and what to do. A window with this ph's shader is not
+# held back by it. The status line says it when such a window attaches.
+ref: own
+term O 100 30 +oldshader
+term T 100 30
+expect clients=2 tabs=1 O.fx=off O.fx.set=0 O.sgr.11.0~="48;2;"
+samescreen O T
+expect O.row.29~="shader this window has that of another ph; run ph setup"
+phrun L look
+expect L.code=0 L.out~="now: cells draw it: this window has the shader of another ph" L.out~="Run ph setup --shader, reload Ghostty's config (cmd+shift+,) and open a new window"
+phrun L set glow=high
+phrun L look
+expect L.code=0 O.fx.set=0 L.out~="the shader of another ph"
+term G 100 30 +shader
+expect G.fx=on O.fx=off O.fx.set=0
+phrun L look
+expect L.out~="now: Ghostty's shader draws it, but not in every window: one has the shader of another ph. Run ph setup --shader"
+termkeys O C-a d
+expect O.alive=false clients=2
+phrun L look
+expect L.out~="now: Ghostty's shader draws it" L.out!~="another ph"
+# The number a build before this one wrote is another ph's too, and inside
+# tmux nothing is said of it: no shader is near.
+termkeys G C-a d
+expect clients=1
+phrun L look
+expect L.out~="the shader is not loaded in this terminal" L.out!~="another ph"

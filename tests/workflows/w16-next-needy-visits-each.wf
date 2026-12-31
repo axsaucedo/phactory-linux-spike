@@ -1,0 +1,48 @@
+# With three, and then four, panes blocked at once and nobody answering,
+# each press of ph focus --waiting goes to the next and every pane is visited once a
+# round, twice round: never back and forth between the two oldest.
+ref: own
+size 120 40
+attach
+newtab p
+newtab A fake agent --session-id S1
+newtab B fake agent --session-id S2
+newtab C fake agent --session-id S3
+newtab D fake agent --session-id S4
+focus p
+say C ask
+expect C.state=blocked
+say A ask
+expect A.state=blocked
+say B ask
+expect B.state=blocked
+phrun GO focus --waiting
+expect focus=C
+phrun GO focus --waiting
+expect focus=A
+phrun GO focus --waiting
+expect focus=B
+phrun GO focus --waiting
+expect focus=C
+phrun GO focus --waiting
+expect focus=A
+phrun GO focus --waiting
+expect focus=B
+# A fourth starts to wait: it is last in the round.
+say D ask
+expect D.state=blocked
+phrun GO focus --waiting
+expect focus=D
+phrun GO focus --waiting
+expect focus=C
+phrun GO focus --waiting
+expect focus=A
+phrun GO focus --waiting
+expect focus=B
+phrun GO focus --waiting
+expect focus=D
+phrun GO focus --waiting
+phrun GO focus --waiting
+phrun GO focus --waiting
+phrun GO focus --waiting
+expect focus=D C.state=blocked A.state=blocked B.state=blocked

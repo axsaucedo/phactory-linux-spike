@@ -1,0 +1,8 @@
+# skills/ph/SKILL.md is src/skill.md, which ph skill prints without the lines for tools that load skills, and make lint fails when it is not: a
+# change of src/skill.md that is not in the file is found before a commit.
+ref: own
+size 100 40
+newtab S /bin/sh
+write t.sh "repo=${PH_BIN%/target/*}\ncheck() { make -s -C $repo skill-check SKILL=$PWD/s.md > out 2>&1; }\ncp $repo/src/skill.md s.md; check && echo same\nsed 's/PH_PANE/PH_PAIN/' s.md > n.md; mv n.md s.md; check || { echo stale; grep -c 'run make skill' out; }\n$PH_BIN skill > b; tail -c $(wc -c < b) $repo/skills/ph/SKILL.md | cmp - b && ! grep -q '^name: ph' b && echo committed\ngrep -q 'skill-check' $repo/Makefile && sed -n '/^lint:/,/^$/p' $repo/Makefile | grep -c skill-check"
+say S clear; sh t.sh
+expect@20 S.text~="same\nstale\n1\ncommitted\n1"

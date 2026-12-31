@@ -1,0 +1,37 @@
+# colours=auto, the default: on mains power the lights rest a minute after the
+# owner's last act, on battery 5 s after it. Until 2026-12-25 they never rested on
+# mains; he, of everything resting when he is idle: "this one seems worth as it
+# sound like an enhanced version (ie what should've been) of the battery only
+# feature". That minute is l41's; here 7.5 s are not enough. A change while a window is
+# attached is seen when he comes back to it, and within 30 s without that;
+# ph look says which it is. The runner gives the daemon a file to read the
+# power from instead of the machine (PH_POWER_FILE); without the file it is
+# on battery.
+ref: own
+write power mains
+term G 100 30 +shader
+expect clients=1 tabs=1 G.fx=on G.fx.level=255
+phrun L look
+expect L.out~="auto: on mains power, so all lights rest a minute after your last key"
+advance 7500
+expect G.fx.level=255 G.quiet<=300
+# He pulls the plug.
+write power battery
+termraw G "\x1b[O\x1b[I"
+expect G.fx.level=255
+advance 6000
+expect@12 G.fx.level=0 G.quiet>=600
+phrun L look
+expect L.out~="auto: on battery, so all lights rest 5 s after your last key"
+# And puts it in again, without touching the window.
+write power mains
+advance 31000
+expect@35 G.fx.level=255
+advance 6500
+expect G.fx.level=255 G.quiet<=300
+# Set by hand, the power says nothing.
+phrun L set colours=active
+phrun L look
+expect L.out!~="auto:"
+advance 6000
+expect@12 G.fx.level=0 G.quiet>=600

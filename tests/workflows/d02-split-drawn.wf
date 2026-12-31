@@ -1,0 +1,16 @@
+# Splits with the owner's keys through the real client: both panes are
+# drawn in their own boxes at the sizes the layout gives, the focused one in
+# the active colour, and typing in one pane of a split shows only there.
+ref: tmux
+term T 100 30
+expect clients=1 tabs=1
+expect tabs=1 focus=p1
+termkeys T C-a s
+expect tab.1.panes=p1,p2 focus=p2 p1.size=48x26 p2.size=48x26 p2.pos=51,2
+expect T.row.1~="╭─ phfake · " T.sgr.0.1~="38;2;88;88;92" T.sgr.50.1~="38;2;43;183;253" T.sgr.99.28~="38;2;43;183;253"
+termkeys T C-a i
+expect tab.1.panes=p1,p2,p3 focus=p3 p2.size=48x12 p3.size=48x12 p3.pos=51,16
+expect T.sgr.50.15~="38;2;43;183;253" T.row.15~="╭─ phfake" T.sgr.50.1~="38;2;88;88;92"
+termkeys T e c h o Space o n l y Space h e r e Enter
+expect p3.text~="only here" p1.text!~="only here" p2.text!~="only here"
+expect T.row.17~="│only here" T.row.3!~="only here"

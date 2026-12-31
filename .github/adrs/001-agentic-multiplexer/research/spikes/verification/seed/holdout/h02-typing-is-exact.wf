@@ -1,0 +1,9 @@
+# What the owner types arrives exactly, with nothing extra, even when the
+# outer terminal's replies arrive in the same read.
+ref: own
+size 120 40
+attach
+newtab K fake keylog
+expect K.text~="keys ready"
+outer "a\x1b[?1ub\x1b[?62;22cc"
+expect K.text~="all=abc"

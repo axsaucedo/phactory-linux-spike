@@ -1,0 +1,26 @@
+#!/bin/sh
+# parrot [--session-id ID | --resume ID]: a made-up agent with a session to resume.
+# It reads lines: "ask TEXT" makes it blocked, "work SECONDS", "fail", "quit"; all else it repeats.
+say() { # STATE [KIND [TEXT]]
+    printf '\033]7501;state=%s%s%s\033\\' "$1" "${2:+:kind=$2}" "${3:+:msg=$(printf %s "$3" | base64)}"
+}
+id=$(date +%s)
+case $1 in --session-id | --resume) id=$2 ;; esac
+book=$HOME/.parrot/$id
+mkdir -p "$HOME/.parrot"
+case $1 in
+--resume) [ -f "$book" ] || { echo "parrot: no session $id" >&2; exit 1; }
+    echo "resumed $id, you said:"; cat "$book" ;;
+*) : >"$book"; echo "parrot, session $id" ;;
+esac
+say idle
+while printf '> ' && read -r word rest; do
+    echo "$word $rest" >>"$book"
+    case $word in
+    ask) say blocked question "$rest"; printf '%s [y/n] ' "$rest"; read -r yes; echo "$yes" >>"$book"; say done ;;
+    work) say working "" "thinking for $rest s"; sleep "$rest"; say done ;;
+    fail) say error "" "it broke"; ;;
+    quit) say clear; exit 0 ;;
+    *) say working; sleep 1; echo "$word $rest"; say done ;;
+    esac
+done

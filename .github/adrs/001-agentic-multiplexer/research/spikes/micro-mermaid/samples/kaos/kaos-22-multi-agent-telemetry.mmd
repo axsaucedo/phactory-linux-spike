@@ -1,0 +1,7 @@
+graph TB
+    User[User Request] --> C[Coordinator]
+    C --> R[Researcher Agent]
+    C --> A[Analyst Agent]
+    R --> C
+    A --> C
+    C --> Response[Synthesized Response]

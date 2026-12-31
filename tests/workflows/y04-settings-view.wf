@@ -1,0 +1,83 @@
+# C-a S lists every setting in the overview's popup, by group: its value, what it does and
+# under the marked one its choices and the command that Enter runs. Enter and right take the next value, left the one before,
+# and the change is there at once, as with the command. / filters.
+ref: own
+term T 160 49
+expect clients=1 tabs=1 p1.size=158x45
+termkeys T C-a S
+expect view=settings list_at=shader T.row.4~="╭─ settings ─" T.row.5~="› / to filter   now" T.row.5~="what it does"
+# All of them are in view in a higher window (y08 has a lower one).
+termsize T 160 64
+expect T.screen~="│ Look " T.screen~="│ Layout " T.screen~="│ Notifications " T.screen~="│ Phantom " T.screen~="│ Mac " T.screen~="│ Keys " T.screen~="all keys"
+termsize T 160 49
+expect T.screen~="▌  shader      ‹ on ›" T.screen~="ph set shader=off" T.screen~="off   on" T.screen~="mode " T.screen~="wait " T.screen~="sound " T.screen~="hook "
+termkeys T j
+expect list_at=glow T.screen~="glow        ‹ medium ›" T.screen~="ph set glow=high" T.screen~="off   low   medium   high"
+termkeys T Enter
+expect T.screen~="glow        ‹ high ›" T.screen~="ph set glow=off"
+phrun L set
+expect L.out~="glow     high"
+# Round at the end, and back with left.
+termkeys T Right Left Left
+expect T.screen~="glow        ‹ medium ›"
+# It changes what is under it: the sidebar comes, and its width is a number.
+termkeys T / s i d e b
+expect list_at=sidebar T.screen~="sidebar     ‹ off ›" T.screen!~="glow "
+termkeys T Enter Enter
+expect side=34 p1.size=124x45 view=settings T.screen~="sidebar     ‹ on ›"
+termkeys T Escape
+termkeys T / w i d t h Enter
+expect list_at=width
+termkeys T l l
+expect side=36 T.screen~="width       ‹ 36 ›" T.screen~="ph set width=37"
+termkeys T h h h
+expect side=33
+phrun L set width=20
+expect T.screen~="width       ‹ 20 ›"
+termkeys T Left
+expect side=20 T.row.48~="width is a number from 20 to 64"
+# Of the notifications, and one that cannot be: without the app they cannot be sent.
+termkeys T Escape
+termkeys T / s e c o n d s
+expect list_at=wait T.screen~="wait        ‹ 6 ›" T.screen~="ph set wait=7"
+termkeys T Enter Enter
+phrun N set
+expect N.out~="wait     7 " T.screen~="wait        ‹ 7 ›"
+termkeys T Escape
+phrun N set sound=all
+expect T.screen~="sound         all"
+# A click selects, and one on what is selected changes it.
+termkeys T / p a d Enter
+expect list_at=pad
+termraw T "\x1b[<0;40;9M\x1b[<0;40;9m"
+expect T.screen~="pad         ‹ 1 ›" p1.pos~=",3"
+termkeys T Left Escape
+expect T.screen~="pad         ‹ 0 ›"
+# Narrow, it is the same.
+termsize T 80 30
+expect T.screen~="0   1   2   in a shell: ph set pad=1"
+termsize T 160 44
+# One that is no choice and no number is typed: Enter begins, Enter ends, and Escape leaves it as it was.
+termkeys T / m a p Enter
+expect list_at=map T.screen~="map         ‹ off ›"
+termkeys T Enter
+expect T.screen~="map:"
+termkeys T t o p Enter
+expect T.screen~="map         ‹ top ›" view=settings
+termkeys T Enter x Escape
+expect T.screen~="map         ‹ top ›" view=settings
+termkeys T Escape
+termkeys T / a w a k e Enter
+expect list_at=awake T.screen~="ph set awake=working" T.screen~="off   working   on"
+termkeys T Escape
+# The list of keys is the last. Its key again, or Escape, closes the settings.
+termkeys T / a l l Space k e y s Enter
+expect list_at="all keys" T.screen~="ph keys"
+termkeys T Enter
+expect@20 view= popup=p2 T.screen~="╭─ keys ─"
+termkeys T C-a S
+expect popup= view=settings
+termkeys T C-a S
+expect view= T.screen!~="─ settings ─" p1.text!~="S" focus=p1
+termkeys T C-a S Escape
+expect view= unhandled=0

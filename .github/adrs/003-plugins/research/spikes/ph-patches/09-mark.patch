@@ -1,0 +1,190 @@
+From 32e2606ce0a830ca8a3a9ee68083a12e89927106 Mon Sep 17 00:00:00 2001
+From: Alejandro Saucedo <1447507+axsaucedo@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 21:19:02 +0000
+Subject: [PATCH] feat: what a plugin asks for does not take him away from his
+ work
+
+ph says who asks: PH_PLUGIN, which it gives to what it starts for a plugin, is in each request. New panes leave his focus alone, and a popup or a jump needs a key of his in the plugin's own pane first, one for each. So a program that opens its popup again when he closes it is stopped after the first, which nothing else in ph could do. It is a guard against mistakes and no boundary.
+
+Verified: pl09, j0*, p0*, w0*, clippy.
+
+Run: 2026-12-25-ph-plugins
+---
+ docs/protocol.md             |  2 ++
+ src/client.rs                |  1 +
+ src/core/feed.rs             |  3 +--
+ src/core/keys.rs             |  2 +-
+ src/core/pane.rs             |  3 +++
+ src/core/popup.rs            | 15 +++++++++++++--
+ src/core/requests.rs         |  6 +++++-
+ src/proto.rs                 |  2 ++
+ tests/workflows/pl09-mark.wf | 24 ++++++++++++++++++++++++
+ 9 files changed, 52 insertions(+), 6 deletions(-)
+ create mode 100644 tests/workflows/pl09-mark.wf
+
+diff --git a/docs/protocol.md b/docs/protocol.md
+index 8082793f..75665ad9 100644
+--- a/docs/protocol.md
++++ b/docs/protocol.md
+@@ -547,3 +547,5 @@ Every feed also gets an `E` frame for each thing that happens, never any output:
+ | `entry` | An entry in the sidebar with the feed's name and at its right `text` (12 characters). Enter on it opens the view of the plugin of that name. |
+ | `row` | A row for something that has no pane, as an agent's pane in every way: sidebar, overview, status line, `C-a N`, `ph ls`, `ph wait`, notifications. `pane` is its key and its name in ph, `state` what `ph ls` shows or `closed`, which takes it away, `kind` and `text` what it asks or does, `name` what it is called, `cwd` its folder and so its project, `parent` the pane or row that started it, `argv` the command that opens it. Each request says all of it. The command begins when he goes to the row (Enter, `C-a N`, a click on its notification, `ph focus`), in a new tab and as the same pane; before that nothing can be typed into it. When the feed is gone its unopened rows are `unknown`. No row comes back after a restart: the feed says them again. At most 100. |
+ | `status` | `text` (60 characters) at the left of the status line after the feed's name, while ph has nothing to say there; empty takes it away. |
++
++**From a plugin.** `plugin` in a request is the `PH_PLUGIN` of the `ph` that sent it, which ph sets for what it starts for a plugin. With it, `newtab` and `split` leave his focus where it is, and `popup`, `quick`, `focus`, `tab`, `move-focus`, `next-needy`, `press` and `zoom` are an error unless `from` is the pane that has the keys and he has typed in it since the last of them. A plugin's view that its key has just opened has one. The panes that a feed's rows open are not marked: they are sessions. It stops mistakes, not malice: a program can leave the variable out.
+diff --git a/src/client.rs b/src/client.rs
+index 173b37eb..349412f5 100644
+--- a/src/client.rs
++++ b/src/client.rs
+@@ -114,6 +114,7 @@ pub fn check_version() -> Result<(), String> {
+ /// owner's focus. Empty, the owner asks.
+ pub fn call_from(from: &str, mut req: Value) -> Result<Value, String> {
+     req["from"] = json!(from);
++    req["plugin"] = json!(std::env::var("PH_PLUGIN").unwrap_or_default());
+     req["v"] = json!(proto::PROTO);
+     if req["op"] != "kill-server" {
+         check_version()?;
+diff --git a/src/core/feed.rs b/src/core/feed.rs
+index de2fffc0..afce6d4a 100644
+--- a/src/core/feed.rs
++++ b/src/core/feed.rs
+@@ -106,8 +106,7 @@ impl Core {
+             None if r.argv.is_empty() => return Err("a row needs argv, the command that opens it".into()),
+             None if self.panes.values().filter(|p| p.unopened).count() >= ROWS => return Err(format!("there are {ROWS} rows already")),
+             None => {
+-                let mut env = env_of(&r)?;
+-                env.push(("PH_PLUGIN", feed.clone()));
++                let env = env_of(&r)?;
+                 let (id, name) = self.fresh(&short(&r.pane, 60));
+                 let run = ["/bin/sh", "-c", WAITS, "row"].map(String::from).into_iter().chain(r.argv.clone()).collect();
+                 self.start_pane(id, name, r.argv.clone(), run, (r.cwd.clone(), &env), (80, 24))?;
+diff --git a/src/core/keys.rs b/src/core/keys.rs
+index 30000426..28c4ffd2 100644
+--- a/src/core/keys.rs
++++ b/src/core/keys.rs
+@@ -180,7 +180,7 @@ impl Core {
+             // ADR-003: typing from the owner's own client may go anywhere.
+             self.fx.typed();
+             self.notify.seen(p.id);
+-            p.quit = false;
++            (p.quit, p.keyed) = (false, true);
+             // fzf in a popup of ph's own knows ctrl+i only as Tab, and would type
+             // what a terminal that tells them apart sends.
+             let fzf = over && p.term.kitty_flags().unwrap_or(0) == 0 && self.popup.as_ref().is_some_and(|p| matches!(p.kind, Kind::Own(_)));
+diff --git a/src/core/pane.rs b/src/core/pane.rs
+index 993e6ed8..c4c3ee12 100644
+--- a/src/core/pane.rs
++++ b/src/core/pane.rs
+@@ -249,6 +249,8 @@ pub struct Pane {
+     /// The agent last seen in it, by its process, and the project that one was started in.
+     /// While it runs the pane is in that (`Core::project_of`).
+     pub(super) agent_project: (i32, String),
++    /// He has typed in it, and no plugin has used that yet (`Core::may_move`).
++    pub(super) keyed: bool,
+     /// The variables asked for it, which it has again after a restart.
+     pub(super) env: std::collections::BTreeMap<String, String>,
+     /// A row of a feed (feed.rs): whose, and what it is called, which a program can also say of
+@@ -535,6 +537,7 @@ impl Core {
+                 project,
+                 agent_project: Default::default(),
+                 env: more.iter().filter(|(k, _)| !k.starts_with("PH_")).map(|(k, v)| (k.to_string(), v.clone())).collect(),
++                keyed: false,
+                 feed: String::new(),
+                 called: String::new(),
+                 unopened: false,
+diff --git a/src/core/popup.rs b/src/core/popup.rs
+index ae9e7d77..7df8642d 100644
+--- a/src/core/popup.rs
++++ b/src/core/popup.rs
+@@ -142,11 +142,22 @@ impl Core {
+             "tab" => self.open(None, Dir::H, "", argv, &here, &env),
+             other => Err(format!("place = {other} is not popup, right, below or tab")),
+         };
+-        if let Err(e) = opened {
+-            self.say(&p.name, e);
++        match opened.map(|id| self.panes.get_mut(&id)) {
++            Ok(Some(p)) => p.keyed = true,
++            Ok(None) => {}
++            Err(e) => self.say(&p.name, e),
+         }
+     }
+ 
++    /// Whether a plugin may take him somewhere or open a popup: once for each time that he
++    /// typed in its pane, and only while that is in front. This is against mistakes.
++    /// It is no wall.
++    pub(super) fn may_move(&mut self, r: &Req) -> bool {
++        let front = self.focus();
++        let Some(p) = self.panes.values_mut().find(|p| p.name == r.from && Some(p.id) == front) else { return false };
++        std::mem::take(&mut p.keyed)
++    }
++
+     /// `C-a f`: a command of ph's own in a popup, or away with it. It is told
+     /// the pane it is about: the quick prompt's agent it opens over and then the
+     /// one in front, or only that.
+diff --git a/src/core/requests.rs b/src/core/requests.rs
+index bf04e574..52f39dcf 100644
+--- a/src/core/requests.rs
++++ b/src/core/requests.rs
+@@ -157,6 +157,10 @@ impl Core {
+         // What is about the layout and names no pane means the one in front:
+         // a popup is in no tab.
+         let target = if r.pane.is_empty() && matches!(r.op.as_str(), "split" | "resize-pane" | "move-pane" | "swap-pane" | "move-focus") { self.front() } else { target };
++        let moves = ["popup", "quick", "focus", "tab", "move-focus", "next-needy", "press", "zoom"];
++        if !r.plugin.is_empty() && moves.contains(&r.op.as_str()) && !self.may_move(&r) {
++            return Some(Reply::err(format!("a plugin can do this once he has typed in its pane, and only from there ({})", r.plugin)));
++        }
+         let need = |t: Option<PaneId>| t.ok_or_else(|| Reply::err("no pane"));
+         let rep = match r.op.as_str() {
+             "newtab" | "split" => {
+@@ -174,7 +178,7 @@ impl Core {
+                         // A pane opened by an agent (from a pane), or by a program that
+                         // says so, does not take the owner's focus: his typing stays
+                         // where it was.
+-                        if !r.from.is_empty() || r.no_focus {
++                        if !r.from.is_empty() || !r.plugin.is_empty() || r.no_focus {
+                             self.view_again(was, id);
+                         }
+                         Reply { ok: true, id, text: self.panes[&id].name.clone(), ..Default::default() }
+diff --git a/src/proto.rs b/src/proto.rs
+index 7194e7d5..be858bac 100644
+--- a/src/proto.rs
++++ b/src/proto.rs
+@@ -131,6 +131,8 @@ pub struct Req {
+     pub title: String,
+     /// The pane a command came from (its PH_PANE), empty for the owner.
+     pub from: String,
++    /// The plugin it came from (its PH_PLUGIN), empty for anything else.
++    pub plugin: String,
+     /// `newtab`, `split`: he stays where he is, as if a pane had asked.
+     pub no_focus: bool,
+     /// `newtab`, `split`, `popup` and `row`: variables for its program, beside those of the daemon.
+diff --git a/tests/workflows/pl09-mark.wf b/tests/workflows/pl09-mark.wf
+new file mode 100644
+index 00000000..afc73194
+--- /dev/null
++++ b/tests/workflows/pl09-mark.wf
+@@ -0,0 +1,24 @@
++# A plugin that asks for a popup again and again, or for his focus, gets it once for each time that
++# he typed in its pane, and never from behind. So he can always leave it. What it opens takes no focus.
++ref: own
++term T 120 40
++newtab S /bin/sh
++write make.sh "mkdir -p plugins/p; cp p.conf plugins/p/plugin.conf; echo made"
++write p.conf "key = t\nview = /bin/sh p.sh\nrun = /bin/sh again.sh\n"
++write p.sh "$PH_BIN focus S; echo first $?; $PH_BIN focus p1; echo second $?; read x"
++write again.sh "while :; do $PH_BIN popup /bin/sh -c 'echo caught; read x' > again.out 2>&1 || break; sleep 0.2; done; echo gave up; cat again.out"
++say S /bin/sh make.sh
++expect S.text~="made"
++focus p1
++termkeys T C-a t
++expect T.screen~="first 0" T.screen~="second 1"
++termkeys T Escape
++expect focus=S
++termraw T "clear; $PH_BIN p\r"
++expect@5 T.screen~="caught"
++termkeys T Escape
++expect@5 S.text~="gave up" S.text~="once he has typed in its pane"
++phrun N new -n Q --no-focus /bin/sh -c "PH_PLUGIN=p $PH_BIN new -n R /bin/cat; PH_PLUGIN=p $PH_BIN popup /bin/cat; PH_PLUGIN=p $PH_BIN focus p1; read x"
++expect@5 Q.text~="once he has typed" focus=S R.tab=4
++phrun N focus p1
++expect N.code=0 focus=p1

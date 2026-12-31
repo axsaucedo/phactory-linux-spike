@@ -1,0 +1,16 @@
+# ph itself types a few texts into the phantom's chat, as after a stop. log.md has only the host user's words, also those that begin nearly
+# the same, and the log of all that the phantom saw has ph's texts as messages.
+ref: own
+size 160 50
+newtab S /bin/sh
+write go "From ph: ph stopped at 13:31 while you were in the middle of a turn, and has started again. Then go on with your work."
+write wrong "From ph: what you built is wrong, says pane p5: it hangs\nMend it."
+write mine "From phone notes: yes, go on"
+write quote "Why does it say From ph: ph stopped?"
+write hook.sh "jq -nc --arg p \"$(cat $1)\" '{type:\"user\",timestamp:\"2026-12-26T10:00:00.000Z\",sessionId:\"s1\",message:{content:$p}}' >> talk; jq -nc --arg p \"$(cat $1)\" --arg t \"$PH_DIR/talk\" '{hook_event_name:\"UserPromptSubmit\",prompt:$p,transcript_path:$t}' | $PH_BIN phantom-state --hook > /dev/null"
+write all.sh "$PH_BIN setup --phantom > /dev/null; for f in go wrong mine quote; do sh hook.sh $f; done; clear; grep 'the host user said' phantom/log.md | sed 's/.*the host user said/said/'; echo all-$((1+1))"
+say S sh all.sh
+expect@10 S.text~="said: From phone notes: yes, go on\nsaid: Why does it say From ph: ph stopped?\nall-2"
+expect S.text!~="said: From ph:"
+phrun L phantom log
+expect L.code=0 L.out~="message  From ph: ph stopped at 13:31" L.out~="message  From ph: what you built is wrong" L.out~="he       From phone notes: yes, go on" L.out~="he       Why does it say From ph:"

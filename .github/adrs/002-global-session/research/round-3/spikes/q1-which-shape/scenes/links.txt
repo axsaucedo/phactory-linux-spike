@@ -1,0 +1,3 @@
+state=working|msg=340 of 900 links checked, 6 dead
+
+* 340 of 900 links checked since {-31}, 6 dead so far, all in guide/setup.

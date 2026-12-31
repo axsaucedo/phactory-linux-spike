@@ -1,0 +1,20 @@
+sequenceDiagram
+    participant You
+    participant Lead as The lead
+    participant ph
+    participant Parser as Session parser
+    participant Files as Mandate and ledger
+    You->>Lead: start a session on the parser
+    Lead->>ph: open it, with a brief
+    ph->>Parser: a new tab
+    Lead-->>You: it is started
+    Note over Lead: sleeps
+    Parser->>ph: I need three short runs
+    ph->>Lead: wakes it
+    Lead->>Files: does a line name this?
+    Files-->>Lead: yes, line 2
+    Lead->>ph: say yes by line 2
+    ph->>Files: checks the line, writes the ledger
+    ph->>Parser: the yes, and where to check it
+    Parser->>Files: reads line 2 itself
+    Lead-->>You: I said yes, by line 2

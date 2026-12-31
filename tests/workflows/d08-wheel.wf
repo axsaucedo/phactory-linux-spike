@@ -1,0 +1,15 @@
+# The wheel reaches the pane under the pointer, not the focused one, in
+# that pane's own coordinates, and only because its program asked for
+# mouse reports. A click focuses the pane under it, which hears focus in.
+ref: tmux
+term T 120 40
+expect clients=1 tabs=1
+split p1 h M fake mouse
+expect focus=M M.text~="mouse ready"
+focus p1
+termraw T "\x1b[<64;70;10M"
+expect focus=p1 M.text~="\\x1b[<64;9;8M" p1.text="$"
+termraw T "\x1b[<0;70;10M\x1b[<0;70;10m"
+expect focus=M M.text~="\\x1b[I" M.text~="\\x1b[<0;9;8M"
+termraw T "\x1b[<0;5;5M\x1b[<0;5;5m"
+expect focus=p1 M.text~="\\x1b[O" p1.text="$"

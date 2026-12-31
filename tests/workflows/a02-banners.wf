@@ -1,0 +1,73 @@
+# With mode=on the helper is told to show a notification when an agent waits for him
+# wherever he is but at its pane, and to take it away once the agent goes on or
+# he comes to the pane. A
+# second question takes the place of the first. Under its title a notification has the face and the mark of the pane, and a question has a button.
+# 27 December 2026: every row of the list has a notification, and nothing else has one, wherever he is. The owner: "any notifications that i get should get banners. no choosing of one vs other. etc."
+ref: own
+size 120 40
+newtab S /bin/sh
+newtab A fake:claude agent
+term T 120 40
+focus S
+phrun N set mode=on wait=2 sound=blocked
+expect N.code=0
+phrun R rename-tab 2 shop
+say A work
+say A ask
+advance 3000
+expect@5 banners.lines=1 banners.last~="post	A	A	" notify.jsonl.last~="\"decision\":\"sent\""
+say A y
+advance 5500
+expect@8 banners.lines=2 banners.last="clear	A"
+termraw T "\x1b[O"
+expect looking=false
+say A ask
+advance 3000
+expect@5 banners.lines=3 banners.last~="post	A	A	" banners.last~="sound	shop · claude	asks for permission: edit main.go" banners.last~="	(°□°) ▲ blocked	Go to it" notify.jsonl.last~="\"decision\":\"sent\""
+say A y
+advance 5500
+expect@8 banners.lines=4 banners.last="clear	A"
+# Another program that reports: two questions, one after the other.
+say S printf '\033]7501;state=blocked:kind=question:msg=V2hpY2ggZGF0YWJhc2U/\033\\'; read x; printf '\033]7501;state=blocked:kind=question:msg=QW5kIHdoaWNoIHBvcnQ/\033\\'; read x
+advance 3000
+expect@5 banners.lines=5 banners.last~="has a question: Which database?"
+say S go
+advance 3000
+expect@5 banners.lines=6 banners.last~="post	S	S	" banners.last~="has a question: And which port?"
+# He comes back to the window, which has S in front.
+termraw T "\x1b[I"
+advance 5500
+expect@8 banners.lines=7 banners.last="clear	S"
+# He is in ph again, on S, and A asks. He looks: the notification goes.
+say A ask
+advance 3000
+expect@5 banners.lines=8 banners.last~="post	A	A	"
+focus A
+advance 5500
+expect@8 banners.lines=9 banners.last="clear	A"
+# Blocked again while he looks away. He looks before the wait is over, and sees it
+# there. From 25 to 27 December 2026 that had no notification.
+focus S
+say A y
+say A ask
+focus A
+advance 3000
+expect@5 notify.jsonl.last~="\"decision\":\"sent\"" banners.lines=10 banners.last~="post	A	A	"
+say A y
+# What is up goes when its pane closes, and when notifications are switched off.
+termraw T "\x1b[O"
+say A fail
+expect banners.lines=11 banners.last~="none	shop · claude	failed" banners.last~="	(×_×) ✕ error" banners.last!~="Go to it"
+kill A
+expect@8 banners.lines=12 banners.last="clear	A"
+newtab B fake:codex agent
+say B fail
+expect banners.lines=13
+phrun N set mode=log
+expect@8 banners.lines=14 banners.last="clear	all"
+# What runs in a popup has its notification too, when he is not in the window that has it
+# in front.
+phrun N set mode=on
+expect looking=false
+phrun U popup /bin/sh -c "sleep 1; printf '\\033]7501;state=error\\033\\\\'; cat"
+expect@5 notify.jsonl.last~="\"tab\":\"popup\"" notify.jsonl.last~="\"decision\":\"sent\"" banners.lines=15 banners.last~="popup"

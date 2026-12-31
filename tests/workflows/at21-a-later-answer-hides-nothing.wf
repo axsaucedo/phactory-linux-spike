@@ -1,0 +1,59 @@
+# A yes that did not go in, since something else asked there. Then they answer that other question, and this goes in. The phantom is told of
+# the first one all the same: only an answer to the same question mends it.
+ref: something has to come of a yes (adrs/agents.md)
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent
+write floor.sh "exec $PH_FAKE floor"
+write ask "⏺ I stopped there.\n\n╭ Run anyway? Auto mode blocked it: Destructive or Unwanted Actions\n│ Claude says: Push the three lines\n│ │ const r = await tools.Bash({command: \"git push origin main\"});\n│ │ r\n╰ ctrl+x o once · ctrl+x d deny · https://code.claude.com/docs/en/permission-modes\n────────────────────────────────────────────────────────────\n❯ \n────────────────────────────────────────────────────────────\n"
+write went "# Went on.\n────────────────────────────────────────────────────────────\n❯ \n────────────────────────────────────────────────────────────\n"
+write recent "[[\"Push with force\",\"const r = await tools.Bash({command: \\\"git push origin main --force\\\"});\"],[\"Push the three lines\",\"const r = await tools.Bash({command: \\\"git push origin main\\\"});\\nr\"]]"
+write why.sh "jq -r '.[] | \"stays \" + .failed' phantom/asks.json"
+write put.sh "cp $1 now; echo put-$1-$((1+1))"
+term T 200 45 +shader
+expect clients=1 A.state=idle
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR" phantom.state=working
+say S clear; sh put.sh ask
+expect@5 S.text~="put-ask-2"
+say A dialog now
+expect@5 A.state=done
+sleep 300
+advance 1500
+say S clear; sh put.sh went
+expect@5 S.text~="put-went-2" A.text~="Went on"
+sleep 300
+advance 1500
+type A "\r"
+expect@5 A.text~="pressed"
+say A finish
+expect@5 A.state=done
+write see.sh "jq -r '.answers[] | [.id, .state, .why] | join(\" \") | rtrimstr(\" \")' phantom/answers.json; echo seen-$((1+1))"
+write told.sh "grep -c 'is stuck' phantom/.post; grep -o 'is stuck.*' phantom/.post | tail -1; echo told-$((1+1))"
+write asks-at "typed"
+type A "on\r"
+expect@5 A.text~="said: on"
+advance 11000
+type p4 "yes@x1\r"
+expect@10 A.text~="touch other" p4.text~="something else asks there now"
+focus A
+termkeys T Escape
+expect@5 A.text~="pressed"
+say A finish
+termkeys T C-a g
+expect@5 A.state=done
+say A "permit Bash {\"command\":\"gh repo delete me/lamp --yes\"}"
+expect@5 A.state=blocked
+sleep 400
+type p4 "yes@x2\r"
+expect@5 p4.text~="A has the yes" A.text~="hook: "
+sleep 500
+advance 2500
+say S clear; sh see.sh
+expect@5 S.text~="x1 not entered something else asks there now" S.text~="x2 done"
+advance 61000
+sleep 300
+say S clear; sh told.sh
+expect@5 S.text~="1\nis stuck (not entered): something else asks there now" S.text~="told-2"

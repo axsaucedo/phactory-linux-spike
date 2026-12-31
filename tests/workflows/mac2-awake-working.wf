@@ -1,0 +1,36 @@
+# `ph awake working`: only while an agent works, whichever it is, and again when one does. What an agent has left running
+# behind it counts, since it would not wake a Mac that sleeps. One that waits for him does not work.
+# Rewritten on 26 December 2026: what is finished stays to be read, so the count at the end has that as well. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+ref: the design record, the features page of the global session, G2
+write power battery
+term T 100 30
+newtab A fake agent
+newtab B fake agent
+expect clients=1 A.state=idle B.state=idle
+phrun L awake working
+expect L.out="working: no agent works, so the Mac may sleep" T.row.29!~="awake"
+say A work
+expect A.state=working T.row.29~=" awake ▯" awake.lines=2 awake~="caffeinate -dimsu -w "
+phrun L awake
+expect L.out="working: an agent works, so the Mac stays awake"
+say B work
+expect B.state=working
+say A finish
+expect A.state=done T.row.29~=" awake ▯" awake.lines=2
+say B ask
+expect B.state=blocked T.row.29!~="awake" T.row.29~="blocked"
+restart
+newtab C fake agent
+newtab D fake agent
+term U 100 30
+expect@8 C.state=idle D.state=idle U.row.29~="▯" U.row.29!~="awake" awake.lines=2
+phrun L awake
+expect L.out~="working: no agent works"
+say C work
+expect C.state=working U.row.29~=" awake ▯" awake.lines=4
+# Too narrow for all of it: it goes before the mark of the power does, and the counts stay.
+say D ask
+expect D.state=blocked U.row.29~="▲ 2 blocked   ● 1 done   awake ▯"
+termsize U 20 30
+expect cols=20 U.row.29~="▲ 2 blocked" U.row.29!~="awake"

@@ -1,0 +1,16 @@
+# Feature 3. Scrollback is capped by PH_SCROLLBACK_BYTES per pane (the
+# runner sets 4 MiB). A flood far past it drops the oldest lines, keeps a long
+# recent run intact and in order, and the daemon's memory stays bounded.
+ref: own
+size 120 20
+attach
+newtab A
+newtab B
+say A flood 50000
+say B flood 50000
+expect@30 A.text~="END" B.text~="END"
+history A
+expect A.hist.first>=1 A.hist.last=49999 A.hist.gaps=0 A.hist.lines>=1000 A.hist.bytes<=4194304
+history B
+expect B.hist.first>=1 B.hist.last=49999 B.hist.gaps=0
+expect daemon.rss_mb<=300

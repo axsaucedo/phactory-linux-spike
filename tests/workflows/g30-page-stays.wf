@@ -1,0 +1,17 @@
+# A page that cannot go to the tab it was sent to stays where it is: over its pane, with the focus where it was. The tab
+# numbers that count are those from before, so a page is not sent to the tab it would have made itself.
+ref: own
+newtab R /bin/sh
+newtab S /bin/sh
+write doc.md "# Plan\n\nFirst we build it."
+term G 120 40
+expect clients=1 tabs=2
+focus S
+phrun V view doc.md
+expect focus=p3 p3.over=S
+phrun M move-pane p3 9
+expect M.code=1 M.err~="no tab 9" tabs=2 tab.2.panes=S,p3 p3.over=S focus=p3
+phrun M move-pane p3 3
+expect M.code=1 M.err~="no tab 3" tabs=2 tab.2.panes=S,p3 p3.over=S focus=p3
+phrun M move-pane p3 1
+expect M.code=0 tabs=2 tab.1.panes=R,p3 tab.2.panes=S p3.over= focus=p3

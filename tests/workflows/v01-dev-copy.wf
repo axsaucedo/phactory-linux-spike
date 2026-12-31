@@ -1,0 +1,16 @@
+# The staging copy: `ph --dev` runs the build that `make dev-reinstall` put beside
+# ph as ph-dev, on the folder ~/.ph-dev, next to the real ph and apart from it. A
+# `ph` typed in one of its panes (PH_DIR is that folder) means that build too.
+# HOME is a folder of the test in the run's own folder, which is in the real home because a socket's path is short.
+ref: own
+size 140 40
+newtab S /bin/sh
+write try.sh "H=$PH_RUN_DIR/dev-$$; E=\"env -u PH_DIR -u PH_SOCK -u PH_PANE HOME=$H\"; mkdir -p $H/bin $H/only $H/.ph-dev; cp $PH_BIN $H/bin/ph; cp $PH_BIN $H/bin/ph-dev; cp $PH_BIN $H/only/ph\necho A; $E $H/only/ph --dev ls 2>&1 | sed \"s#$H#H#g\"\necho B; $E $H/bin/ph --dev ls 2>&1 | sed \"s#$H#H#g\"\n(env -u PH_PANE -u PH_SOCK HOME=$H PH_DIR=$H/.ph-dev $H/bin/ph-dev daemon $H/.ph-dev/ph.sock $H/.ph-dev/layout.json $H/.ph-dev/log.jsonl >/dev/null 2>&1 &); for i in $(seq 100); do $E $H/bin/ph --dev ls >/dev/null 2>&1 && break; sleep 0.1; done\necho C; $E $H/bin/ph --dev ls 2>&1\necho D; env -u PH_SOCK -u PH_PANE HOME=$H PH_DIR=$H/.ph-dev $H/bin/ph ls 2>&1\necho E; $E $H/bin/ph ls 2>&1 | sed \"s#$H#H#g\"\n$E $H/bin/ph --dev kill-server >/dev/null 2>&1; for i in $(seq 100); do [ -e $H/.ph-dev/ph.sock ] || break; sleep 0.1; done; rm -rf $H; echo done\n"
+say S clear; sh try.sh
+expect@20 S.text~="done"
+# without ph-dev beside it, it says how to get one
+expect S.text~="A\nph: no ph-dev beside ph" S.text~="make dev-reinstall builds it"
+# it looks for the staging copy in its own folder, and finds it once it runs
+expect S.text~="B\nph: no daemon on H/.ph-dev/ph.sock; type ph --dev to start one" S.text~="C\nsession: 0 tabs, 0 panes"
+# a pane of the staging copy reaches it with a plain ph, and the real ph does not see it
+expect S.text~="D\nsession: 0 tabs, 0 panes" S.text~="E\nph: no daemon on H/.ph/ph.sock; type ph to start one"

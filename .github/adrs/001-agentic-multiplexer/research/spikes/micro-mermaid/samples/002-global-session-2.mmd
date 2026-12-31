@@ -1,0 +1,14 @@
+flowchart TD
+    why["You write, a session stops, needs you or is stuck, or a time has come"]
+    collect["ph harness collects the state, notes, mandate, ledger and day"]
+    think["claude -p: one thought, no tools"]
+    act["ph harness shows the words, and does or refuses each action"]
+    ph["ph"]
+    rest["It sleeps, and asks no model"]
+    why --> collect
+    collect --> think
+    think -->|"words and actions"| act
+    act -->|"allowed actions"| ph
+    act -->|"results, at most 8 rounds"| think
+    act -->|"nothing more to do"| rest
+    rest --> why

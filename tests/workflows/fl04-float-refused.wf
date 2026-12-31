@@ -1,0 +1,41 @@
+# Any plugin can float a picture, so its size has a limit: 40 columns and 5 rows, a ghost with its bubble. There is one float
+# in all, and the first feed that asks has it. A larger one, a shape that is none, more than 50 cells for the mouse, and a
+# picture that is no PNG, has more than base64 in it or says in its header that it has more than 200000 pixels are refused in words, and what floats stays as it was.
+ref: the picture has a largest size, about that of a mascot with its bubble (adrs/client.md)
+term G 120 40 +shader
+write answers.sh "stty -echo; $PH_BIN feed ghost | while read -r l; do case $l in *err*) i=$((i+1)); printf '\\033[2J\\033[Hanswer %s: %s\\n' $i \"$l\";; esac; done"
+newtab F /bin/sh answers.sh
+newtab O /bin/sh -c "stty -echo; exec $PH_BIN feed other"
+sleep 300
+type F "{\"op\":\"float\",\"shape\":[\"##\"],\"place\":[60,10]}\r"
+expect F.text~="answer 1: " F.text~="a float needs picture, a PNG" G.programs=
+type F "{\"op\":\"float\",\"picture\":\"iVBORw0KGgoAAAANSUhEUgAAAyAAAADI\",\"shape\":[\"..............................##########\",\"..............................##########\",\"..............................##########\",\"..............................##########\",\"..............................##########\"],\"place\":[60,10]}\r"
+expect G.programs="iVBORw0KGgoAAAANSUhEUgAAAyAAAADI" G.float="60,10 40x5"
+type O "{\"op\":\"float\",\"picture\":\"iVBORw0KGgoAAAANSUhEUgAAAyAAAADI\",\"shape\":[\"####\",\".##.\"],\"place\":[110,1]}\r"
+expect O.text~="ghost floats already"
+type F "{\"op\":\"float\",\"shape\":[\".........................................\"],\"place\":[1,1]}\r"
+expect F.text~="answer 2: " F.text~="a float needs shape, at most 5 rows of 40"
+type F "{\"op\":\"float\",\"shape\":[\".\",\".\",\".\",\".\",\".\",\".\"],\"place\":[1,1]}\r"
+expect F.text~="answer 3: " F.text~="a float needs shape, at most"
+type F "{\"op\":\"float\",\"shape\":[\"##\",\"#\"],\"place\":[1,1]}\r"
+expect F.text~="answer 4: " F.text~="a float needs shape, at most"
+type F "{\"op\":\"float\",\"shape\":[\"\"],\"place\":[1,1]}\r"
+expect F.text~="answer 5: " F.text~="a float needs shape, at most"
+type F "{\"op\":\"float\",\"shape\":[\".............................###########\",\".............................###########\",\".............................###########\",\".............................###########\",\".............................###########\"],\"place\":[1,1]}\r"
+expect F.text~="answer 6: " F.text~="a float needs shape, at most"
+type F "{\"op\":\"float\",\"picture\":\"AAAA\",\"shape\":[\"##\"],\"place\":[1,1]}\r"
+expect F.text~="answer 7: " F.text~="a float needs picture, a PNG"
+type F "{\"op\":\"float\",\"picture\":\"iVBORw0KGgoAAAANSUhEUgAAAyAAAADI;a=d\",\"shape\":[\"##\"],\"place\":[1,1]}\r"
+expect F.text~="answer 8: " F.text~="a float needs picture, a PNG"
+# A small file can unpack to gigabytes in the terminal: 30000 by 30000, just over the limit by one column, and a size not in IHDR.
+type F "{\"op\":\"float\",\"picture\":\"iVBORw0KGgoAAAANSUhEUgAAdTAAAHUw\",\"shape\":[\"##\"],\"place\":[1,1]}\r"
+expect F.text~="answer 9: " F.text~="a float needs picture, a PNG"
+type F "{\"op\":\"float\",\"picture\":\"iVBORw0KGgoAAAANSUhEUgAAA+kAAADI\",\"shape\":[\"##\"],\"place\":[1,1]}\r"
+expect F.text~="answer 10: " F.text~="a float needs picture, a PNG"
+type F "{\"op\":\"float\",\"picture\":\"iVBORw0KGgoAAAANSUhEUwAAAyAAAADI\",\"shape\":[\"##\"],\"place\":[1,1]}\r"
+expect F.text~="answer 11: " F.text~="a float needs picture, a PNG"
+expect G.programs="iVBORw0KGgoAAAANSUhEUgAAAyAAAADI" G.float="60,10 40x5"
+kill F
+expect G.programs=
+type O "{\"op\":\"float\",\"picture\":\"iVBORw0KGgoAAAANSUhEUgAAAMgAAADI\",\"shape\":[\"##\"],\"place\":[60,10]}\r"
+expect G.programs="iVBORw0KGgoAAAANSUhEUgAAAMgAAADI"

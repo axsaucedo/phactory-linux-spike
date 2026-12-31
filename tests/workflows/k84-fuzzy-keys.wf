@@ -1,0 +1,24 @@
+# The list of keys, C-a ? or ? and > in C-a f, is searched with gaps as the overview is, and the best hit is first: the key itself, then a whole
+# word of what it does, and with gaps last. In what a key does they stay in one word, so a typo finds nothing.
+ref: the host user's yes of 29 December 2026 to the search of the overview in the other lists
+term T 160 40
+expect clients=1 tabs=1 focus=p1
+termkeys T C-a ?
+expect@20 T.screen~="find> ?" T.row.10~="C-a s         split right" T.row.11~="C-a i         split below"
+termkeys T s p l t Space r g t
+expect@20 T.screen~="find> ?splt rgt" T.row.10~="C-a s         split right" T.screen!~="split below"
+termkeys T C-u ? R G T Space S P L T
+expect@20 T.screen~="find> ?RGT SPLT" T.row.10~="C-a s         split right" T.screen!~="split below"
+# The key that is typed is before all that only have the letter.
+termkeys T C-u ? w
+expect@20 T.screen~="find> ?w " T.row.10~="C-a w         overview"
+termkeys T C-u ? s p i l t
+expect@20 T.screen~="find> ?spilt" T.screen!~="C-a "
+# From one word to the next is no hit in a sentence.
+termkeys T C-u ? s p r g h t
+expect@20 T.screen~="find> ?sprght" T.screen!~="split right"
+# The commands are the same, and Enter runs the first.
+termkeys T C-u > b l w
+expect@20 T.screen~="find> >blw" T.row.10~="C-a i         split below" T.screen!~="split right"
+termkeys T Enter
+expect@20 popup= tab.1.panes=p1,p3 focus=p3 unhandled=0

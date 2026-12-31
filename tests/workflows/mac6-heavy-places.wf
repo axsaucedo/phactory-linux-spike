@@ -1,0 +1,66 @@
+# How many heavy commands run at once on the whole Mac goes by its load: three below 40, two below 80, else one, and none above 120.
+# None begins while less than 40% of the processor is idle, or while macOS calls its memory critical. Whole suites are in mac7.
+# What the Mac says is in a file here: the load, how much is idle, and the level of the memory. The jobs only wait.
+ref: the coordinator of ph, 28 December 2026, after several suites and builds had begun within minutes and the load went far too high
+size 150 40
+newtab S /bin/sh
+# Whatever waits here ends by itself, or a test that fails would leave it waiting for ever: ph heavy by an alarm, a job after a minute.
+write h.sh "exec perl -e 'alarm 90; exec @ARGV' $PH_BIN heavy \"$@\""
+write job.sh "echo $1 >> ran; n=0; while [ -e hold.$2 ] && [ $n -lt 600 ]; do sleep 0.1; n=$((n+1)); done; [ -z \"$HEAVY_SUITE\" ] || echo leaks >> ran"
+# jobs.sh NUMBER HOLD SUITE: the next one looks every 2 seconds whether it is its turn, so three begin within 5.
+write jobs.sh "touch hold.$2; : > ran; i=0; while [ $i -lt $1 ]; do i=$((i+1)); HEAVY_SUITE= sh h.sh sh job.sh j $2 2>> said & done; n=0; while [ $(grep -c j ran) -lt $3 ] && [ $n -lt 150 ]; do sleep 0.1; n=$((n+1)); done; sleep 2.5; echo \"$2: $(grep -c j ran)\""
+write end.sh "rm -f hold.$1; wait; until [ $(grep -c j ran) = $2 ]; do sleep 0.2; done; sleep 0.3; echo ended $1"
+write load "30 50 1"
+say S clear; sh jobs.sh 4 calm 3
+expect@20 S.text~="calm: 3"
+say S sh end.sh calm 4
+expect@25 S.text~="ended calm"
+write load "60 50 1"
+say S clear; sh jobs.sh 3 busy 2
+expect@20 S.text~="busy: 2"
+say S sh end.sh busy 3
+expect@25 S.text~="ended busy"
+write load "100 50 2"
+say S clear; sh jobs.sh 2 high 1
+expect@20 S.text~="high: 1"
+say S sh end.sh high 2
+expect@25 S.text~="ended high"
+# Nothing begins: too high, too little idle, too little memory. It says why, and goes on when that is over.
+write why.sh "rm -f said; sh jobs.sh 1 $1 0; cat said"
+write load "121 90 1"
+say S clear; sh why.sh load
+expect@20 S.text~="load: 0" S.text~="ph heavy: waiting, the load is 121, above 120"
+# Each goes before the next one comes, or that would say only that others came before it (mac9).
+write went.sh "until [ $(grep -c j ran) = 1 ]; do sleep 0.2; done; rm hold.$1; sleep 0.5; echo $1 we''nt"
+write load "30 50 1"
+say S clear; sh went.sh load
+expect@25 S.text~="load went"
+write load "30 39 1"
+say S clear; sh why.sh idle
+expect@20 S.text~="idle: 0" S.text~="waiting, 39% of the processor is idle, and it takes 40%"
+write load "30 50 1"
+say S clear; sh went.sh idle
+expect@25 S.text~="idle went"
+write load "30 90 4"
+say S clear; sh why.sh memory
+expect@20 S.text~="memory: 0" S.text~="waiting, macOS calls its memory critical"
+write load "30 50 1"
+say S clear; sh went.sh memory
+expect@25 S.text~="memory went"
+# A file calm beside the places holds more back while somebody works at the Mac: here nothing above a load of 50, and one at a time.
+write heavy/calm "50 1"
+write load "60 50 1"
+say S clear; sh why.sh calm
+expect@20 S.text~="calm: 0" S.text~="waiting, the load is 60, above 50"
+write load "30 50 1"
+say S clear; sh went.sh calm; sh jobs.sh 2 one 1
+expect@25 S.text~="calm went" S.text~="one: 1"
+write away.sh "rm heavy/calm hold.one; echo no-more''-calm"
+say S clear; sh away.sh
+expect@5 S.text~="no-more-calm"
+# Its third number is how much of the processor has to be idle.
+write heavy/calm "50 1 15"
+write load "30 20 1"
+write share.sh "until [ $(grep -c j ran) = 2 ]; do sleep 0.2; done; sh h.sh echo went at twen''ty"
+say S clear; sh share.sh
+expect@25 S.text~="went at twenty"

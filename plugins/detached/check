@@ -1,0 +1,10 @@
+#!/bin/sh
+# The example sessions are rows, the one that asks waits with its question, and it goes when its line goes.
+mkdir -p "$PH_DIR/plugins-data/detached"
+FILE="$PH_DIR/plugins-data/detached/sessions.jsonl"
+cp sessions.jsonl "$FILE"
+until "$PH_BIN" waiting | grep 'which shop?'; do sleep 0.2; done
+"$PH_BIN" ls --json | jq -e '[.[] | select(.pane == "docs" and .state == "working")] | length == 1' || exit 1
+grep -v '"key":"cart"' "$FILE" > "$FILE.new"
+mv "$FILE.new" "$FILE"
+while "$PH_BIN" waiting | grep -q 'which shop?'; do sleep 0.2; done

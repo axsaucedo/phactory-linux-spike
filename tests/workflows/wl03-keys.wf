@@ -1,0 +1,105 @@
+# The keys of the sidebar. Enter on a row opens that session in front of him, also one whose pane is gone, which is
+# resumed. x takes off a row that broke off or is to read, and never one that waits for an answer. No key answers in the
+# row. What is about all panes opens the overview: / and a number search there, m moves a pane, and so does Enter on the
+# line with the sessions. Tab goes to the tabs and back (sv01), where it did nothing before the owner's first trial on 26 December 2026.
+# 26 December 2026: History is a row over that of the sessions, so the list has one row less and C-j comes to it first. The owner, after his first trial: "we should also have the hidden available somehow or history in the sidebar".
+# 27 December 2026: one group, "needs you", the newest at the top. The owner, of a second one: "later sounds uselss tho. no? Either it needs me or i've dismissed it."
+# 27 December 2026: no entry History any more, so the list has one row more and C-j comes to the sessions first. The owner, after his trial: "the notification list should no longer have a history. [...] The history is just going down."
+ref: the owner, 2026-12-26, of keys for yes and later in the row: "i dont know about this. better if it just opens the session when i go to it"
+size 140 40
+newtab S /bin/sh
+newtab A fake:claude agent --session-id s-a
+newtab B fake:claude agent --session-id s-b
+newtab C fake:claude agent --session-id s-c
+term T 140 40
+focus S
+say A needs a login
+expect@5 A.kind=needs
+say B work
+say B finish
+# One after the other, since the newest stands first.
+expect@5 B.state=done
+say C fail
+expect@5 A.kind=needs B.state=done C.state=error
+termkeys T C-a m
+expect side=34 side_at=C T.row.8~="▌"
+termkeys T j
+expect side_at=B
+termkeys T j
+expect side_at=A
+# The end of what waits, and after it the sessions.
+termkeys T j
+expect side_at=sessions T.row.34~="▌3 sessions" T.row.35~="▌0 work, 0 idle"
+termkeys T C-k
+expect side_at=C
+termkeys T C-k
+expect side_at=new
+termkeys T C-j C-j
+expect side_at=sessions
+termkeys T Enter
+expect view=overview list_at=A
+termkeys T Escape
+expect side_at=sessions
+# x takes off what is read and what broke off, and what is selected goes on to the next.
+termkeys T k k x
+expect side_at=A T.row.39!~="done" B.state=done
+termkeys T k k x
+expect side_at=A T.row.7~="NEEDS YOU                    1" T.row.39!~="error"
+# A question too, and D makes it unread again. y and z are no keys. Until 27 December 2026 x left a question where it was. The owner, that
+# day, of a key that dismisses: "ok; but what about backspace, that's more intuitive no?" So Backspace does it, x as before, and C-a x: no pane closes from here.
+termkeys T y z e p
+expect side_at=A A.kind=needs T.row.7~="NEEDS YOU                    1"
+termkeys T x
+expect side_at=A A.kind=needs T.screen!~="NEEDS YOU" T.screen~="a login"
+termkeys T D
+expect side_at=A T.row.7~="NEEDS YOU                    1"
+termkeys T C-a x
+expect side_at=A A.kind=needs tabs=4 T.screen!~="NEEDS YOU"
+termkeys T D
+expect T.row.7~="NEEDS YOU                    1"
+# Enter opens the session, and marks the row read. The owner, 27 December 2026: "as soon as i press enter or dismiss in one of those, then it gets marked as red".
+termkeys T Enter
+expect side_at= focus=A A.kind=needs T.screen!~="NEEDS YOU"
+termkeys T o k Enter
+expect A.kind= T.row.8~="Nothing waits for you."
+# A click does what Enter does.
+focus S
+say C work
+say C finish
+expect C.state=done T.row.7~="NEEDS YOU                    1"
+termraw T "\x1b[<0;6;10M\x1b[<0;6;10m"
+expect focus=C T.row.8~="Nothing waits"
+# With nothing there, C-a m is at the search.
+focus S
+termkeys T C-a m
+expect side_at=search
+termkeys T j
+expect side_at=new
+termkeys T / p a r
+expect view=overview T.screen~="/  par"
+termkeys T Escape Escape
+termkeys T C-a m 3
+expect view=overview list_at=B
+termkeys T Escape Escape
+# m moves the pane he is in, picked in the overview.
+focus A
+termkeys T C-a m m
+expect view=overview T.screen~="moving"
+termkeys T Escape Escape
+# The session of a pane that is gone comes back in a new tab.
+focus S
+say B work
+expect B.state=working
+signal B 9
+gone B
+phrun U level B worker --under A
+say S $PH_FAKE as A $PH_BIN close B
+expect tabs=3 T.screen~="NEEDS YOU                    1" T.screen~="killed at "
+termkeys T C-a m
+expect side_at~="wl03"
+termkeys T Enter
+expect tabs=4 active=4 side_at=
+expect@8 p5.text~="resumed s-b" T.screen!~="NEEDS YOU" T.screen~="killed at "
+# It goes on, and that is over.
+say p5 work
+expect p5.state=working T.screen!~="NEEDS YOU" unhandled=0

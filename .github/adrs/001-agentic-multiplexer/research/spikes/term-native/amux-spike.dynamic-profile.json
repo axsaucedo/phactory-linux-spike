@@ -1,0 +1,18 @@
+{
+  "Profiles": [
+    {
+      "Name": "amux-spike",
+      "Guid": "amux-spike-r3-term-native",
+      "Dynamic Profile Parent Name": "Default",
+      "Custom Command": "Yes",
+      "Command": "/usr/bin/env AMUX_SOCK=~/.r3-term-native.sock .github/adrs/001-agentic-multiplexer/research/spikes/term-native/bin/amux here",
+      "Custom Directory": "Recycle",
+      "Use Custom Window Title": true,
+      "Custom Window Title": "amux",
+      "Background Image Location": "",
+      "Close Sessions On End": true,
+      "Prompt Before Closing 2": 0,
+      "Title Components": 1
+    }
+  ]
+}

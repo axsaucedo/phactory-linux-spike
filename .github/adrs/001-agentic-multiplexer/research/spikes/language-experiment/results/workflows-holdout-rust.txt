@@ -1,0 +1,182 @@
+PASS h1-exit-focus-and-attention        steps=18  ms=57
+PASS h2-move-last-pane                  steps=16  ms=87
+PASS h3-history-after-resize            steps=16  ms=101
+PASS h4-drop-and-return                 steps=15  ms=1074
+PASS h5-copy-while-printing             steps=22  ms=32
+PASS h1-exit-focus-and-attention        steps=18  ms=42
+PASS h2-move-last-pane                  steps=16  ms=98
+PASS h3-history-after-resize            steps=16  ms=110
+PASS h4-drop-and-return                 steps=15  ms=1093
+PASS h5-copy-while-printing             steps=22  ms=24
+PASS h1-exit-focus-and-attention        steps=18  ms=63
+PASS h2-move-last-pane                  steps=16  ms=74
+PASS h3-history-after-resize            steps=16  ms=118
+PASS h4-drop-and-return                 steps=15  ms=1083
+PASS h5-copy-while-printing             steps=22  ms=33
+PASS h1-exit-focus-and-attention        steps=18  ms=53
+PASS h2-move-last-pane                  steps=16  ms=84
+PASS h3-history-after-resize            steps=16  ms=110
+PASS h4-drop-and-return                 steps=15  ms=1039
+PASS h5-copy-while-printing             steps=22  ms=39
+PASS h1-exit-focus-and-attention        steps=18  ms=54
+PASS h2-move-last-pane                  steps=16  ms=106
+PASS h3-history-after-resize            steps=16  ms=113
+PASS h4-drop-and-return                 steps=15  ms=1079
+PASS h5-copy-while-printing             steps=22  ms=31
+{
+  "passed": 25,
+  "failed": 0,
+  "total_ms": 20938.307,
+  "results": [
+    {
+      "name": "h1-exit-focus-and-attention",
+      "ok": true,
+      "steps": 18,
+      "ms": 57.362
+    },
+    {
+      "name": "h2-move-last-pane",
+      "ok": true,
+      "steps": 16,
+      "ms": 86.929
+    },
+    {
+      "name": "h3-history-after-resize",
+      "ok": true,
+      "steps": 16,
+      "ms": 101.21
+    },
+    {
+      "name": "h4-drop-and-return",
+      "ok": true,
+      "steps": 15,
+      "ms": 1073.591
+    },
+    {
+      "name": "h5-copy-while-printing",
+      "ok": true,
+      "steps": 22,
+      "ms": 31.506
+    },
+    {
+      "name": "h1-exit-focus-and-attention",
+      "ok": true,
+      "steps": 18,
+      "ms": 42.321
+    },
+    {
+      "name": "h2-move-last-pane",
+      "ok": true,
+      "steps": 16,
+      "ms": 98.369
+    },
+    {
+      "name": "h3-history-after-resize",
+      "ok": true,
+      "steps": 16,
+      "ms": 110.33
+    },
+    {
+      "name": "h4-drop-and-return",
+      "ok": true,
+      "steps": 15,
+      "ms": 1092.507
+    },
+    {
+      "name": "h5-copy-while-printing",
+      "ok": true,
+      "steps": 22,
+      "ms": 23.931
+    },
+    {
+      "name": "h1-exit-focus-and-attention",
+      "ok": true,
+      "steps": 18,
+      "ms": 62.937
+    },
+    {
+      "name": "h2-move-last-pane",
+      "ok": true,
+      "steps": 16,
+      "ms": 73.604
+    },
+    {
+      "name": "h3-history-after-resize",
+      "ok": true,
+      "steps": 16,
+      "ms": 117.85
+    },
+    {
+      "name": "h4-drop-and-return",
+      "ok": true,
+      "steps": 15,
+      "ms": 1082.596
+    },
+    {
+      "name": "h5-copy-while-printing",
+      "ok": true,
+      "steps": 22,
+      "ms": 32.759
+    },
+    {
+      "name": "h1-exit-focus-and-attention",
+      "ok": true,
+      "steps": 18,
+      "ms": 53.233
+    },
+    {
+      "name": "h2-move-last-pane",
+      "ok": true,
+      "steps": 16,
+      "ms": 84.007
+    },
+    {
+      "name": "h3-history-after-resize",
+      "ok": true,
+      "steps": 16,
+      "ms": 110.358
+    },
+    {
+      "name": "h4-drop-and-return",
+      "ok": true,
+      "steps": 15,
+      "ms": 1038.931
+    },
+    {
+      "name": "h5-copy-while-printing",
+      "ok": true,
+      "steps": 22,
+      "ms": 39.397
+    },
+    {
+      "name": "h1-exit-focus-and-attention",
+      "ok": true,
+      "steps": 18,
+      "ms": 53.904
+    },
+    {
+      "name": "h2-move-last-pane",
+      "ok": true,
+      "steps": 16,
+      "ms": 106.449
+    },
+    {
+      "name": "h3-history-after-resize",
+      "ok": true,
+      "steps": 16,
+      "ms": 112.506
+    },
+    {
+      "name": "h4-drop-and-return",
+      "ok": true,
+      "steps": 15,
+      "ms": 1079.17
+    },
+    {
+      "name": "h5-copy-while-printing",
+      "ok": true,
+      "steps": 22,
+      "ms": 31.283
+    }
+  ]
+}

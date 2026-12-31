@@ -1,0 +1,70 @@
+12:37:08 r3-q1-b b0 request 1 sonnet, headless: answered, then held open by its own wait until I ended it
+12:39:35 r3-q1-b b0 request 2 sonnet, headless: ended by me at once, not used
+12:40:36 r3-q1-a a1 request 1 sonnet
+12:41:19 r3-q1-a a1 request 2 sonnet
+12:41:31 r3-q1-a a1 request 3 sonnet
+12:41:50 r3-q1-a a1 request 4 sonnet, answered, but my check did not see the end: pass a1 stopped here
+12:44:48 r3-q1-b b1 request 1 sonnet
+12:45:30 r3-q1-b b1 request 2 sonnet
+12:45:41 r3-q1-b b1 request 3 sonnet
+12:46:04 r3-q1-b b1 request 4 sonnet
+12:46:17 r3-q1-b b1 request 5 sonnet
+12:46:27 r3-q1-b b1 request 6 sonnet
+12:47:08 r3-q1-a a2 request 1 sonnet
+12:47:48 r3-q1-a a2 request 2 sonnet
+12:48:00 r3-q1-a a2 request 3 sonnet
+12:48:21 r3-q1-a a2 request 4 sonnet
+12:50:29 r3-q1-a a2 request 5 sonnet
+12:50:40 r3-q1-a a2 request 6 sonnet
+12:51:16 r3-q1-c c1 sonnet, reached no model: my mistake with the path
+12:52:06 r3-q1-c c1 sonnet
+12:52:34 r3-q1-c c1 sonnet
+12:52:43 r3-q1-c c1 sonnet
+12:52:57 r3-q1-c c1 sonnet
+12:53:23 r3-q1-c c1 sonnet
+12:53:28 r3-q1-c c1 sonnet
+12:53:37 r3-q1-c c1 sonnet
+12:53:57 r3-q1-c c1 sonnet
+12:54:30 r3-q1-d own1 own sonnet
+12:54:40 r3-q1-d own1 own sonnet
+12:55:03 r3-q1-d own1 own sonnet
+12:55:13 r3-q1-d own1 own sonnet
+12:55:23 r3-q1-d own1 own sonnet
+12:55:34 r3-q1-d own1 own sonnet
+12:55:41 r3-q1-d own1 own sonnet
+12:55:47 r3-q1-d own1 own sonnet
+12:55:55 r3-q1-d own1 own sonnet
+12:56:00 r3-q1-d own1 own sonnet
+12:56:33 r3-q1-d hermes1 sonnet, hermes0: ph was not runnable in the container, my mistake
+12:56:37 r3-q1-d hermes1 sonnet, hermes0: ph was not runnable in the container, my mistake
+12:56:45 r3-q1-d hermes1 sonnet, hermes0: ph was not runnable in the container, my mistake
+12:56:49 r3-q1-d hermes1 sonnet, hermes0: ph was not runnable in the container, my mistake
+12:56:58 r3-q1-d hermes1 sonnet, hermes0: ph was not runnable in the container, my mistake
+12:57:55 r3-q1-d hermes1 sonnet
+12:58:00 r3-q1-d hermes1 sonnet
+12:58:06 r3-q1-d hermes1 sonnet
+12:58:29 r3-q1-d hermes1 sonnet
+12:58:43 r3-q1-d hermes1 sonnet
+12:59:01 r3-q1-a aplus1 request 1 sonnet
+13:00:06 r3-q1-b b2 request 1 sonnet
+13:00:51 r3-q1-b b2 request 2 sonnet
+13:01:01 r3-q1-b b2 request 3 sonnet
+13:01:25 r3-q1-b b2 request 4 sonnet
+13:01:38 r3-q1-b b2 request 5 sonnet
+13:01:50 r3-q1-b b2 request 6 sonnet
+13:02:47 r3-q1-c c2 sonnet
+13:03:13 r3-q1-c c2 sonnet
+13:03:24 r3-q1-c c2 sonnet
+13:03:42 r3-q1-c c2 sonnet
+13:04:22 r3-q1-c c2 sonnet
+13:04:29 r3-q1-c c2 sonnet
+13:04:39 r3-q1-c c2 sonnet
+13:04:59 r3-q1-c c2 sonnet
+13:05:38 r3-q1-a aplus2 request 1 sonnet
+13:06:51 r3-q1-a aplus3 request 1 sonnet
+13:07:47 r3-q1-opus bopus1 request 1 opus
+13:08:34 r3-q1-opus copus1 opus
+13:09:13 r3-q1-opus copus1 opus
+13:09:29 r3-q1-opus aopus1 request 1 opus
+13:10:15 r3-q1-b bbuilt1 request 1 sonnet
+13:10:40 r3-q1-b bbuilt2 request 1 sonnet

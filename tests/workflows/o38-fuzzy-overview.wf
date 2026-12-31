@@ -1,0 +1,92 @@
+# The search in the overview is as in fzf: letters in order with gaps are enough, several words come in any order and each may hit another part
+# of the row, and upper and lower case are the same. The best is first: a whole word, the beginning of a word, a part of one, letters with
+# gaps; and a name before the rest of the row, so that only a word of the rest that is hit from its beginning is before a part of a name. The letters that hit are lit in the colour that the palette has for them.
+ref: the host user's yes of 29 December 2026
+size 150 60
+newtab M /bin/sh
+write make.sh "mkdir -p water/.git kompass/.git garden/.git; for n in ladybin island lamp lantern-app lan; do $PH_BIN new -n $n -c water $PH_FAKE agent; done >new.txt; $PH_BIN new -n checks -c kompass $PH_FAKE agent >>new.txt; $PH_BIN new -n roses -c garden $PH_FAKE agent >>new.txt; $PH_BIN about lamp 'one lan of lights'; $PH_BIN about roses 'late train, next evening, red noon'; echo ma''de"
+say M sh make.sh
+expect@15 M.text~="made" tabs=8 roses.state=idle
+term T 150 60
+tab 1
+# With gaps, and in capitals.
+termkeys T C-a w l n t n
+expect T.screen~="/  lntn " list_at=lantern-app T.screen!~="island" T.screen!~="roses"
+termkeys T C-u L N T N
+expect T.screen~="/  LNTN " list_at=lantern-app
+# From one word to the beginning of the next, in a name.
+termkeys T C-u l n a p p
+expect T.screen~="/  lnapp " list_at=lantern-app
+# Two words, one in the project and one in the name, in either order.
+termkeys T C-u k m p Space c h k
+expect T.screen~="/  kmp chk " list_at=checks T.screen!~="lantern"
+termkeys T C-u c h k Space k m p
+expect T.screen~="/  chk kmp " list_at=checks
+# The best first, though they were opened the other way round: the whole name, its beginning, a whole word in the rest of the row, a part, with gaps.
+termkeys T C-u l a n
+expect T.screen~="/  lan " list_at=lan
+termkeys T Down
+expect list_at=lantern-app
+termkeys T Down
+expect list_at=lamp
+termkeys T Down
+expect list_at=island
+termkeys T Down
+expect list_at=ladybin
+# Letters in the wrong order find nothing, and nothing else in their place: the words about the roses have them all, over five words.
+termkeys T C-u l t n e r n
+expect T.screen~="/  ltnern " T.screen~="nothing matches"
+termkeys T C-u c h k e s
+expect T.screen~="/  chkes " T.screen~="nothing matches"
+# What hit is lit, and only that. Enter goes there.
+termkeys T C-u l n t n
+expect list_at=lantern-app T.row.9~="› lantern-app"
+expect T.sgr.12.9~="38;2;0;176;255" T.sgr.13.9!~="38;2;0;176;255" T.sgr.14.9~="38;2;0;176;255" T.sgr.15.9~="38;2;0;176;255" T.sgr.16.9!~="38;2;0;176;255" T.sgr.17.9!~="38;2;0;176;255" T.sgr.18.9~="38;2;0;176;255" T.sgr.19.9!~="38;2;0;176;255"
+termkeys T Enter
+expect view= focus=lantern-app
+# The hidden ones are a tree in which each stands under who opened it, and what is hit best is first there too.
+newtab H fake:claude agent
+write hide.sh "for n in atlantis lan-two; do PH_PANE=H $PH_BIN new --hidden -n $n $PH_FAKE agent; done >new.txt; echo hid''den"
+say M sh hide.sh
+expect@15 M.text~="hidden" lan-two.state=idle
+termkeys T C-a w h i d d e n
+expect T.screen~="/  hidden " list_at=atlantis
+termkeys T C-u h i d d e n Space l a n
+expect T.screen~="/  hidden lan " list_at=lan-two
+termkeys T Down
+expect list_at=atlantis unhandled=0
+termkeys T Escape Escape
+# A second reader found the rest, on 29 December 2026. The whole name is before a name that has it as a word, also when that one waits.
+write more.sh "mkdir -p api/.git; $PH_BIN set pin=api; for n in a-pipe t-hub; do $PH_BIN new -n $n -c water $PH_FAKE agent; done >new.txt; $PH_BIN about checks 'see /mill/dusk/oven'; $PH_BIN about roses 'café İstanbul ΟΔΟΣ'; $PH_BIN new -n old-lan -c water $PH_FAKE agent >>new.txt; echo do''ne"
+say M clear; sh more.sh
+expect@15 M.text~="done" old-lan.state=idle t-hub.state=idle
+say old-lan ask
+expect old-lan.state=blocked
+termkeys T C-a w l a n
+expect T.screen~="/  lan " list_at=lan
+# A pinned project without a pane goes by its own name, and not behind all that is hit with gaps.
+termkeys T C-u a p i
+expect T.screen~="/  api " T.screen~="a-pipe" list_at="heading api"
+# The accent stays when its letter is lit, and what is typed as it is written is found: a small letter can be two, and a sigma ends a word.
+termkeys T C-u c a f e
+expect T.screen~="/  cafe " list_at=roses T.screen~="café "
+termkeys T C-u İ s t a n b u l
+expect T.screen~="/  İstanbul " list_at=roses
+termkeys T C-u Ο Δ Ο Σ
+expect T.screen~="/  ΟΔΟΣ " list_at=roses
+# A path is several words, so letters with gaps do not run through it.
+termkeys T C-u m l d s k
+expect T.screen~="/  mldsk " T.screen~="nothing matches"
+# Only what is searched is lit: the word tab is not.
+termkeys T C-u t b
+expect T.screen~="/  tb " list_at=t-hub
+expect T.row.9~="› t-hub · phfake · tab " T.sgr.12.9~="38;2;0;176;255" T.sgr.16.9~="38;2;0;176;255" T.sgr.29.9!~="38;2;0;176;255" T.sgr.31.9!~="38;2;0;176;255"
+# While something is typed the phantom's panes have a heading, since a better hit stands before them.
+termkeys T Escape Escape
+phrun L set "phantom=ph new -n phantom --no-focus -- $PH_FAKE agent"
+termkeys T M-0
+expect@5 focus=phantom
+phrun A about phantom "the checkers"
+termkeys T C-a w c h k
+expect T.screen~="/  chk " T.screen~="checkers" list_at=checks
+expect T.row.8~="│ kompass" T.row.12~="│ phantom  " T.row.13~="› phantom · " T.row.14~="the checkers" unhandled=0

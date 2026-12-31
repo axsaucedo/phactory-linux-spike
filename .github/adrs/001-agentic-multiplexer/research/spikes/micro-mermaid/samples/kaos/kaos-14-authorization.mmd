@@ -1,0 +1,6 @@
+flowchart TB
+  S1["1. kaos agent invoke researcher --user alice<br/><i>refused: needs approval — no token on file</i>"]
+  S2["2. kaos auth connect github --user alice<br/><i>alice consents on GitHub; the AIB stores her token</i>"]
+  S3["3. retry the invoke<br/><i>allowed — acting as alice on github</i>"]
+  S1 --> S2
+  S2 --> S3

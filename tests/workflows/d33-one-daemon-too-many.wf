@@ -1,0 +1,9 @@
+# Two windows that come back from ph restart may each start a daemon. The second
+# leaves as soon as the first answers. If it waited for the lock, it would take over
+# when the first is stopped in that time, and a ph that was ended would run again.
+ref: own
+newtab S /bin/sh
+write two.sh "export PH_SOCK=$PH_RUN_DIR/many-$$.sock PH_DIR=$PWD/many PH_DEFAULT_CMD=/bin/sh; unset PH_PANE; mkdir -p many; clear\n$PH_BIN daemon $PH_SOCK many/layout.json many/log restore 2>/dev/null & a=$!\nfor i in $(seq 100); do $PH_BIN ls >/dev/null 2>&1 && break; sleep 0.05; done\n$PH_BIN daemon $PH_SOCK many/layout.json many/log restore 2>many/err & b=$!\nsleep 0.6; $PH_BIN kill-server; wait $a; echo first $?\nsleep 1; $PH_BIN ls >/dev/null 2>&1 && echo it runs again || echo none runs; kill $b 2>/dev/null; wait $b; grep -o 'leaving it alone' many/err; echo end"
+say S sh two.sh
+expect@15 S.text~="\nend"
+expect S.text~="first 0\nnone runs\nleaving it alone\nend"

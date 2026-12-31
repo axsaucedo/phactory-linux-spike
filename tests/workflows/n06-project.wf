@@ -1,0 +1,19 @@
+# ph project picks a project with fzf and prints its folder, so that a function
+# of two lines in the shell goes there. Escape stays.
+ref: own
+size 120 40
+attach
+newtab S /bin/sh
+write fix.sh "t() { $PH_FAKE transcript \"$@\"; }\nadd() { for f in claude/projects/*/$1.jsonl; do echo \"$2\" >> $f; done; }\nrepo() { mkdir -p $1/.git; }\ntree() { mkdir -p $1/.git/worktrees/$2 $1/.trees/$2; echo \"gitdir: $PWD/$1/.git/worktrees/$2\" > $1/.trees/$2/.git; }\nrepo shop; repo notes; tree shop fix\nt claude aaa-1 shop cli 3d 'make the basket round prices up' 'now the tests of the Zanzibar rate'\nadd aaa-1 '{\"type\":\"ai-title\",\"aiTitle\":\"Basket rounding\",\"sessionId\":\"aaa-1\"}'\nt claude bbb-2 shop/.trees/fix cli 2h 'the login page is slow'\nt claude ccc-3 notes sdk-cli 1h 'summarise the Zanzibar notes'\nt codex 11111111-2222-4333-8444-555555555555 notes cli 5h 'which index does the search use'\nt codex 11111111-2222-4333-8444-666666666666 notes exec 1h 'count the words'\necho made\n"
+write fn.sh "cdp() { local d; d=$($PH_BIN project) && cd \"$d\"; }"
+say S sh fix.sh; . ./fn.sh; clear
+say S cdp
+expect@10 S.text~="projects>" S.text~="folder shop"
+type S "nots"
+expect@5 S.text~="projects> nots" S.text~="which index does the search use"
+type S "\r"
+expect@5 S.cwd~="/notes"
+say S clear; cdp
+expect@10 S.text~="projects>"
+type S "\x1b"
+expect@5 S.text!~="projects>" S.cwd~="/notes"

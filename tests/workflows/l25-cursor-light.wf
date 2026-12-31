@@ -1,0 +1,32 @@
+# The cursor has a light of its own: it draws a smear behind it as it moves and
+# flares up when what he types comes back. Ghostty tells the shader where the
+# cursor is and was; ph only says for how long there is something to draw, from
+# the frame that shows the move on, so it holds no echo back and costs nothing
+# after. A program that moves the cursor by itself lights nothing.
+ref: own
+term G 100 30 +shader
+expect clients=1 tabs=1 G.fx.cursor.moves=0
+split p1 h B /bin/sh
+expect G.fx.moving=0
+# Typing: the flare and the smear, and both over by themselves.
+# Both last 0.45 s, less than one look takes on a busy machine, so what is asked is
+# whether they came at all since the key (fx.since), and then that they are over.
+termkeys G x
+expect G.fx.since.typed=1 G.fx.since.moves=1
+advance 600
+expect@3 G.fx.cursor.typed=0 G.fx.cursor.moves=0
+# A program that prints, long after his last key.
+termkeys G C-u
+say B sleep 2; printf 'one two three'; sleep 1; echo; echo over-$((1+1))
+sleep 2300
+expect G.fx.cursor.typed=0 G.fx.cursor.moves=0
+expect@5 B.text~="over-2" G.fx.cursor.typed=0 G.fx.cursor.moves=0
+# To another pane it flies, and nothing was typed.
+termkeys G C-h
+expect focus=p1 G.fx.since.moves=1 G.fx.since.typed=0
+advance 600
+expect@3 G.fx.cursor.moves=0
+# With motion off it does nothing at all.
+phrun L set motion=off
+termkeys G w
+expect p1.text~="w" G.fx.cursor.typed=0 G.fx.cursor.moves=0

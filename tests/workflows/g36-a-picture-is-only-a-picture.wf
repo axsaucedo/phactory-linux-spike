@@ -1,0 +1,23 @@
+# A picture goes past the grid into the owner's terminal, so nothing but a picture may be in it.
+# One whose data or keys have a byte that ends it early there, with an order after it, is
+# dropped whole, also when only a later piece is so. The program is told. A good one after it shows. What follows a byte that
+# cancels a sequence is text of the program, as in any terminal, and stands in its pane.
+ref: own
+size 160 40
+newtab S /bin/sh
+term G 160 40 +shader
+expect clients=1 G.title~="ph · "
+write show.sh "show() { printf \"\\\\033[38;2;0;0;$1m\\\\364\\\\216\\\\273\\\\256\\\\314\\\\205\\\\314\\\\205\\\\033[0m\\\\n\"; }\nK=a=T,U=1,f=32,s=1,v=1\nprintf \"\\\\033_Gi=5,q=2,$K;AAAA\\\\033]2;stolen\\\\033\\\\\\\\\"; show 5\nprintf \"\\\\033_Gi=6,q=2,$K,x=\\\\033]2;stolen\\\\033\\\\\\\\\"; show 6\nprintf \"\\\\033_Gi=7,q=2,$K;AAAA\\\\030cancelled\\\\033\\\\\\\\\"; show 7\nprintf \"\\\\033_Gi=8,q=2,$K,m=1;AAAA\\\\033\\\\\\\\\\\\033_Gm=1;BB\\\\033]2;stolen\\\\033\\\\\\\\\\\\033_Gm=0;CCCC\\\\033\\\\\\\\\"; show 8\nprintf \"\\\\033_Gi=9,q=2,$K;GOOD\\\\033\\\\\\\\\"; show 9\necho made\n"
+say S clear; sh show.sh
+expect S.text~="made" G.programs="GOOD"
+expect G.title~="ph · " G.title!~="stolen" G.screen!~="stolen" S.text~="cancelled"
+newtab A fake pictures
+expect A.text~="pictures ready"
+type A "put 21 a=T,U=1,s=1,v=1 AA*A\n"
+expect A.text~="got \\x1b_Gi=21;EINVAL:a picture has letters of base64 only"
+type A "put 22 a=T,U=1,s=1,v=1,x=/ AAAA\n"
+expect A.text~="got \\x1b_Gi=22;EINVAL:a picture has letters of base64 only"
+type A "send 23 AAAA B*BB\n"
+expect A.text~="got \\x1b_Gi=23;EINVAL:a picture has letters of base64 only"
+type A "clear\nsend 24 +/+/ BB==\nshow 24 2 1\n"
+expect A.text~="got \\x1b_Gi=24;OK" G.programs="GOOD, +/+/BB=="

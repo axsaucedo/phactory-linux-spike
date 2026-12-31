@@ -1,0 +1,868 @@
+diff --git a/adrs/README.md b/adrs/README.md
+index e7e5485..d063df1 100644
+--- a/adrs/README.md
++++ b/adrs/README.md
+@@ -44,14 +44,15 @@ flowchart TD
+   agents --> proc
+   client --> fx & proto
+   copy --> input & screen & vt
+-  core --> agents & copy & draw & fx & input & layout & look & notify & proc & proto & pty & screen & stream & temp & vt
+-  draw --> fx & layout & look & pty & screen & vt
++  core --> agents & copy & draw & fx & input & layout & look & marks & notify & proc & proto & pty & screen & stream & temp & vt
++  draw --> fx & layout & look & marks & pty & screen & vt
+   find --> agents & client & index & look & proc & temp
+   fx --> draw & layout & look
+   index --> agents & client & temp
+   input --> vt
+   layout
+   look
++  marks --> draw & look & vt
+   notify --> client & layout
+   proc
+   proto
+diff --git a/docs/protocol.md b/docs/protocol.md
+index 87a3bb4..18284ee 100644
+--- a/docs/protocol.md
++++ b/docs/protocol.md
+@@ -135,6 +135,7 @@ Request fields (all optional except `op`):
+ | `shader` | bool | `ui`: the client's terminal is Ghostty and runs our shader, so it gets the numbers of section 10 |
+ | `other_shader` | bool | `ui`: it is Ghostty, but runs the shader of another `ph` (section 10) |
+ | `hint` | [string, string] or null | `ui`: something outside `ph` that is not set up, as a word and a sentence; the status line shows it for 10 s |
++| `pictures` | bool | `ui`: the client's terminal shows pictures at placeholder characters (kitty graphics, U+10EEEE): it calls itself Ghostty or kitty |
+ | `facts` | object | `ui`: what the client's terminal said about itself: `fg`, `bg`, `cursor` (`rrggbb`), `palette` (colours 0 to 15), `cell_w`, `cell_h` (pixels) |
+ | `state`, `timeout_ms` | string, int | `wait`: states joined by commas; 0 waits for ever |
+ | `text` | string | `wait`: text that ends the wait once it is on the pane's screen. `look`: the settings to change |
+diff --git a/shader/phactory.glsl b/shader/phactory.glsl
+index 80d2738..dec1195 100644
+--- a/shader/phactory.glsl
++++ b/shader/phactory.glsl
+@@ -35,6 +35,7 @@ vec4 rectOf(int a, int b) { return vec4(hi12(a), lo12(a), float((b >> 14) & 0x3f
+ float NOW, DRIFT;               // the daemon's clock, ms; where the colours are in their turn
+ vec2 CELL, ORG, GRID;           // pixels, pixels, cells
+ bool FOCUSED, STILL;            // the window has the focus; nothing may move by itself
++bool LOGOS;                     // an agent's state is on the logo of its tool, a picture in two cells
+ vec3 PAPER, C1, C2, C3, HAZE;
+ int PAD, LOGO, PIECE;
+ float SPAN;                     // how many pixels of a line one turn of the colours takes
+@@ -258,6 +259,13 @@ vec3 markRing(vec3 col, vec3 c, vec2 p, vec2 mid, float r) {
+ }
+ // Its pane's line: a light going round, white at its head. The same on the pane in front, over the ring that
+ // has the line there: he mostly watches the one agent he is with.
++// A logo, which is a picture: it stays as it is, but for a light that runs over the one of a working agent.
++// u: 0 to 1 over its cells.
++vec3 logoOf(vec3 pic, float u, int st) {
++    if (st != 2 || STILL) return pic;
++    float d = (u - fract(NOW / 1500.0) * 2.4 + 0.7) * 3.2;
++    return min(pic * 0.70 + smoothstep(0.0, 0.30, inkOf(pic)) * mix(BLUE, vec3(1.0), 0.6) * exp(-d * d) * 0.75, vec3(1.0));
++}
+ vec3 workLine(vec3 col, float d, float per, bool act, float free, float w, int i) {
+     float h = STILL ? 0.06 : fract(NOW / 5200.0 - per + float(i) * 0.37), t = exp(-h * 9.0) * (STILL ? 1.0 : smoothstep(0.0, 0.012, h));
+     vec3 c = mix(BLUE, vec3(1.0), 0.75 * exp(-h * 30.0));
+@@ -483,6 +491,7 @@ vec3 tabBar(vec3 raw, vec2 p, int nTabs) {
+     float ga = age(W(16) >> 8), gu = ease(ga, MOVE);
+     vec3 col = PAPER, text = vec3(0.0), newsC = vec3(0.0);
+     float cov = 0.0, newsW = 0.0, last = 0.0;
++    vec3 pic = vec3(0.0);                                             // of a logo
+     vec2 sign_ = vec2(0.0); int at = 0;                               // the mark that is here, and its state
+     // Which tab is here, and the colour under every tab with news.
+     for (int i = 0; i < 16; i++) {
+@@ -509,16 +518,18 @@ vec3 tabBar(vec3 raw, vec2 p, int nTabs) {
+         float x = (q.x - ORG.x) / CELL.x;
+         bool faint = inkOf(c - PAPER) < FAINT;                        // a picture behind the text keeps its colours
+         float from = n.x + n.y - 2.0 - floor(x);                      // cells from the last mark
+-        if ((W(16) & 0x80) != 0) from = mod(from, 2.0) == 0.0 ? from * 0.5 : -1.0;   // a blank between them
++        float wide = (W(16) & 0x80) != 0 ? 2.0 : 1.0;                 // a blank between them; a logo has both cells
++        if (LOGOS) from = floor(from / wide); else if (wide > 1.0) from = mod(from, 2.0) == 0.0 ? from * 0.5 : -1.0;
+         int m = from >= 0.0 && from < 8.0 ? (marks >> (3 * int(from))) & 7 : 0;
+-        if (faint) {}
++        if (LOGOS && m > 0) { cov = 0.0; pic = logoOf(plain(c) - PAPER, (x - n.x - n.y + 1.0) / wide + from + 1.0, m); }
++        else if (faint) {}
+         else if (isNews(m)) text = stateHue(m, 0.0);
+         else if (m == 0) {          // a name lights up as the rise comes over it, and changes over to a state's colour
+             float over = front == 255 ? 0.0 : smoothstep(a.x - 6.0, a.x + 10.0, p.x) * (1.0 - smoothstep(a.z - 10.0, a.z + 6.0, p.x));
+             if (news && i != front) text = mix(vec3(0.69), stateHue(st, (x - n.x) / 14.0), ease(sa, MOVE));
+             text = mix(i == front ? vec3(0.69) : text, mix(field(p), vec3(1.0), 0.62), i == front || !news ? over : 0.0);
+         }
+-        if (m > 0 && m < 6) { cov = 0.0; at = m; sign_ = vec2(t.x + (floor(x) + 0.5 - n.x) * CELL.x, floor(top + CELL.y * MARKY) + 0.5); }
++        if (!LOGOS && m > 0 && m < 6) { cov = 0.0; at = m; sign_ = vec2(t.x + (floor(x) + 0.5 - n.x) * CELL.x, floor(top + CELL.y * MARKY) + 0.5); }
+     }
+     float word = ORG.x + float(W(16) & 0x7f) * CELL.x;
+     if (nTabs == 16 && p.x >= last && PIECE == 0) return raw;             // the tabs past the 16th
+@@ -543,6 +554,7 @@ vec3 tabBar(vec3 raw, vec2 p, int nTabs) {
+     if (p.x < word) col = logo(col, p, word - ORG.x > 5.0 * CELL.x, ridge, base);
+     if (PIECE > 0 && p.x > last) col = piece(col, p, last, base, ridge);
+     col = mix(col, text, cov);
++    col = col * (1.0 - smoothstep(0.0, 0.30, inkOf(pic))) + pic;
+     if (at == 2) return markRing(col, mix(BLUE, vec3(1.0), inside(p, a) ? 0.45 : 0.0), p, sign_, CELL.x * 0.34);
+     return at > 0 ? markOf(col, stateHue(at, 0.0), p - sign_, at) : col;
+ }
+@@ -735,7 +747,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+     if (spare.x < -0.4 * iResolution.x || spare.y < -0.4 * iResolution.y || spare.x > 200.0 + CELL.x || spare.y > 200.0 + CELL.y) return;
+     spare = max(spare, vec2(0.0));   // a window just made smaller still shows the old layout, cut off, until ph draws again
+ 
+-    STILL = (hdr & 1) != 0; FOCUSED = (hdr & 2) != 0;
++    LOGOS = (hdr & 64) != 0; STILL = (hdr & 1) != 0; FOCUSED = (hdr & 2) != 0;
+     bool moving = (hdr & 8) != 0;
+     NOW = float(W(1));
+     DRIFT = float(W(18) >> 8) / 65535.0; LEVEL = mix(0.55, 1.0, float(W(18) & 0xff) / 255.0);
+@@ -834,8 +846,10 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+                 float sa = age(sv >> 8);
+                 if (sa < MOVE && c.x >= 2.0 && c.x < 18.0) col = mix(mix(behind(col), vec3(1.0), letter(col)), col, ease(sa, MOVE));   // a new state flares up
+                 float word = st == 4 ? 15.0 : st == 5 ? 16.0 : 18.0;  // face, mark and word, in the state's own hues
+-                if (isNews(st) && c.x >= 3.0 && c.x < word) col = mix(behind(col), stateHue(st, at.x / 14.0), letter(col));
+-                if (c.x == 9.0 && st < 6) {                              // its mark, as on the tab
++                bool logo = LOGOS && (c.x == 9.0 || c.x == 10.0);
++                if (logo) col = PAPER + logoOf(col - PAPER, (at.x - 9.0) * 0.5, st);
++                else if (isNews(st) && c.x >= 3.0 && c.x < word) col = mix(behind(col), stateHue(st, at.x / 14.0), letter(col));
++                if (!LOGOS && c.x == 9.0 && st < 6) {                              // its mark, as on the tab
+                     vec2 v = s - fin.xy - floor(vec2(9.5, MARKY) * CELL) - 0.5;
+                     col = st == 2 ? markRing(PAPER, BLUE, v, vec2(0.0), CELL.x * 0.34) : markOf(PAPER, stateHue(st, at.x / 14.0), v, st);
+                 }
+diff --git a/src/client.rs b/src/client.rs
+index 322d529..fd00095 100644
+--- a/src/client.rs
++++ b/src/client.rs
+@@ -208,14 +208,13 @@ pub fn mend_palette() {
+ /// Ask the terminal, once, what the daemon needs to know about it: whether
+ /// it speaks the kitty keyboard protocol, its foreground, background and
+ /// cursor colours, the first 16 palette colours and its cell size in pixels.
+-/// With PH_SHADER set it is also asked its name, because the variable comes
+-/// along into tmux and other terminals started from there, where no number
+-/// reaches the shader. Device attributes go last as the end marker (every
++/// It is also asked its name: PH_SHADER comes along into tmux and other
++/// terminals started from there, where no number reaches the shader and no
++/// picture is shown. Device attributes go last as the end marker (every
+ /// terminal answers them). Returns whether it has kitty keys, whether it is
+-/// Ghostty, its facts, and any typing that arrived meanwhile.
+-fn probe() -> (bool, bool, proto::Facts, Vec<u8>) {
+-    let mut q = String::from(if has_shader().is_some() { "\x1b[>q" } else { "" });
+-    q.push_str("\x1b[?u\x1b]10;?\x1b\\\x1b]11;?\x1b\\\x1b]12;?\x1b\\");
++/// Ghostty, whether it shows pictures, its facts, and any typing that arrived meanwhile.
++fn probe() -> (bool, bool, bool, proto::Facts, Vec<u8>) {
++    let mut q = String::from("\x1b[>q\x1b[?u\x1b]10;?\x1b\\\x1b]11;?\x1b\\\x1b]12;?\x1b\\");
+     for i in 0..16 {
+         q.push_str(&format!("\x1b]4;{i};?\x1b\\"));
+     }
+@@ -246,13 +245,14 @@ fn probe() -> (bool, bool, proto::Facts, Vec<u8>) {
+     let kitty = find_reply(&got, b'u').is_some();
+     let mut f = proto::Facts { palette: vec![String::new(); 16], ..Default::default() };
+     let mut rest = Vec::new();
+-    let mut ghostty = false;
++    let (mut ghostty, mut pictures) = (false, false);
+     let mut i = 0;
+     while i < got.len() {
+         // Its name and version: DCS > | ghostty 1.4.0 ST.
+         if got[i..].starts_with(b"\x1bP>|") {
+             let Some(e) = (i + 4..got.len()).find(|&j| got[j..].starts_with(b"\x1b\\")) else { break };
+             ghostty = got[i + 4..e].starts_with(b"ghostty");
++            pictures = ghostty || got[i + 4..e].starts_with(b"kitty");
+             i = e + 2;
+             continue;
+         }
+@@ -297,7 +297,7 @@ fn probe() -> (bool, bool, proto::Facts, Vec<u8>) {
+         rest.push(got[i]);
+         i += 1;
+     }
+-    (kitty, ghostty, f, rest)
++    (kitty, ghostty, pictures, f, rest)
+ }
+ 
+ /// The span of a `CSI ? ... <f>` reply in `b`.
+@@ -365,7 +365,7 @@ pub fn attach(pane: Option<&str>, hint: fn(bool) -> Option<(&'static str, &'stat
+     }
+ 
+     mend_palette();
+-    let (kitty, ghostty, facts, early) = probe();
++    let (kitty, ghostty, pictures, facts, early) = probe();
+     let _ = KITTY.set(kitty);
+     // The shader of another ph could misread the numbers, or not know a style.
+     let loaded = has_shader().filter(|_| ghostty && pane.is_none());
+@@ -384,7 +384,7 @@ pub fn attach(pane: Option<&str>, hint: fn(bool) -> Option<(&'static str, &'stat
+             .find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()))
+             .is_some_and(|v| !v.to_lowercase().replace('-', "").contains("utf8"));
+     let cwd = std::env::current_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
+-    let req = serde_json::json!({"op": "ui", "cols": cols, "rows": rows, "pane": pane.unwrap_or(""), "ascii": ascii, "kitty": kitty, "shader": shader, "other_shader": other, "hint": hint(other), "cwd": cwd, "facts": facts, "v": proto::PROTO});
++    let req = serde_json::json!({"op": "ui", "cols": cols, "rows": rows, "pane": pane.unwrap_or(""), "ascii": ascii, "kitty": kitty, "shader": shader, "other_shader": other, "pictures": pictures, "hint": hint(other), "cwd": cwd, "facts": facts, "v": proto::PROTO});
+     let _ = s.write_all(&frame(b'J', req.to_string().as_bytes()));
+     if !early.is_empty() {
+         let _ = s.write_all(&frame(b'I', &early));
+diff --git a/src/core/list.rs b/src/core/list.rs
+index 548cae4..0dca3c8 100644
+--- a/src/core/list.rs
++++ b/src/core/list.rs
+@@ -11,6 +11,7 @@ use crate::fx;
+ use crate::input::{self, Ev, KeyEv, MouseEv};
+ use crate::layout::{self, PaneId, Rect};
+ use crate::look::{self, mix};
++use crate::marks;
+ use crate::vt::{Key, Mods, Style};
+ use std::time::{Duration, Instant};
+ 
+@@ -39,6 +40,8 @@ struct Row {
+     /// In front in its tab, and that tab in front.
+     front: bool,
+     program: String,
++    /// Its tool, for the logo (marks.rs).
++    tool: usize,
+     folder: String,
+     temporary: bool,
+     state: &'static str,
+@@ -109,6 +112,7 @@ impl Core {
+                     waits: p.waits(),
+                     says: says(p, state),
+                     age: Some(age(p.since)).filter(|a| !matches!(state, "none" | "unknown") && (p.waits() || a != "now")).unwrap_or_default(),
++                    tool: marks::of(fg.agent.map(|a| a.1)),
+                     program: fg.prog,
+                 };
+                 let all = format!("{} {} {} {} {} {} {}", row.tab_name, p.name, row.program, row.folder, row.state, row.says, if row.temporary { "temporary" } else { "" }).to_lowercase();
+@@ -387,7 +391,9 @@ impl Core {
+         let mut y = 1;
+         if state != "none" {
+             let since = if state == "unknown" { String::new() } else { format!(" · {}", age(p.since)) };
+-            draw::put(&mut g, right.x, y, &format!("{} {state}{since}", brush.mark(state)), brush.state(state), r.w);
++            let (mark, st) = marks::text(brush, marks::of(fg.agent.map(|a| a.1)), state, true);
++            let x = draw::put(&mut g, right.x, y, &mark, st, r.w);
++            draw::put(&mut g, x, y, &format!("{state}{since}"), brush.state(state), r.w);
+             y += 1;
+         }
+         for line in wrap(&says(p, state), right.w, 8) {
+@@ -445,7 +451,7 @@ fn lines(rows: &[Row], at: PaneId, w: i32, b: &Brush) -> Vec<Line> {
+             out.push(Line { tab, pane: None, text: vec![(format!(" {} {}", tab + 1, r.tab_name), Style { bold: true, ..plain(c) })], right: none(), wash: 0 });
+         }
+         let wash = if r.pane == at { 2 } else { r.front as u8 };
+-        let mark = if r.state == "none" { " " } else { b.mark(r.state) };
++        let mark = if r.state == "none" { ("  ".into(), Style::default()) } else { marks::text(b, r.tool, r.state, true) };
+         let name = plain(if r.front || r.waits || r.pane == at { draw::BRIGHT } else { draw::DIM });
+         let folder = if r.folder == r.tab_name { String::new() } else { format!("{}{}", if b.ascii { " - " } else { " · " }, r.folder) };
+         let folder = if r.temporary { format!("{}temporary{folder}", if b.ascii { " - " } else { " · " }) } else { folder };
+@@ -453,7 +459,7 @@ fn lines(rows: &[Row], at: PaneId, w: i32, b: &Brush) -> Vec<Line> {
+         out.push(Line {
+             tab,
+             pane: Some(r.pane),
+-            text: vec![(format!("  {mark} "), state), (r.program.clone(), name), (folder, plain(draw::DIM))],
++            text: vec![("  ".into(), state), mark, (r.program.clone(), name), (folder, plain(draw::DIM))],
+             right: (r.age.clone(), if r.waits { state } else { plain(draw::GREY) }),
+             wash,
+         });
+diff --git a/src/core/render.rs b/src/core/render.rs
+index 276a2ac..7303b9c 100644
+--- a/src/core/render.rs
++++ b/src/core/render.rs
+@@ -10,6 +10,7 @@ use crate::fx::{self, SIDE};
+ use crate::input::Decoder;
+ use crate::layout::{self, PaneId};
+ use crate::look;
++use crate::marks;
+ use crate::proto::frame;
+ use crate::stream::Sub;
+ use std::time::{Duration, Instant};
+@@ -51,6 +52,10 @@ pub(super) struct Client {
+     pub(super) shader: bool,
+     /// It has the shader of another ph, so it is drawn in cells.
+     pub(super) other_shader: bool,
++    /// It shows pictures; and those it has, for which size of a cell and which
++    /// colour of the line under the tabs.
++    pub(super) pictures: bool,
++    pub(super) marks: (((u32, u32), look::Rgb), Vec<marks::Id>),
+     /// Its own window, and the numbers last sent to it for the shader.
+     pub(super) win: fx::Win,
+     pub(super) sent: Vec<u32>,
+@@ -137,6 +142,8 @@ impl Core {
+             }
+             let Some((g, c)) = &frames[kind] else { continue };
+             let title = format!("ph · {}", self.tab_title);
++            let dir = self.dir().unwrap_or_default();
++            let lead = self.fx.look.theme()[0];
+             let cl = &mut self.ui[i];
+             let fitted;
+             let own = (cl.win.cols, cl.win.rows);
+@@ -146,7 +153,8 @@ impl Core {
+                 fitted = draw::fit(g, own.0, own.1);
+                 &fitted
+             };
+-            let mut bytes = draw::diff(&cl.prev, g, cl.cursor.as_ref(), c, shader, self.fx.look.theme()[0]);
++            let (pictures, mut seen) = (cl.pictures && cl.win.cell.0 > 0 && cl.win.cell.1 > 0, Vec::new());
++            let mut bytes = draw::diff(&cl.prev, g, cl.cursor.as_ref(), c, shader, pictures.then_some(&mut seen), lead);
+             let cells = !bytes.is_empty();
+             let numbers = if shader { self.fx.bytes(&mut cl.sent, cl.win) } else { Vec::new() };
+             if !numbers.is_empty() {
+@@ -154,6 +162,16 @@ impl Core {
+                 let end = if cells { bytes.split_off(SYNC.len()) } else { b"\x1b[?2026l".to_vec() };
+                 bytes = [SYNC, &numbers, &end].concat();
+             }
++            // A picture goes out once, with the first frame that shows it.
++            if cl.marks.0 != (cl.win.cell, lead) {
++                cl.marks = ((cl.win.cell, lead), Vec::new());
++            }
++            for id in seen {
++                if !cl.marks.1.contains(&id) {
++                    bytes = [marks::upload(id, cl.win.cell, draw::quiet(lead), &dir), bytes].concat();
++                    cl.marks.1.push(id);
++                }
++            }
+             // The window title names the tab in front; ST, not BEL, ends it.
+             if cl.title != title {
+                 bytes.extend_from_slice(format!("\x1b]2;{title}\x1b\\").as_bytes());
+@@ -349,23 +367,27 @@ impl Core {
+         for (ti, t) in self.tabs.iter().enumerate() {
+             let mut ids = Vec::new();
+             t.root.leaves(&mut ids);
+-            let marks: Vec<&'static str> = ids.iter().filter_map(|id| self.panes.get(id)).map(|p| Self::shown(p, p.fg.as_ref().unwrap_or(&unknown))).collect();
++            let shown = ids.iter().filter_map(|id| self.panes.get(id)).map(|p| (p.fg.as_ref().unwrap_or(&unknown), p));
++            let (marks, tools): (Vec<&'static str>, Vec<usize>) = shown.map(|(fg, p)| (Self::shown(p, fg), marks::of(fg.agent.map(|a| a.1)))).unzip();
+             for m in &marks {
+                 if let Some(c) = counts.iter_mut().find(|c| c.0 == *m) {
+                     c.1 += 1;
+                 }
+             }
+-            tabs.push(draw::TabView { name: t.name.clone(), marks, active: ti == self.cur, zoom: t.zoom.is_some() });
++            let (marks, more) = if brush.logos() { marks::few(marks.into_iter().zip(tools).filter(|m| m.0 != "none").collect()) } else { (marks.into_iter().zip(tools).collect(), 0) };
++            tabs.push(draw::TabView { more, name: t.name.clone(), marks, active: ti == self.cur, zoom: t.zoom.is_some() });
+         }
+         self.tab_title = tabs.iter().find(|t| t.active).map(|t| t.name.clone()).unwrap_or_default();
+-        self.working = tabs.iter().any(|t| t.marks.contains(&"working"));
++        self.working = tabs.iter().any(|t| t.marks.iter().any(|m| m.0 == "working"));
+         let bar = draw::tab_bar(&mut top, &tabs, &brush);
+         self.tab_spans = bar.tabs.iter().map(|t| (t.from, t.to)).collect();
+         let dragging = matches!(self.drag, Some(Drag::Border { .. }));
+         let mut scene = fx::Scene { cols, rows, focus: self.term_focus, prefix: self.prefix, dragging, logo: bar.logo, apart: bar.apart, tab: self.cur, ..Default::default() };
+         for ((t, v), at) in self.tabs.iter().zip(&tabs).zip(&bar.tabs) {
+-            let state = v.marks.iter().copied().max_by_key(|s| draw::rank(s)).unwrap_or("none");
+-            let marks = v.marks.iter().copied().filter(|m| *m != "none").collect();
++            let state = v.marks.iter().map(|m| m.0).max_by_key(|s| draw::rank(s)).unwrap_or("none");
++            // What stands after the logos, `+3`, has the place of one or two of them.
++            let more = if v.more == 0 { 0 } else if bar.apart { 1 } else { 2 };
++            let marks = v.marks.iter().map(|m| m.0).filter(|m| *m != "none").chain(std::iter::repeat_n("none", more)).collect();
+             scene.tabs.push(fx::TabAt { id: t.root.first(), at: *at, state, marks });
+         }
+         // What has the light: the list, the sidebar, or the pane with the keys.
+@@ -383,7 +405,7 @@ impl Core {
+         let mut prompt: Option<(String, String)> = None;
+         let (float, over) = (self.zoomed(), self.popup_box());
+         let (mut ids, mut views, mut contents) = (Vec::new(), Vec::new(), Vec::new());
+-        let named = |bx, focused, lit| draw::PaneView { bx, focused, lit, state: "none", prog: "overview".into(), folder: String::new(), msg: String::new(), mode: String::new(), exit: String::new(), matches: Vec::new(), picked: Vec::new() };
++        let named = |bx, focused, lit| draw::PaneView { tool: 0, bx, focused, lit, state: "none", prog: "overview".into(), folder: String::new(), msg: String::new(), mode: String::new(), exit: String::new(), matches: Vec::new(), picked: Vec::new() };
+         if let Some((bx, cells, row)) = self.side_cells(&brush) {
+             scene.row = row;
+             let focused = focus == Some(SIDE);
+@@ -431,6 +453,7 @@ impl Core {
+                 }
+                 let fg = p.fg.as_ref().unwrap_or(&unknown);
+                 let title = self.popup.as_ref().filter(|p| p.id == id).map_or("", |p| &p.title);
++                let tool = marks::of(fg.agent.map(|a| a.1));
+                 let (prog, folder) = if title.is_empty() { (fg.prog.clone(), folder_name(&fg.cwd)) } else { (title.into(), String::new()) };
+                 // First, so that a long message does not push it off the edge.
+                 let (prog, folder) = match &p.temp {
+@@ -452,7 +475,7 @@ impl Core {
+                 };
+                 // Scrolled back, the rows are history and all of them show.
+                 let exit = if p.back().is_none() { p.exit.clone() } else { String::new() };
+-                views.push(draw::PaneView { bx, focused, lit, state, prog, folder, msg, mode, exit, matches, picked });
++                views.push(draw::PaneView { tool, bx, focused, lit, state, prog, folder, msg, mode, exit, matches, picked });
+                 contents.push(p.drawn.as_ref().map(|d| d.cells.clone()).unwrap_or_default());
+                 ids.push((id, bx, state, t.zoom == Some(id), p.drawn.as_ref().is_some_and(|d| d.neon())));
+                 if focused {
+diff --git a/src/core/requests.rs b/src/core/requests.rs
+index 17037a1..3dbda18 100644
+--- a/src/core/requests.rs
++++ b/src/core/requests.rs
+@@ -290,7 +290,7 @@ impl Core {
+                 }
+                 let cell = r.facts.as_ref().map_or((0, 0), |f| (f.cell_w, f.cell_h));
+                 let win = Win { cols: r.cols.clamp(1, 1000) as u16, rows: r.rows.clamp(1, 1000) as u16, cell };
+-                self.ui.push(Client { sub, dec, ascii: r.ascii, pane, prev: Vec::new(), cursor: None, title: String::new(), shader: r.shader, other_shader: r.other_shader, win, sent: Vec::new() });
++                self.ui.push(Client { sub, dec, ascii: r.ascii, pane, prev: Vec::new(), cursor: None, title: String::new(), shader: r.shader, other_shader: r.other_shader, pictures: r.pictures, marks: Default::default(), win, sent: Vec::new() });
+                 self.clients += 1;
+                 if pane.is_none() && self.tabs.is_empty() {
+                     let _ = self.open(None, Dir::H, "", Vec::new(), &r.cwd); // a first tab, where ph was run
+diff --git a/src/draw.rs b/src/draw.rs
+index 554cbab..a1f56ec 100644
+--- a/src/draw.rs
++++ b/src/draw.rs
+@@ -13,6 +13,7 @@
+ use crate::fx;
+ use crate::layout::{self, Rect};
+ use crate::look::{self, Look, Rgb, bright, cycle, mix};
++use crate::marks;
+ use std::rc::Rc;
+ use crate::screen::sgr;
+ use crate::vt::{char_width, CellWide, Changes, Style, StyleColor, Terminal};
+@@ -364,7 +365,10 @@ pub fn label(st: &str) -> String {
+ 
+ pub struct TabView {
+     pub name: String,
+-    pub marks: Vec<&'static str>, // shown state of each pane
++    /// The shown state of each pane, and its tool (marks.rs).
++    pub marks: Vec<(&'static str, usize)>,
++    /// How many more there are than have a logo.
++    pub more: usize,
+     pub active: bool,
+     /// A pane fills the tab (`C-a z`): a Z after the name, as tmux.
+     pub zoom: bool,
+@@ -372,6 +376,8 @@ pub struct TabView {
+ 
+ #[derive(PartialEq)]
+ pub struct PaneView {
++    /// Whose logo says its state (marks.rs).
++    pub tool: usize,
+     pub bx: Rect, // the box, border included
+     pub focused: bool,
+     /// How much of the light round the pane in front it has, 0 to 1: in cells
+@@ -487,6 +493,9 @@ impl Over {
+ /// A cell under the popup: half as bright. Colours that only the terminal
+ /// knows are left to it (faint).
+ fn dimmed(c: &Cell) -> Cell {
++    if let Some(c) = marks::under(c) {
++        return c;
++    }
+     let half = |c: StyleColor| match c {
+         StyleColor::Rgb(r, g, b) => rgb(mix((0, 0, 0), (r, g, b), 0.45)),
+         StyleColor::Palette(i) if i >= 16 => rgb(mix((0, 0, 0), fx::xterm(i), 0.45)),
+@@ -522,6 +531,11 @@ pub struct Picked {
+ }
+ 
+ impl Brush {
++    /// Whether states are on the logos of the tools.
++    pub fn logos(&self) -> bool {
++        !self.ascii && self.look.on(look::TOOLS)
++    }
++
+     /// The mark for a state. In cells the half circle of a working agent
+     /// turns; with the shader it stands still, since the shader moves.
+     pub fn mark(&self, st: &str) -> &'static str {
+@@ -582,9 +596,10 @@ fn logos(ascii: bool) -> [&'static str; 3] {
+ 
+ /// The columns of a tab, the blank after it included, as `tab_bar` draws it,
+ /// with a blank between its marks or without.
+-fn tab_width(i: usize, t: &TabView, apart: bool) -> i32 {
+-    let marks = t.marks.iter().filter(|m| **m != "none").count() as i32;
+-    let marks = if apart { 2 * marks } else { marks + (marks > 0) as i32 };
++fn tab_width(i: usize, t: &TabView, apart: bool, logos: bool) -> i32 {
++    let marks = t.marks.iter().filter(|m| m.0 != "none").count() as i32;
++    let more = 2 * (t.more > 0) as i32 + (logos && apart && marks > 0) as i32;
++    let marks = more + if apart { 2 * marks } else { marks + (marks > 0) as i32 };
+     columns(&format!(" {} {}  ", i + 1, tab_name(t))) + 2 * t.zoom as i32 + marks
+ }
+ 
+@@ -600,7 +615,7 @@ pub fn tab_bar(g: &mut Grid, tabs: &[TabView], b: &Brush) -> Bar {
+     let w = g.first().map_or(0, |r| r.len()) as i32;
+     let mut out = Vec::new();
+     let mut lit = Vec::new();
+-    let need = |apart| tabs.iter().enumerate().map(|(i, t)| tab_width(i, t, apart)).sum::<i32>();
++    let need = |apart| tabs.iter().enumerate().map(|(i, t)| tab_width(i, t, apart, b.logos())).sum::<i32>();
+     let apart = need(true) + columns(logos(b.ascii)[0]) <= w;
+     let need = need(apart);
+     let logo = logos(b.ascii).into_iter().find(|l| need + columns(l) <= w).unwrap_or_default();
+@@ -611,7 +626,7 @@ pub fn tab_bar(g: &mut Grid, tabs: &[TabView], b: &Brush) -> Bar {
+         c.st = Style { bold: true, ..fg(if b.shader { bright(lead) } else { lead }) };
+     }
+     for (i, t) in tabs.iter().enumerate() {
+-        let roll = t.marks.iter().copied().max_by_key(|s| rank(s)).unwrap_or("none");
++        let roll = t.marks.iter().map(|m| m.0).max_by_key(|s| rank(s)).unwrap_or("none");
+         let news = matches!(roll, "blocked" | "error" | "done");
+         let base = fg(if t.active { BRIGHT } else { DIM });
+         let from = x;
+@@ -627,11 +642,19 @@ pub fn tab_bar(g: &mut Grid, tabs: &[TabView], b: &Brush) -> Bar {
+         if t.zoom {
+             x = put(g, x, 0, " Z", fg(MODE), w);
+         }
+-        if t.marks.iter().any(|m| *m != "none") {
++        if t.marks.iter().any(|m| m.0 != "none") {
+             x = put(g, x, 0, " ", base, w);
+         }
+-        for (i, m) in t.marks.iter().filter(|m| **m != "none").enumerate() {
+-            x = put(g, x + (apart && i > 0) as i32, 0, b.mark(m), b.state(m), w);
++        for (i, (m, tool)) in t.marks.iter().filter(|m| m.0 != "none").enumerate() {
++            if b.logos() {
++                let (logo, st) = marks::text(b, *tool, m, apart);
++                x = put(g, x, 0, &logo, st, w);
++            } else {
++                x = put(g, x + (apart && i > 0) as i32, 0, b.mark(m), b.state(m), w);
++            }
++        }
++        if t.more > 0 {
++            x = put(g, x, 0, &format!("+{}", t.more.min(9)), fg(NUMBER), w);
+         }
+         x = put(g, x, 0, " ", base, w);
+         if news && !t.active && (!b.shader || i >= fx::MAX_TABS) {
+@@ -674,9 +697,13 @@ pub fn tab_cells(g: &mut Grid, (from, to): (i32, i32), news: Option<&str>, b: &B
+     }
+ }
+ 
++pub fn quiet(lead: Rgb) -> Rgb {
++    mix(GREY, lead, 0.3)
++}
++
+ /// One quiet line under the whole bar.
+ fn tab_wave(g: &mut Grid, b: &Brush) {
+-    let quiet = rgb(mix(GREY, b.look.theme()[0], 0.3));
++    let quiet = rgb(quiet(b.look.theme()[0]));
+     for c in row_mut(g, 0).into_iter().flatten() {
+         c.st.underline = true;
+         if c.blank() {
+@@ -730,7 +757,10 @@ fn pane_box(g: &mut Grid, p: &PaneView, brush: &Brush) -> Title {
+     let mut x = put(g, b.x + 2, b.y, " ", text, end);
+     if p.state != "none" {
+         x = put(g, x, b.y, face(p.state, ascii), st, end);
+-        x = put(g, x, b.y, &format!(" {} {}", brush.mark(p.state), p.state), st, end);
++        let (mark, own) = marks::text(brush, p.tool, p.state, true);
++        x = put(g, x, b.y, " ", st, end);
++        x = put(g, x, b.y, &mark, own, end);
++        x = put(g, x, b.y, p.state, st, end);
+         x = put(g, x, b.y, sep, text, end);
+     }
+     let n0 = x;
+@@ -914,7 +944,8 @@ pub struct Cursor {
+ /// never tears. Empty when nothing changed. With `numbers` the client's
+ /// palette entries from 16 on are the shader's, so a program's use of one goes
+ /// out as the true colour it stands for. Without, neon is the theme's `lead`.
+-pub fn diff(prev: &Grid, next: &Grid, pc: Option<&Cursor>, c: &Cursor, numbers: bool, lead: Rgb) -> Vec<u8> {
++/// The pictures it shows are added to `seen`; without that a logo is a character.
++pub fn diff(prev: &Grid, next: &Grid, pc: Option<&Cursor>, c: &Cursor, numbers: bool, mut seen: Option<&mut Vec<marks::Id>>, lead: Rgb) -> Vec<u8> {
+     let plain = |c: StyleColor| match c {
+         c if !numbers && is_neon(c) => rgb(if c == rgb(NEON) { lead } else { mix((0, 0, 0), lead, 0.3) }),
+         StyleColor::Palette(i) if numbers && i >= 16 => rgb(fx::xterm(i)),
+@@ -933,8 +964,20 @@ pub fn diff(prev: &Grid, next: &Grid, pc: Option<&Cursor>, c: &Cursor, numbers:
+                 skip = false;
+                 continue;
+             }
++            let id = marks::id(cell);
++            let char = id.filter(|_| seen.is_none()).map(|id| marks::plain(cell, id));
++            let cell = char.as_ref().unwrap_or(cell);
++            let id = id.filter(|_| char.is_none());
++            if let (Some(seen), Some(id)) = (&mut seen, id) {
++                seen.push(id);
++            }
+             if cur != Some(cell.st) {
+                 out.extend_from_slice(sgr(&Style { fg_color: plain(cell.st.fg_color), bg_color: plain(cell.st.bg_color), ..cell.st }).as_bytes());
++                if id.is_some() && cell.st.underline {
++                    // Else it has the colour of the letters, which is a number here.
++                    let (r, g, b) = quiet(lead);
++                    out.extend_from_slice(format!("\x1b[58;2;{r};{g};{b}m").as_bytes());
++                }
+                 cur = Some(cell.st);
+             }
+             if cell.blank() {
+diff --git a/src/fx.rs b/src/fx.rs
+index 49e5396..04e428c 100644
+--- a/src/fx.rs
++++ b/src/fx.rs
+@@ -6,7 +6,7 @@
+ // cells (draw.rs), and which client gets the numbers (core/render.rs).
+ use crate::draw;
+ use crate::layout::{PaneId, Rect};
+-use crate::look::{COLOURS, COPY, CURSOR, FLOW, GLOW, LOGO, Look, MOTION, MOVE, PAD, SPAN, ease};
++use crate::look::{COLOURS, COPY, CURSOR, FLOW, GLOW, LOGO, Look, MOTION, MOVE, PAD, SPAN, TOOLS, ease};
+ use std::collections::BTreeMap;
+ use std::time::{Duration, Instant};
+ 
+@@ -697,7 +697,7 @@ impl Fx {
+         let mut w = [0u32; SLOTS];
+         w[0] = 0x504800 | VERSION;
+         w[1] = now & 0xff_ffff;
+-        w[2] = (win.cell.0 & 0xff) << 16 | (win.cell.1 & 0xff) << 8 | (still as u32) | (s.focus as u32) << 1 | (s.prefix as u32) << 2 | (moving as u32) << 3 | ((now < self.cursor[0]) as u32) << 4 | ((now < self.cursor[1]) as u32) << 5;
++        w[2] = (win.cell.0 & 0xff) << 16 | (win.cell.1 & 0xff) << 8 | (still as u32) | (s.focus as u32) << 1 | (s.prefix as u32) << 2 | (moving as u32) << 3 | ((now < self.cursor[0]) as u32) << 4 | ((now < self.cursor[1]) as u32) << 5 | (self.look.on(TOOLS) as u32) << 6;
+         w[3] = two(s.cols as i32, s.rows as i32);
+         w[4] = (order.len() as u32) << 16 | (s.tabs.len().min(MAX_TABS) as u32) << 8 | front;
+         (w[5], w[6], w[7]) = (two(self.ring.0.x, self.ring.0.y), size(self.ring.0, 0), self.ring.1.stamp(now) << 8);
+diff --git a/src/look.rs b/src/look.rs
+index 2bb8ee5..172ff33 100644
+--- a/src/look.rs
++++ b/src/look.rs
+@@ -30,7 +30,9 @@ pub const WIDTH: usize = 7;
+ pub const LOGO: usize = 8;
+ pub const FLOW: usize = 9;
+ pub const CURSOR: usize = 10;
+-pub const SETTINGS: [Setting; 11] = [
++pub const TOOLS: usize = 11;
++pub const STATES: usize = 12;
++pub const SETTINGS: [Setting; 13] = [
+     set("shader", "Ghostty's shader draws the lines and tabs, or plain cells do", &["off", "on"], 1, None),
+     set("glow", "the light round a line", &["off", "low", "medium", "high"], 2, None),
+     set("colours", "when they turn: always on mains power and while you are active on battery (auto), or one of the two, or never", &["off", "always", "active", "auto"], 3, None),
+@@ -43,6 +45,8 @@ pub const SETTINGS: [Setting; 11] = [
+     set("logo", "the light and the ground of the name in the tab bar", &["plain", "neon", "plate", "drift"], 1, Some('o')),
+     set("flow", "what moves at the right of the tab bar", &["off", "waves", "aurora", "reeds", "liquid"], 1, Some('e')),
+     set("cursor", "a smear behind the cursor, a flare as you type, both, or more", &["plain", "smear", "glow", "blaze", "ripple", "sparks"], 3, Some('r')),
++    set("tools", "an agent's state is on the logo of its tool: the pictures in ~/.ph/logos, or ours; or off", &["off", "on", "own"], 1, None),
++    set("states", "how a logo says it: in the state's colour, with a dot of it, or by the light of its tab", &["tint", "dot", "glow"], 0, Some('v')),
+ ];
+ 
+ /// How long anything takes to get from where it was to where it goes, in ms,
+diff --git a/src/main.rs b/src/main.rs
+index 781424e..df5ba4d 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -11,6 +11,7 @@ mod index;
+ mod input;
+ mod layout;
+ mod look;
++mod marks;
+ mod notify;
+ mod proc;
+ mod proto;
+diff --git a/src/marks.rs b/src/marks.rs
+new file mode 100644
+index 0000000..2d2f308
+--- /dev/null
++++ b/src/marks.rs
+@@ -0,0 +1,205 @@
++// The logo of the tool that runs in a pane, which says the pane's state where a
++// small mark did: a picture in two cells, or in one where there is no room. It
++// goes to the terminal once, through the kitty graphics protocol, and placeholder
++// characters in a row say where it is. So to the rest of ph a logo is text.
++// SPIKE agent-logos-2. Not here: where logos stand (draw.rs, core/list.rs), and
++// the light that runs over the one of a working agent (the shader).
++use crate::draw::{self, Brush, Cell, STATES, fg, state_color};
++use crate::look::{self, Rgb, mix};
++use crate::vt::{Style, StyleColor};
++use std::fmt::Write;
++
++/// By number: these three, and any other program that tells ph its state.
++const TOOLS: [&str; 4] = ["claude", "codex", "copilot", "other"];
++const COLOUR: [Rgb; 4] = [(236, 122, 84), (214, 224, 244), (158, 128, 255), (170, 170, 180)];
++/// For a terminal that has no pictures.
++const CHARS: [char; 4] = ['◆', '▣', '⇑', '›'];
++const PLACE: char = '\u{10EEEE}';
++/// More agents than this in a tab, and those that need the owner least are a number.
++const MOST: usize = 6;
++
++/// The number of a picture is the colour of its characters: red says that it is
++/// one of ours, green and blue which.
++/// Green: 64, narrow 8, how the state is shown 2 bits, our own shape 1.
++/// Blue: under a popup 128, the turn of a working one 2 bits, state 3, tool 2.
++pub type Id = (u8, u8);
++const OURS: u8 = 80;
++
++pub fn of(agent: Option<&str>) -> usize {
++    TOOLS[..3].iter().position(|t| Some(*t) == agent).unwrap_or(3)
++}
++
++/// The mark of an agent's state and the blank after it, as wide as a logo; not
++/// `wide`, one cell.
++pub fn text(b: &Brush, tool: usize, state: &str, wide: bool) -> (String, Style) {
++    if !b.logos() {
++        return (format!("{}{}", b.mark(state), if wide { " " } else { "" }), b.state(state));
++    }
++    let n = STATES.iter().position(|s| *s == state).unwrap_or(0);
++    let turn = if state == "working" { [0, 1, 2, 1][b.spin % 4] } else { 0 };
++    let green = 64 | (!wide as usize) << 3 | b.look.get(look::STATES) << 1 | (b.look.choice(look::TOOLS) == "own") as usize;
++    // The marks on the characters count: the first row, column 0 and 1.
++    let chars = format!("{PLACE}\u{305}\u{305}{}", if wide { format!("{PLACE}\u{305}\u{30D}") } else { String::new() });
++    (chars, fg((OURS, green as u8, (turn << 5 | n << 2 | tool) as u8)))
++}
++
++/// Of many agents in a tab those that need the owner most, in the order of the
++/// panes, and how many more there are.
++pub fn few(all: Vec<(&'static str, usize)>) -> (Vec<(&'static str, usize)>, usize) {
++    let more = if all.len() > MOST { all.len() - MOST } else { 0 };
++    let mut at: Vec<usize> = (0..all.len()).collect();
++    at.sort_by_key(|i| std::cmp::Reverse(draw::rank(all[*i].0)));
++    at.truncate(MOST);
++    at.sort();
++    (at.into_iter().map(|i| all[i]).collect(), more)
++}
++
++/// The picture that a cell is part of.
++pub fn id(c: &Cell) -> Option<Id> {
++    match c.st.fg_color {
++        StyleColor::Rgb(OURS, g, b) if c.ch == PLACE && g & 0xf0 == 64 => Some((g, b)),
++        _ => None,
++    }
++}
++
++/// The cell as it is under a popup drawn in cells.
++pub fn under(c: &Cell) -> Option<Cell> {
++    let (g, b) = id(c)?;
++    Some(Cell { st: Style { fg_color: StyleColor::Rgb(OURS, g, b | 128), ..c.st }, ..c.clone() })
++}
++
++/// What a picture shows: its tool, the colour of its state, whether that is one
++/// at rest, and how bright it is.
++fn parts((_, b): Id) -> (usize, Rgb, bool, f32) {
++    let state = STATES[(b >> 2 & 7).min(6) as usize];
++    let light = [1.0, 0.8, 0.6, 0.8][(b >> 5 & 3) as usize] * if b & 128 != 0 { 0.4 } else { 1.0 };
++    (b as usize & 3, if state == "idle" { (150, 150, 162) } else { state_color(state) }, state == "idle", light)
++}
++
++/// The cell for a terminal without pictures: a character in the state's colour,
++/// then a blank.
++pub fn plain(c: &Cell, id: Id) -> Cell {
++    let (tool, colour, _, light) = parts(id);
++    let first = c.more.as_deref() == Some("\u{305}\u{305}");
++    Cell { ch: if first { CHARS[tool] } else { '\0' }, more: None, st: Style { fg_color: draw::rgb(mix((0, 0, 0), colour, light)), ..c.st }, wide: false }
++}
++
++/// A picture at the exact size of its cells, which is what makes it as sharp as
++/// the letters. It is put in place under the number `line`: that is the colour
++/// of the line under a tab in cells, and in these characters the colour of an
++/// underline is read as that number.
++pub fn upload(id: Id, (cw, ch): (u32, u32), line: Rgb, dir: &str) -> Vec<u8> {
++    use base64::Engine;
++    let (tool, state, rest, light) = parts(id);
++    let (cells, how) = (if id.0 & 8 == 0 { 2 } else { 1 }, id.0 >> 1 & 3);
++    let (w, h) = (cw.min(100) as usize * cells, ch.min(200) as usize);
++    let own = || draw(w, h, |x, y, r| shape(tool, x, y, r), COLOUR[tool]);
++    let mut px = if id.0 & 1 == 0 { file(&format!("{dir}/logos/{}.pam", TOOLS[tool]), w, h).unwrap_or_else(own) } else { own() };
++    match how {
++        0 => px.iter_mut().for_each(|p| (p[0], p[1], p[2]) = (state.0 as f32, state.1 as f32, state.2 as f32)),
++        _ if rest => px.iter_mut().for_each(|p| (0..3).for_each(|c| p[c] *= 0.5)),
++        1 => {
++            // A dot at the lower right, clear of the logo.
++            let r = (h as f32 * 0.115).max(2.0);
++            let half = size(w, h) / 2.0;
++            let mid = ((LEFT + half * 2.0 - r * 0.5).min(w as f32 - r), (h as f32 * MIDDLE).floor() + half - r * 0.5);
++            for (i, p) in px.iter_mut().enumerate() {
++                let d = ((i % w) as f32 + 0.5 - mid.0).hypot((i / w) as f32 + 0.5 - mid.1) - r;
++                p[3] *= (d - r * 0.55 + 0.5).clamp(0.0, 1.0);
++                if d < 0.5 {
++                    *p = [state.0 as f32, state.1 as f32, state.2 as f32, (0.5 - d).clamp(0.0, 1.0) * 255.0];
++                }
++            }
++        }
++        _ => {}
++    }
++    let bytes: Vec<u8> = px.iter().flat_map(|p| [p[0] * light, p[1] * light, p[2] * light, p[3]]).map(|v| v.round() as u8).collect();
++    let data = base64::engine::general_purpose::STANDARD.encode(bytes);
++    let n = (OURS as u32) << 16 | (id.0 as u32) << 8 | id.1 as u32;
++    let mut out = String::new();
++    let mut head = format!("a=t,i={n},f=32,s={w},v={h},");
++    let mut rest = data.as_str();
++    while !rest.is_empty() {
++        let (part, next) = rest.split_at(rest.len().min(4096));
++        let _ = write!(out, "\x1b_G{head}q=2,m={};{part}\x1b\\", !next.is_empty() as u8);
++        (head, rest) = (String::new(), next);
++    }
++    let _ = write!(out, "\x1b_Ga=p,U=1,q=2,i={n},p={},c={cells},r=1\x1b\\", (line.0 as u32) << 16 | (line.1 as u32) << 8 | line.2 as u32);
++    out.into_bytes()
++}
++
++/// How large a logo is in its cells, in pixels.
++fn size(w: usize, h: usize) -> f32 {
++    (h as f32 * 0.70).min(w as f32 - LEFT)
++}
++
++/// It stands at the left of its cells: what they have to spare is the blank
++/// between it and the word after it.
++const LEFT: f32 = 1.0;
++
++/// The middle of a small letter, in cells from the top: as MARKY in the shader.
++const MIDDLE: f32 = 0.545;
++
++/// One of our own marks: `shape` says how far a pixel is outside of it.
++fn draw(w: usize, h: usize, shape: impl Fn(f32, f32, f32) -> f32, c: Rgb) -> Vec<[f32; 4]> {
++    let r = size(w, h) * 0.5;
++    let mid = (LEFT + r, (h as f32 * MIDDLE).floor());
++    let at = |i: usize| ((i % w) as f32 + 0.5 - mid.0, (i / w) as f32 + 0.5 - mid.1);
++    (0..w * h).map(at).map(|(x, y)| {
++        let light = mix(c, (255, 255, 255), (0.12 - y / r * 0.12).clamp(0.0, 0.3)); // a little lighter at the top
++        [light.0 as f32, light.1 as f32, light.2 as f32, (0.5 - shape(x, y, r)).clamp(0.0, 1.0) * 255.0]
++    }).collect()
++}
++
++/// Plain figures that no state has and that remind of no company's logo: a
++/// diamond, a square in a square, two chevrons, and a prompt.
++fn shape(tool: usize, x: f32, y: f32, r: f32) -> f32 {
++    let square = |x: f32, y: f32, half: f32, round: f32| {
++        let (x, y) = (x.abs() - half + round, y.abs() - half + round);
++        x.max(0.0).hypot(y.max(0.0)) + x.max(y).min(0.0) - round
++    };
++    // A line of width 2w from a to b.
++    let line = |a: (f32, f32), b: (f32, f32), w: f32| {
++        let (px, py, dx, dy) = (x - a.0 * r, y - a.1 * r, (b.0 - a.0) * r, (b.1 - a.1) * r);
++        let u = ((px * dx + py * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
++        (px - dx * u).hypot(py - dy * u) - w * r
++    };
++    match tool {
++        0 => {
++            let s = std::f32::consts::FRAC_1_SQRT_2;
++            square((x + y) * s, (y - x) * s, r * 0.74, r * 0.14)
++        }
++        1 => (square(x, y, r * 0.86, r * 0.26).abs() - r * 0.10).min(square(x, y, r * 0.36, r * 0.08)),
++        2 => [-0.62f32, 0.14].iter().flat_map(|t| [line((-0.78, t + 0.56), (0.0, *t), 0.14), line((0.78, t + 0.56), (0.0, *t), 0.14)]).fold(f32::MAX, f32::min),
++        _ => line((-0.72, -0.52), (-0.16, 0.0), 0.10).min(line((-0.16, 0.0), (-0.72, 0.52), 0.10)).min(line((0.14, 0.56), (0.80, 0.56), 0.10)),
++    }
++}
++
++/// A picture from a file, made smaller to fit: PAM, which is a few words and
++/// then the pixels, so reading it takes no crate.
++fn file(path: &str, w: usize, h: usize) -> Option<Vec<[f32; 4]>> {
++    let all = std::fs::read(path).ok()?;
++    let end = all.windows(7).position(|b| b == b"ENDHDR\n")? + 7;
++    let head = std::str::from_utf8(&all[..end]).ok()?;
++    let word = |k: &str| head.lines().find_map(|l| l.strip_prefix(k)?.trim().parse::<usize>().ok()).filter(|n| (1..=4096).contains(n));
++    let (fw, fh, px) = (word("WIDTH")?, word("HEIGHT")?, &all[end..]);
++    if word("DEPTH")? != 4 || word("MAXVAL")? != 255 || px.len() < fw * fh * 4 {
++        return None;
++    }
++    let step = fw.max(fh) as f32 / size(w, h);
++    let (left, top) = (LEFT + (size(w, h) - fw as f32 / step) / 2.0, (h as f32 * MIDDLE).floor() - fh as f32 / step / 2.0);
++    let span = |i: usize, from: f32, n: usize| {
++        let at = |v: f32| ((v - from) * step).round().clamp(0.0, n as f32) as usize;
++        at(i as f32)..at(i as f32 + 1.0)
++    };
++    Some((0..w * h).map(|i| {
++        let (mut sum, xs, ys) = ([0f32; 4], span(i % w, left, fw), span(i / w, top, fh));
++        for p in ys.clone().flat_map(|y| xs.clone().map(move |x| (y * fw + x) * 4)) {
++            let a = px[p + 3] as f32;
++            (0..3).for_each(|c| sum[c] += px[p + c] as f32 * a);
++            sum[3] += a;
++        }
++        let (a, n) = (sum[3].max(1.0), (xs.len() * ys.len()).max(1) as f32);
++        [sum[0] / a, sum[1] / a, sum[2] / a, sum[3] / n]
++    }).collect())
++}
+diff --git a/src/proto.rs b/src/proto.rs
+index 91f5f88..dfdbb4c 100644
+--- a/src/proto.rs
++++ b/src/proto.rs
+@@ -137,6 +137,8 @@ pub struct Req {
+     pub shader: bool,
+     /// `ui`: it is Ghostty, but with the shader of another ph.
+     pub other_shader: bool,
++    /// `ui`: it shows pictures (kitty graphics with placeholder characters).
++    pub pictures: bool,
+     /// `ui`: what the status line shows first: a word and what it is about.
+     pub hint: Option<(String, String)>,
+     /// `ui-size` of a client: a cell in pixels, 0 if not known.
+diff --git a/tests/workflows/l27-tool-marks.wf b/tests/workflows/l27-tool-marks.wf
+new file mode 100644
+index 0000000..d456669
+--- /dev/null
++++ b/tests/workflows/l27-tool-marks.wf
+@@ -0,0 +1,35 @@
++# SPIKE agent-logos-2: an agent's state is on the logo of its tool, where a small
++# mark was: in the tab, the title of its pane and the sidebar. In Ghostty that
++# is a picture, which is two placeholder characters to ph; elsewhere it is a
++# character in the state's colour. A shell has none. Of more than 6 agents in a
++# tab the last is a number. C-a v goes through how a logo says the state, and
++# ph look tools=off brings the small marks back.
++ref: own
++term G 140 30 +ghostty
++expect clients=1 tabs=1 p1.state=none
++phrun R rename-tab 1 shop
++expect G.row.0~=" 1 shop"
++newtab A /bin/sh
++phrun R rename-tab 2 docs
++say A claude --session-id S1
++expect A.text~="agent S1 ready" G.row.0~="2 docs 􎻮̅̅􎻮̅̍" G.row.1~=") 􎻮̅̅􎻮̅̍idle" G.row.0!~="shop 􎻮̅̅􎻮̅̍"
++say A ask
++expect A.state=blocked G.row.0~="2 docs 􎻮̅̅􎻮̅̍" G.row.1~=") 􎻮̅̅􎻮̅̍blocked"
++termkeys G C-a v
++expect G.row.29~=" states dot (2 of 3)" G.row.0~="2 docs 􎻮̅̅􎻮̅̍" unhandled=0
++phrun R look tools=off
++expect R.code=0 G.row.0~="2 docs ▲" G.row.1~=") ▲ blocked"
++phrun R look tools=on
++restart
++term T 140 30 +tmux
++expect T.row.0~=" 1 shop"
++newtab B fake agent
++phrun R rename-tab 3 many
++expect T.row.0~="3 many ›"
++split B h C fake agent
++split C h D fake agent
++split B v E fake agent
++split C v F fake agent
++split D v G2 fake agent
++split G2 h H fake agent
++expect T.row.0~="+1"

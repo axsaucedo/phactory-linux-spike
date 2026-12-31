@@ -1,0 +1,29 @@
+# A selection has one look, whoever drew it. ph's own is told in numbers (l09). A
+# program that paints its own on rgb 50,34,77, as Claude Code can, gets the same: the
+# shader is told that there is some and in which rows, finds it there by that colour,
+# and has white letters to work with. Another purple stays as it is, and so does all
+# of it without the shader: flat, with the program's own letters.
+ref: own
+term G 100 30 +shader
+term T 100 30
+newtab N /bin/sh
+expect clients=2 active=2 G.fx.chosen=0 G.fx.neon=none
+say N clear; printf 'one \033[2;38;2;95;224;160;48;2;50;34;77mtwo\033[0m three\n\nfour \033[48;2;50;34;77mfive\033[0m\n\033[48;2;57;46;90msix\033[0m\n'
+expect G.row.2~="one two three" G.fx.chosen=1 G.fx.neon="2 4" G.fx.pane.1.neon=0
+expect G.sgr.5.2~="38;2;255;255;255;48;2;50;34;77" G.sgr.5.2!~="0;2;" T.sgr.5.2~="38;2;95;224;160;48;2;50;34;77"
+expect G.sgr.1.2="\x1b[0m" G.sgr.6.4~="48;2;50;34;77" G.sgr.1.5~="48;2;57;46;90" T.sgr.6.4~="48;2;50;34;77"
+# Neon beside it is still neon, and the pane says so.
+say N clear; printf '\033[38;2;184;44;255mneon\033[0m \033[48;2;50;34;77mpick\033[0m\n'
+expect G.row.2~="neon pick" G.fx.chosen=1 G.fx.neon=2 G.fx.pane.1.neon=1
+# The setting takes the shader away, and gives it back.
+phrun L set shader=off
+expect G.fx=off G.sgr.6.2~="48;2;50;34;77" G.sgr.6.2!~="38;2;255;255;255" T.sgr.6.2~="48;2;50;34;77"
+phrun L set shader=on
+expect G.fx.chosen=1 G.fx.neon=2
+say N clear
+expect G.fx.chosen=0 G.fx.neon=none
+# In a popup it is the same, and gone with it.
+phrun V popup -- /bin/sh -c "printf 'a \033[48;2;50;34;77mselected\033[0m b'; sleep 100"
+expect popup~="p" G.screen~="a selected b" G.fx.chosen=1 G.fx.neon!~="none"
+termkeys G C-a x
+expect popup= G.fx.chosen=0 G.fx.neon=none

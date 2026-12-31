@@ -1,0 +1,31 @@
+# A session that runs in a pane is marked with the pane and its state, and
+# opening it goes there instead of starting it a second time. An agent that opens
+# it is told the pane and the owner's focus stays. One that runs in a terminal
+# outside ph is marked and not resumed: two agents on one transcript lose what
+# the other one writes.
+ref: own
+size 200 50
+attach
+newtab S /bin/sh
+write fix.sh "t() { $PH_FAKE transcript \"$@\"; }\nadd() { for f in claude/projects/*/$1.jsonl; do echo \"$2\" >> $f; done; }\nrepo() { mkdir -p $1/.git; }\ntree() { mkdir -p $1/.git/worktrees/$2 $1/.trees/$2; echo \"gitdir: $PWD/$1/.git/worktrees/$2\" > $1/.trees/$2/.git; }\nrepo shop; repo notes; tree shop fix\nt claude aaa-1 shop cli 3d 'make the basket round prices up' 'now the tests of the Zanzibar rate'\nadd aaa-1 '{\"type\":\"ai-title\",\"aiTitle\":\"Basket rounding\",\"sessionId\":\"aaa-1\"}'\nt claude bbb-2 shop/.trees/fix cli 2h 'the login page is slow'\nt claude ccc-3 notes sdk-cli 1h 'summarise the Zanzibar notes'\nt codex 11111111-2222-4333-8444-555555555555 notes cli 5h 'which index does the search use'\nt codex 11111111-2222-4333-8444-666666666666 notes exec 1h 'count the words'\necho made\n"
+say S sh fix.sh
+expect S.text~="made"
+newtab A /bin/sh
+say A cd shop && claude --session-id aaa-1
+expect A.session=aaa-1 A.cwd~="/shop"
+phrun L find --live
+expect L.out~="aaa-1" L.out~="[A idle]" L.out~="/shop" L.out!~="bbb-2" L.out!~="/notes"
+phrun J find basket --json
+expect J.out~="\"pane\":\"A\"" J.out~="\"state\":\"idle\""
+focus S
+say S clear; $PH_BIN open aaa-1
+expect S.text~="A\n" focus=S tabs=2
+phrun O open aaa-1
+expect O.code=0 O.out=A focus=A tabs=2
+focus S
+write else.sh "cd shop; set -m; sleep 20 | claude --session-id bbb-2 > /dev/null &\nP=$!; set +m\nfor i in $(seq 75); do $PH_BIN find login | grep -q \"open outside ph\" && break; sleep 0.2; done; $PH_BIN find login | grep -c \"open outside ph\"; $PH_BIN open bbb-2; kill $P; echo ended"
+say S clear; sh else.sh
+# The agent outside ph is in a job of its own (set -m): in the script's own job it is in
+# the pane's foreground job, and ph rightly finds it in S a second after S prints. The
+# script waits up to 15 s for find to see it: on a loaded machine 2 s were not enough.
+expect@25 S.text~="ended" S.text~="is open in a terminal outside ph" tabs=2

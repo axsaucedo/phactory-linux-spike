@@ -1,0 +1,115 @@
+diff --git a/src/fx.rs b/src/fx.rs
+index 43933de..372d2d4 100644
+--- a/src/fx.rs
++++ b/src/fx.rs
+@@ -379,7 +379,7 @@ impl Fx {
+         let at = |ms: u32| self.t0 + Duration::from_millis(ms.saturating_sub(1000) as u64);
+         let now = self.now();
+         if now < self.until {
+-            let every = if now < self.fine { TICK } else if self.power.0 == Some(true) { SMOOTH } else { SLOW };
++            let every = if now < self.fine { TICK } else if self.power.0 == Some(true) { knob("WORK", SMOOTH) } else { SLOW };
+             return Some(at((self.ticked + every).max(now)));
+         }
+         if !self.settled {
+@@ -391,8 +391,8 @@ impl Fx {
+         }
+         let working = self.last.agents[0] > 0;
+         let every = match working {
+-            true if self.power.0 == Some(true) && self.look.on(COLOURS) => SMOOTH,
+-            _ if self.look.on(COLOURS) => SLOW,
++            true if self.power.0 == Some(true) && self.look.on(COLOURS) => knob("WORK", SMOOTH),
++            _ if self.look.on(COLOURS) => knob("REST", SLOW),
+             _ => SLOWEST,
+         };
+         (working || self.turning() || self.pace > 0.0).then(|| at(self.ticked + every))
+@@ -401,7 +401,10 @@ impl Fx {
+     fn start(&mut self, dur: u32) -> Ev {
+         let t = self.now();
+         self.until = self.until.max(t + dur);
+-        self.fine = self.fine.max(t + dur);
++        // SPIKE perf-100x-b: with FINE=1 only what moves in a moment gets the fastest pace, not a breath of 6 s.
++        if knob("FINE", 0) == 0 || dur <= COUNT {
++            self.fine = self.fine.max(t + dur);
++        }
+         self.settled = false;
+         Ev { t, dur }
+     }
+@@ -680,7 +683,7 @@ impl Fx {
+         self.ticked = now;
+         self.pace = if self.turning() { (self.pace + dt / WAKE).min(1.0) } else { (self.pace - dt / REST).max(0.0) };
+         let went = dt * self.pace * self.pace * (3.0 - 2.0 * self.pace);
+-        self.phase += went / TURN;
++        self.phase += went / knob("TURN", TURN as u32) as f64;
+         self.flow += went * (1.0 + 0.6 * self.counted(now)[0].min(1.0));
+         self.panes.retain(|_, p| !p.ghost || p.geo.stamp(now) > 0);
+         now
+@@ -786,6 +789,11 @@ impl Fx {
+         }
+         // The last entry depends on the first ones: a shader that has only
+         // some of a change sees that they do not fit and draws nothing.
++        // SPIKE perf-100x-b, not for merging: the bits for the gate of the scratch shader, in the place of panes 13 to 19.
++        if knob("MASK", 0) > 0 && order.len() <= 12 {
++            let bits = quiet(&w);
++            w[160..174].copy_from_slice(&bits);
++        }
+         w[SEAL] = seal(&w);
+         w
+     }
+@@ -823,6 +831,57 @@ impl Fx {
+     }
+ }
+ 
++/// SPIKE perf-100x-b, not for merging: a number from the file that PH_X_KNOBS names, with lines like `REST=100`,
++/// read anew every time, so that one daemon and one window can try every pace.
++fn knob(name: &str, default: u32) -> u32 {
++    let text = std::env::var("PH_X_KNOBS").ok().and_then(|f| std::fs::read_to_string(f).ok()).unwrap_or_default();
++    text.lines().find_map(|l| l.strip_prefix(name)?.strip_prefix('=')?.trim().parse().ok()).unwrap_or(default)
++}
++
++/// SPIKE perf-100x-b, not for merging: which columns and rows of cells hold nothing but plain text while all
++/// is calm, a bit each: 192 columns, 72 rows, and 72 rows for the shader's second file. `quiet` in the spike's
++/// mkmask.py is the same, and says why each line is there.
++fn quiet(w: &[u32; SLOTS]) -> [u32; 14] {
++    let (hdr, n, rows) = (w[2], (w[4] >> 16 & 0xff) as usize, (w[3] & 0xfff) as usize);
++    let (mut x, mut y, mut y2) = ([true; 192], [true; 72], [true; 72]);
++    for r in [0, 1, rows.saturating_sub(1), rows] {
++        (y[r.min(71)], y2[r.min(71)]) = (false, false);
++    }
++    let bits = |b: &[bool], j: usize| (0..24).filter(|k| b[j * 24 + k]).fold(0u32, |a, k| a | 1 << k);
++    let mut out = [0u32; 14];
++    let calm = hdr & 8 == 0 && w[POPUP + 2] >> 7 == 0 && w[PICK + 3] & 3 == 0 && w[17] >> 8 == 0 && w[7] >> 8 == 0;
++    if calm && n <= 12 {
++        let pad = if w[15] >> 4 & 0xf > 0 { 2 } else { 1 };
++        for o in (0..n).map(|i| PANE + i * 6) {
++            let (bx, by, bw, bh) = ((w[o] >> 12) as usize, (w[o] & 0xfff) as usize, (w[o + 1] >> 14 & 0x3ff) as usize, (w[o + 1] >> 4 & 0x3ff) as usize);
++            for k in 0..pad {
++                for c in [bx + k, (bx + bw).saturating_sub(1 + k)] {
++                    x[c.min(191)] = false;
++                }
++                for r in [by + k, (by + bh).saturating_sub(1 + k)] {
++                    y[r.min(71)] = false;
++                }
++            }
++            if w[o + 4] >> 4 & 0xf == 3 && w[o + 5] >> 8 > 0 {
++                (by..by + bh).for_each(|r| y[r.min(71)] = false);
++            }
++        }
++        for r in (0..72).filter(|r| w[NEON + r / 24] >> (r % 24) & 1 == 1) {
++            (r.saturating_sub(1)..=r + 1).for_each(|k| y[k.min(71)] = false);
++        }
++        if w[PANE + 1] & 2 != 0 {
++            let (top, h) = ((w[23] >> 12) as f64 / 16.0, (w[23] >> 5 & 127) as f64 / 16.0);
++            ((top - 0.2).max(0.0) as usize..=(top + h + 0.2) as usize).for_each(|r| y[r.min(71)] = false);
++        }
++        (0..8).for_each(|j| out[j] = bits(&x, j));
++        (0..3).for_each(|j| out[8 + j] = bits(&y, j));
++    }
++    if hdr & 48 == 0 {
++        (0..3).for_each(|j| out[11 + j] = bits(&y2, j));
++    }
++    out
++}
++
+ /// A note's cells in steps of two, which fit 4 bits.
+ fn half(cells: i32) -> u32 {
+     ((cells + 1) / 2).clamp(0, 15) as u32

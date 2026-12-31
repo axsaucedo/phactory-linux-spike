@@ -1,0 +1,38 @@
+# A block of Mermaid in a page of `ph view` is a picture, and its words are words of the page.
+# The owner, 2026-12-26, of ASCII drawings in a guide: "needs to be mermaid always". What it
+# looks like is tested in md-editor. Here: a search finds a label, Enter leaves a comment on the drawing, with
+# the line of the block and its source, a wide one is moved with the arrow keys. `--print` has the labels as text too, and shows the source of one that is too wide.
+# Restated 2026-12-27 for md-editor, which took the place of ph's own reader. The host user: "yes", to replacing ph view "as
+# soon as it can do all that ph view does".
+ref: own
+newtab S /bin/sh
+write doc.md "# Plan\n\n```mermaid\nflowchart TD\n    a[Write the plan] --> b{Is it clear?}\n    b -->|yes| c[Build it]\n```\n\n```mermaid\ngantt\n    Build: 3d\n```\n\nThe end."
+write wide.md "```mermaid\nflowchart LR\n    a[box one] --> b[box two] --> c[box three] --> d[box four] --> e[box five] --> f[box six] --> g[box seven] --> h[box eight] --> i[box nine] --> j[box ten] --> k[box eleven] --> l[box twelve] --> m[box thirteen] --> n[box fourteen]\n```\n\nThe end."
+term G 120 40 +shader
+expect clients=1 tabs=1
+phrun V view --full doc.md
+expect V.code=0 popup=p2 G.screen~="q closes" G.programs~=","
+type p2 "/Is it clear\r"
+expect G.screen~=" 5/14"
+type p2 "\rwho says so?\r"
+expect G.screen~="kept in"
+type p2 "/gantt\r"
+expect G.screen~=" 10/14"
+type p2 "\rwhy?\r"
+expect G.screen~="kept in"
+type p2 "q"
+expect popup=
+say S clear; cat notes/doc-1.txt; echo looked-$((1+1))
+expect S.text~="doc.md:3: who says so?\n    > flowchart TD\n    >     a[Write the plan] --> b{Is it clear?}\n    >     b -->|yes| c[Build it]\ndoc.md:10: why?\n    > gantt\nlooked-2"
+phrun W view --full wide.md
+expect popup=p3 G.screen~="q closes"
+type p3 "/fourteen\r"
+expect G.screen~="move it"
+termkeys G Left Left Right
+expect G.screen~="move it" popup=p3
+type p3 "q"
+expect popup=
+say S clear; $PH_BIN view --print doc.md; echo done-$((2+1))
+expect S.text~="Write the plan" S.text~="Is it clear?" S.text~="yes" S.text~="Build it" S.text~="gantt" S.text~="done-3"
+say S clear; $PH_BIN view --print wide.md; echo done-$((2+2))
+expect S.text~="it is too wide for this page" S.text~="flowchart LR" S.text~="done-4"

@@ -1,0 +1,109 @@
+# Only what puts text into the input line of an agent makes it a line that he has not sent. ph tell has been refused
+# in a pane with an empty line: after C-x and then o in Claude Code, which allows a blocked command to
+# be tried again, and after the dialog of /permissions was left with Escape.
+ref: own
+size 160 50
+newtab A fake agent --paste
+expect A.state=idle
+attach
+focus A
+# The letter after C-x is a part of the command.
+keys C-x o
+advance 11000
+phrun T tell A "first"
+expect@10 T.code=0 T.out="A taken" A.text~="| first"
+say A finish
+expect A.state=done
+# A command that opens a dialog, and Escape that leaves it.
+outer /permissions
+keys Enter
+expect A.text~="said: /permissions"
+keys Escape
+advance 11000
+phrun T tell A "second"
+expect@10 T.out="A taken" A.text~="| second"
+say A finish
+expect A.state=done
+# Typed and taken out again: letter by letter, by the word, and at once.
+keys a b c Backspace Backspace Backspace
+advance 11000
+phrun T tell A "third"
+expect@10 T.out="A taken" A.text~="| third"
+say A finish
+expect A.state=done
+keys a b c C-u
+advance 11000
+phrun T tell A "fourth"
+expect@10 T.out="A taken" A.text~="| fourth"
+say A finish
+expect A.state=done
+keys a b c Space d C-w C-w
+advance 11000
+phrun T tell A "by the word"
+expect@10 T.out="A taken" A.text~="| by the word"
+say A finish
+expect A.state=done
+keys a b c C-c
+advance 11000
+phrun T tell A "fifth"
+expect@10 T.out="A taken" A.text~="| fifth"
+say A finish
+expect A.state=done
+# Keys that only move.
+keys Up Down Left Right PageUp PageDown Tab S-Tab
+outer "\x1b[H\x1b[F"
+advance 11000
+phrun T tell A "sixth"
+expect@10 T.out="A taken" A.text~="| sixth"
+say A finish
+expect A.state=done
+# Letters that are still there are a line, also after a command with C-x.
+keys C-x o a b c
+advance 60000
+phrun T tell A "seventh"
+expect@10 T.out="A held" A.text!~="seventh"
+keys Enter
+expect A.text~="said: abc\n"
+advance 11000
+expect@10 A.text~="| seventh"
+say A finish
+expect A.state=done
+# Tab may have made more of them, so as many Backspaces as letters do not empty it.
+keys a b Tab Backspace Backspace
+advance 60000
+phrun T tell A "eighth"
+expect@10 T.out="A held" A.text!~="eighth"
+keys Enter
+advance 11000
+expect@10 A.text~="| eighth"
+# While it works, Escape can give back the message that it stops.
+keys Escape
+advance 60000
+phrun T tell A "ninth"
+expect@10 T.out="A held" A.text!~="ninth"
+keys Enter
+expect@10 A.text~="ninth\nqueued"
+say A finish
+expect A.text~="| ninth" A.state=working
+say A finish
+expect A.state=done
+# Where the keys leave a doubt, the box of Claude Code on the screen can say that it is empty, and only that.
+say A box half
+paste "x"
+keys C-u
+advance 60000
+phrun T tell A "tenth"
+expect@10 T.out="A held" A.text!~="tenth"
+keys Enter
+advance 11000
+expect@10 A.text~="| tenth"
+say A finish
+expect A.state=done
+say A box
+paste "x"
+keys C-u
+advance 5000
+phrun T tell A "eleventh"
+expect@10 T.out="A held" A.text!~="eleventh"
+advance 6000
+expect@10 A.text~="| eleventh"

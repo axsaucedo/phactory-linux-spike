@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""feeders todo DIR | branch | diary | detached: the plugins of spike 5 that had no place in ph,
+each as one program behind one "ph feed" of the patched ph. PH_BIN, PH_SOCK and PH_DIR say which ph."""
+import json, os, subprocess, sys, time
+
+name, *args = sys.argv[1:]
+ph = subprocess.Popen([os.environ["PH_BIN"], "feed", name], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
+
+
+def say(op, **more):
+    print(json.dumps({"op": op, **more}), file=ph.stdin, flush=True)
+
+
+def events():
+    for line in ph.stdout:
+        yield json.loads(line) if line.startswith("{") else {"event": "said", "message": line}
+
+
+if name == "todo":  # how many TODO lines there are, beside its name in the sidebar
+    while ph.poll() is None:
+        found = subprocess.run(["grep", "-rnIw", "--exclude-dir=.git", "TODO", args[0]], capture_output=True, text=True).stdout
+        say("entry", text=str(found.count("\n")))
+        time.sleep(1)
+elif name == "branch":  # the branch of the pane in front, on the status line
+    for e in events():
+        if e["event"] == "focus" and e["folder"]:
+            git = ["git", "-C", e["folder"], "branch", "--show-current"]
+            say("status", text=subprocess.run(git, capture_output=True, text=True).stdout.strip())
+elif name == "diary":  # who waited and which runs ended
+    with open(os.environ["PH_DIR"] + "/diary.txt", "a", buffering=1) as f:
+        for e in events():
+            if e["event"] == "run":
+                f.write(f"run {e['name']} {e['outcome']}\n")
+            elif e["event"] == "state" and e["state"] == "blocked":
+                f.write(f"blocked {e['pane']} {e['kind']}: {e['message']}\n")
+elif name == "detached":  # two made-up sessions without a pane
+    opens = ["/bin/sh", "-c", "echo attached to $PH_PANE as $CLAUDE_CONFIG_DIR; exec cat"]
+    home = os.environ["HOME"]
+    say("row", pane="shop-lead", name="shop lead", cwd=home, state="working", text="2 children", argv=opens, env={"CLAUDE_CONFIG_DIR": "/two"})
+    say("row", pane="cart", name="fix the cart", cwd=home, state="blocked", kind="question", text="which shop?", parent="shop-lead", argv=opens, env={"CLAUDE_CONFIG_DIR": "/two"})
+    for e in events():
+        print(e.get("message") if e["event"] == "said" else "", end="", file=sys.stderr)

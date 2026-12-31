@@ -1,0 +1,31 @@
+# C-a z zooms the focused pane, and again puts the layout back exactly. Zoomed
+# it floats over its tab at nearly full size (z02 has how that looks); the tab
+# shows a Z, the program is told its size each way, typing reaches it, and a
+# movement key unzooms and moves, as tmux's select-pane does. A zoomed tab comes
+# back zoomed after a restart. There is no other way to zoom and nothing to set.
+ref: tmux
+term T 120 30
+expect clients=1 tabs=1
+phrun K set zoom=fill
+expect K.code=1 K.err~="no setting \"zoom\""
+termkeys T C-a s
+termkeys T C-a i
+expect tab.1.panes=p1,p2,p3 focus=p3 p1.size=58x26 p2.size=58x12 p3.size=58x12
+termkeys T C-a z
+expect tab.1.zoom=p3 p3.size=110x23 p3.pos=5,3 p3.prog=110x23 p1.size=58x26 p2.size=58x12 T.row.0~=" Z" T.row.1~="╮╭"
+termkeys T e c h o Space z o o m e d Enter
+expect p3.text~="zoomed" p1.text!~="zoomed"
+termkeys T C-a z
+expect tab.1.zoom= p3.size=58x12 p3.prog=58x12 p1.size=58x26 p2.size=58x12 T.row.0!~=" Z"
+termkeys T C-a z
+expect tab.1.zoom=p3
+crash
+expect tab.1.zoom=p3 p3.size=110x23
+term U 120 30
+expect U.row.0~=" Z"
+termkeys U C-k
+expect tab.1.zoom= focus=p2 p3.size=58x12 p2.size=58x12
+termkeys U C-a z
+expect tab.1.zoom=p2
+termkeys U C-a i
+expect tab.1.zoom= focus=p4 tab.1.panes=p1,p2,p4,p3

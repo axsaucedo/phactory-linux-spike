@@ -1,0 +1,18 @@
+# What a stranger types wrongly is said in one line that helps, and nothing is done.
+#
+#   more      a word or an option too many is refused where it could only be a mistake: ph
+#             kill-server now ended everything, and ls --bogus was a list like any other
+#   folder    a folder that is not there is named, not the shell that could not start in it
+#   timeout   less than nothing is no time to wait, and was for ever
+#   version   ph --version, for whoever reports a bug
+#   nohelp    ph help of what is no command exits with 2, as the command does
+#   nodaemon  without a daemon: how one starts
+#   inside    ph in a pane of ph says where one is; the window drew itself in itself, and shrank
+#   long      a socket's path that macOS cannot have, at once and not after 5 s of waiting
+ref: own
+size 160 50
+newtab S /bin/sh
+write t.sh "ph=$PH_BIN\nno() { want=$1; shift; $ph \"$@\" > out 2> err < /dev/null; r=$?; [ $r = 1 ] && [ ! -s out ] && [ $(wc -l < err) = 1 ] && grep -qF -- \"$want\" err || { echo \"BAD: $* ($r)\"; cat out err; return 1; }; }\nmore() { no 'unknown option --bogus; usage: ph ls' ls --bogus && no 'unknown option --bogus' read S --bogus && no '\"now\" is one word too many; usage: ph kill-server' kill-server now && no 'too many' restart now && no 'too many' waiting now && no 'too many' zoom S x && no 'too many' close-tab 1 2 && no 'too many' read S S && $ph read S --history > out && $ph ls --json > out; }\nfolder() { no 'no such folder: /nonexistent' new -c /nonexistent && no 'no such folder: /nonexistent' popup -c /nonexistent && no 'no such folder: t.sh' new -c t.sh; }\ntimeout() { for s in -1 nan inf soon; do no '--timeout is in seconds, like 60' wait S --state done --timeout $s || return; done; }\nversion() { [ \"$($ph --version)\" = \"ph $(sed -n 's/^version = \"\\(.*\\)\"/\\1/p' ${PH_BIN%/target/*}/Cargo.toml)\" ] && [ \"$($ph version)\" = \"$($ph --version)\" ]; }\nnohelp() { $ph help nosuch 2> err; [ $? = 2 ]; }\nnodaemon() { (export PH_SOCK=$PWD/none; no \"no daemon on $PWD/none; type ph to start one\" ls); }\ninside() { no 'this is pane S of ph already' && no 'this is pane S of ph already' attach; }\nlong() { (unset PH_PANE; d=$PWD/$(printf '%0110d' 0); export PH_SOCK=$d PH_DIR=$PWD/deep; no 'too long for macOS' attach && [ ! -e deep ]); }\nfor t in more folder timeout version nohelp nodaemon inside long; do $t && echo \"$t: ok\" || echo \"$t: FAILED\"; done; echo end"
+say S clear; sh t.sh
+expect@40 S.text~="\nend"
+expect S.text!~="BAD" S.text!~="FAILED" S.text~="long: ok" tabs=1

@@ -1,0 +1,53 @@
+# A folder in plugins/ with a plugin.conf is a command of ph: ph NAME ARGS runs what its line run says in the
+# caller's terminal and folder, and its exit code is the command's. Nothing is cached. ph's own names win, and a
+# line that ph does not know is ignored. What cannot run says why in one line.
+ref: own
+size 200 50
+newtab S /bin/sh
+write make.sh "mkdir -p sub plugins/todo plugins/ls plugins/none plugins/gone plugins/plain plugins/hang plugins/bad 'plugins/two words' plugins/pipe; mkfifo plugins/pipe/plugin.conf; echo stray > plugins/file; printf '#!/bin/sh\\necho \"todo <$1> <$2> $# in $(basename $PWD)\"; echo \"$PH_PLUGIN $PH_DIR $PH_SOCK\" > said; cat; exit 7\\n' > plugins/todo/todo; chmod +x plugins/todo/todo; echo ma''de"
+say S /bin/sh make.sh
+expect S.text~="made"
+write plugins/todo/plugin.conf "# a comment\nabout = the open tasks\nfuture = 1 = 2\nnonsense\nrun = ./todo first\n"
+write plugins/ls/plugin.conf "about = not this one\nrun = /bin/echo stolen"
+write plugins/none/plugin.conf "about = nothing to run"
+write plugins/gone/plugin.conf "about = its program is not installed\nrun = no-such-program here"
+write plugins/plain/plugin.conf "run = ./plugin.conf"
+write plugins/hang/plugin.conf "about = never ends\nrun = /bin/sleep 1000"
+write plugins/bad/plugin.conf "\xff\xfe run"
+say S clear; cd sub; echo from-stdin | $PH_BIN todo 'a b'; echo code $?; cd ..
+expect S.text~="todo <first> <a b> 2 in sub\nfrom-stdin\ncode 7"
+write check.sh "read -r a b c < sub/said; [ \"$a $b $c\" = \"todo $PH_DIR $PH_SOCK\" ] && echo knows"
+say S clear; /bin/sh check.sh
+expect S.text~="knows"
+# A change counts at once.
+write plugins/todo/plugin.conf "about = other words\nrun = /bin/echo changed"
+phrun T todo now
+expect T.code=0 T.out="changed now"
+phrun L ls
+expect L.code=0 L.out!~="stolen" L.out~="session:"
+phrun N none
+expect N.code=1 N.out= N.err~="ph: none: no line run = COMMAND in /" N.err~="/plugins/none/plugin.conf"
+phrun G gone
+expect G.code=1 G.out= G.err~="ph: gone: no program no-such-program on the PATH (" G.err~="/bin"
+phrun P plain
+expect P.code=1 P.err~="ph: plain: not there, or not executable: /" P.err~="/plugins/plain/plugin.conf"
+phrun B bad
+expect B.code=2 B.err~="unknown command \"bad\""
+phrun W "two words"
+expect W.code=2 W.err~="unknown command"
+phrun D ../plugins/todo
+expect D.code=2 D.err~="unknown command"
+phrun F pipe
+expect F.code=2 F.err~="unknown command"
+# ph help has them after its own commands, and runs none.
+phrun H help
+expect H.code=0 H.out~="Plugins, from " H.out~="  ph todo                       other words" H.out~="its program is not installed" H.out!~="not this one"
+phrun O help todo
+expect O.code=0 O.out~="other words"
+phrun U help no-such
+expect U.code=2 U.err~="unknown command"
+# One that hangs holds only its own terminal.
+say S clear; $PH_BIN hang; echo ended $?
+responsive 200
+type S "\x03"
+expect S.text~="ended 130"

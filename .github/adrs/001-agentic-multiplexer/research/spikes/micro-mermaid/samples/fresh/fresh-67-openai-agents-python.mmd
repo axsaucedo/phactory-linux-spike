@@ -1,0 +1,11 @@
+flowchart LR
+    agent["SandboxAgent<br/><small>full Agent + sandbox defaults</small>"]
+    config["SandboxRunConfig<br/><small>client / session / resume inputs</small>"]
+    runner["Runner<br/><small>prepare instructions<br/>bind capability tools</small>"]
+    sandbox["sandbox session<br/><small>workspace where commands run<br/>and files change</small>"]
+    saved["saved state / snapshot<br/><small>for resume or fresh-start later</small>"]
+
+    agent --> runner
+    config --> runner
+    runner --> sandbox
+    sandbox --> saved

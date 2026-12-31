@@ -1,0 +1,7 @@
+flowchart LR
+    A[Agent pod] -->|x-agent-authorization| G[Envoy Gateway]
+    G -->|JWT verification| J[Issuer JWKS]
+    G -->|gRPC ext_authz| P[kaos-pdp / OPA]
+    C[Policy ConfigMap] -->|policy.rego + data.json| P
+    P -->|allow or deny| G
+    G -->|allowed requests| R[Agent, MCPServer, ModelAPI, or MemoryStore]

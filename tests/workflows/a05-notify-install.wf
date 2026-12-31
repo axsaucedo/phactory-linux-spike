@@ -1,0 +1,12 @@
+# ph setup --notify copies the app that lies beside ph into ph's folder, in place of an older one,
+# and has it ask macOS for permission. Without the app notifications cannot be
+# switched on, and ph says what to do. ph notify test sends one at once,
+# whatever the mode is. In a test the app only writes down what it is told, and `security` is a stand-in, so no keychain is asked.
+# ph setup works only for a ph that lives in ~/.ph, so a made-up home has a link of that name to the folder of the test.
+ref: own
+size 140 40
+newtab S /bin/sh
+write try.sh "h=$PH_NOTIFY_HELPER; unset PH_NOTIFY_HELPER; b=φactory.app/Contents/MacOS/phactory-notify\nmkdir -p made/bin made/share/ph/φactory.app/Contents/MacOS stub; cp $PH_BIN made/bin/ph; cp $h made/share/ph/$b; printf '#!/bin/sh\\n' > stub/security; chmod +x stub/security\nmkdir -p home; ln -s $PWD home/.ph\nsetup() { env HOME=$PWD/home PH_DIR=$PWD/home/.ph PATH=$PWD/stub:$PATH $1 setup --notify > out 2>&1; }\nsaid() { grep -q \"$1\" out; }\nnone() { ! $PH_BIN notify test > out 2>&1 && said 'not installed' && $PH_BIN notify > out && said 'app: not installed'; }\nwrong() { ! setup $PH_BIN && said 'make install' && [ ! -e φactory.app ]; }\ninstall() { mkdir -p φactory.app; echo old > φactory.app/old; setup made/bin/ph && said 'installed' && cmp -s $b $h && [ ! -e φactory.app/old ] && grep -qx ask banners; }\nshown() { $PH_BIN notify > out && said 'app: installed'; }\nbanner() { $PH_BIN notify test > out 2>&1 && tail -1 banners | grep -q '^post.+test.S.'; }\nfor t in none wrong install shown banner; do $t && echo \"$t: ok\" || { echo \"$t: BAD\"; cat out; }; done; echo end"
+say S clear; sh try.sh
+expect@20 S.text~="\nend"
+expect S.text~="none: ok" S.text~="wrong: ok" S.text~="install: ok" S.text~="shown: ok" S.text~="banner: ok"

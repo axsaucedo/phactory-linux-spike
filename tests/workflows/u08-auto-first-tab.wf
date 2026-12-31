@@ -1,0 +1,24 @@
+# ph starts, and something is due before he is there: he still gets a tab of his own,
+# and not the one of the run. The run is listed by the name of its automation.
+ref: own
+write now "2026-12-24 15:30"
+newtab S
+phrun A auto add scan --when "daily 07:00" "Scan it all id=s-1"
+kill S
+expect tabs=0
+write now "2026-12-25 07:00"
+expect tabs=1 tab.1.name=auto scan.state=working
+term T 120 40
+expect tabs=2 tab.1.name=auto active=2 focus=p3
+termkeys T C-a w
+expect T.screen~="scan"
+termkeys T Escape
+termkeys T C-a 1
+expect focus=scan T.row.1~="claude" T.row.1~="scan"
+# Ten at once share the tab, and once they get small there is another.
+termkeys T C-a 2
+write many.sh "for i in 1 2 3 4 5 6 7 8; do $PH_BIN auto add job$i --when 'daily 23:00' --cmd '$PH_FAKE agent' >&2; $PH_BIN auto run job$i; done; echo all''one"
+newtab M /bin/sh
+say M clear; sh many.sh 2>/dev/null
+expect@10 M.text~="allone" job8.text~="ready"
+expect tab.1.name=auto tab.4.name=auto

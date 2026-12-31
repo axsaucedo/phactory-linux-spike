@@ -1,0 +1,45 @@
+# Keys as in tmux, through the real client: splits and new tabs in
+# the folder the program is in now, moving between panes, resizing with a
+# repeat, tabs by number and by C-Tab/C-S-Tab (w12), a literal C-a,
+# closing, tabs renumbered and named after their folder, and detach.
+ref: tmux
+term T 120 40
+expect clients=1 tabs=1
+say p1 cd /usr
+expect p1.cwd=/usr
+termkeys T C-a s
+expect tab.1.panes=p1,p2 focus=p2 p2.cwd=/usr
+termkeys T C-a i
+expect tab.1.panes=p1,p2,p3 focus=p3 p3.cwd=/usr
+termkeys T C-h
+expect focus=p1
+termkeys T C-l
+expect focus=p2
+termkeys T C-j
+expect focus=p3
+termkeys T C-k
+expect focus=p2
+# A resize key repeats without the prefix for 0.6 s, so the second one is sent with
+# the first: a step in between can take longer than that on a loaded machine.
+termkeys T C-a Left Left
+expect p1.size=48x36 p2.size=68x17
+termkeys T C-a c
+expect tabs=2 active=2 p4.cwd=/usr tab.2.name=usr
+termkeys T M-1
+expect active=1 focus=p2
+termkeys T C-Tab
+expect active=2
+termkeys T C-S-Tab
+expect active=1
+termkeys T C-a x
+expect tab.1.panes=p1,p3 tabs=2
+termkeys T C-a c
+expect tabs=3 active=3 T.row.0~=" 3 usr"
+kill p4
+expect tabs=2 tab.2.panes=p5 T.row.0~=" 2 usr" T.row.0!~=" 3 "
+split p5 h K fake keys
+expect focus=K K.text~="keys ready"
+termkeys T C-a C-a
+expect K.text~="got \\x1b[97;5u"
+termkeys T C-a d
+expect T.alive=false clients=0 tabs=2

@@ -1,0 +1,13 @@
+sequenceDiagram
+    participant list as List of sessions
+    participant feed as Feed of detached
+    participant ph
+    participant you as You
+    feed->>list: looks
+    list-->>feed: cart asks something
+    feed->>ph: a row, cart waits
+    ph->>you: sidebar and count
+    you->>ph: C-a N
+    Note over ph: opens a tab, and only now runs the session
+    ph->>you: which shop?
+    you->>ph: your answer

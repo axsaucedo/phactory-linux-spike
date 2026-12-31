@@ -1,0 +1,42 @@
+# What changes place comes from where it was: the light round the pane in
+# front from the last pane, from tab to tab too; the light of a tab from the
+# last tab; a segment of the status line from the one it replaces; a note on
+# a border from no cells; a state from the one before it. With motion off
+# each is just there.
+ref: own
+term G 100 30 +shader
+expect clients=1 tabs=1
+phrun R rename-tab 1 one
+newtab B fake agent
+phrun R rename-tab 2 two
+split B h C fake agent
+expect G.fx.ring~="rest" G.fx.light~="rest" G.fx.moving=0 G.fx.tab.2=18,12
+focus p1
+expect G.fx.ring="rest 50,1,50,28" G.fx.light="rest 10,7 18,12" G.fx.front=1
+tab 2
+expect G.fx.ring="rest 0,1,100,28" G.fx.light="rest 18,12 10,7"
+expect G.fx.segs= G.fx.segs.box=rest
+termkeys G C-a
+expect G.fx.segs="94+5:6" G.fx.segs.from="96+0:6" G.fx.segs.box=rest
+termkeys G ,
+expect G.fx.segs~="0+12:1 " G.fx.segs.box=rest G.row.29~=" rename tab two "
+termkeys G x
+expect G.fx.segs="0+12:1 15+7:1 30+5:1" G.fx.segs.from~="0+12:1 17+5:1 38+5:1" G.fx.segs.box=rest
+termkeys G Escape
+expect G.fx.segs= G.fx.segs.from~="0+12:1 " G.fx.segs.box=rest
+say C work
+expect G.fx.pane.2.state=working G.fx.pane.2.was=idle
+say C ask
+expect G.fx.pane.2.state=blocked G.fx.pane.2.was=working G.fx.tab.2.was=working
+# A note opens on the border of the pane that is scrolled back.
+tab 1
+say p1 flood 60
+expect p1.text~="END"
+termraw G "\x1b[<64;10;10M"
+expect p1.scroll~="1/" G.fx.noted="rest 1 0" G.fx.pane.1.note=26
+termkeys G q
+expect p1.scroll= G.fx.noted="rest 1 26" G.fx.pane.1.note=0
+phrun L set motion=off
+expect G.fx.still=1
+tab 2
+expect G.fx.front=2 G.fx.light~="rest 18,12 " G.fx.switch=rest G.fx.ring~="rest"

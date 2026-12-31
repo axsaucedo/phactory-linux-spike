@@ -1,0 +1,36 @@
+# What the terminal sends can arrive in pieces, over ssh or on a busy
+# machine. A paste that pauses is still one paste, so a newline in its second
+# half cannot submit an unfinished prompt. A mouse report or a key cut
+# anywhere is still that report or key. Nothing of either is ever typed into
+# the pane.
+ref: own
+term T 120 40
+expect clients=1 tabs=1
+newtab K fake keylog
+expect K.text~="keys ready"
+termraw T "\x1b[200~first half\nsec"
+advance 700
+termraw T "ond half\nend\x1b[20"
+advance 300
+termraw T "1~"
+expect K.text~="all=\\x1b[200~first half\\nsecond half\\nend\\x1b[201~"
+kill K
+# A click on pane p1, cut in three, in front of a program that shows its input.
+split p1 h L fake keylog
+expect L.text~="keys ready" focus=L
+termraw T "\x1b"
+advance 300
+termraw T "[<0;10"
+advance 300
+termraw T ";10M\x1b[<0;10;10m"
+expect focus=p1 p1.text="$" L.text!~="all="
+focus L
+termraw T "\x1b[13;"
+advance 300
+termraw T "2u"
+expect L.text~="all=\\x1b[13;2u"
+# Half a character is not typed either.
+termraw T "\xc3"
+advance 200
+termraw T "\xa9"
+expect L.text~="all=\\x1b[13;2ué"

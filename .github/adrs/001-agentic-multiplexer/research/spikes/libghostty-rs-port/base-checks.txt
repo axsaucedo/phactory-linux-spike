@@ -1,0 +1,113 @@
+== clean build, stable
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling serde_core v1.0.230
+   Compiling zmij v1.0.23
+   Compiling serde v1.0.230
+   Compiling libc v0.2.192
+   Compiling serde_json v1.0.157
+   Compiling ph v0.0.0 (tmp/base)
+   Compiling memchr v2.8.4
+   Compiling itoa v1.0.19
+   Compiling base64 v0.22.1
+   Compiling syn v3.0.10
+   Compiling serde_derive v1.0.230
+    Finished `release` profile [optimized] target(s) in 20.85s
+cargo +stable build --release --locked --target-dir target-stable  65.79s user 2.56s system 326% cpu 20.926 total
+-rwxr-xr-x@ 1 user  staff  5071040 Dec 25 15:32 target-1.100.1/release/ph
+-rwxr-xr-x@ 1 user  staff  5087968 Dec 25 15:32 target-stable/release/ph
+== clippy stable .
+== clippy 1.100.1 .
+   1 warning: `ph` (bin "ph") generated 5 warnings
+   1 warning: `ph` (bin "ph" test) generated 5 warnings (5 duplicates)
+   1 src/main.rs:475:17: warning: use of `Some(x).filter(|_| predicate)`
+   1 src/core/views.rs:213:20: warning: use of `Some(x).filter(|_| predicate)`
+   1 src/core/list.rs:299:36: warning: use of `Some(x).filter(|_| predicate)`
+   1 src/core/list.rs:1298:20: warning: use of `Some(x).filter(|_| predicate)`
+   1 src/core/list.rs:1102:19: warning: use of `Some(x).filter(|_| predicate)`
+== clippy stable tools/runner
+== clippy 1.100.1 tools/runner
+   1 warning: `ph-tools` (bin "phfake") generated 1 warning
+   1 warning: `ph-tools` (bin "phfake" test) generated 1 warning (1 duplicate)
+   1 src/bin/phfake/main.rs:747:9: warning: for loop on unbounded range
+== clippy stable helper
+== clippy 1.100.1 helper
+== clippy stable view
+== clippy 1.100.1 view
+   1 warning: `ph-view` (bin "ph-view") generated 1 warning (run `cargo clippy --fix --bin "ph-view" -p ph-view -- ` to apply 1 suggestion)
+   1 warning: `ph-view` (bin "ph-view" test) generated 1 warning (1 duplicate)
+   1 src/page.rs:150:65: warning: using `chunks_exact_mut` with a constant chunk size: help: consider using `as_chunks_mut` instead: `as_chunks_mut::<4>().0`
+== make test, 1.100.1
+PASS w11-query-replies                  steps=10  ms=24
+PASS u04-auto-skip                      steps=44  ms=7302
+PASS u05-auto-missed                    steps=33  ms=6119
+PASS u07-auto-file                      steps=44  ms=5410
+PASS w12-tabs-keys                      steps=47  ms=2052
+PASS w16-next-needy-visits-each         steps=40  ms=93
+PASS v01-dev-copy                       steps=8   ms=3660
+PASS x03-links-safe                     steps=13  ms=258
+PASS w14-flood-attached                 steps=21  ms=1642
+PASS v03-dev-window                     steps=7   ms=4100
+PASS x01-links                          steps=29  ms=1185
+PASS x02-links-covered                  steps=22  ms=1295
+PASS w13-stopped-client                 steps=15  ms=3823
+PASS y05-views-from-palette             steps=18  ms=1157
+PASS z01-zoom                           steps=25  ms=1183
+PASS y04-settings-view                  steps=57  ms=1874
+PASS y03-automation-box                 steps=46  ms=1394
+PASS y01-automations-view               steps=73  ms=3339
+PASS y02-automation-runs                steps=53  ms=2788
+PASS z03-zoom-shader                    steps=20  ms=1574
+PASS z02-zoom-floats                    steps=44  ms=2234
+PASS w15-next-needy-cycles              steps=51  ms=6057
+PASS v02-settings-outlive-layout        steps=8   ms=10370
+250 passed, 0 failed in 114.0 s
+The machine was busy when this began, with 3.2 programs for each processor: its times are not comparable.
+== make lint, 1.100.1
+    = note: this change will alter the order in which the condition and the value are evaluated
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#some_filter
+help: consider using `bool::then_some` instead
+    |
+475 ~     let popup = s["popup"].is_object().then_some($crate::Value::Object({
+476 +             let mut object = $crate::Map::new();
+477 +             $crate::json_internal!(@object object () ($($tt)+) ($($tt)+));
+478 +             object
+479 ~         }));
+    |
+
+error: could not compile `ph` (bin "ph") due to 5 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `ph` (bin "ph" test) due to 5 previous errors
+make: *** [lint] Error 101
+== make bench, 1.100.1
+cargo build --release --locked
+    Finished `release` profile [optimized] target(s) in 0.14s
+cargo build --release --locked --manifest-path tools/runner/Cargo.toml --target-dir target/tools
+    Finished `release` profile [optimized] target(s) in 0.14s
+cargo build --release --locked --manifest-path helper/Cargo.toml --target-dir target/helper
+    Finished `release` profile [optimized] target(s) in 0.14s
+cargo build --release --locked --manifest-path view/Cargo.toml --target-dir target/view
+    Finished `release` profile [optimized] target(s) in 0.14s
+target/tools/release/runner bench --daemon-cmd 'tmp/base/target/release/ph daemon {sock} {state} {log} {restore}' --baseline tools/runner/bench-baseline.json --json tmp/bench.json
+over the limit, measuring again: wheel through history
+                                      ph      tmux   ratio expected      and     was       ph median / p95   tmux median / p95
+attach                          12.81 ms  18.04 ms    0.71       1x        -    0.50        18.02 /  53.98      27.12 /  62.85
+open a pane                     32.70 ms  33.84 ms    0.97     1.5x        -    1.14        38.84 /  59.14      43.86 /  60.01
+echo, 1 pane                     0.18 ms   0.09 ms    1.99       2x   0.5 ms    1.66         0.20 /   0.25       0.10 /   0.13
+echo, 22 panes                   0.22 ms   0.13 ms    1.72       2x   0.5 ms    1.36         0.24 /   0.30       0.14 /   0.18
+echo, 22 panes over 1            1.19 x    1.38 x     0.86       1x        -    0.82
+switch tab                       0.98 ms   1.28 ms    0.76       1x        -    0.57         1.03 /   1.21       1.49 /   1.80
+switch focus                     0.97 ms   1.31 ms    0.74       1x        -    0.55         1.05 /   1.25       1.48 /   2.92
+wheel through history            0.57 ms   2.53 ms    0.22       1x        -    0.12         0.60 /   1.60       2.85 /  16.32   MISSED: was 0.12 times tmux, so at most 0.18; the median was 0.11 times tmux's and is 0.21, so some are slow
+print 200,000 lines, attached  109.35 ms 914.93 ms    0.12       1x        -    0.11       118.71 / 552.08    1015.11 / 1016.73
+print 200,000 lines, no client 109.75 ms 798.40 ms    0.14       1x        -    0.11       116.46 / 135.72     811.24 / 823.41
+memory, 1 pane                   4.22 MB   3.19 MB    1.32        -        -    1.13
+memory, 22 panes                 7.58 MB   3.50 MB    2.17        -        -    1.95
+memory, each extra pane          0.16 MB   0.01 MB   10.75        -  0.25 MB   22.70
+idle CPU, 1 pane                 0.01 %    0.00 %        -        -      1 %       -
+idle CPU, 22 panes               0.10 %    1.45 %     0.07        -      1 %    0.05
+14 passed, 1 failed in 133.6 s
+The machine was busy when this began, with 2.6 programs for each processor: its times are not comparable.
+make: *** [bench] Error 1
+== done

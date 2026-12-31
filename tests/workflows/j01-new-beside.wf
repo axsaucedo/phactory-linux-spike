@@ -1,0 +1,42 @@
+# ph new opens a pane right of or below any pane, and prints its name. The word
+# after --right is that pane if it is one (p1, 1, or a name there is), else the
+# program begins there. From a pane it does not take the owner's focus, nor his zoom.
+ref: own
+size 120 40
+newtab A /bin/sh
+newtab B /bin/sh
+tab 1
+phrun R new --right A -n C /bin/sh -c "echo in C; exec cat"
+expect R.code=0 R.out=C tab.1.panes=A,C focus=C C.text="in C" tabs=2
+phrun S new --below B --json -c /usr
+expect S.code=0 S.out~="\"pane\":\"p4\"" tab.2.panes=B,p4 focus=p4 p4.cwd=/usr
+# No pane of that name: the program.
+focus A
+phrun T new --right /bin/sh -c "echo beside; exec cat"
+expect T.out=p5 tab.1.panes=A,p5,C p5.text=beside
+phrun U new --right p99
+expect U.code=1 U.err~="ph: no such pane p99" tabs=2
+# From a pane: beside itself, and he stays where he is.
+focus A
+phrun Z zoom A
+expect tab.1.zoom=A
+say B P=$($PH_BIN new --right) && echo opened $P
+expect B.text~="opened p6" tab.2.panes=B,p6,p4 focus=A tab.1.zoom=A
+say B P=$($PH_BIN new --below A) && echo below $P
+expect B.text~="below p7" tab.1.panes=A,p7,p5,C focus=A tab.1.zoom=A
+phrun V new --right A -n
+expect V.code=1 V.err~="ph: -n needs a value"
+# A program outside of any pane counts as him, and takes him along; with --no-focus it does
+# not, in a tab of its own, beside a pane and with an agent.
+focus A
+phrun Z zoom A
+phrun W new --no-focus -c /usr /bin/sh
+expect W.code=0 tabs=3 focus=A active=1 tab.1.zoom=A
+phrun X new --right A --no-focus /bin/sh
+expect X.code=0 tab.1.panes=A,p9,p7,p5,C focus=A tab.1.zoom=A
+phrun Y quick --no-focus --shell "echo quiet"
+expect@5 Y.code=0 Y.out=p10 p10.text~="quiet" tabs=4 focus=A active=1
+phrun Q quick --no-focus
+expect Q.code=1 Q.err~="--no-focus needs a PROMPT"
+phrun N new -c /usr /bin/sh
+expect tabs=5 focus=p11

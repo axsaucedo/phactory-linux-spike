@@ -1,0 +1,50 @@
+# What an automation says of itself often is a sentence: "failed: no disk", "blocked-on-owner: which of the two". With the colon behind the
+# word it was noted as ok. And a run that asks ends the wait of a session for all others, not only a wait that begins later.
+ref: own, 30 December 2026: a failure counted as fine, and a question was not heard
+size 140 30
+newtab S /bin/sh
+write now "2026-12-24 15:00"
+write a.sh "echo failed: no disk > $PH_RUN_DIR/outcome"
+write b.sh "echo blocked-on-owner: which of the two > $PH_RUN_DIR/outcome"
+write c.sh "echo ok: all is scanned > $PH_RUN_DIR/outcome"
+phrun A auto add job --when "daily 07:00" --cmd "sh a.sh"
+expect A.code=0
+phbg W wait --any
+expect@10 waits>=1
+phrun R auto run job
+expect@20 auto/runs.jsonl.last~="\"outcome\":\"failed\"" auto/runs.jsonl.last~="\"reason\":\"no disk\"" auto/runs.jsonl.last~="\"exit\":0"
+expect@10 W.code=0 W.out~="needs: job is unfinished, it failed: no disk" W.out!~="still"
+phrun E auto edit job --cmd "sh b.sh"
+phbg X wait --any --since W.since
+expect@10 waits>=1
+phrun R auto run job
+expect@20 auto/runs.jsonl.last~="\"outcome\":\"blocked-on-owner\"" auto/runs.jsonl.last~="\"reason\":\"which of the two\""
+expect@10 X.code=0 X.out~="needs: job is unfinished: which of the two" X.out!~="still"
+# One that went well asks nobody.
+phrun E auto edit job --cmd "sh c.sh"
+phrun R auto run job
+expect@20 auto/runs.jsonl.last~="\"outcome\":\"ok\"" auto/runs.jsonl.last~="\"reason\":\"all is scanned\""
+phrun Y wait --any --timeout 0.5 --since X.since
+expect Y.out!~="job is unfinished"
+# A bad exit is told by the state of the pane, and not twice.
+phrun E auto edit job --cmd "exit 1"
+phbg K wait --any --since X.since
+expect@10 waits>=1
+phrun R auto run job
+expect@20 K.code=0 K.out~="job failed" K.out!~="is unfinished"
+kill job
+# Another sign behind the word, and a large letter.
+write d.sh "echo Failed, no disk > $PH_RUN_DIR/outcome"
+phrun E auto edit job --cmd "sh d.sh"
+phrun R auto run job
+expect@20 auto/runs.jsonl.last~="\"outcome\":\"failed\"" auto/runs.jsonl.last~="\"reason\":\"no disk\""
+# A command over its time limit has no state that would tell it.
+phrun Z wait --any --since X.since --timeout 5
+expect Z.code=0
+phrun E auto edit job --cmd "sleep 1000" --timeout 30s
+phrun R auto run job
+expect@5 job.text~="sleep 1000"
+phbg W wait --any --since Z.since
+expect@10 waits>=1
+advance 30000
+expect@20 W.code=0 W.out~="needs: job is unfinished, it failed: it was over its time limit of 30 s"

@@ -1,0 +1,15 @@
+# Shift-enter, ctrl-enter and a three-line paste typed into the real client
+# reach the focused pane of a split exactly as its program asked for them
+# (kitty keys, bracketed paste), and nothing reaches the other pane.
+ref: own
+term T 120 40
+expect clients=1 tabs=1
+split p1 h K fake keys
+expect focus=K K.text~="keys ready"
+termkeys T S-Enter
+expect K.text~="got \\x1b[13;2u"
+termkeys T C-Enter
+expect K.text~="got \\x1b[13;5u"
+termpaste T "one\ntwo\nthree"
+expect K.text~="got \\x1b[200~one\\ntwo\\nthree\\x1b[201~"
+expect p1.text="$" T.row.2~="│$" T.screen~="got \\x1b[13;2u"

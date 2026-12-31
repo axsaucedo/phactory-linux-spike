@@ -1,0 +1,29 @@
+# Copilot comes back after a restart, in its folder: resumed by its own id if
+# something was said in it, begun again without an id if not, since Copilot can refuse
+# the id of a session with nothing in it. A pane whose Claude session did not
+# come back, where the owner then started Copilot, never gets that old Claude
+# command again: not even if ph cannot see Copilot's session yet.
+ref: the real Copilot CLI 1.0.130, in a home of its own; the pane the owner found after a restart
+size 120 40
+attach
+write resume.conf "claude * echo no session {id}"
+newtab A /bin/sh
+newtab B /bin/sh
+newtab C /bin/sh
+say A cd /usr
+say A copilot --session-id=said-1
+say B cd /usr
+say B copilot --session-id=unsaid-2
+say C claude --session-id gone-3
+expect@5 A.session=said-1 B.session=unsaid-2 C.session=gone-3
+crash
+expect@5 A.text~="copilot --resume=said-1" A.text~="resumed said-1" A.session=said-1 A.cwd=/usr
+expect@5 B.text~="$ copilot\n" B.text~=" ready" B.text!~="unsaid-2" B.text!~="no saved events" B.session~="fake-" B.cwd=/usr
+expect@5 C.text~="no session gone-3"
+say C clear; copilot --session-id=unseen
+expect C.text~="agent unseen ready"
+advance 1500
+crash
+expect@5 A.text~="resumed said-1" B.text~="resumed fake-"
+sleep 500
+expect C.text!~="gone-3"

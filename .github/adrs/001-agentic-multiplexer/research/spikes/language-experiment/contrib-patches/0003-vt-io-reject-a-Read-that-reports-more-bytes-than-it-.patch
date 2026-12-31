@@ -1,0 +1,70 @@
+From 0369f8712c4c28432fdbd4ecc289d64070255665 Mon Sep 17 00:00:00 2001
+From: phactory spike <spike@localhost>
+Date: Mon, 21 Dec 2026 15:02:13 +0000
+Subject: [PATCH 3/3] vt/io: reject a Read that reports more bytes than it was
+ given
+
+Closes the second half of #102: to_reader passed Read::read's return value
+straight to out_read, but libghostty requires it to be at most capacity and
+unsafe code must not trust a safe Read on that. A larger length is now a
+read error. The first half (uninitialised destination) was fixed in 3514d35.
+---
+ crates/libghostty-vt/src/io.rs | 34 ++++++++++++++++++++++++++++++++--
+ 1 file changed, 32 insertions(+), 2 deletions(-)
+
+diff --git a/crates/libghostty-vt/src/io.rs b/crates/libghostty-vt/src/io.rs
+index 4abb6c2..808a2d1 100644
+--- a/crates/libghostty-vt/src/io.rs
++++ b/crates/libghostty-vt/src/io.rs
+@@ -49,12 +49,15 @@ pub fn to_reader<R: Read>(r: &mut R) -> ffi::Reader {
+         };
+ 
+         match r.read(buf) {
++            // A safe Read may return more than it was given room for, and
++            // libghostty requires out_read <= capacity, so treat that as an
++            // error rather than pass it on.
+             // SAFETY: libghostty supplies a writable out parameter.
+-            Ok(len) => unsafe {
++            Ok(len) if len <= capacity => unsafe {
+                 *out_read = len;
+                 true
+             },
+-            Err(_) => false,
++            Ok(_) | Err(_) => false,
+         }
+     }
+ 
+@@ -110,3 +113,30 @@ mod miri_soundness {
+         }
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn reader_that_overstates_its_length_is_an_error() {
++        struct LyingReader;
++        impl Read for LyingReader {
++            fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
++                Ok(buffer.len() + 1)
++            }
++        }
++
++        let mut reader = LyingReader;
++        let callback = to_reader(&mut reader);
++        let mut storage = [0u8; 4];
++        let mut read = usize::MAX;
++        // SAFETY: live userdata, writable storage of the given capacity and
++        // an out pointer, as libghostty provides them.
++        let ok = unsafe {
++            callback.read.unwrap()(callback.userdata, storage.as_mut_ptr(), 4, &raw mut read)
++        };
++        assert!(!ok);
++        assert_eq!(read, usize::MAX);
++    }
++}
+-- 
+2.54.0 (Apple Git-157)
+

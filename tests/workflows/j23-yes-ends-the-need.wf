@@ -1,0 +1,57 @@
+# A yes that the phantom gives under the mandate is the answer to what a session said it needs him for (`ph needs`). Once the
+# agent has it, the session waits for him no more, in every list. Any other message
+# leaves the need where it is (j18), and so does a yes that did not arrive, or that was for the need before this one.
+# One yes is one line in the ledger, with what it was for, so that he can count them. Until 26 December 2026 a second line
+# said that the need was over, and a reader counted two yeses. A line follows only when the yes did not arrive.
+ref: the primary session's decision of 26 December 2026, after a real lead's yes left its session under "waits for you"
+size 200 40
+phrun K set phantom=true
+newtab phantom /bin/sh
+newtab S /bin/sh
+newtab A fake:claude agent --paste
+newtab B fake:claude agent --paste
+expect A.state=idle B.state=idle
+term T 160 40
+focus S
+write mandate.md "**Who:** the phantom\n\n1. A plan that spends nothing.\n2. Downloads, up to 5.\n"
+write yes.sh "$PH_BIN tell $1 --yes 2 \"$2\"; echo code=$? $2"
+# What `say` types is his, so the turns of A are ended by S.
+write cue.sh "PH_PANE=S $PH_BIN send A \"$*\" --enter"
+say B needs a login
+say A work
+say A needs 4 downloads
+expect@5 A.state=working A.kind=needs B.state=blocked
+say S sh cue.sh finish
+expect@5 A.state=blocked A.kind=needs T.row.39~="▲ 2 blocked" tab.2.mark=blocked tab.3.mark=blocked
+# Taken: over at once, on the row, in the count, in ph waiting. The other one still waits.
+say phantom sh yes.sh A go1
+expect@10 phantom.text~="A taken\ncode=0 go1" A.state=working A.kind= A.msg= T.row.39~="▲ 1 blocked" tab.2.mark!~="blocked" tab.3.mark=blocked B.kind=needs
+expect mandate-ledger.md.lines=1 mandate-ledger.md.last~=" UTC: A asked for \"4 downloads\", phantom said yes: go1 (line 2: Downloads, up to 5.)"
+phrun W waiting
+expect W.out!~="4 downloads" W.out~="a login"
+# It works: queued, and over when that turn ends and it has the yes, not before.
+say A needs a 5th download
+expect@5 A.state=working A.kind=needs
+say phantom clear; sh yes.sh A go2
+expect@10 phantom.text~="A queued\ncode=0 go2" A.kind=needs A.msg="a 5th download" mandate-ledger.md.lines=2 mandate-ledger.md.last~="A asked for \"a 5th download\", phantom said yes: go2"
+say S sh cue.sh finish
+# It goes on with what was in its box.
+expect@5 A.state=working A.kind= mandate-ledger.md.lines=2
+# It says something else before that turn ends: the yes was not for that.
+say A work
+expect A.state=working
+say A needs a 6th download
+expect@5 A.kind=needs
+say phantom clear; sh yes.sh A go3
+expect@10 phantom.text~="A queued\ncode=0 go3"
+say A needs to spend money
+expect@5 A.msg="to spend money"
+say S sh cue.sh finish
+expect@5 A.state=working A.kind=needs A.msg="to spend money" mandate-ledger.md.lines=3 mandate-ledger.md.last~="for \"a 6th download\""
+# At a prompt nothing is typed, and the need is there again after it.
+say S sh cue.sh ask
+expect@5 A.state=blocked A.kind=permission
+say phantom clear; sh yes.sh A no4
+expect@10 phantom.text~="it asks something" phantom.text~="code=1 no4" A.text!~="no4" mandate-ledger.md.lines=5 mandate-ledger.md.last~="A did not get the yes above: it asks something"
+say A y
+expect A.kind=needs A.msg="to spend money"

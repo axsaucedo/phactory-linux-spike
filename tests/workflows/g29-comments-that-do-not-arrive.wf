@@ -1,0 +1,51 @@
+# His comments on a page have nobody to go to: the session has ended, or its pane is closed, or he has had a line of his own in
+# its box for half an hour. Then the status line says so with the path, and a row in his list too. A stop of ph, or a crash,
+# with the page open loses nothing: the session has them once it is back.
+ref: the host user, 27 December 2026, who had closed a page, landed in the tab of another session and asked there where their comments were
+newtab S /bin/sh
+newtab A fake:claude agent
+newtab B /bin/sh
+say B claude --session-id b-1
+expect@5 A.state=idle B.state=idle
+write doc.md "# Plan\n\nFirst we build it."
+write view.sh "$PH_FAKE as $1 $PH_BIN view doc.md ${2:-}"
+term G 220 40 +shader
+expect clients=1 tabs=3
+tab 1
+# He has a line in its box: held, and there once he has sent it.
+type A "half a line"
+say S clear; sh view.sh A --tab
+expect tabs=4 focus=p4 G.screen~="q closes"
+tab 2
+termkeys G m y Space l i n e
+tab 4
+type p4 "\rheld for you\r"
+expect G.screen~="kept in doc-1.txt"
+type p4 "q"
+expect tabs=3 focus=S G.screen~="1 comment for A, held: the host user"
+expect A.text!~="From ph"
+advance 1801000
+expect@10 G.screen~="1 comment did not reach A" G.screen~="/notes/doc-1.txt"
+phrun W waiting
+expect W.out~="1 comment on doc.md did not reach A" W.out~="/notes/doc-1.txt"
+# Its session has ended while the page was open: at once.
+say S clear; sh view.sh B --tab
+expect tabs=4 focus=p5 G.screen~="q closes"
+type p5 "\rto nobody\r"
+expect G.screen~="kept in doc-2.txt"
+say B quit
+expect@5 B.state=none
+focus p5
+type p5 "q"
+expect tabs=3 focus=S G.screen~="1 comment did not reach B" G.screen~="/notes/doc-2.txt"
+phrun X waiting
+expect X.out~="1 comment on doc.md did not reach B"
+say S clear; ls notes/owed | wc -l; echo looked-$((1+1))
+expect S.text~="       0\nlooked-2"
+# From a shell there is nobody to tell, and he sees where they are.
+phrun V view --tab doc.md
+expect focus=p6 G.screen~="q closes"
+type p6 "\rfor me\r"
+expect G.screen~="kept in doc-3.txt"
+type p6 "q"
+expect G.screen~="1 comment, in " G.screen~="/notes/doc-3.txt" focus=S

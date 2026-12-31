@@ -1,0 +1,10 @@
+rust-own-binding clean release 1: 7.9 s
+rust-own-binding incremental release (one-line edit to layout.rs) 1: 2.8 s
+rust-own-binding clean release 2: 8.5 s
+rust-own-binding incremental release (one-line edit to layout.rs) 2: 2.7 s
+rust-own-binding binary bytes: 2278016
+rust clean release 1: 7.6 s
+rust incremental release (one-line edit to layout.rs) 1: 2.6 s
+rust clean release 2: 8.0 s
+rust incremental release (one-line edit to layout.rs) 2: 2.5 s
+rust binary bytes: 2281168

@@ -1,0 +1,88 @@
+From 8e793ec5c79662ae116389b7754eb236623b590d Mon Sep 17 00:00:00 2001
+From: phactory spike <spike@localhost>
+Date: Mon, 21 Dec 2026 15:01:39 +0000
+Subject: [PATCH 2/3] vt: expose the two terminal data keys added in vt-1.1.0
+
+MOUSE_SHIFT_CAPTURE (XTSHIFTESCAPE, optional until the program sets it)
+and MODIFY_OTHER_KEYS_STATE_2 were in the sys bindings but had no safe
+accessor. Adds Terminal::mouse_shift_capture and
+Terminal::is_modify_other_keys_state_2, with a test for each.
+---
+ crates/libghostty-vt/src/terminal.rs      | 23 ++++++++++++++++++++
+ crates/libghostty-vt/src/terminal/keys.rs | 26 +++++++++++++++++++++++
+ 2 files changed, 49 insertions(+)
+
+diff --git a/crates/libghostty-vt/src/terminal.rs b/crates/libghostty-vt/src/terminal.rs
+index f05e8c5..1421f0b 100644
+--- a/crates/libghostty-vt/src/terminal.rs
++++ b/crates/libghostty-vt/src/terminal.rs
+@@ -1106,6 +1106,29 @@ mod tests {
+         }
+     }
+ 
++    #[test]
++    fn modify_other_keys_state_2_follows_the_program() {
++        let mut terminal = Terminal::new(8, 2).expect("terminal should initialize");
++        assert!(!terminal.is_modify_other_keys_state_2().unwrap());
++        terminal.vt_write(b"\x1b[>4;2m");
++        assert!(terminal.is_modify_other_keys_state_2().unwrap());
++        // State 1 and a soft reset both turn it off.
++        terminal.vt_write(b"\x1b[>4;1m");
++        assert!(!terminal.is_modify_other_keys_state_2().unwrap());
++        terminal.vt_write(b"\x1b[>4;2m\x1b[!p");
++        assert!(!terminal.is_modify_other_keys_state_2().unwrap());
++    }
++
++    #[test]
++    fn mouse_shift_capture_is_unset_until_the_program_says() {
++        let mut terminal = Terminal::new(8, 2).expect("terminal should initialize");
++        assert_eq!(terminal.mouse_shift_capture().unwrap(), None);
++        terminal.vt_write(b"\x1b[>1s");
++        assert_eq!(terminal.mouse_shift_capture().unwrap(), Some(true));
++        terminal.vt_write(b"\x1b[>0s");
++        assert_eq!(terminal.mouse_shift_capture().unwrap(), Some(false));
++    }
++
+     #[test]
+     fn cursor_at_prompt_follows_semantic_prompts() {
+         let mut terminal = Terminal::new(8, 2).expect("terminal should initialize");
+diff --git a/crates/libghostty-vt/src/terminal/keys.rs b/crates/libghostty-vt/src/terminal/keys.rs
+index 09adab6..65a6bc2 100644
+--- a/crates/libghostty-vt/src/terminal/keys.rs
++++ b/crates/libghostty-vt/src/terminal/keys.rs
+@@ -131,6 +131,32 @@ keys! {
+                 MOUSE_TRACKING as is_mouse_tracking
+             }
+         }
++        MouseShiftCapture: bool {
++            get {
++                /// Whether the program wants mouse events with shift held, as set by
++                /// XTSHIFTESCAPE (`CSI > Ps s`).
++                ///
++                /// If false, shift should bypass mouse tracking, for example to select
++                /// text. `None` if the program hasn't set it.
++                ///
++                /// Added in libghostty-vt 1.1.0.
++                MOUSE_SHIFT_CAPTURE as mouse_shift_capture (optional)
++            }
++        }
++        ModifyOtherKeysState2: bool {
++            get {
++                /// Whether the program has turned on xterm's modifyOtherKeys state 2
++                /// (`CSI > 4 ; 2 m`), in which it expects modified keys the legacy
++                /// encoding can't tell apart, such as Ctrl+Enter, as
++                /// `CSI 27 ; mods ; code ~`.
++                ///
++                /// [`key::Encoder::set_options_from_terminal`] already copies this
++                /// state; read it yourself when your own choices depend on it.
++                ///
++                /// Added in libghostty-vt 1.1.0.
++                MODIFY_OTHER_KEYS_STATE_2 as is_modify_other_keys_state_2
++            }
++        }
+         VtProcessingError: bool {
+             get {
+                 /// Whether VT processing encountered a non-gracefully handled error that
+-- 
+2.54.0 (Apple Git-157)
+

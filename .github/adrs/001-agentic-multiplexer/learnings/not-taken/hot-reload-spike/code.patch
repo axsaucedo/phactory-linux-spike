@@ -1,0 +1,533 @@
+diff --git a/src/client.rs b/src/client.rs
+index ce4e394..fcfb383 100644
+--- a/src/client.rs
++++ b/src/client.rs
+@@ -275,7 +275,32 @@ pub fn attach(pane: Option<&str>) -> i32 {
+     if !early.is_empty() {
+         let _ = s.write_all(&frame(b'I', &early));
+     }
+-    let why = pump(&mut s, fds[0]);
++    let mut why = pump(&mut s, fds[0]);
++    // Hot reload spike: the daemon is being replaced by a new build. Typing
++    // waits in this terminal meanwhile (we do not read it), so none is lost.
++    while matches!(&why, Ok(m) if m == RELOAD) {
++        // The old daemon still listens until its exec closes this
++        // connection; connecting before that would reach the old one.
++        let _ = s.set_read_timeout(Some(Duration::from_secs(5)));
++        let mut b = [0u8; 4096];
++        while matches!(s.read(&mut b), Ok(n) if n > 0) {}
++        let until = Instant::now() + Duration::from_secs(10);
++        let mut next = None;
++        while next.is_none() && Instant::now() < until {
++            std::thread::sleep(Duration::from_millis(5));
++            next = UnixStream::connect(&sock).ok();
++        }
++        let Some(mut n) = next else {
++            why = Ok("[the daemon did not come back after a reload]".into());
++            break;
++        };
++        let (cols, rows) = size();
++        let mut req = req.clone();
++        (req["cols"], req["rows"]) = (cols.into(), rows.into());
++        let _ = n.write_all(&frame(b'J', req.to_string().as_bytes()));
++        s = n;
++        why = pump(&mut s, fds[0]);
++    }
+     restore();
+     match why {
+         Ok(msg) => {
+@@ -289,6 +314,8 @@ pub fn attach(pane: Option<&str>) -> i32 {
+     }
+ }
+ 
++const RELOAD: &str = "\0reload";
++
+ /// Copy bytes both ways until the daemon closes (a detach) or a signal.
+ fn pump(s: &mut UnixStream, sig_r: i32) -> Result<String, String> {
+     let mut inb: Vec<u8> = Vec::new();
+@@ -349,6 +376,11 @@ fn pump(s: &mut UnixStream, sig_r: i32) -> Result<String, String> {
+                     b'O' | b'R' => {
+                         let _ = out.write_all(payload);
+                     }
++                    b'J' if !first && payload.starts_with(br#"{"reload""#) => {
++                        // Every key sent before this is handled before the handover.
++                        let _ = s.write_all(&frame(b'J', br#"{"op":"reload-ack"}"#));
++                        return Ok(RELOAD.into());
++                    }
+                     b'J' if first => {
+                         let v: serde_json::Value = serde_json::from_slice(payload).unwrap_or_default();
+                         if v["ok"] != true {
+diff --git a/src/core.rs b/src/core.rs
+index 5ae101e..75f95ef 100644
+--- a/src/core.rs
++++ b/src/core.rs
+@@ -35,6 +35,26 @@ const READY_WAIT: Duration = Duration::from_millis(500);
+ /// How long a closed pane's program has after SIGHUP before SIGKILL.
+ const KILL_GRACE: Duration = Duration::from_secs(1);
+ 
++/// Hot reload spike: a pipe written once when the daemon hands over to a new
++/// build. Every pane reader polls it with its pty, so it stops before its
++/// next read and no byte is read by the old daemon and then lost.
++static STOP: std::sync::OnceLock<(i32, i32)> = std::sync::OnceLock::new();
++/// Pane readers still running, so a handover waits until all have stopped.
++static READERS: AtomicUsize = AtomicUsize::new(0);
++
++fn stop_pipe() -> (i32, i32) {
++    *STOP.get_or_init(|| {
++        let mut fds = [0; 2];
++        // SAFETY: pipe fills two fds; both stay open for the daemon's life.
++        unsafe {
++            libc::pipe(fds.as_mut_ptr());
++            libc::fcntl(fds[0], libc::F_SETFD, libc::FD_CLOEXEC);
++            libc::fcntl(fds[1], libc::F_SETFD, libc::FD_CLOEXEC);
++        }
++        (fds[0], fds[1])
++    })
++}
++
+ pub enum Msg {
+     /// A request. For subscribe the connection comes along and the reply is
+     /// sent on the stream instead (None comes back on the channel).
+@@ -419,6 +439,8 @@ pub struct Core {
+     /// The owner's terminal's colours and cell size, from the last client
+     /// that attached; programs asking for them get these.
+     facts: Facts,
++    /// Hot reload spike: the binary to hand over to after this batch.
++    reload_to: Option<String>,
+ }
+ 
+ impl Core {
+@@ -461,6 +483,7 @@ impl Core {
+             clicks: (None, 0, 0, 0),
+             leave: None,
+             tab_title: String::new(),
++            reload_to: None,
+         };
+         c.log = log;
+         c
+@@ -535,6 +558,10 @@ impl Core {
+                 }
+             }
+             self.flush_output(&mut out);
++            if let Some(exe) = self.reload_to.take() {
++                let e = self.reload(&rx, &exe);
++                eprintln!("ph: reload to {exe} failed, going on: {e}");
++            }
+             self.tick();
+             self.render();
+             if let Some(t) = self.shutting
+@@ -981,6 +1008,13 @@ impl Core {
+                 Err(e) => e,
+             },
+             "version" => Reply::ok(),
++            // Hot reload spike: hand every pane to `text` (default: this
++            // binary's path, which a rebuild has replaced) without stopping them.
++            "reload" => {
++                let exe = if r.text.is_empty() { std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default() } else { r.text.clone() };
++                self.reload_to = Some(exe);
++                Reply::ok()
++            }
+             "get-buffer" => Reply { ok: true, text: self.buffer.clone(), ..Default::default() },
+             "kill-server" => {
+                 // Stop on purpose: forget the layout so the next start is empty.
+@@ -1035,7 +1069,7 @@ impl Core {
+         }
+         let ti = self.cur;
+         let r = self.rects(ti).get(&id).copied().unwrap_or_default();
+-        match self.start_pane(id, name, argv.clone(), argv, cwd, size(r)) {
++        match self.start_pane(id, name, argv.clone(), argv, cwd, size(r), None) {
+             Ok(()) => {
+                 self.relayout();
+                 self.mark_seen();
+@@ -1056,16 +1090,31 @@ impl Core {
+         }
+     }
+ 
+-    fn start_pane(&mut self, id: PaneId, name: String, argv: Vec<String>, run: Vec<String>, cwd: String, (cols, rows): (u16, u16)) -> Result<(), String> {
++    #[allow(clippy::too_many_arguments)] // the spike adds `adopt`; a real build would pass a struct
++    fn start_pane(&mut self, id: PaneId, name: String, argv: Vec<String>, run: Vec<String>, cwd: String, (cols, rows): (u16, u16), adopt: Option<(OwnedFd, i32, u64)>) -> Result<(), String> {
+         let mut term = Terminal::new(cols, rows).map_err(|e| format!("terminal: {e:?}"))?;
+         let _ = term.set_scrollback_max_lines(None);
+         let _ = term.set_scrollback_max_bytes(Some(self.cfg.scrollback_bytes));
+         // Every pane knows its own name and the socket, and says it can do
+         // 256 colours and true colour however the daemon was started.
+         let env = [("PH_PANE", name.clone()), ("PH_SOCK", self.cfg.sock_path.clone()), ("COLORTERM", "truecolor".into())];
+-        let sp = pty::spawn(&run, &cwd, &env, cols, rows).map_err(|e| format!("start {}: {e}", run.first().map(String::as_str).unwrap_or("")))?;
++        let adopted = adopt.is_some();
++        let (sp, start) = match adopt {
++            // Hot reload: the program and its pty survived the exec.
++            Some((master, pid, start)) => {
++                // SAFETY: plain fcntl on an fd we own. Close it in programs we
++                // start later, or their pane would never see a hangup.
++                unsafe { libc::fcntl(master.as_raw_fd(), libc::F_SETFD, libc::FD_CLOEXEC) };
++                pty::resize(master.as_raw_fd(), cols, rows);
++                (pty::Spawned { master, pid }, start)
++            }
++            None => {
++                let sp = pty::spawn(&run, &cwd, &env, cols, rows).map_err(|e| format!("start {}: {e}", run.first().map(String::as_str).unwrap_or("")))?;
++                let st = pty::start_time(sp.pid).unwrap_or(0);
++                (sp, st)
++            }
++        };
+         let pid = sp.pid;
+-        let start = pty::start_time(pid).unwrap_or(0);
+         let fail = |e: std::io::Error| {
+             pty::kill_group(pid, libc::SIGKILL);
+             e.to_string()
+@@ -1084,7 +1133,9 @@ impl Core {
+             .name(format!("pane-{id}-in"))
+             .spawn(move || {
+                 use std::io::Write;
+-                let _ = ready_rx.recv_timeout(READY_WAIT);
++                if !adopted {
++                    let _ = ready_rx.recv_timeout(READY_WAIT);
++                }
+                 for b in wrx {
+                     let ok = wf.write_all(&b).is_ok();
+                     wpending.fetch_sub(b.len(), Ordering::SeqCst);
+@@ -1103,9 +1154,26 @@ impl Core {
+             .name(format!("pane-{id}-out"))
+             .spawn(move || {
+                 use std::io::Read;
++                struct Live;
++                impl Drop for Live {
++                    fn drop(&mut self) {
++                        READERS.fetch_sub(1, Ordering::SeqCst);
++                    }
++                }
++                READERS.fetch_add(1, Ordering::SeqCst);
++                let _live = Live;
+                 let mut buf = vec![0u8; 64 << 10];
+                 let mut ready = Some(ready_tx);
++                let stop = stop_pipe().0;
+                 loop {
++                    let mut p = [libc::pollfd { fd: rf.as_raw_fd(), events: libc::POLLIN, revents: 0 }, libc::pollfd { fd: stop, events: libc::POLLIN, revents: 0 }];
++                    // SAFETY: two valid pollfds.
++                    if unsafe { libc::poll(p.as_mut_ptr(), 2, -1) } < 0 {
++                        continue;
++                    }
++                    if p[1].revents != 0 {
++                        return; // handing over: leave the bytes in the pty for the new build
++                    }
+                     let n = match rf.read(&mut buf) {
+                         Ok(0) | Err(_) => return,
+                         Ok(n) => n,
+@@ -2325,19 +2393,24 @@ impl Core {
+         }
+     }
+ 
+-    pub fn restore(&mut self) {
+-        let b = match std::fs::read(&self.cfg.state_path) {
+-            Ok(b) => b,
+-            Err(e) => {
+-                eprintln!("ph: nothing to restore: {e}");
+-                return;
+-            }
+-        };
+-        let s: Saved = match serde_json::from_slice(&b) {
+-            Ok(s) => s,
+-            Err(e) => {
+-                eprintln!("ph: state file unreadable, starting empty: {e}");
+-                return;
++    pub fn restore(&mut self, mut h: Option<Handover>) {
++        let s: Saved = match h.as_mut() {
++            Some(h) => std::mem::take(&mut h.saved),
++            None => {
++                let b = match std::fs::read(&self.cfg.state_path) {
++                    Ok(b) => b,
++                    Err(e) => {
++                        eprintln!("ph: nothing to restore: {e}");
++                        return;
++                    }
++                };
++                match serde_json::from_slice(&b) {
++                    Ok(s) => s,
++                    Err(e) => {
++                        eprintln!("ph: state file unreadable, starting empty: {e}");
++                        return;
++                    }
++                }
+             }
+         };
+         self.next_id = s.next_id.max(s.panes.keys().max().map_or(1, |m| m + 1));
+@@ -2366,6 +2439,24 @@ impl Core {
+             for id in ids {
+                 let sp = s.panes[&id].clone();
+                 let r = rs.get(&id).copied().unwrap_or_default();
++                // Hot reload: the program kept running; take its pty and
++                // put back its screen, history and status.
++                if let Some(hp) = h.as_mut().and_then(|h| h.panes.remove(&id)) {
++                    use std::os::fd::FromRawFd;
++                    // SAFETY: the old build cleared CLOEXEC on this pty master
++                    // and nothing else in this process owns it.
++                    let fd = unsafe { OwnedFd::from_raw_fd(hp.fd) };
++                    if let Err(e) = self.start_pane(id, sp.name.clone(), sp.argv.clone(), sp.argv.clone(), sp.cwd.clone(), size(r), Some((fd, hp.pid, hp.start))) {
++                        eprintln!("ph: cannot adopt pane {}: {e}", sp.name);
++                        pty::kill_group(hp.pid, libc::SIGKILL);
++                        continue;
++                    }
++                    let Some(p) = self.panes.get_mut(&id) else { continue };
++                    p.term.vt_write(&hp.screen);
++                    let _ = std::mem::take(&mut p.seen.borrow_mut().status);
++                    (p.state, p.kind, p.msg, p.unseen, p.here, p.agent) = (hp.state, hp.kind, hp.msg, hp.unseen, sp.cwd.clone(), sp.agent.clone());
++                    continue;
++                }
+                 // A folder that is gone: the home folder, and say so in the pane.
+                 let home = std::env::var("HOME").unwrap_or_else(|_| "/".into());
+                 let gone = !sp.cwd.is_empty() && !std::path::Path::new(&sp.cwd).is_dir();
+@@ -2381,7 +2472,7 @@ impl Core {
+                     let shell = if is_shell(&sp.argv) || sp.argv == self.cfg.default_argv { sp.argv.clone() } else { self.cfg.default_argv.clone() };
+                     (shell.clone(), shell, sp.agent.as_ref().map(|a| a.resume.clone()).filter(|c| !c.is_empty()))
+                 };
+-                if let Err(e) = self.start_pane(id, sp.name.clone(), argv, run, cwd, size(r)) {
++                if let Err(e) = self.start_pane(id, sp.name.clone(), argv, run, cwd, size(r), None) {
+                     eprintln!("ph: cannot restart pane {}: {e}", sp.name);
+                     continue;
+                 }
+@@ -2406,6 +2497,161 @@ impl Core {
+     }
+ }
+ 
++// ---- hot reload spike ----
++
++/// The handover format between two builds. Raise it whenever a field below,
++/// or anything in Saved, changes meaning; a build that reads another number
++/// falls back to a restart.
++pub const HANDOVER: u32 = 1;
++
++#[derive(Serialize, Deserialize, Default)]
++pub struct Handover {
++    v: u32,
++    saved: Saved,
++    panes: BTreeMap<PaneId, HPane>,
++}
++
++#[derive(Serialize, Deserialize)]
++struct HPane {
++    fd: i32,
++    pid: i32,
++    start: u64,
++    state: String,
++    kind: String,
++    msg: String,
++    unseen: bool,
++    /// Bytes that rebuild the screen and its history in a fresh terminal.
++    #[serde(with = "proto::b64")]
++    screen: Vec<u8>,
++}
++
++/// Read a handover file. None, with the reason on stderr, means fall back
++/// to a restart.
++pub fn read_handover(path: &str) -> Option<Handover> {
++    let b = std::fs::read(path).map_err(|e| eprintln!("ph: handover {path}: {e}")).ok()?;
++    let _ = std::fs::remove_file(path);
++    let v: serde_json::Value = serde_json::from_slice(&b).ok()?;
++    if v["v"].as_u64() != Some(HANDOVER as u64) {
++        eprintln!("ph: handover format {} is not ours ({HANDOVER}); restarting the panes instead", v["v"]);
++        return None;
++    }
++    serde_json::from_value(v).map_err(|e| eprintln!("ph: handover unreadable, restarting the panes instead: {e}")).ok()
++}
++
++/// `ph handover-check FILE`: can this build read that handover? The old
++/// build asks before it stops anything.
++pub fn check_handover(path: &str) -> i32 {
++    let b = std::fs::read(path).unwrap_or_default();
++    match serde_json::from_slice::<serde_json::Value>(&b) {
++        Ok(v) if v["v"].as_u64() == Some(HANDOVER as u64) && serde_json::from_value::<Handover>(v.clone()).is_ok() => 0,
++        _ => 1,
++    }
++}
++
++/// Screen and history as bytes for a fresh terminal. The library's VT
++/// formatter without a selection already writes the scrollback above the
++/// screen, so the redraw a reattaching client gets carries both.
++fn handover_screen(t: &Terminal) -> Vec<u8> {
++    screen::redraw(t)
++}
++
++impl Core {
++    fn handover(&self, screens: bool) -> Handover {
++        let panes = self
++            .panes
++            .values()
++            .filter(|p| p.exit.is_empty() && p.pid > 0)
++            .map(|p| {
++                let screen = if screens { handover_screen(&p.term) } else { Vec::new() };
++                (p.id, HPane { fd: p.master.as_raw_fd(), pid: p.pid, start: p.start, state: p.state.clone(), kind: p.kind.clone(), msg: p.msg.clone(), unseen: p.unseen, screen })
++            })
++            .collect();
++        Handover { v: HANDOVER, saved: self.saved(), panes }
++    }
++
++    /// Replace this process with `exe`, keeping every pane's program and
++    /// pty. Returns only if it could not, with the reason.
++    fn reload(&mut self, rx: &Receiver<Msg>, exe: &str) -> String {
++        let t0 = Instant::now();
++        let file = format!("{}.handover", self.cfg.state_path);
++        let write = |h: &Handover| serde_json::to_vec(h).map_err(|e| e.to_string()).and_then(|b| std::fs::write(&file, b).map_err(|e| e.to_string()));
++        // Ask the new build whether it reads our format before stopping anything.
++        if let Err(e) = write(&self.handover(false)) {
++            return e;
++        }
++        match std::process::Command::new(exe).args(["handover-check", &file]).stdin(std::process::Stdio::null()).status() {
++            Ok(s) if s.success() => {}
++            Ok(s) => return format!("the new build cannot read the handover ({s})"),
++            Err(e) => return format!("cannot run {exe}: {e}"),
++        }
++        // Tell attached clients to stop reading typing and reconnect. Each
++        // acks on its connection, so every key it sent before is handled here.
++        let note = frame(b'J', br#"{"reload":true}"#);
++        for c in &self.ui {
++            c.sub.push(&note);
++        }
++        let mut acks = 0;
++        let mut out: BTreeMap<PaneId, (Vec<u8>, i32)> = BTreeMap::new();
++        let take = |core: &mut Core, acks: &mut usize, out: &mut BTreeMap<PaneId, (Vec<u8>, i32)>| {
++            while let Ok(m) = rx.try_recv() {
++                match m {
++                    Msg::PtyOut(id, b) => {
++                        let e = out.entry(id).or_default();
++                        e.0.extend_from_slice(&b);
++                        e.1 += 1;
++                    }
++                    Msg::ClientIn(..) => {
++                        core.flush_output(out);
++                        core.handle(m);
++                    }
++                    Msg::ClientReq(r) if r.op == "reload-ack" => *acks += 1,
++                    _ => {} // requests get no reply: their connections close on exec
++                }
++            }
++            core.flush_output(out);
++        };
++        let until = Instant::now() + Duration::from_millis(300);
++        while acks < self.ui.len() && Instant::now() < until {
++            take(self, &mut acks, &mut out);
++            std::thread::sleep(Duration::from_millis(1));
++        }
++        // Stop the readers, and feed what they had already read.
++        let stop = stop_pipe().1;
++        // SAFETY: one byte to our own pipe.
++        unsafe { libc::write(stop, b"x".as_ptr().cast(), 1) };
++        let until = Instant::now() + Duration::from_secs(1);
++        while READERS.load(Ordering::SeqCst) > 0 && Instant::now() < until {
++            take(self, &mut acks, &mut out);
++            std::thread::sleep(Duration::from_millis(1));
++        }
++        take(self, &mut acks, &mut out);
++        // Typing already queued for programs reaches them first.
++        let until = Instant::now() + Duration::from_millis(200);
++        while Instant::now() < until && self.panes.values().any(|p| p.input.pending.load(Ordering::SeqCst) > 0) {
++            std::thread::sleep(Duration::from_millis(1));
++        }
++        let h = self.handover(true);
++        if let Err(e) = write(&h) {
++            return e;
++        }
++        for p in self.panes.values() {
++            // SAFETY: plain fcntl on an fd we own; the new build takes it over.
++            unsafe { libc::fcntl(p.master.as_raw_fd(), libc::F_SETFD, 0) };
++        }
++        eprintln!("ph: handing over to {exe} after {} ms", t0.elapsed().as_millis());
++        let mut args = vec!["daemon".to_string(), self.cfg.sock_path.clone(), self.cfg.state_path.clone()];
++        if !self.cfg.log_path.is_empty() {
++            args.push(self.cfg.log_path.clone());
++        }
++        args.push("restore".into());
++        use std::os::unix::process::CommandExt;
++        let e = std::process::Command::new(exe).args(&args).env("PH_HANDOVER", &file).exec();
++        // The readers are stopped: there is no going on from here.
++        eprintln!("ph: exec {exe} failed: {e}; stopping");
++        std::process::exit(1);
++    }
++}
++
+ /// Which agent a process is, by its name: Claude Code's binary is
+ /// `claude` (`claude.exe` in some releases), Codex's is `codex`.
+ fn agent_kind(name: &str) -> Option<&'static str> {
+diff --git a/src/main.rs b/src/main.rs
+index ae4a19c..68b048a 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -52,6 +52,7 @@ fn main() {
+             let restore = a.iter().skip(3).any(|x| x == "restore");
+             server::run(server::Args { sock: arg(1), state: arg(2), log: a.get(3).filter(|l| *l != "restore").cloned().unwrap_or_default(), restore })
+         }
++        "handover-check" => core::check_handover(&arg(1)),
+         "do" => {
+             println!("{}", raw(&arg(1), &arg(2)));
+             0
+@@ -104,6 +105,17 @@ fn main() {
+             done(call(json!({"op": "move-focus", "pane": from, "dir": d})), false, |_| String::new())
+         }
+         "close" if a.len() > 1 => done(call(json!({"op": "kill", "pane": pane(&arg(1))})), false, |_| String::new()),
++        // Hot reload spike: the daemon re-executes into the ph binary on disk.
++        // It returns once the new build answers: the old one answers nothing
++        // after its reply.
++        "reload" => {
++            let r = done(call(json!({"op": "reload"})), false, |_| String::new());
++            let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
++            while r == 0 && client::check_version().is_err() && std::time::Instant::now() < until {
++                std::thread::sleep(std::time::Duration::from_millis(5));
++            }
++            r
++        }
+         "kill-server" => done(call(json!({"op": "kill-server"})), false, |_| String::new()),
+         "--skill" | "skill" => {
+             print!("{}", include_str!("../skills/ph/SKILL.md"));
+diff --git a/src/server.rs b/src/server.rs
+index 91448b6..c7cfabe 100644
+--- a/src/server.rs
++++ b/src/server.rs
+@@ -48,7 +48,14 @@ pub fn run(a: Args) -> i32 {
+         }
+         let _ = std::fs::remove_file(&a.sock);
+     }
+-    Core::kill_orphans(&a.state);
++    // Hot reload spike: an old build handed its panes over across exec.
++    let handover = std::env::var("PH_HANDOVER").ok();
++    // SAFETY: no other thread exists yet.
++    unsafe { std::env::remove_var("PH_HANDOVER") };
++    let handover = handover.and_then(|f| crate::core::read_handover(&f));
++    if handover.is_none() {
++        Core::kill_orphans(&a.state);
++    }
+     let listener = match UnixListener::bind(&a.sock) {
+         Ok(l) => l,
+         Err(e) => {
+@@ -89,8 +96,8 @@ pub fn run(a: Args) -> i32 {
+         client_buffer: num("PH_CLIENT_BUFFER", 8 << 20),
+     };
+     let mut core = Core::new(cfg, tx.clone());
+-    if a.restore {
+-        core.restore();
++    if a.restore || handover.is_some() {
++        core.restore(handover);
+     }
+     let ltx = tx.clone();
+     std::thread::spawn(move || accept_loop(listener, ltx));
+diff --git a/tests/workflows/x01-hot-reload.wf b/tests/workflows/x01-hot-reload.wf
+new file mode 100644
+index 0000000..6ea2381
+--- /dev/null
++++ b/tests/workflows/x01-hot-reload.wf
+@@ -0,0 +1,18 @@
++# Hot reload spike: the daemon re-executes into the ph binary on disk. Every
++# program keeps running with its screen and its whole history, the attached
++# client stays attached, and typing works after.
++ref: own
++term T 100 30
++expect clients=1 tabs=1
++newtab A
++say A flood 300
++expect A.text~="END"
++phrun R reload
++expect R.code=0
++history A
++expect A.hist.first=0 A.hist.last=299 A.hist.gaps=0 clients=1 tabs=2
++say A echo after
++expect A.text~="after"
++phrun R2 reload
++history A
++expect A.hist~="$ echo after\nafter" A.hist.first=0 clients=1

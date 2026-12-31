@@ -1,0 +1,94 @@
+# `ph auto continue NAME ANSWER` goes on with the run that stopped short: in its own conversation, with his answer, as
+# the same run and not as a new one. The log has all that happened to it. A command, and an agent of which there is no
+# conversation, cannot go on, and then nothing happens.
+ref: own
+size 200 40
+write now "2026-12-24 15:00"
+term T 200 40
+newtab S /bin/sh
+phrun A auto add scan --when "daily 07:00" --timeout 2m "Scan it all id=s-1"
+phrun C auto continue scan yes
+expect C.code=1 C.err~="nothing of scan is unfinished"
+phrun R auto run scan
+expect scan.state=working scan.session=s-1
+phrun C auto continue scan yes
+expect C.code=1 C.err~="goes on already"
+write auto/runs/scan-20261224-1500/outcome "blocked-on-owner which of the two"
+say scan finish
+advance 2700
+expect@6 auto/runs.jsonl.last~="\"outcome\":\"blocked-on-owner\""
+write now "2026-12-24 16:00"
+# Its pane is still there: the new one takes its place, or the conversation would be open twice.
+phrun C auto continue scan "the second one"
+expect C.code=0 C.out=scan-20261224-1500
+expect@6 scan.text~="resumed s-1" scan.text~="the second one" scan.state=working scan.session=s-1 tab.3.panes=scan focus=S
+expect auto/runs.jsonl.lines=1 auto/runs.jsonl~="\"outcome\":\"\"" auto/runs.jsonl~="\"end\":null"
+phrun W waiting
+expect W.out="no pane is waiting for you"
+# What it said before holds until it says something else.
+say scan finish
+advance 2700
+expect@6 auto/runs.jsonl~="\"outcome\":\"blocked-on-owner\"" auto/runs.jsonl.lines=1
+kill scan
+gone scan
+# Without a pane, and without a word.
+write now "2026-12-24 17:00"
+phrun C auto continue scan
+expect@6 C.code=0 scan.text~="resumed s-1" scan.text~="stopped before its end" scan.state=working
+write auto/runs/scan-20261224-1500/outcome "ok {\"new\":3}"
+write now "2026-12-24 17:05"
+say scan finish
+advance 2700
+expect@6 auto/runs.jsonl~="\"outcome\":\"ok\"" auto/runs.jsonl~="\"counters\":{\"new\":3}" auto/runs.jsonl.lines=1
+phrun G auto log scan
+expect G.out~="2026-12-24 15:00  ok  5 min  scan-20261224-1500\n     2026-12-24 15:00  started\n" G.out~="2026-12-24 15:00  blocked-on-owner  which of the two\n     2026-12-24 16:00  continued         the second one\n" G.out~="2026-12-24 17:00  continued\n     2026-12-24 17:05  ok\n"
+phrun J auto log scan --json
+expect J.out~="\"trail\":[{\"at\":" J.out~="\"what\":\"continued\",\"why\":\"the second one\""
+phrun W waiting
+expect W.out!~="unfinished"
+# What it was asked first is still there.
+newtab F /bin/sh
+say F cat auto/runs/scan-20261224-1500/prompt-1
+expect F.text~="Scan it all id=s-1"
+# He answers in its pane himself: that is the run going on as well.
+write now "2026-12-24 18:00"
+phrun R auto run scan
+expect scan.state=working scan.session=s-1
+write auto/runs/scan-20261224-1800/outcome "blocked-on-owner which now"
+say scan finish
+advance 2700
+expect@6 auto/runs.jsonl.last~="\"outcome\":\"blocked-on-owner\""
+restart
+expect@8 scan.text~="resumed s-1" scan.shown=idle
+phrun W waiting
+expect W.out~="unfinished: which now"
+say scan work
+expect scan.state=working auto/runs.jsonl.last~="\"end\":null" auto/runs.jsonl.last~="in its pane"
+phrun W waiting
+expect W.out="no pane is waiting for you"
+phrun C auto continue scan again
+expect C.code=1 C.err~="goes on already"
+write auto/runs/scan-20261224-1800/outcome "ok"
+say scan finish
+advance 2700
+expect@6 auto/runs.jsonl.last~="\"outcome\":\"ok\"" auto/runs.jsonl.lines=2
+# Its time limit is one for each time.
+phrun R auto run scan
+expect scan.state=working scan.session=s-1
+advance 120000
+expect@6 auto/runs.jsonl.last~="over its time limit of 2 min"
+phrun W waiting
+expect W.out~="unfinished, it failed: it was over its time limit"
+phrun C auto continue scan
+expect@6 C.code=0 scan.state=working auto/runs.jsonl.lines=3
+advance 120000
+expect@6 auto/runs.jsonl.last~="over its time limit of 2 min"
+# A command cannot.
+phrun A auto add job --when "daily 07:00" --cmd "exit 3"
+phrun R auto run job
+expect@20 auto/runs.jsonl.last~="\"reason\":\"exit 3\""
+phrun C auto continue job
+expect C.code=1 C.err~="was a command, which cannot go on" C.err~="ph auto dismiss job" auto/runs.jsonl.last~="\"outcome\":\"failed\""
+phrun W waiting
+expect W.out~="job " W.out~="unfinished, it failed: exit 3"
+expect unhandled=0

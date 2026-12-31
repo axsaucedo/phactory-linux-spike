@@ -1,0 +1,82 @@
+# What makes something public, deletes, releases or force-pushes is asked on the Phactory Floor, on a card that comes from Claude
+# Code's own question and from nothing else. Claude Code waits for ph's hook, ph writes what waits into a file for the Floor,
+# the host user presses a key on the card, and the hook gives Claude Code their yes or no for this one call. Nobody has a command
+# for it. The Floor is a stand-in here (phfake floor) that answers the first question from its own process, as the real one does.
+ref: the host user, 28 December 2026, on card v9p: "it shoudl be directly tied to the factory floor card. Not something that ph does on demand. [...] So that this explicitly triggers a user consent step."
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent
+write repo.sh "git init -q r; cd r; git config user.email a@b.c; git config user.name a; git commit -q --allow-empty -m 'the first lantern'; git remote add origin https://me:made-up-token@example.com/shop.git; git remote add other https://example.com/other.git; echo made-$((1+1))"
+say S sh repo.sh
+expect@10 S.text~="made-2"
+write asks.sh "jq -r '.[] | \"held by \" + .pane + \": \" + .text, \"it says: \" + .says' phantom/asks.json; echo listed-$((1+1))"
+write steal.sh "q=$(jq -c '{op: \"answer\", name: .[0].code, text: \"yes\", data: (.[0].text | @base64)}' phantom/asks.json); $PH_BIN do $PH_SOCK \"$q\"; $PH_FAKE as A $PH_BIN do $PH_SOCK \"$q\"; PH_PANE=p4 $PH_BIN do $PH_SOCK \"$q\"; $PH_BIN do $PH_SOCK '{\"op\":\"answer\",\"text\":\"ready\"}'; $PH_BIN answer x yes; echo stolen-$((1+1))"
+term T 200 45 +shader
+expect clients=1 A.state=idle
+write floor.sh "exec $PH_FAKE floor"
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+expect P.code=0
+termkeys T C-a g
+expect@15 focus=phantom tab.3.panes=phantom,p4 T.screen~="FLOOR"
+# All of the question is there, also what does not show on a screen, and where it goes: the address without the password in it.
+write ask.sh "$PH_BIN send A \"$(sed s@[$]PH_DIR@$PH_DIR@ q$1)\" --enter"
+write q1 "permit Bash {\"command\":\"git -C $PH_DIR/r push --force origin main\\u200b\",\"description\":\"Put it right\"}"
+say S clear; sh ask.sh 1
+expect@5 A.state=blocked A.kind=permission A.text~="its own dialog?"
+expect@10 asks~="A held"
+say S clear; sh asks.sh
+expect@5 S.text~="held by A: tool: Bash" S.text~="folder: /work/shop" S.text~="u{200b}" S.text~="target: https://example.com/shop.git" S.text~="the first lantern" S.text~="it says: Put it right" S.text!~="made-up-token" S.text~="listed-2"
+# It stays for as long as they need.
+advance 3600000
+expect A.state=blocked A.text!~="hook:"
+# No session answers it, whatever name it gives itself, there is no command for it, and none types on the Floor.
+say S clear; sh steal.sh
+expect@5 S.text~="only the program of the Phactory Floor itself answers a question; nothing was answered" S.text!~="\"ok\":true" S.text~="stolen-2"
+phrun P send p4 yes --enter
+expect P.code=1 P.err~="p4 is a page of the host user, and only their keyboard types there"
+# Nor does a program that the Floor starts, right after a key, nor the Floor itself for a text that is not the question's, nor
+# when the key is long ago.
+type p4 "child\r"
+expect@10 p4.text~="only the program of the Phactory Floor itself answers a question"
+type p4 "wrong\r"
+expect@10 p4.text~="the card does not say letter by letter what is asked; nothing was answered"
+type p4 "late\r"
+expect p4.text~="late: read"
+advance 6000
+write late-goes ""
+expect@10 p4.text~="ph has seen no key of the host user on the Phactory Floor just now; nothing was answered"
+expect A.state=blocked A.text!~="hook:" mandate-ledger.md.lines=0
+# Their key does, for this one time and with no rule for the next. The ledger says no more than ph knows.
+type p4 "yes\r"
+expect@10 p4.text~="A has the yes" A.state=working A.text~="\"behavior\":\"allow\"" A.text!~="updatedPermissions"
+expect mandate-ledger.md.lines=1 mandate-ledger.md.last~="A asked for a permission (" mandate-ledger.md.last~="yes on its card of the Phactory Floor, by keys from a terminal window: \"tool: Bash" mandate-ledger.md.last~="push --force origin main"
+# Once.
+type p4 "yes\r"
+expect@10 p4.text~="no question none waits here" mandate-ledger.md.lines=1
+# A no carries their words. A subagent's question names it, and its row is right again after it.
+say A report state=working,id=a1,title=docs
+say A "permit a1 Bash {\"command\":\"gh repo delete shop --yes\"}"
+expect@5 A.state=blocked A.msg="docs: approve Bash: gh repo delete shop --yes"
+expect@10 asks~="A held"
+say S clear; sh asks.sh
+expect@5 S.text~="held by A: asked by its subagent: docs" S.text~="listed-2"
+type p4 "no not that one\r"
+expect@10 A.text~="\"behavior\":\"deny\"" A.text~="said no to this: not that one" A.state=working mandate-ledger.md.lines=2 mandate-ledger.md.last~="no (not that one) on its card"
+# Where a push goes is right on the card, or not there: to another remote, and behind a `cd`.
+write q2 "permit Bash {\"command\":\"git -C $PH_DIR/r push --force other main\"}"
+say S clear; sh ask.sh 2
+expect@5 A.state=blocked
+expect@10 asks~="A held"
+say S clear; sh asks.sh
+expect@5 S.text~="target: https://example.com/other.git" S.text~="listed-2"
+type p4 "no\r"
+expect@10 A.state=working
+write q3 "permit Bash {\"command\":\"cd $PH_DIR/r && git push --force\"}"
+say S clear; sh ask.sh 3
+expect@5 A.state=blocked
+expect@10 asks~="A held"
+say S clear; sh asks.sh
+expect@5 S.text~="git push --force" S.text!~="target:" S.text~="listed-2"
+type p4 "no\r"
+expect@10 A.state=working

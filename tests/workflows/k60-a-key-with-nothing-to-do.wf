@@ -1,0 +1,45 @@
+# A key of ph that has nothing to do where it is pressed says so on the status line, in one short sentence. Without it the key looks
+# as if it had not arrived. Escape after the prefix only takes that back and says nothing.
+ref: own
+newtab S /bin/sh
+term T 160 40
+expect clients=1 tabs=1 focus=S
+termkeys T C-a q
+expect T.row.39~="C-a q is no key of ph · C-a ? lists them" unhandled=1
+termkeys T C-a z
+expect T.row.39~="C-a z it is the only pane of its tab" tab.1.zoom=
+termkeys T C-a }
+expect T.row.39~="C-a } it is the only pane of its tab"
+termkeys T C-a 9
+expect T.row.39~="C-a 9 there is no tab 9" active=1
+termkeys T M-8
+expect T.row.39~="M-8 there is no tab 8" active=1
+termkeys T C-l
+expect T.row.39~="C-l no pane on the right"
+termkeys T C-h
+expect T.row.39~="C-h no pane on the left"
+termkeys T C-j
+expect T.row.39~="C-j no pane below"
+termkeys T C-k
+expect T.row.39~="C-k no pane above"
+termkeys T C-backslash
+expect T.row.39~="no pane to go back to in this tab"
+termkeys T C-a h
+expect T.row.39~="C-a h no edge to move there"
+advance 3000
+expect T.row.39!~="no edge"
+termkeys T C-a Escape
+sleep 200
+expect T.row.39!~="no key"
+# With somewhere to go they say nothing.
+termkeys T C-a s
+expect tab.1.panes=S,p2 focus=p2
+termkeys T C-h
+expect focus=S T.row.39!~="no pane"
+# A pane that is too narrow to be split says so, and nothing is opened.
+termsize T 12 12
+expect tab.1.panes=S,p2
+termkeys T C-a s
+termkeys T C-a s
+termsize T 160 40
+expect T.row.39~="pane too small to split"

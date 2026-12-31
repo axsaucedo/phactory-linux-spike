@@ -1,0 +1,10 @@
+# A comment of before stands on the page also when the words that it was about are gone: at its old line, and it says so. The
+# page here has no other comment and no mark, so the row of the comment is all that can make it higher than its text.
+ref: the brief of the third round, 27 December 2026: "No earlier comment may be lost"
+newtab S /bin/sh
+write doc.md "# Plan\n\nFirst we build it."
+write again.sh "$PH_EDITOR_BIN -M --notes $PWD/none.txt --sent $1 --keys '' --shot $2 --size 60x20 doc.md > /dev/null 2>&1; cksum < $2"
+write old.txt "doc.md:3: is it still so?\n    > Words that are gone.\n"
+write empty.txt ""
+say S sh again.sh empty.txt a.png > a; sh again.sh old.txt b.png > b; cmp -s a b && echo the sa''me || echo ano''ther; [ -s b.png ] && echo dra''wn
+expect@10 S.text~="another" S.text~="drawn"

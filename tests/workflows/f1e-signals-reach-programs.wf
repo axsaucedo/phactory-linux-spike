@@ -1,0 +1,31 @@
+# The daemon blocks SIGINT, SIGTERM and SIGHUP for its own signal thread; no
+# program in a pane may start with them blocked. Ctrl-C ends a program run
+# from a plain shell and one started directly, and a program a shell
+# left in the background goes with its pane when the server is stopped.
+ref: tmux
+size 120 40
+attach
+newtab S /bin/sh
+# The child shell prints once it is in front, so Ctrl-C cannot come too early.
+say S sh -c 'echo begin-$((1+1)); exec sleep 60'
+expect S.text~="begin-2"
+keys C-c
+say S echo back-$((1+1))
+expect S.text~="back-2"
+newtab D /bin/sleep 60
+expect D.pid>=1
+keys C-c
+expect D.exit=sig2 D.state=error
+gone D
+# A daemon of its own, so stopping it leaves S here to look for the program.
+term T 100 30 @own
+expect@5 T.row.0~=" 1 "
+phrun N @own new -n bg /usr/bin/env HISTFILE=/dev/null /bin/sh
+phrun G @own send bg "sleep 60 & echo $! > bgpid" --enter
+expect N.code=0 G.code=0
+say S until test -s bgpid; do sleep 0.1; done; echo pid-$((1+1))
+expect S.text~="pid-2"
+phrun K @own kill-server
+expect K.code=0 T.alive=false
+say S for i in 1 2 3 4 5; do kill -0 $(cat bgpid) 2>&- || break; sleep 0.2; done; kill -0 $(cat bgpid) 2>&- && echo alive-$((1+1)) || echo ended-$((1+1))
+expect@5 S.text~="ended-2" S.text!~="alive-2"

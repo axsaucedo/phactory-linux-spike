@@ -1,0 +1,47 @@
+# One afternoon in small, line S6 of the acceptance page of the global session: two agents
+# in the tab in front of him end, and two in a tab behind, and one says that it needs him
+# and goes on working. He is told of four: all but the one in whose pane he is.
+# 27 December 2026: the newest is at the top, and what is dealt with stays, dim. The owner: "this is more of a rolling menu, where as soon as i press enter or dismiss in one of those, then it gets marked as red, so it goes dim".
+# 27 December 2026: one group, "needs you", the newest at the top. The owner, of a second one: "later sounds uselss tho. no? Either it needs me or i've dismissed it."
+# 27 December 2026: every row of the list has a notification, and nothing else has one, wherever he is. The owner: "any notifications that i get should get banners. no choosing of one vs other. etc."
+ref: the design record, the acceptance page of the global session, S6
+size 160 40
+newtab A fake:claude agent
+split A h B fake:claude agent
+newtab C fake:claude agent
+split C h D fake:claude agent
+newtab E fake:claude agent
+term T 160 40
+phrun L set sidebar=on group=tabs
+phrun N set mode=on
+focus A
+expect active=1 looking=true
+say A work
+say A finish
+say B work
+say B finish
+advance 3000
+expect@5 notify.jsonl.lines=1 notify.jsonl~="\"pane\":\"B\"" notify.jsonl~="\"decision\":\"sent\"" banners.lines=1
+say C work
+say C finish
+advance 3000
+expect@5 banners.lines=2 banners.last~="post	C	C	" banners.last~="	none	" banners.last~="finished after"
+say D work
+say D finish
+advance 3000
+expect@5 banners.lines=3 banners.last~="post	D	D	" banners.last~="finished after"
+# The fourth in a minute is in the one that is shared (a03).
+say E work
+say E needs I go on, but I want 4 downloads
+expect@5 E.state=working T.screen~="I go on, but I want"
+advance 7000
+expect@5 banners.lines=4 banners.last~="post	+more	E	" banners.last~="	sound	" banners.last~="	I go on, but I want 4 downloads	"
+phrun W waiting
+expect W.out~="working" W.out~="needs you: I go on, but I want 4 downloads"
+focus E
+focus A
+expect T.screen~="I go on, but I want" E.kind=needs
+focus E
+termkeys T y e s Enter
+focus A
+expect E.state=working E.kind= T.screen~="I go on, but I want" T.screen~="NEEDS YOU                    3" T.row.39!~="needs you"

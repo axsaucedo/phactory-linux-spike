@@ -1,0 +1,793 @@
+diff --git a/src/client.rs b/src/client.rs
+index 63f9ca1..773f9b3 100644
+--- a/src/client.rs
++++ b/src/client.rs
+@@ -91,7 +91,7 @@ static KITTY: OnceLock<bool> = OnceLock::new();
+ static SIG_W: AtomicI32 = AtomicI32::new(-1);
+ 
+ const SETUP: &str = "\x1b[?1049h\x1b[?2004h\x1b[?1000h\x1b[?1002h\x1b[?1006h\x1b[?1004h\x1b[H\x1b[2J";
+-const TEARDOWN: &str = "\x1b[?1004l\x1b[?1006l\x1b[?1002l\x1b[?1000l\x1b[?2004l\x1b[0 q\x1b[?25h\x1b[0m\x1b[?1049l";
++const TEARDOWN: &str = "\x1b]104\x1b\\\x1b]112\x1b\\\x1b[?1004l\x1b[?1006l\x1b[?1002l\x1b[?1000l\x1b[?2004l\x1b[0 q\x1b[?25h\x1b[0m\x1b[?1049l";
+ 
+ /// Put the terminal back as we found it. Safe to call twice, and from a
+ /// panic or a signal path.
+@@ -121,6 +121,14 @@ fn size() -> (u16, u16) {
+     (ws.ws_col.max(1), ws.ws_row.max(1))
+ }
+ 
++/// SPIKE: the window in pixels, for the cell size after a font change.
++fn px() -> (u16, u16) {
++    // SAFETY: winsize is plain data; TIOCGWINSZ fills it.
++    let mut ws: libc::winsize = unsafe { std::mem::zeroed() };
++    unsafe { libc::ioctl(1, libc::TIOCGWINSZ, &mut ws) };
++    (ws.ws_xpixel, ws.ws_ypixel)
++}
++
+ /// Ask the terminal, once, what the daemon needs to know about it: whether
+ /// it speaks the kitty keyboard protocol, its foreground, background and
+ /// cursor colours, the first 16 palette colours and its cell size in pixels.
+@@ -321,7 +329,7 @@ fn pump(s: &mut UnixStream, sig_r: i32) -> Result<String, String> {
+             for &sig in &b[..n.max(0) as usize] {
+                 if sig as i32 == libc::SIGWINCH {
+                     let (cols, rows) = size();
+-                    let r = serde_json::json!({"op": "ui-size", "cols": cols, "rows": rows});
++                    let r = serde_json::json!({"op": "ui-size", "cols": cols, "rows": rows, "a": px().0, "b": px().1});
+                     let _ = s.write_all(&frame(b'J', r.to_string().as_bytes()));
+                 } else {
+                     return Ok(format!("ph: stopped by signal {sig}"));
+diff --git a/src/core.rs b/src/core.rs
+index 9aef865..3f56c61 100644
+--- a/src/core.rs
++++ b/src/core.rs
+@@ -11,6 +11,7 @@ use crate::layout::{self, Dir, Node, PaneId, Rect};
+ use crate::proto::{self, Facts, Reply, Req, frame};
+ use crate::stream::{self, Sub};
+ use crate::copy::{Copy, Outcome};
++use crate::fx;
+ use crate::draw::{self, Cursor, Grid};
+ use crate::vt::{self, Coordinate, Key, Mode, Mods, Point, StatusKind, StatusState, Terminal};
+ use crate::agents::{self, Session};
+@@ -315,6 +316,8 @@ struct Client {
+     cursor: Option<Cursor>,
+     /// The window title last sent.
+     title: String,
++    /// SPIKE: the palette words last sent to this client.
++    fx: Vec<u32>,
+ }
+ 
+ /// The program in front in a pane, the folder it is in, and the known agent
+@@ -438,6 +441,9 @@ pub struct Core {
+     /// The owner's terminal's colours and cell size, from the last client
+     /// that attached; programs asking for them get these.
+     facts: Facts,
++    /// SPIKE: the shader's channel, on with PH_FX=tick or stamp.
++    fx: Option<fx::Fx>,
++    popup: bool,
+ }
+ 
+ impl Core {
+@@ -475,6 +481,8 @@ impl Core {
+             log: None,
+             last: None,
+             facts: Facts::default(),
++            fx: fx::Fx::from_env(),
++            popup: false,
+             bell: false,
+             clip: None,
+             drag: None,
+@@ -661,6 +669,11 @@ impl Core {
+         if let Some(t) = self.drawn.filter(|_| self.dirty && !behind && !self.ui.is_empty()) {
+             due = Some(due.map_or(t + FRAME, |d| d.min(t + FRAME)));
+         }
++        if !self.ui.is_empty()
++            && let Some(t) = self.fx.as_ref().and_then(|f| f.due())
++        {
++            due = Some(due.map_or(t, |d| d.min(t)));
++        }
+         due.map(|d| d.saturating_duration_since(now).max(Duration::from_millis(1)))
+     }
+ 
+@@ -869,11 +882,34 @@ impl Core {
+                     if r.cols > 2 && r.rows > 4 {
+                         self.ui_cols = r.cols as u16;
+                         self.ui_rows = r.rows as u16;
++                        if r.a > 0 && r.b > 0 {
++                            self.facts.cell_w = (r.a / r.cols) as u32;
++                            self.facts.cell_h = (r.b / r.rows) as u32;
++                        }
+                         self.relayout();
+                     }
+                     Reply::ok()
+                 }
+             }
++            // SPIKE: the showpieces' switches.
++            "popup" => {
++                self.popup = !self.popup;
++                Reply::ok()
++            }
++            "sidebar" => {
++                let on = layout::SIDE.load(std::sync::atomic::Ordering::Relaxed) == 0;
++                layout::SIDE.store(if on { 26 } else { 0 }, std::sync::atomic::Ordering::Relaxed);
++                self.relayout();
++                Reply::ok()
++            }
++            "zoom" => {
++                if let Some(t) = self.tabs.get_mut(self.cur) {
++                    t.zoom = if t.zoom.is_some() { None } else { Some(t.active) };
++                }
++                self.relayout();
++                Reply::ok()
++            }
++            "fx-bytes" => Reply::text(self.fx.as_ref().map_or(0, |f| f.bytes).to_string()),
+             "resize-pane" => match need(target) {
+                 Ok(id) => {
+                     if r.data.len() == 1 {
+@@ -982,7 +1018,7 @@ impl Core {
+                         self.apply_facts(id);
+                     }
+                 }
+-                self.ui.push(Client { sub, ascii: r.ascii, pane, prev: Vec::new(), cursor: None, title: String::new() });
++                self.ui.push(Client { sub, ascii: r.ascii, pane, prev: Vec::new(), cursor: None, title: String::new(), fx: Vec::new() });
+                 self.clients += 1;
+                 if pane.is_none() && self.tabs.is_empty() {
+                     let _ = self.open(None, Dir::H, "", Vec::new(), &r.cwd); // a first tab, where ph was run
+@@ -2108,6 +2144,15 @@ impl Core {
+         // held back. Under a flood a frame goes out at most every FRAME, or
+         // the program would wait for screens nobody can see.
+         if !self.dirty || self.drawn.is_some_and(|t| t.elapsed() < FRAME) {
++            // SPIKE: a tick sends only the clock, and never makes a frame wait.
++            if let Some(f) = self.fx.as_mut().filter(|f| f.due().is_some_and(|t| t <= Instant::now())) {
++                for c in self.ui.iter_mut().filter(|c| c.pane.is_none() && c.sub.queued() <= 4096) {
++                    let b = f.bytes(&mut c.fx, false);
++                    if !b.is_empty() {
++                        c.sub.push(&frame(b'O', &b));
++                    }
++                }
++            }
+             return;
+         }
+         if self.tabs.is_empty() {
+@@ -2166,6 +2211,22 @@ impl Core {
+             let title = format!("ph · {}", self.tab_title);
+             let cl = &mut self.ui[i];
+             let mut bytes = draw::diff(&cl.prev, g, cl.cursor.as_ref(), c);
++            let cells = !bytes.is_empty();
++            if let Some(f) = self.fx.as_mut() {
++                let moved = cl.cursor.as_ref().is_none_or(|p| (p.x, p.y, p.visible, p.shape) != (c.x, c.y, c.visible, c.shape));
++                let b = f.bytes(&mut cl.fx, moved);
++                if !b.is_empty() {
++                    // inside the same synchronised update, so cells and numbers land together
++                    let mut all = b"\x1b[?2026h".to_vec();
++                    all.extend_from_slice(&b);
++                    if bytes.is_empty() {
++                        all.extend_from_slice(b"\x1b[?2026l");
++                    } else {
++                        all.extend_from_slice(&bytes[8..]);
++                    }
++                    bytes = all;
++                }
++            }
+             // The window title names the tab in front; ST, not BEL, ends it.
+             if cl.title != title {
+                 bytes.extend_from_slice(format!("\x1b]2;{title}\x1b\\").as_bytes());
+@@ -2186,7 +2247,10 @@ impl Core {
+             // Only a frame with something in it starts the wait: a key makes
+             // an empty one before its echo comes, which must not hold the
+             // echo back.
+-            self.drawn = Some(Instant::now());
++            // SPIKE: numbers for the shader alone do not count either.
++            if cells {
++                self.drawn = Some(Instant::now());
++            }
+             cl.prev = g.clone();
+             cl.cursor = Some(Cursor { ..*c });
+         }
+@@ -2213,6 +2277,14 @@ impl Core {
+         }
+         self.tab_title = tabs.iter().find(|t| t.active).map(|t| t.name.clone()).unwrap_or_default();
+         self.tab_spans = draw::tab_bar(&mut g, &tabs, ascii);
++        let mut scene = fx::Scene { cols: cols as i32, rows: rows as i32, cell: (self.facts.cell_w, self.facts.cell_h), focus: self.term_focus, prefix: self.prefix, tab: self.cur, ..Default::default() };
++        scene.tab_ids = self.tabs.iter().map(|t| t.root.first()).collect();
++        for (i, t) in tabs.iter().enumerate() {
++            let roll = t.marks.iter().copied().max_by_key(|s| draw::rank(s)).unwrap_or("none");
++            if let Some((a, b)) = self.tab_spans.get(i) {
++                scene.tabs.push((*a, *b, roll));
++            }
++        }
+         let mut cursor = Cursor { x: 0, y: 0, visible: false, shape: 0 };
+         let mut hints: &[(&str, &str)] = &draw::HINTS;
+         let mut prompt: Option<(String, String)> = None;
+@@ -2261,7 +2333,11 @@ impl Core {
+                 if focused {
+                     hints = if p.copy.is_some() { &draw::COPY_HINTS } else if p.hold.is_some() { &draw::SCROLL_HINTS } else { &draw::HINTS };
+                 }
+-                draw::pane_box(&mut g, &draw::PaneView { bx, focused, state, prog, folder, msg, mode }, ascii);
++                let label = draw::pane_box(&mut g, &draw::PaneView { bx, focused, state, prog, folder, msg, mode }, ascii);
++                scene.panes.push((id, bx, state, label, t.zoom == Some(id)));
++                if focused {
++                    scene.active = id;
++                }
+                 if focused && cells {
+                     let (cx, cy) = (p.term.cursor_x().unwrap_or(0) as i32, p.term.cursor_y().unwrap_or(0) as i32);
+                     // Scrolled back, the program's cursor is somewhere below the view.
+@@ -2282,6 +2358,37 @@ impl Core {
+             hints = &typing;
+         }
+         draw::status_line(&mut g, &counts, self.prefix, hints, ascii);
++        let all: Vec<(String, &'static str, usize)> = self.tabs.iter().enumerate().flat_map(|(ti, t)| {
++            let mut ids = Vec::new();
++            t.root.leaves(&mut ids);
++            ids.into_iter().filter_map(|id| self.panes.get(&id)).map(|p| {
++                let fg = p.fg.as_ref().unwrap_or(&unknown);
++                (format!("{} {}", p.name, fg.prog), Self::shown(p, fg), ti)
++            }).collect::<Vec<_>>()
++        }).collect();
++        let side = layout::SIDE.load(std::sync::atomic::Ordering::Relaxed);
++        if side > 0 {
++            let r = Rect { x: 0, y: 1, w: side, h: rows as i32 - 2 };
++            let mut list = Vec::new();
++            for (ti, t) in tabs.iter().enumerate() {
++                list.push((format!("{} {}", ti + 1, t.name), "", t.active));
++                list.extend(all.iter().filter(|a| a.2 == ti).map(|a| (a.0.clone(), a.1, false)));
++            }
++            draw::sidebar(&mut g, r, &list, ascii);
++            scene.sidebar = Some(r);
++        }
++        if self.popup {
++            let (w, h) = ((cols as i32 * 3 / 5).max(20), (all.len() as i32 + 4).min(rows as i32 - 6).max(6));
++            let r = Rect { x: (cols as i32 - w) / 2, y: (rows as i32 - h) / 2, w, h };
++            let list: Vec<(String, &'static str)> = all.iter().map(|a| (a.0.clone(), a.1)).collect();
++            draw::popup(&mut g, r, &list, ascii);
++            scene.popup = Some(r);
++            cursor = Cursor { x: r.x + 16, y: r.y + 1, visible: true, shape: 2 };
++        }
++        scene.cursor = cursor.visible.then_some((cursor.x, cursor.y));
++        if let Some(f) = self.fx.as_mut() {
++            f.update(scene);
++        }
+         (g, cursor)
+     }
+ 
+diff --git a/src/draw.rs b/src/draw.rs
+index 000a983..ebdfd14 100644
+--- a/src/draw.rs
++++ b/src/draw.rs
+@@ -48,6 +48,10 @@ fn fg(c: (u8, u8, u8)) -> Style {
+ 
+ /// A program colour within 2 steps of a key moves 3 steps away from it.
+ fn sanitise(c: StyleColor) -> StyleColor {
++    let c = match c {
++        StyleColor::Palette(i) if i >= 16 && std::env::var_os("PH_FX").is_some() => rgb(crate::fx::xterm(i)),
++        c => c,
++    };
+     let StyleColor::Rgb(r, g, b) = c else { return c };
+     let near = |k: &(u8, u8, u8)| r.abs_diff(k.0) <= 2 && g.abs_diff(k.1) <= 2 && b.abs_diff(k.2) <= 2;
+     if !KEYS.iter().any(near) {
+@@ -238,7 +242,7 @@ pub fn tab_bar(g: &mut Grid, tabs: &[TabView], ascii: bool) -> Vec<(i32, i32)> {
+     let mut x = 0;
+     for (i, t) in tabs.iter().enumerate() {
+         let roll = t.marks.iter().copied().max_by_key(|s| rank(s)).unwrap_or("none");
+-        let bg = if t.active { rgb(TAB_BG) } else { StyleColor::None };
++        let bg = if t.active && std::env::var_os("PH_FX").is_none() { rgb(TAB_BG) } else { StyleColor::None };
+         let base = Style { fg_color: rgb(if t.active { BRIGHT } else { DIM }), bg_color: bg, bold: t.active, ..Default::default() };
+         let num = Style { fg_color: if t.active { rgb(K_ACTIVE) } else { rgb(DIM) }, ..base };
+         let name = if matches!(roll, "blocked" | "error" | "done") { Style { fg_color: rgb(state_color(roll)), ..base } } else { base };
+@@ -268,10 +272,10 @@ pub fn tab_bar(g: &mut Grid, tabs: &[TabView], ascii: bool) -> Vec<(i32, i32)> {
+ }
+ 
+ /// A box on all four sides, rounded, with the pane's label on the top edge.
+-pub fn pane_box(g: &mut Grid, p: &PaneView, ascii: bool) {
++pub fn pane_box(g: &mut Grid, p: &PaneView, ascii: bool) -> i32 {
+     let b = p.bx;
+     if b.w < 2 || b.h < 2 {
+-        return;
++        return 0;
+     }
+     let line = fg(if p.focused { K_ACTIVE } else { GREY });
+     let [tl, tr, bl, br, h, v] = if ascii { ["+", "+", "+", "+", "-", "|"] } else { ["╭", "╮", "╰", "╯", "─", "│"] };
+@@ -305,10 +309,55 @@ pub fn pane_box(g: &mut Grid, p: &PaneView, ascii: bool) {
+             x = put(g, x, b.y, part, text, end);
+         }
+     }
+-    put(g, x, b.y, " ", text, end);
++    let x = put(g, x, b.y, " ", text, end);
+     if !p.mode.is_empty() {
+         let w = p.mode.chars().count() as i32 + 2;
+         put(g, (end - w).max(b.x + 1), b.y, &format!(" {} ", p.mode), Style { fg_color: rgb(MODE), bold: true, ..Default::default() }, end);
++        return 255;
++    }
++    x - b.x - 2
++}
++
++/// SPIKE: the finder's cells, a list over the middle of the screen.
++pub fn popup(g: &mut Grid, r: Rect, rows: &[(String, &'static str)], ascii: bool) {
++    let bg = rgb((18, 18, 26));
++    let base = Style { fg_color: rgb(DIM), bg_color: bg, ..Default::default() };
++    let right = r.x + r.w;
++    for y in 0..r.h {
++        put(g, r.x, r.y + y, &" ".repeat(r.w as usize), base, right);
++    }
++    let line = Style { fg_color: rgb(K_POPUP), ..base };
++    let mid = "─".repeat((r.w - 2) as usize);
++    put(g, r.x, r.y, &format!("╭{mid}╮"), line, right);
++    put(g, r.x, r.y + r.h - 1, &format!("╰{mid}╯"), line, right);
++    for y in 1..r.h - 1 {
++        put(g, r.x, r.y + y, "│", line, right);
++        put(g, right - 1, r.y + y, "│", line, right);
++    }
++    put(g, r.x + 3, r.y + 1, "› find a pane", Style { fg_color: rgb(BRIGHT), ..base }, right - 1);
++    for (i, (name, st)) in rows.iter().enumerate().take((r.h - 4).max(0) as usize) {
++        let y = r.y + 3 + i as i32;
++        let b = if i == 0 { Style { bg_color: rgb((44, 40, 66)), fg_color: rgb(BRIGHT), ..base } } else { base };
++        put(g, r.x + 2, y, &" ".repeat((r.w - 4) as usize), b, right - 2);
++        let x = put(g, r.x + 3, y, mark(st, ascii), Style { fg_color: rgb(state_color(st)), ..b }, right - 2);
++        put(g, x + 2, y, name, b, right - 2);
++    }
++}
++
++/// SPIKE: the sidebar's cells: tabs with their panes under them.
++pub fn sidebar(g: &mut Grid, r: Rect, rows: &[(String, &'static str, bool)], ascii: bool) {
++    let right = r.x + r.w - 1;
++    put(g, r.x + 2, r.y, "SPACES", Style { fg_color: rgb(DIM), bold: true, ..Default::default() }, right);
++    for (i, (name, st, on)) in rows.iter().enumerate().take((r.h - 2).max(0) as usize) {
++        let y = r.y + 2 + i as i32;
++        let head = st.is_empty();
++        let c = if *on { BRIGHT } else if head { DIM } else { (120, 120, 124) };
++        let s = Style { fg_color: rgb(c), bold: head, ..Default::default() };
++        let mut x = r.x + if head { 2 } else { 4 };
++        if !head {
++            x = put(g, x, y, mark(st, ascii), Style { fg_color: rgb(state_color(st)), ..Default::default() }, right) + 1;
++        }
++        put(g, x, y, name, s, right);
+     }
+ }
+ 
+diff --git a/src/fx.rs b/src/fx.rs
+new file mode 100644
+index 0000000..3a998b4
+--- /dev/null
++++ b/src/fx.rs
+@@ -0,0 +1,411 @@
++// SPIKE (looks-shader): the channel to the Ghostty shader. The daemon tells
++// the shader where everything is, what state it is in and when it changed,
++// as numbers in palette entries 16 to 255 (OSC 4), which Ghostty hands to
++// shaders as `iPalette`. No pixel of the screen is used. See REPORT.md.
++use crate::layout::{PaneId, Rect};
++use std::collections::BTreeMap;
++use std::time::{Duration, Instant};
++
++pub const GEO: u32 = 220; // ms: panes, sidebar, active tab
++pub const RING: u32 = 260;
++pub const POP: u32 = 170;
++pub const SWITCH: u32 = 180;
++const SLOTS: usize = 240;
++const BASE: usize = 16;
++const TABS: usize = 20;
++const PANES: usize = 60;
++pub const MAX_TABS: usize = 20;
++pub const MAX_PANES: usize = 30;
++
++/// What the frame just composed shows.
++#[derive(Clone, Default)]
++pub struct Scene {
++    pub cols: i32,
++    pub rows: i32,
++    pub cell: (u32, u32),
++    pub focus: bool,
++    pub prefix: bool,
++    pub tab: usize,
++    pub tab_ids: Vec<PaneId>, // the first pane of each tab stands for the tab
++    pub tabs: Vec<(i32, i32, &'static str)>,
++    pub panes: Vec<(PaneId, Rect, &'static str, i32, bool)>, // box, state, label width (255: keep the edge), zoomed
++    pub active: PaneId,
++    pub popup: Option<Rect>,
++    pub sidebar: Option<Rect>,
++    /// The cursor's cell while it shows: with Ghostty's cursor uniform it gives the exact place of cell 0,0.
++    pub cursor: Option<(i32, i32)>,
++}
++
++#[derive(Clone, Copy, Default)]
++struct Ev {
++    t: u32, // clock ms, 0 = settled
++    dur: u32,
++}
++
++struct PaneFx {
++    new: Rect,
++    old: Rect,
++    geo: Ev,
++    state: u32,
++    was: u32,
++    st: Ev,
++    label: i32,
++    top: bool,
++    ghost: bool,
++}
++
++#[derive(PartialEq, Clone, Copy)]
++pub enum Mode {
++    /// The daemon sends the clock every tick: works with Ghostty's animation loop off.
++    Tick,
++    /// As Stamp, and the daemon asks for each frame by rewriting one blank cell, so
++    /// Ghostty's loop can be off and its cells are not all rebuilt for a palette change.
++    Poke,
++    /// The daemon stamps once (OSC 12) and the shader's own clock runs on: needs the loop.
++    Stamp,
++}
++
++pub struct Fx {
++    pub mode: Mode,
++    pub tick: Duration,
++    /// Frames a second while an agent works or waits, 0 = rest completely.
++    pub idle_fps: u32,
++    t0: Instant,
++    last: Scene,
++    panes: BTreeMap<PaneId, PaneFx>,
++    ring: (Rect, Ev),
++    tab: ((i32, i32), (i32, i32), Ev),
++    popup: (Rect, bool, Ev),
++    side: (Rect, bool, Ev),
++    sw: (u32, Ev),
++    tab_st: BTreeMap<PaneId, (u32, u32, Ev)>,
++    phase: f64,
++    ticked: u32,
++    pub until: u32,
++    settled: bool,
++    pub ascii_state: [u32; SLOTS],
++    stamp_n: u32,
++    pub bytes: u64,
++}
++
++const STATES: [&str; 7] = ["none", "idle", "working", "blocked", "done", "error", "unknown"];
++
++pub fn state_no(s: &str) -> u32 {
++    STATES.iter().position(|x| *x == s).unwrap_or(0) as u32
++}
++
++/// The same curve as `ease` in the shader, so an interrupted move goes on
++/// from where it is.
++fn ease(u: f64) -> f64 {
++    1.0 - (1.0 - u.clamp(0.0, 1.0)).powi(4)
++}
++
++fn mix(a: Rect, b: Rect, u: f64) -> Rect {
++    let m = |a: i32, b: i32| (a as f64 + (b - a) as f64 * u).round() as i32;
++    let (r, btm) = (m(a.x + a.w, b.x + b.w), m(a.y + a.h, b.y + b.h));
++    let (x, y) = (m(a.x, b.x), m(a.y, b.y));
++    Rect { x, y, w: r - x, h: btm - y }
++}
++
++impl Fx {
++    pub fn from_env() -> Option<Fx> {
++        let mode = match std::env::var("PH_FX").ok()?.as_str() {
++            "tick" => Mode::Tick,
++            "stamp" => Mode::Stamp,
++            "poke" => Mode::Poke,
++            _ => return None,
++        };
++        let n = |k: &str, d: u32| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
++        Some(Fx {
++            mode,
++            tick: Duration::from_millis(n("PH_FX_TICK", 8) as u64),
++            idle_fps: n("PH_FX_IDLE", 0),
++            t0: Instant::now(),
++            last: Scene::default(),
++            panes: BTreeMap::new(),
++            ring: Default::default(),
++            tab: Default::default(),
++            popup: Default::default(),
++            side: Default::default(),
++            sw: Default::default(),
++            tab_st: BTreeMap::new(),
++            phase: 0.0,
++            ticked: 0,
++            until: 0,
++            settled: true,
++            ascii_state: [0; SLOTS],
++            stamp_n: 0,
++            bytes: 0,
++        })
++    }
++
++    pub fn now(&self) -> u32 {
++        self.t0.elapsed().as_millis() as u32 + 1000
++    }
++
++    /// When the next tick is due, if anything moves.
++    pub fn due(&self) -> Option<Instant> {
++        let at = |ms: u32| self.t0 + Duration::from_millis(ms.saturating_sub(1000) as u64);
++        let now = self.now();
++        if now < self.until {
++            let step = match self.mode {
++                Mode::Tick | Mode::Poke => self.tick.as_millis() as u32,
++                Mode::Stamp => self.until - now, // only the settling frame
++            };
++            return Some(at((self.ticked + step).max(now)));
++        }
++        if !self.settled {
++            return Some(at(now));
++        }
++        (self.idle_fps > 0 && self.last.focus && self.busy()).then(|| at(self.ticked + 1000 / self.idle_fps))
++    }
++
++    fn busy(&self) -> bool {
++        self.last.panes.iter().any(|p| matches!(p.2, "working" | "blocked")) || self.last.tabs.iter().any(|t| matches!(t.2, "working" | "blocked"))
++    }
++
++    fn ev(&mut self, dur: u32) -> Ev {
++        let t = self.now();
++        self.until = self.until.max(t + dur);
++        self.settled = false;
++        Ev { t, dur }
++    }
++
++    /// Compare what is shown now with before and start the animations.
++    pub fn update(&mut self, mut s: Scene) {
++        s.cursor = s.cursor.or(self.last.cursor);
++        let now = self.now();
++        let first = self.last.cols == 0;
++        let resized = (s.cols, s.rows) != (self.last.cols, self.last.rows);
++        let same_tab = self.last.tab_ids.get(self.last.tab) == s.tab_ids.get(s.tab);
++        let jump = first || resized || !same_tab; // nothing slides on a window resize or a tab switch
++        if jump {
++            self.panes.clear();
++        }
++        let geo = self.ev_peek(GEO);
++        let mut started = false;
++        // Panes that went: a ghost, drawn under the others while they close over it.
++        if !jump {
++            let zoomed = s.panes.iter().any(|p| p.4);
++            let gone: Vec<PaneId> = self.panes.iter().filter(|(id, p)| !p.ghost && !s.panes.iter().any(|q| q.0 == **id)).map(|(id, _)| *id).collect();
++            for id in gone {
++                if zoomed {
++                    self.panes.remove(&id);
++                } else if let Some(p) = self.panes.get_mut(&id) {
++                    (p.old, p.ghost, p.geo, p.top) = (p.new, true, geo, false);
++                    started = true;
++                }
++            }
++        }
++        for (id, bx, st, label, zoom) in s.panes.iter().take(MAX_PANES) {
++            let sn = state_no(st);
++            match self.panes.get_mut(id).filter(|p| !p.ghost) {
++                Some(p) => {
++                    if p.new != *bx {
++                        let cur = if p.geo.t > 0 { mix(p.old, p.new, ease((now - p.geo.t) as f64 / GEO as f64)) } else { p.new };
++                        p.top = *zoom || p.top || (cur.w * cur.h > bx.w * bx.h && self.last.panes.iter().any(|q| q.0 == *id && q.4));
++                        (p.old, p.new, p.geo) = (cur, *bx, geo);
++                        started = true;
++                    }
++                    if p.state != sn {
++                        let dur = state_ms(sn);
++                        (p.was, p.state, p.st) = (p.state, sn, Ev { t: now, dur });
++                        self.until = self.until.max(now + dur);
++                        self.settled = false;
++                    }
++                    p.label = *label;
++                }
++                None => {
++                    // A new pane grows out of the edge it shares with the pane it split.
++                    // Coming back from zoom the others were there all along: they are just uncovered.
++                    let still = jump || self.last.panes.iter().any(|q| q.4);
++                    let old = if still { *bx } else { self.edge(*bx) };
++                    if !jump {
++                        started = true;
++                    }
++                    self.panes.insert(*id, PaneFx { new: *bx, old, geo: if still { Ev::default() } else { geo }, state: sn, was: sn, st: Ev::default(), label: *label, top: false, ghost: false });
++                }
++            }
++        }
++        if started {
++            self.ev(GEO);
++        }
++        if s.active != self.last.active || !same_tab {
++            let from = if jump { None } else { self.last.panes.iter().find(|p| p.0 == self.last.active).map(|p| p.1) };
++            match from {
++                Some(r) => {
++                    let e = self.ev(RING);
++                    // Mid-flight: go on from where the ring is, near enough.
++                    let r = if self.ring.1.t > 0 { mix(self.ring.0, r, ease((now - self.ring.1.t) as f64 / RING as f64)) } else { r };
++                    self.ring = (r, e);
++                }
++                None => self.ring.1 = Ev::default(),
++            }
++        }
++        if !same_tab && !first && !resized {
++            let e = self.ev(SWITCH);
++            self.sw = (if s.tab > self.last.tab { 2 } else { 1 }, e);
++        }
++        if let Some(t) = s.tabs.get(s.tab) {
++            let span = (t.0, t.1 - t.0);
++            if span != self.tab.1 {
++                let old = self.tab.1;
++                let e = if first || resized { Ev::default() } else { self.ev(RING) };
++                self.tab = (old, span, e);
++            }
++        }
++        for (i, t) in s.tabs.iter().enumerate().take(MAX_TABS) {
++            let id = s.tab_ids.get(i).copied().unwrap_or(0);
++            let sn = state_no(t.2);
++            let e = self.tab_st.entry(id).or_insert((sn, sn, Ev::default()));
++            if e.0 != sn {
++                // A tab shows its most urgent pane. When that calms down, what is left is not news.
++                let news = t.2 == "none" || crate::draw::rank(t.2) > crate::draw::rank(STATES[e.0 as usize]);
++                *e = (sn, e.0, if news { Ev { t: now, dur: state_ms(sn) } } else { Ev::default() });
++                self.until = self.until.max(now + state_ms(sn));
++                self.settled = false;
++            }
++        }
++        if s.popup.is_some() != self.popup.1 {
++            let e = self.ev(POP);
++            self.popup = (s.popup.unwrap_or(self.popup.0), s.popup.is_some(), e);
++        }
++        if s.sidebar.is_some() != self.side.1 {
++            let e = self.ev(GEO);
++            self.side = (s.sidebar.unwrap_or(self.side.0), s.sidebar.is_some(), e);
++        }
++        if s.prefix != self.last.prefix {
++            self.ev(200);
++        }
++        self.last = s;
++    }
++
++    fn ev_peek(&self, dur: u32) -> Ev {
++        Ev { t: self.now(), dur }
++    }
++
++    /// The thin strip a new pane opens from: the side touching the pane that shrank for it.
++    fn edge(&self, b: Rect) -> Rect {
++        for p in self.panes.values().filter(|p| !p.ghost) {
++            let o = if p.geo.t > 0 { p.old } else { p.new };
++            if o.x <= b.x && o.y <= b.y && o.x + o.w >= b.x + b.w && o.y + o.h >= b.y + b.h {
++                // it was cut out of o: slide in from o's far edge
++                return if b.y == o.y { Rect { x: b.x + b.w, w: 0, ..b } } else { Rect { y: b.y + b.h, h: 0, ..b } };
++            }
++        }
++        Rect { x: b.x + b.w / 2, y: b.y + b.h / 2, w: 0, h: 0 }
++    }
++
++    /// The numbers for the shader now.
++    fn words(&mut self) -> [u32; SLOTS] {
++        let now = self.now();
++        if now >= self.until {
++            self.settled = true;
++        }
++        let dt = now.saturating_sub(self.ticked).min(250);
++        self.ticked = now;
++        self.phase += dt as f64 / 9000.0; // one turn of the colours in 9 s of movement
++        self.panes.retain(|_, p| !(p.ghost && now >= p.geo.t + p.geo.dur));
++        let live = |e: &Ev| if e.t > 0 && now < e.t + e.dur { ((e.t >> 2) & 0xffff).max(1) } else { 0 };
++        let mut w = [0u32; SLOTS];
++        let s = &self.last;
++        let xy = |r: Rect| ((r.x.max(0) as u32 & 0xfff) << 12) | (r.y.max(0) as u32 & 0xfff);
++        let wh = |r: Rect| ((r.w.max(0) as u32 & 0xfff) << 12) | (r.h.max(0) as u32 & 0x3ff);
++        let moving = self.panes.values().any(|p| live(&p.geo) > 0);
++        let flags = (self.mode != Mode::Tick) as u32 | (s.focus as u32) << 1 | (s.prefix as u32) << 2 | (moving as u32) << 3 | ((self.idle_fps > 0 || self.mode == Mode::Stamp) as u32) << 4;
++        w[0] = 0x504802;
++        w[1] = now & 0xff_ffff;
++        w[2] = (s.cell.0 & 0xff) << 16 | (s.cell.1 & 0xff) << 8 | flags;
++        w[3] = (s.cols as u32) << 12 | s.rows as u32;
++        let order: Vec<&PaneId> = self.panes.iter().filter(|p| p.1.top).chain(self.panes.iter().filter(|p| !p.1.top && !p.1.ghost)).chain(self.panes.iter().filter(|p| p.1.ghost)).map(|p| p.0).take(MAX_PANES).collect();
++        let idx = order.iter().position(|id| **id == s.active).unwrap_or(255) as u32;
++        w[4] = (order.len() as u32) << 16 | (s.tabs.len().min(MAX_TABS) as u32) << 8 | idx;
++        (w[5], w[6], w[7]) = (xy(self.ring.0), wh(self.ring.0), live(&self.ring.1) << 8 | idx);
++        let sp = |t: (i32, i32)| (t.0 as u32) << 12 | t.1 as u32;
++        (w[8], w[9], w[10]) = (sp(self.tab.1), sp(self.tab.0), live(&self.tab.2) << 8 | s.tab as u32);
++        (w[11], w[12], w[13]) = (xy(self.popup.0), wh(self.popup.0), live(&self.popup.2) << 8 | self.popup.1 as u32);
++        (w[14], w[15], w[16]) = (xy(self.side.0), wh(self.side.0), live(&self.side.2) << 8 | self.side.1 as u32);
++        w[17] = live(&self.sw.1) << 8 | self.sw.0;
++        w[18] = ((self.phase.fract() * 65535.0) as u32) << 8;
++        w[19] = s.cursor.map_or(0xff_ffff, |c| (c.0 as u32 & 0xfff) << 12 | (c.1 as u32 & 0xfff));
++        for (i, t) in s.tabs.iter().enumerate().take(MAX_TABS) {
++            let e = self.tab_st.get(&s.tab_ids.get(i).copied().unwrap_or(0)).copied().unwrap_or_default();
++            w[TABS + i * 2] = sp((t.0, t.1 - t.0));
++            w[TABS + i * 2 + 1] = live(&e.2) << 8 | e.0 << 4 | e.1;
++        }
++        for (i, id) in order.iter().enumerate() {
++            let p = &self.panes[id];
++            let o = PANES + i * 6;
++            w[o] = xy(p.new);
++            w[o + 1] = wh(p.new) | (p.top as u32) << 10 | (p.ghost as u32) << 11;
++            w[o + 2] = xy(p.old);
++            w[o + 3] = wh(p.old);
++            w[o + 4] = live(&p.geo) << 8 | p.state << 4 | p.was;
++            w[o + 5] = live(&p.st) << 8 | p.label.clamp(0, 255) as u32;
++        }
++        w
++    }
++
++    /// The bytes that bring one client's palette from `sent` to now: only the
++    /// entries that changed, in one OSC 4.
++    pub fn bytes(&mut self, sent: &mut Vec<u32>, cursor_moved: bool) -> Vec<u8> {
++        let mut w = self.words();
++        let full = sent.len() != SLOTS;
++        let changed = |w: &[u32; SLOTS], sent: &Vec<u32>| full || (0..SLOTS).any(|i| i != 1 && i != 18 && w[i] != sent[i]);
++        let mut out = Vec::new();
++        if self.mode != Mode::Tick {
++            // The shader adds its own clock to ours from the moment the cursor last
++            // changed, so our clock goes out exactly when the cursor changes.
++            let ev = changed(&w, sent);
++            if !ev && !cursor_moved {
++                if self.mode == Mode::Poke && (!self.settled || self.idle_fps > 0) {
++                    out = format!("\x1b[?2026h\x1b7\x1b[0m\x1b[1;{}H \x1b8\x1b[?2026l", self.last.cols).into_bytes();
++                    self.bytes += out.len() as u64;
++                }
++                return out;
++            }
++            w[18] = 0;
++            if ev {
++                self.stamp_n = (self.stamp_n + 1) % 8;
++                out.extend_from_slice(format!("\x1b]12;#bbbb{:02x}\x1b\\", 0xb4 + self.stamp_n).as_bytes());
++            }
++        } else if !changed(&w, sent) && self.settled && self.idle_fps == 0 {
++            return out;
++        }
++        // Ghostty drops an OSC longer than 2 KiB whole, so at most 100 entries in one.
++        let ch: Vec<usize> = (0..SLOTS).filter(|&i| full || w[i] != sent[i]).collect();
++        for part in ch.chunks(100) {
++            out.extend_from_slice(b"\x1b]4");
++            for &i in part {
++                out.extend_from_slice(format!(";{};#{:06x}", BASE + i, w[i]).as_bytes());
++            }
++            out.extend_from_slice(b"\x1b\\");
++        }
++        *sent = w.to_vec();
++        self.bytes += out.len() as u64;
++        out
++    }
++}
++
++/// How long a state's arrival is shown.
++fn state_ms(s: u32) -> u32 {
++    match s {
++        3 => 6000, // blocked breathes for 6 s, then rests bright
++        4 => 1400,
++        5 => 1000,
++        2 => 900,
++        _ => 300,
++    }
++}
++
++/// xterm's colours 16 to 255. A pane cell that uses one goes out as true
++/// colour, because those palette entries carry our numbers.
++pub fn xterm(i: u8) -> (u8, u8, u8) {
++    if i >= 232 {
++        let v = 8 + (i - 232) * 10;
++        return (v, v, v);
++    }
++    let i = i.saturating_sub(16);
++    let c = |v: u8| if v == 0 { 0 } else { 55 + v * 40 };
++    (c(i / 36), c(i / 6 % 6), c(i % 6))
++}
+diff --git a/src/layout.rs b/src/layout.rs
+index fe6b340..7994b85 100644
+--- a/src/layout.rs
++++ b/src/layout.rs
+@@ -166,10 +166,14 @@ impl Node {
+ /// The smallest box: a border around one cell.
+ const MIN_BOX: i32 = 3;
+ 
++/// SPIKE: columns the sidebar takes on the left.
++pub static SIDE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
++
+ /// Where the panes go in a window of `cols` x `rows`: below the tab bar,
+ /// above the status line.
+ pub fn area(cols: u16, rows: u16) -> Rect {
+-    Rect { x: 0, y: 1, w: cols as i32, h: rows as i32 - 2 }
++    let side = SIDE.load(std::sync::atomic::Ordering::Relaxed).min(cols as i32 / 2);
++    Rect { x: side, y: 1, w: cols as i32 - side, h: rows as i32 - 2 }
+ }
+ 
+ /// Boxes, border included, of every pane in a tab.
+diff --git a/src/main.rs b/src/main.rs
+index d4c9d7b..1c29c4b 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -5,6 +5,7 @@ mod client;
+ mod copy;
+ mod core;
+ mod draw;
++mod fx;
+ mod input;
+ mod layout;
+ mod proto;

@@ -1,0 +1,26 @@
+# C-a ? is the one key for the list of keyboard shortcuts. For a time ctrl+? opened it as well, which is ctrl+shift+/
+# on many keyboards; then he had all keys without C-a removed (k05, 2026-12-25). So that key is the program's, in
+# each form in which a terminal says it, and so is ctrl+/.
+ref: own
+term T 160 40
+expect clients=1 tabs=1
+newtab K fake keys
+expect K.text~="keys ready"
+termraw T "\x1b[47;6u"
+expect K.text~="got \\x1b[47;6u" popup=
+termraw T "\x1b[27;6;63~"
+expect K.text~="63" popup=
+termraw T "\x1b[47;5u"
+expect K.text~="got \\x1b[47;5u" popup=
+termraw T "\x7f"
+expect K.text~="got \\x7f" popup=
+termkeys T C-a ?
+expect@20 popup=p3 T.screen~="╭─ keys ─"
+termkeys T s h o r t c u t s
+expect@10 p3.text~="C-a ?         the keyboard shortcuts"
+termkeys T Escape
+expect@10 popup= focus=K
+termkeys T C-a m C-a ?
+expect@20 popup=p4 side_at= T.screen~="╭─ keys ─"
+termkeys T Escape
+expect@10 popup= unhandled=0

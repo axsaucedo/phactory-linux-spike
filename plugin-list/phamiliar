@@ -1,0 +1,39 @@
+about = a ghost over the window that says who waits for you
+author = Alejandro Saucedo
+said = Its feed runs all the time. It builds a small window of macOS from its own Swift file with Apple's compiler the first time, looks with lsof and ps for the window of your ph, and floats a ghost over it with the words of who waits for you. It writes only in its own data folder and does not use the network.
+approved = 
+source = https://github.com/axsaucedo/phamiliar
+folder = plugins/phamiliar
+commit = 675d238871b6d6c72afd2b94117fbd96433dbe63
+licence = LICENSE
+
+00aa9b71f98f4f8483eec948b742baaf9ac2466d5f5d1faef96082f084c8a3ac  ghost/22.png
+1f8d3337ad424fc9ea8f9c267b01231d60a2f348ba2a5648d8430d6b549a5966  ghost/05.png
+230fd8bd56cb88581eec0004bd73b0d10e209f18c4dba6e3f2415833e36f717d  ghost/11.png
+26816b2d4e5af59ae04e3cdea74f610f5575a1c8023eba2d8ab32843a392f67d  ghost/06.png
+3cb4a75c17bc00fb82f4c896fae75d787153ea2ff07a388cd5e90306a2ec483e  ghost/01.png
+4b4aacccb14159ea82647438bf3aa6e07fd9c3e899094021269ee6d57824bd80  waits
+4ba8ab7d434c58b0f6de9f428ed75d9eb0f849d535afbc109603364cc8883715  ghost/23.png
+4fd673f4e9400b0897812e46d95357dec7b1e92c469e12c9e71004fc0e90354c  plugin.conf
+51528b08c34a845463388425e17c1e22076189880f7b4c3d6bfdf70d9422f6f2  Mascot.swift
+5a67936358ba55b99b968c8028e728f2c0fbdb070bf429acab1dc412e6d02593  ghost/04.png
+604e63361a2a3393453beca2052280fa0f96a32e5561ecfd1ae124b60ebab703  ghost/10.png
+7abc6549dc50f8a29e5c7896a5c92a5e2266a1fba48c8caac22355f259522ca6  ghost/15.png
+7da0da9cfa9802d5cc56fa93553cf8a694c1fb440fd8d3c42465442e237584da  ghost/02.png
+8a738fe63c001f1e2da4ffedea7b27d616a3684ba6736095be09cf9f2cdb3c4c  ghost/03.png
+95d26ad0d7e3d0e978c7115efcc197b213db0a2fb930f47d099b86c56ce05b2f  ghost/12.png
+9900b37431e300d88aa44f7fe5886a17e4a41c8e41fce6c5766bda4bbe24b5b4  phamiliar
+997b4da03f7ea5dfc4290893e786820436bc15d810c6cd5b40bda502bb6f5a08  feed
+9ac2823028668315c0836b2ea374756e3e8205c765f217793679ebba0ad99b65  ghost/16.png
+a06cc2002e338eb67d3829b28a8268d08f6841de96fc076fb90fcba5afbf27b3  ghost/08.png
+a35e72bc7524385944a03d8b62a6c3a0d43befe456052ac82a36f9d2792bcd2f  ghost/09.png
+b4d6e6103bc9e5e42463873cc9e9af60f8dbbb2abbf37ed9cc81fe33a32a58f2  ghost/20.png
+bdccbee3b8e1ada3f69a7f3c66a2da91ca4a34d8a29f2cea8fcd1ad6b9cc3b54  ghost/13.png
+c0602e373b82e9059513b9f589ad974888c7ad6e82fa7943ee1358f4371e93cc  check
+c9839ac303757dadc918f800b7e366df30997cb2e4abdd9bd82498ebbe6a0802  ghost/19.png
+d856751ea1688cb620f648be1fb9e6e565f5f37957b4a2f191e40f690174fbd1  ghost/18.png
+e1c6d7db67875a8ea44c05b8830f7875dd07c7a29bdb7c19f8b7f0624a9d4e2b  ghost/14.png
+ec79715764d7d891f88b60573239024911cc8e26c006a6c17fa3a7b465aea194  ghost/00.png
+f35243fed645b31e09d214ce72ccec9eae1bce4ee55cad98da494ad45dd7b614  ghost/07.png
+fc963268a03416fe1b8640d965c82634667404e2ef5377f01332289bbdcd7497  ghost/17.png
+fcc1a4f1fd16df8c3783669718ef8c17cb7b8e00cbbca3680198d7c16141c13f  ghost/21.png

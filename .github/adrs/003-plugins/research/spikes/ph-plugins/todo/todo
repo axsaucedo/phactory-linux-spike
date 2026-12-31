@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""todo [DIR] prints the TODO lines of a project. todo --view [DIR] is a list of them:
+j k move, Enter reads the line in ph view, e opens the editor on it here, q leaves."""
+import curses, os, subprocess, sys
+
+args = sys.argv[1:]
+view = args[:1] == ["--view"]
+root = os.path.abspath((args[view:] or ["."])[0])
+
+
+def todos():
+    cmd = ["grep", "-rnIw", "--exclude-dir=.git", "--exclude-dir=target", "TODO", root]
+    out = subprocess.run(cmd, capture_output=True, text=True, errors="replace").stdout
+    return [line.split(":", 2) for line in out.splitlines() if line.count(":") > 1]
+
+
+def screen(win):
+    curses.curs_set(0)
+    curses.use_default_colors()
+    rows, at, note = todos(), 0, ""
+    while True:
+        high, wide = win.getmaxyx()
+        top = max(0, at - high + 4)
+        win.erase()
+        win.addnstr(0, 1, f"{len(rows)} TODO in {root}", wide - 2, curses.A_BOLD)
+        for y, (path, line, text) in enumerate(rows[top : top + high - 3]):
+            what = f"{os.path.relpath(path, root)}:{line}  {text.strip()}"
+            win.addnstr(y + 1, 1, what.ljust(wide - 2), wide - 2, curses.A_REVERSE * (top + y == at))
+        win.addnstr(high - 1, 1, note or "j k move  enter read  e edit  r again  q leave", wide - 2, curses.A_DIM)
+        key, note = win.getch(), ""
+        if key in (ord("q"), 27):
+            return
+        elif key in (ord("j"), curses.KEY_DOWN):
+            at = min(at + 1, max(0, len(rows) - 1))
+        elif key in (ord("k"), curses.KEY_UP):
+            at = max(at - 1, 0)
+        elif key == ord("r"):
+            rows, at = todos(), 0
+        elif rows and key == ord("e"):
+            curses.endwin()
+            subprocess.run([os.environ.get("EDITOR", "vi"), f"+{rows[at][1]}", rows[at][0]])
+        elif rows and key in (10, 13):
+            cmd = [os.environ["PH_BIN"], "view", "--tab", "--line", rows[at][1], rows[at][0]]
+            done = subprocess.run(cmd, capture_output=True, text=True)
+            if done.returncode == 0:
+                return
+            note = done.stderr.strip()
+
+
+if view:
+    curses.wrapper(screen)
+else:
+    for path, line, text in todos():
+        print(f"{os.path.relpath(path, root)}:{line}: {text.strip()}")

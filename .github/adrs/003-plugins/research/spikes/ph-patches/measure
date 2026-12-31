@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""measure PH HOME: a daemon of its own in HOME (short, for the socket), and what broken feeders do
+to it. Prints numbers. It ends all that it started."""
+import hashlib, json, os, signal, subprocess, sys, time
+
+PH, HOME = sys.argv[1:3]
+E = {"HOME": HOME, "PATH": "/usr/bin:/bin:/usr/sbin", "TERM": "xterm-256color", "LANG": "en_US.UTF-8", "PH_DIR": HOME + "/m", "PH_SOCK": HOME + "/m.sock", "PH_STORES": HOME,
+     "PH_NOTIFY_DRY": HOME + "/banners", "PH_AWAKE_DRY": HOME + "/awake", "PH_DEFAULT_CMD": "/bin/sh", "PH_BIN": PH}
+os.makedirs(E["PH_DIR"], exist_ok=True)
+D = E["PH_DIR"]
+daemon = subprocess.Popen([PH, "daemon", E["PH_SOCK"], D + "/layout.json", D + "/log"], env=E, cwd=HOME, stderr=open(D + "/err", "w"))
+feeds = []
+
+
+def ph(*a, **k):
+    return subprocess.run([PH, *a], env=E, cwd=HOME, capture_output=True, text=True, **k)
+
+
+def feed(name, **k):
+    k = {"stdin": subprocess.PIPE, "stdout": subprocess.PIPE, **k}
+    feeds.append(p := subprocess.Popen([PH, "feed", name], env=E, cwd=HOME, **k))
+    return p
+
+
+def line(p, **r):
+    p.stdin.write(json.dumps(r).encode() + b"\n")
+    p.stdin.flush()
+
+
+def ls(n=40):
+    t = []
+    for _ in range(n):
+        a = time.time()
+        ph("ls")
+        t.append((time.time() - a) * 1000)
+    t.sort()
+    return f"ls {t[n // 2]:.0f} ms, worst {t[-1]:.0f} ms"
+
+
+def ps(pid, what="rss"):
+    return subprocess.run(["ps", "-o", what + "=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+
+
+def log():
+    return sum(os.path.getsize(D + "/" + f) for f in os.listdir(D) if f.startswith("log"))
+
+
+def flood(p, secs, make):
+    end, n = time.time() + secs, 0
+    os.set_blocking(p.stdin.fileno(), True)
+    pid = os.fork()
+    if pid:
+        return pid
+    try:
+        while True:
+            p.stdin.write((json.dumps(make(n)) + "\n").encode())
+            n += 1
+            if time.time() > end:
+                break
+    finally:
+        with open(D + "/n", "w") as f:
+            f.write(str(n))
+        os._exit(0)
+
+
+try:
+    time.sleep(1)
+    ph("new", "-n", "S", "/bin/sh")
+    print("idle:", ls(), "rss", ps(daemon.pid), "KB")
+
+    for what, make in [
+        ("entry flood", lambda n: {"op": "entry", "text": str(n)}),
+        ("entry of 1 MB each", lambda n: {"op": "entry", "text": "x" * 1000000}),
+        ("bad requests", lambda n: {"op": "nonsense", "text": str(n)}),
+        ("a row that turns", lambda n: {"op": "row", "pane": "r", "argv": ["/bin/cat"], "state": ["working", "blocked"][n % 2], "text": str(n)}),
+    ]:
+        p, was = feed("flood", stdout=subprocess.DEVNULL), log()
+        time.sleep(0.3)
+        cpu = ps(daemon.pid, "time")
+        pid = flood(p, 5, make)
+        said = ls()
+        os.waitpid(pid, 0)
+        print(f"{what}: {int(open(D + '/n').read()) / 5:.0f} a second, {said}, rss {ps(daemon.pid)} KB, cpu {cpu} to {ps(daemon.pid, 'time')}, log +{(log() - was) // 1000} KB")
+        p.kill()
+        p.wait()
+        time.sleep(0.5)
+
+    p, was = feed("rows"), int(ps(daemon.pid))
+    a = time.time()
+    for n in range(101):
+        line(p, op="row", pane=f"row{n}", argv=["/bin/cat"], state="idle", text="x")
+    while True:
+        said = p.stdout.readline().decode()
+        if "rows already" in said or not said:
+            break
+    print(f"100 rows: {time.time() - a:.1f} s, {ls()}, daemon +{int(ps(daemon.pid)) - was} KB; the next: {said.strip()}")
+    kids = [l.split() for l in subprocess.run(["ps", "-axo", "ppid=,rss=,comm="], capture_output=True, text=True).stdout.splitlines()]
+    kids = [int(k[1]) for k in kids if k[0] == str(daemon.pid)]
+    print(f"their shells: {len(kids)}, {sum(kids) // len(kids)} KB each as ps counts it")
+    a = time.time()
+    p.kill()
+    p.wait()
+    while "rows is gone" not in ph("ls").stdout:
+        time.sleep(0.01)
+    print(f"feeder killed: its rows say so after {(time.time() - a) * 1000:.0f} ms:", [l for l in ph("ls").stdout.splitlines() if "row50" in l][0].strip())
+
+    p = feed("rows", stdout=subprocess.DEVNULL)  # the same name has them back, and takes them away
+    for n in range(101):
+        line(p, op="row", pane=f"row{n}", state="closed")
+    ph("close", "r")
+    time.sleep(1)
+    print("rows left:", ph("ls").stdout.count("unknown"))
+
+    p = feed("asleep")
+    time.sleep(0.3)
+    p.send_signal(signal.SIGSTOP)
+    was, f = int(ps(daemon.pid)), feed("turns", stdout=subprocess.DEVNULL)
+    pid = flood(f, 10, lambda n: {"op": "row", "pane": "t", "argv": ["/bin/cat"], "state": ["working", "blocked"][n % 2], "text": "y" * 300})
+    said = ls()
+    os.waitpid(pid, 0)
+    n = int(open(D + "/n").read())
+    print(f"a feeder that reads nothing, {n} events of about 400 bytes: {said}, daemon +{int(ps(daemon.pid)) - was} KB")
+    p.send_signal(signal.SIGCONT)
+    try:
+        p.communicate(timeout=20)
+        print("woken, it reads what was sent and ends: ph had dropped it")
+    except subprocess.TimeoutExpired:
+        print("woken, it is still connected")
+finally:
+    for f in feeds:
+        f.poll() is None and f.kill()
+    ph("kill-server")
+    try:
+        daemon.wait(15)
+    except subprocess.TimeoutExpired:
+        daemon.kill()
+
+for folder in sys.argv[3:]:
+    a, size, n = time.time(), 0, 0
+    for d, _, files in os.walk(folder):
+        for f in sorted(files):
+            b = open(os.path.join(d, f), "rb").read()
+            hashlib.sha256(b).digest()
+            size, n = size + len(b), n + 1
+    print(f"hash of {folder}: {n} files, {size / 1e6:.2f} MB, {(time.time() - a) * 1000:.1f} ms")

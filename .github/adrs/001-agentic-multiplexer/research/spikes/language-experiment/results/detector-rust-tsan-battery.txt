@@ -1,0 +1,273 @@
+battery soak ...
+battery soak pass=true map[fds_quarter_end:[77 77] mean_cpu_pct:19.975 panes:22 rss_mb_mean_q2_q4:[94.875 109.00520833333333] rss_mb_quarter_end:[90.265625 112.921875] samples:[{5.097818083 61.921875 77 72 20.7 96.165} {10.284953208 69.890625 77 72 15.2 70.202} {15.504785667 84.265625 77 72 16.9 112.746} {20.69554 90.265625 77 72 21.7 93.931} {25.910752042 98.34375 77 72 20 114.541} {31.126678458 96.015625 77 72 26 110.813} {36.321687917 94.8125 77 72 22.3 98.953} {41.497354958 97.015625 77 72 17.9 71.777} {46.674332 98.75 77 72 12.9 71.025} {51.869805833 103.5625 77 72 23.4 97.917} {57.077954625 110.53125 77 72 24 112.675} {62.289340542 112.921875 77 72 18.7 111.696}] threads_quarter_end:[72 72] worst_state_ms:114.541]
+battery churn ...
+battery churn pass=true map[attach_detach_children:[1 1] attach_detach_cycles:100 attach_detach_fds:[11 11] attach_detach_zombies:0 create_close_children:[1 1] create_close_cycles:100 create_close_fds:[11 11] create_close_zombies:0 requests_without_reply:0 rss_mb_start_end:[48.640625 32.359375] split_resize_storms:20 storms_children:[1 1] storms_fds:[11 11] storms_zombies:0]
+battery faults ...
+battery faults pass=true map[after_kill_children_zombies:[0 0] fds_before_after_client_faults:[31 31] half_request_state_ms:23 half_requests_cut_after_10s:50 killed_programs:10 second_daemon_took_live_socket:false stalled_client_cut_off:true stalled_client_worst_state_ms:42 unwritable_state_survived:true]
+battery protofuzz ...
+battery protofuzz pass=true map[closed_without_reply:205 daemon_deaths_by_kind:map[] no_answer_in_2s_by_kind:map[] replies:1795 requests:2000 rss_mb_end:34.015625 works_after:true]
+battery termfuzz ...
+battery termfuzz pass=true map[panes_exact_after_reset:4 panes_finished:4 peak_rss_mb:298.65625 state_ms_after:5]
+battery inputfuzz ...
+battery inputfuzz pass=false map[chunks:500 tabs_after:1 typing_after:false]
+  finding: after the fuzz, typing did not reach the pane until a paste-end sequence was sent: an unterminated paste start swallows all later keys
+battery restart ...
+battery restart pass=true map[fake_programs_running_start_end:[5 5] restarts:5 restarts_ok:5]
+{
+  "passed": 6,
+  "failed": 1,
+  "parts": [
+    {
+      "name": "soak",
+      "pass": true,
+      "rule": "alive; state \u003c 1 s; from 25% to end: RSS growth \u003c max(20 MB, 20%), fds +2, threads +4",
+      "numbers": {
+        "fds_quarter_end": [
+          77,
+          77
+        ],
+        "mean_cpu_pct": 19.975,
+        "panes": 22,
+        "rss_mb_mean_q2_q4": [
+          94.875,
+          109.00520833333333
+        ],
+        "rss_mb_quarter_end": [
+          90.265625,
+          112.921875
+        ],
+        "samples": [
+          {
+            "t": 5.097818083,
+            "rss_mb": 61.921875,
+            "fds": 77,
+            "threads": 72,
+            "cpu": 20.7,
+            "state_ms": 96.165
+          },
+          {
+            "t": 10.284953208,
+            "rss_mb": 69.890625,
+            "fds": 77,
+            "threads": 72,
+            "cpu": 15.2,
+            "state_ms": 70.202
+          },
+          {
+            "t": 15.504785667,
+            "rss_mb": 84.265625,
+            "fds": 77,
+            "threads": 72,
+            "cpu": 16.9,
+            "state_ms": 112.746
+          },
+          {
+            "t": 20.69554,
+            "rss_mb": 90.265625,
+            "fds": 77,
+            "threads": 72,
+            "cpu": 21.7,
+            "state_ms": 93.931
+          },
+          {
+            "t": 25.910752042,
+            "rss_mb": 98.34375,
+            "fds": 77,
+            "threads": 72,
+            "cpu": 20,
+            "state_ms": 114.541
+          },
+          {
+            "t": 31.126678458,
+            "rss_mb": 96.015625,
+            "fds": 77,
+            "threads": 72,
+            "cpu": 26,
+            "state_ms": 110.813
+          },
+          {
+            "t": 36.321687917,
+            "rss_mb": 94.8125,
+            "fds": 77,
+            "threads": 72,
+            "cpu": 22.3,
+            "state_ms": 98.953
+          },
+          {
+            "t": 41.497354958,
+            "rss_mb": 97.015625,
+            "fds": 77,
+            "threads": 72,
+            "cpu": 17.9,
+            "state_ms": 71.777
+          },
+          {
+            "t": 46.674332,
+            "rss_mb": 98.75,
+            "fds": 77,
+            "threads": 72,
+            "cpu": 12.9,
+            "state_ms": 71.025
+          },
+          {
+            "t": 51.869805833,
+            "rss_mb": 103.5625,
+            "fds": 77,
+            "threads": 72,
+            "cpu": 23.4,
+            "state_ms": 97.917
+          },
+          {
+            "t": 57.077954625,
+            "rss_mb": 110.53125,
+            "fds": 77,
+            "threads": 72,
+            "cpu": 24,
+            "state_ms": 112.675
+          },
+          {
+            "t": 62.289340542,
+            "rss_mb": 112.921875,
+            "fds": 77,
+            "threads": 72,
+            "cpu": 18.7,
+            "state_ms": 111.696
+          }
+        ],
+        "threads_quarter_end": [
+          72,
+          72
+        ],
+        "worst_state_ms": 114.541
+      },
+      "findings": null,
+      "seconds": 72.477831292
+    },
+    {
+      "name": "churn",
+      "pass": true,
+      "rule": "alive; after each phase fds within +2, 0 zombies, no leftover children; RSS growth \u003c 30 MB",
+      "numbers": {
+        "attach_detach_children": [
+          1,
+          1
+        ],
+        "attach_detach_cycles": 100,
+        "attach_detach_fds": [
+          11,
+          11
+        ],
+        "attach_detach_zombies": 0,
+        "create_close_children": [
+          1,
+          1
+        ],
+        "create_close_cycles": 100,
+        "create_close_fds": [
+          11,
+          11
+        ],
+        "create_close_zombies": 0,
+        "requests_without_reply": 0,
+        "rss_mb_start_end": [
+          48.640625,
+          32.359375
+        ],
+        "split_resize_storms": 20,
+        "storms_children": [
+          1,
+          1
+        ],
+        "storms_fds": [
+          11,
+          11
+        ],
+        "storms_zombies": 0
+      },
+      "findings": null,
+      "seconds": 67.549264375
+    },
+    {
+      "name": "faults",
+      "pass": true,
+      "rule": "alive and answering after every fault; killed programs reaped; stalled and half-open clients cut off; unwritable state survives; a live socket is not taken over",
+      "numbers": {
+        "after_kill_children_zombies": [
+          0,
+          0
+        ],
+        "fds_before_after_client_faults": [
+          31,
+          31
+        ],
+        "half_request_state_ms": 23,
+        "half_requests_cut_after_10s": 50,
+        "killed_programs": 10,
+        "second_daemon_took_live_socket": false,
+        "stalled_client_cut_off": true,
+        "stalled_client_worst_state_ms": 42,
+        "unwritable_state_survived": true
+      },
+      "findings": null,
+      "seconds": 29.859186542
+    },
+    {
+      "name": "protofuzz",
+      "pass": true,
+      "rule": "every request: reply or close within 2 s; no crash, no hang; works afterwards; RSS \u003c 500 MB",
+      "numbers": {
+        "closed_without_reply": 205,
+        "daemon_deaths_by_kind": {},
+        "no_answer_in_2s_by_kind": {},
+        "replies": 1795,
+        "requests": 2000,
+        "rss_mb_end": 34.015625,
+        "works_after": true
+      },
+      "findings": null,
+      "seconds": 45.177181792
+    },
+    {
+      "name": "termfuzz",
+      "pass": true,
+      "rule": "alive; after hostile output and a reset each pane shows exactly the known screen; RSS \u003c 500 MB",
+      "numbers": {
+        "panes_exact_after_reset": 4,
+        "panes_finished": 4,
+        "peak_rss_mb": 298.65625,
+        "state_ms_after": 5
+      },
+      "findings": null,
+      "seconds": 7.302470125
+    },
+    {
+      "name": "inputfuzz",
+      "pass": false,
+      "rule": "alive and answering; afterwards plain typing reaches the pane within 2 s",
+      "numbers": {
+        "chunks": 500,
+        "tabs_after": 1,
+        "typing_after": false
+      },
+      "findings": [
+        "after the fuzz, typing did not reach the pane until a paste-end sequence was sent: an unterminated paste start swallows all later keys"
+      ],
+      "seconds": 4.7921055
+    },
+    {
+      "name": "restart",
+      "pass": true,
+      "rule": "every restart: same layout, agents resumed; programs from killed daemons do not pile up",
+      "numbers": {
+        "fake_programs_running_start_end": [
+          5,
+          5
+        ],
+        "restarts": 5,
+        "restarts_ok": 5
+      },
+      "findings": null,
+      "seconds": 16.930658542
+    }
+  ]
+}

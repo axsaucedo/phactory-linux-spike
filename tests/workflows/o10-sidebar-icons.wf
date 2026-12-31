@@ -1,0 +1,53 @@
+# The signs of the sidebar as icons. The owner, 2026-12-25: "let's go for frosted", which is a soft tile with the sign cut
+# out of it. The shader draws them over characters, so without it a row is as it was. Until
+# 26 December 2026 the headings of the lists had a folder or a tab too; those lists are in the overview now, which has characters.
+# Rewritten on 26 December 2026: the lists with headings left the sidebar, and with them the folders and tabs before the headings. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+# 26 December 2026: a row begins with the name of the session, and what holds up work is amber. The owner, after his first trial: "first they are red and shoul dbe yellow. I also dont like that the holds up work is long text instead of starting with the session itself". A shell with a name has its program after that.
+# 26 December 2026: History is a row over that of the sessions, so the list has one row less and C-j comes to it first. The owner, after his first trial: "we should also have the hidden available somehow or history in the sidebar".
+# 27 December 2026: one group, "needs you", the newest at the top. The owner, of a second one: "later sounds uselss tho. no? Either it needs me or i've dismissed it."
+# 27 December 2026: no entry History any more, so the list has one row more and C-j comes to the sessions first. The owner, after his trial: "the notification list should no longer have a history. [...] The history is just going down."
+ref: own
+term G 140 40 +shader
+term T 140 40
+expect clients=2 tabs=1 G.fx=on
+newtab S /bin/sh
+newtab A fake:claude agent
+expect A.state=idle
+tab 2
+phrun L set sidebar=on
+expect L.code=0 G.fx.icons=on G.fx.icon.2=search G.fx.icon.3=new G.fx.icon.4=automations G.fx.icon.5=projects G.fx.icon.6=none G.fx.icon.33=none G.fx.icon.34=none G.fx.icon.35=none G.fx.icon.36=settings G.fx.icon.37=keys
+expect G.row.3~="│ +  New" G.row.36~="│ =  Settings" side=34 S.pos=35,2 T.row.3~="│ +  New"
+# What waits has the logo of its tool, in the colour of its group, and no icon.
+say A ask
+expect G.row.7~="NEEDS YOU" G.logos.8="claude blocked" G.fx.icon.7=none G.fx.icon.8=none
+# What is selected is lit, and not what was.
+termkeys G C-a m C-k
+expect side_at=new G.fx.icon.3="new lit" G.fx.icon.4=automations
+termkeys G Down
+expect G.fx.icon.3=new G.fx.icon.4="automations lit"
+termkeys G Escape
+# Without the shader there is only text, and it all comes back.
+phrun L set shader=off
+expect G.fx=off G.row.3~="│ +  New"
+phrun L set shader=on
+expect G.fx.icons=on G.fx.icon.3=new
+# More panes in one tab than there is room for beside the icons: characters again.
+expect G.fx.panes=2
+split S h C1 fake agent
+split S v C2 fake agent
+split C1 v C3 fake agent
+split C1 h C4 fake agent
+split S h C5 fake agent
+split C2 h C6 fake agent
+split C3 h C7 fake agent
+split C2 v C8 fake agent
+split C3 v C9 fake agent
+expect G.fx.panes=11 G.fx.icon.3=new
+split C7 v C10 fake agent
+expect G.fx.panes=12 G.fx.icon.3=none G.row.3~="│ +  New"
+kill C10
+expect G.fx.panes=11 G.fx.icon.3=new
+phrun L set sidebar=off
+expect side=0 G.fx.icon.3=none
+expect unhandled=0

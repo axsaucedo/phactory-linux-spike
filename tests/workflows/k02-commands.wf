@@ -1,0 +1,61 @@
+# The palette's commands are ph's own keys, pressed: > lists those about the pane
+# in front, and C-a ? opens it on the list of all keys. Type to filter, and Enter
+# runs the one under the cursor. A row that only tells something runs nothing.
+ref: own
+term T 160 40
+expect clients=1 tabs=1 focus=p1
+termkeys T C-a f >
+expect@20 popup=p2 p2.text~="C-a s         split right" p2.text~="C-a i         split below" p2.text~="C-a !         move it to a new tab" p2.text~="C-a K" p2.text~="C-a z         zoom" p2.text~="C-a x" p2.text~="C-a ," p2.text~="C-a m" p2.text!~="C-a d"
+termkeys T b e l o w
+expect@20 p2.text~="> >below" p2.text!~="split right"
+termkeys T Enter
+expect@20 popup= tab.1.panes=p1,p3 focus=p3
+gone p2
+# C-a ?, by what a key does and by the key.
+termkeys T C-a ?
+expect@20 popup=p4 T.screen~="╭─ keys ─" p4.text~="> ?" p4.text~="split right" p4.text~="C-a c         new tab"
+termkeys T z o o m
+expect@20 p4.text~="C-a z" p4.text!~="split right"
+termkeys T Enter
+expect@20 popup= tab.1.zoom=p3
+termkeys T C-a ?
+expect@20 popup=p5
+termkeys T C-a ?
+expect popup= tab.1.zoom=p3
+termkeys T C-a ?
+termkeys T p a n e Space a b o v e
+expect@20 popup=p6 p6.text~="> ?pane above" p6.text~="C-k "
+termkeys T Enter
+expect@20 popup= focus=p1 tab.1.zoom=
+termkeys T C-a ? r e n a m e
+expect@20 popup=p7 p7.text~="> ?rename" p7.text~="C-a ,"
+termkeys T Enter
+expect@20 popup= T.row.39~="rename tab"
+termkeys T L a m p Enter
+expect tab.1.name=Lamp
+# Only to read.
+termkeys T C-a ? r e s i z e
+expect@20 popup=p8 p8.text~="> ?resize" p8.text~="C-a h j k l"
+termkeys T Enter
+expect@20 popup= tabs=1 tab.1.panes=p1,p3 p1.size=158x17
+# Over a quick prompt's agent they are about that one, and leaving the list leads
+# back to it.
+termkeys T C-a Space o n e Enter
+expect@20 popup=p10 p10.text~="prompt \" one\""
+termkeys T C-a f >
+expect@20 popup=p11 p11.text~="split right"
+termkeys T Escape
+expect popup=p10
+termkeys T C-a f > n e w Space t a b
+expect@20 popup=p12 p12.text~="> >new tab" p12.text~="C-a !"
+termkeys T Enter
+expect@20 popup= tabs=2 tab.2.panes=p10 focus=p10 p10.text~="prompt \" one\""
+termkeys T C-a f > c l o s e
+expect@20 p13.text~="> >close"
+termkeys T Enter
+expect@20 popup= tabs=1 T.row.39~="discarded one"
+termkeys T C-a ? d e t a c h
+expect@20 popup=p14 p14.text~="> ?detach"
+termkeys T Enter
+expect@20 T.alive=false clients=0
+expect unhandled=0

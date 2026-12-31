@@ -1,0 +1,47 @@
+# The list of plugins that somebody has read. ph plugins check says what a program can say of one and writes its file, with the
+# lines to look at; it refuses one that nobody can read, with no licence or that does not work. One without the day of the
+# owner's yes is not on the list. ph plugins add NAME takes exactly the commit and the files that the list names, and update
+# goes no further than the list.
+ref: the owner, 2026-12-27: a certified list as DuckDB has it; "yes" to approving each plugin on it themselves
+term T 130 44
+newtab S /bin/sh
+write commit "git add -A && git -c user.name=a -c user.email=a@b commit -qm x"
+write make.sh "git init -q net && mkdir -p net/count net/bad && cd net && printf 'about = counts\nrun = ./run\n' > count/plugin.conf && printf '#!/bin/sh\necho one # in sync\ntrue || curl http://example.com\n' > count/run && printf 'about = bad\nrun = ./ls\nkey = t\n' > bad/plugin.conf && cp /bin/ls bad/ls && chmod +x count/run && sh ../commit && echo ma''de"
+say S mkdir -p plugins; sh make.sh
+expect S.text~="made"
+say S clear; $PH_BIN plugins check net count; echo code $?; $PH_BIN plugins check net bad; echo code $?
+expect S.text~="count cannot go on the list:\n  there is no licence\ncode 1" S.text~="key needs a line view = COMMAND" S.text~="ls is a built program, which nobody can read"
+write entry.sh "cd net && echo Apache > LICENSE && sh ../commit && cd .. && $PH_BIN plugins check net count > entry && { echo; echo '== count'; cat entry; } > plugins/.list; echo check''ed"
+say S clear; sh entry.sh
+expect S.text~="Look at:\n  run:3: true || curl http://example.com" S.text!~="run:2" S.text~="checked"
+# Read, but not yet with the owner's yes.
+write read.sh "sed -i '' -e 's/^author = .*/author = somebody/' -e 's/^said = .*/said = It prints one word and writes nothing./' plugins/.list; $PH_BIN plugins find; echo first; $PH_BIN plugins add count; echo second $?"
+say S clear; sh read.sh
+expect S.text~="no plugin on the list\nfirst" S.text~="count is not on the list (ph plugins find); for one that is not, give its address\nsecond 1"
+write yes.sh "sed -i '' 's/^approved = .*/approved = 2026-12-27/' plugins/.list; $PH_BIN plugins find PRINTS word; $PH_BIN plugins find bread; cd net; echo 'echo newer' >> count/run; sh ../commit; echo appro''ved"
+say S clear; sh yes.sh
+expect S.text~="count: counts\n    by somebody, looked at on 2026-12-27: It prints one word and writes nothing.\nph plugins add NAME shows one, and asks\nno plugin on the list has \"bread\"" S.text~="approved"
+# The commit of the list, and not the newest one.
+say S clear; $PH_BIN plugins add count
+expect T.screen~="On the list since 2026-12-27. What its programs do:" T.screen~="It prints one word and writes nothing." T.screen!~="Look at" T.screen!~="Not on the list" T.screen~="add it"
+termkeys T y
+expect T.screen~="count is there"
+termkeys T Enter
+phrun N count
+expect N.out="one"
+say S clear; $PH_BIN plugins update; $PH_BIN plugins find | head -1
+expect S.text~="count: nothing new\ncount: counts (you have it)"
+# Without the list there is a newer one, which nobody has looked at.
+say S clear; mv plugins/.list kept; echo a''way
+expect S.text~="away"
+phrun U plugins update count
+expect U.code=0 T.screen~="+echo newer" T.screen~="Not on the list: nobody has looked at it for you" T.screen~="run:3: true || curl http://example.com" T.screen~="take it"
+termkeys T Escape
+expect popup=
+# What comes is not what was looked at.
+write other.sh "mv kept plugins/.list; $PH_BIN plugins remove count; sed -i '' 's/^[0-9a-f]\\{6\\}/000000/' plugins/.list; $PH_BIN plugins add count; echo add $?; ls plugins | wc -l"
+say S clear; sh other.sh
+expect S.text~="is not what was looked at for the list" S.text~="add 1\n       0" popup=
+# The list in ph itself can be read, and each entry has what the page needs.
+phrun F plugins find
+expect F.code=0

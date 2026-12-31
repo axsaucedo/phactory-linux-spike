@@ -1,0 +1,116 @@
+# A quick shell. Tab in the box of the quick prompt goes from an agent to a shell
+# and back, with what was typed, and the box always opens on the agent. Enter runs
+# the text as a command in his shell, in the folder of the pane he came from, and
+# the shell stays open; with nothing typed it is only the shell. It leaves the
+# popup with the keys that take an agent out. Closing it holds nothing, unless he
+# picked a temporary folder. ph quick --shell does it from a command.
+ref: own
+term T 120 40
+expect clients=1 tabs=1 focus=p1
+newtab S /bin/sh
+say S mkdir -p shop/.git tmp held; cd shop
+expect S.cwd~="/shop"
+termkeys T C-a Space e c h o Space o n e
+expect popup=p3 p3.text~="› echo one" p3.text~="agent  claude  in temporary"
+termkeys T Tab
+expect p3.text~="$ echo one" p3.text~="shell  in " p3.text~="/shop" p3.text~="enter run  tab agent  ^o folder" p3.text!~="claude" p3.text!~="temporary" p3.text!~="tool"
+termkeys T Tab
+expect p3.text~="› echo one" p3.text~="agent  claude  in temporary"
+termkeys T Tab
+termkeys T Enter
+expect@5 popup=p4 focus=p4 tabs=2 tab.2.panes=S p4.text~="\none\n" p4.cwd~="/shop" p4.temporary= p4.size=94x28 T.screen~="C-a s i c takes it out" T.screen!~="^o folder"
+gone p3
+# It is a shell like any other.
+termkeys T e c h o Space t w o Enter
+expect popup=p4 p4.text~="\ntwo\n"
+# Out of the popup, and nothing in it was restarted.
+termkeys T C-a s
+expect popup= tab.2.panes=S,p4 focus=p4 p4.text~="\none\n" p4.text~="\ntwo\n" T.screen!~="takes it out"
+# The kind is not remembered. With nothing typed it is only a shell, and an agent
+# that is not wanted is not asked for a prompt.
+focus S
+termkeys T C-a Space
+expect popup=p5 p5.text~="agent  claude  in temporary" p5.text~="ask something"
+termkeys T Tab
+expect p5.text~="$ a command to run, or nothing for a shell"
+termkeys T Enter
+expect@5 popup=p6 focus=p6 p6.cwd~="/shop"
+say p6 echo three
+expect p6.text~="\nthree\n"
+termkeys T C-a i
+expect popup= tab.2.panes=S,p6,p4 focus=p6
+termkeys T C-a Space Tab f o u r Enter
+expect@5 popup=p8 p8.text~="$ four"
+termkeys T C-a c
+expect popup= tabs=3 tab.3.panes=p8 tab.3.name=shop focus=p8
+# Closing it ends the shell and holds nothing.
+focus S
+termkeys T C-a Space Tab f i v e Enter
+expect@5 popup=p10 p10.text~="$ five"
+# C-o is its program's, since it has no folder of its own to move: nano saves with
+# it. (`claude keys` is a fake that says which keys it gets.)
+termkeys T c l a u d e Space k e y s Enter
+expect@5 p10.text~="claude keys"
+termkeys T C-o
+expect popup=p10 p10.text~="got"
+termkeys T C-a x
+expect popup= focus=S T.row.39!~="discarded"
+gone p10
+say S clear; ls ../tmp ../held | grep -c .
+expect S.text~="2\n"
+# In a temporary folder, which he picks, it is temporary like an agent. What he
+# picked stays over Tab.
+termkeys T C-a Space Tab C-o
+expect@10 p11.text~="folder>" p11.text~="temporary          a new folder"
+termkeys T Enter
+expect p11.text~="shell  in temporary"
+termpaste T "echo six note"
+termkeys T Tab Tab Enter
+expect@5 popup=p12 p12.temporary~="-echo-six-note" p12.cwd~="-echo-six-note" T.screen~="^o folder"
+termkeys T C-a x
+expect popup= T.row.39~="discarded echo-six-note"
+gone p12
+say S clear; sleep 1; ls ../held
+expect@5 S.text~="-echo-six-note\n"
+# Escape closes it, as it closes a plain popup, and ends what runs in it. Until
+# 25 December 2026 it went to the shell, so that no command ended by mistake. The
+# owner that day: "Escape closes a quick shell, as it closes a plain popup". Nothing
+# is held, and he is where he was.
+termkeys T C-a Space Tab s h Enter
+expect@5 popup=p14 p14.text~="$ sh"
+termkeys T Escape
+expect popup= focus=S T.row.39!~="discarded"
+gone p14
+termkeys T C-a Space Tab
+termpaste T "exec sleep 1000"
+termkeys T Enter
+expect@5 popup=p16 p16.text~="exec sleep 1000"
+termkeys T Escape
+expect popup= focus=S
+gone p16
+# As in a plain popup it stays with a program that has a use for it.
+termkeys T C-a Space Tab
+termpaste T "claude keys"
+termkeys T Enter
+expect@5 popup=p18 p18.text~="keys ready"
+termkeys T Escape
+expect popup=p18 p18.text~="27"
+termkeys T C-a x
+expect popup= focus=S
+# And it is an agent's own, also before that has asked for keys by name.
+termkeys T C-a Space h i Enter
+expect@5 popup=p20 p20.shown=working
+termkeys T Escape
+expect popup=p20 T.screen~="takes it out"
+termkeys T C-a x
+expect popup= focus=S
+# From a command: beside its work, in the folder it is typed in.
+phrun A quick --shell -c shop "echo seven"
+expect@5 A.code=0 A.out=p21 p21.text~="\nseven\n" p21.cwd~="/shop" p21.temporary= tabs=4 tab.4.panes=p21
+say S $PH_BIN quick --shell --right "echo eight"
+expect@5 tab.2.panes=S,p22,p6,p4 p22.text~="\neight\n" p22.cwd~="/shop" focus=p21
+phrun B quick --shell --agent codex "ls"
+expect B.code=1 B.err~="--shell starts no agent"
+# What a new shell would get only a part of is refused.
+say S clear; $PH_BIN quick --shell "$(printf %01001d 0)"
+expect@5 S.text~="too long for a" tabs=4

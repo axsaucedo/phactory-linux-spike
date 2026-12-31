@@ -1,0 +1,4 @@
+state=working|msg=Writing down trial 2 of 3
+
+* Trial 1 is written down in notes/trials.md, 40 lines.
+* Writing down trial 2 of 3 since {-9}.

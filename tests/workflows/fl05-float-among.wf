@@ -1,0 +1,33 @@
+# Its feed hears where the insides of the panes in front are, at the start and when that changes, so that it can stop inside of
+# one: the shader draws over the lines between them. Wherever it asks to be, it stays off the tab row, the status line and the
+# sidebar, where it is said who asks. It has no key: all that he types is the pane's.
+ref: it takes no key and keeps off the line between two panes (adrs/client.md)
+term G 120 40 +shader
+newtab F /bin/sh -c "stty -echo; $PH_BIN feed ghost | grep --line-buffered \"event...float\""
+newtab A fake keys
+expect A.text~="keys ready"
+type F "{\"op\":\"float\",\"picture\":\"iVBORw0KGgoAAAANSUhEUgAAAyAAAADI\",\"shape\":[\"####\",\".##.\"],\"place\":[110,1]}\r"
+expect G.float="110,1 4x2" F.text~="among" F.text~="[[1,2,118,36]]"
+termkeys G b o o
+expect A.text~="b" G.float="110,1 4x2" F.text!~="held"
+split A h B /bin/sh
+expect F.text~="[[1,2,58,36],[61,2,58,36]]"
+termkeys G C-a z
+expect F.text~="[[5,4,110,32]]"
+termkeys G C-a z
+type F "{\"op\":\"float\",\"shape\":[\"####\",\".##.\"],\"place\":[-5,-5]}\r"
+expect G.float="0,1 4x2"
+type F "{\"op\":\"float\",\"shape\":[\"####\",\".##.\"],\"place\":[500,500]}\r"
+expect G.float="116,37 4x2"
+termkeys G C-a m
+expect F.text~="among"
+type F "{\"op\":\"float\",\"shape\":[\"####\",\".##.\"],\"place\":[0,0]}\r"
+expect G.float="34,1 4x2"
+termkeys G C-a m
+# With no room for all of it between the tab row and the status line it is not there at all.
+type F "{\"op\":\"float\",\"shape\":[\"####\",\"####\",\"####\",\"####\",\"####\"],\"place\":[60,1]}\r"
+expect G.float="60,1 4x5"
+termsize G 120 6
+expect rows=6 G.float= G.programs=
+termsize G 120 7
+expect rows=7 G.float="60,1 4x5"

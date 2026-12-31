@@ -1,0 +1,295 @@
+From a105a6f04505fdc838aca43fa962a4aa7231c897 Mon Sep 17 00:00:00 2001
+From: Alejandro Saucedo <1447507+axsaucedo@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 21:15:24 +0000
+Subject: [PATCH] feat: an agent that ph does not know has a name and a session
+
+Its status report (OSC 7501) already carries app and title, which ph dropped: the sidebar shows them now. What the report has no field for is the session, so the agent says it with one command, ph session AGENT ID COMMAND, and ph types COMMAND after a restart as it does for the agents it knows. The id alone is not enough: how to go back to a session is different in each agent.
+
+Verified: pl07, j0*, r0*, clippy.
+
+Run: 2026-12-25-ph-plugins
+---
+ docs/protocol.md              |  3 ++-
+ skills/ph/SKILL.md            |  1 +
+ src/agents.rs                 |  2 +-
+ src/core.rs                   |  7 +++++++
+ src/core/feed.rs              |  2 +-
+ src/core/list.rs              |  2 +-
+ src/core/pane.rs              | 16 +++++++++++++---
+ src/core/requests.rs          | 13 +++++++++++++
+ src/main.rs                   |  1 +
+ src/rows.rs                   |  1 +
+ src/vt.rs                     |  6 +++++-
+ tests/workflows/pl07-agent.wf | 24 ++++++++++++++++++++++++
+ 12 files changed, 70 insertions(+), 8 deletions(-)
+ create mode 100644 tests/workflows/pl07-agent.wf
+
+diff --git a/docs/protocol.md b/docs/protocol.md
+index ba660847..f0126e74 100644
+--- a/docs/protocol.md
++++ b/docs/protocol.md
+@@ -177,6 +177,7 @@ Reply: `{"ok":true|false, "v":4, "err":"...", "id":N, "text":"...", "data":"base
+ | `kill-tab` | Close every pane of tab `tab`, each as `kill` does. An error if there is no such tab. | ok |
+ | `zoom` | `pane` floats over nearly all of its tab (`state` = `on`), goes back (`off`), or the other of the two (empty). It becomes the one in front in its tab, and the tab in front stays. An error if it is alone in its tab, or is the popup. | ok |
+ | `ui-size` | The attached client's window is `cols` x `rows`. Ignored unless cols > 2 and rows > 4. Every pane is re-laid out and its program told its new size. Sizes above 1000 x 1000 may be refused with an error. | ok |
++| `session` | From an agent that ph does not know, of `pane`: `name` it goes by, `text` its session id, `argv` the command that has the session back. After a restart that command is typed into the pane's shell. It is forgotten when who reported the pane's state leaves. An error for claude, codex and copilot, whose sessions ph finds itself. | ok |
+ | `rename-tab` | Name tab `tab` (1-based) `name`, without its control characters. Empty: the folder the tab's first pane is in now. An error if there is no such tab. | ok |
+ | `resize-pane` | Move the nearest divider of `pane`; `data` = one byte `L`, `R`, `U` or `D`; `a` = cells. An error if there is no divider that way. | ok |
+ | `input` | Raw bytes from the client's outer terminal: keys, pastes, replies to the client's queries (section 5). | ok |
+@@ -340,7 +341,7 @@ A pane's program is started on a new pty with the pane's size, as a session lead
+ 
+ **Environment.** A daemon that `ph` starts gets only these from the shell it is started from: `HOME`, `USER`, `LOGNAME`, `SHELL`, `PATH`, `TMPDIR`, `LANG`, `LC_*`, `SSH_AUTH_SOCK`, `TERM_PROGRAM`, `TERM_PROGRAM_VERSION`, and `PH_*` except `PH_PANE` and `PH_SHADER`. Its panes inherit that and nothing else. A daemon started with `ph daemon` keeps what it is given. The daemon raises its own limit of open files to 10,240 and gives programs in panes the one it was started with. Every pane gets `PH_PANE` (its name), `PH_SOCK` (the daemon's socket), `PH_DIR` (the folder of its `{state}` file), `TERM=xterm-256color` and `COLORTERM=truecolor`, counts characters in clusters from the start (mode 2027) as Ghostty does, and never `TMUX` or `TMUX_PANE`, however the daemon was started. Without `PH_DEFAULT_CMD` a new pane runs `$SHELL -l -i`.
+ 
+-**Status.** A program reports status with OSC 7501: `ESC ] 7501 ; state=<s>[:kind=<k>][:msg=<base64>] ESC \`, `s` in `idle working blocked done error clear` (`clear` sets `none`). A shell prompt mark `ESC ] 133 ; A` in a pane's output sets its state to `none`: the agent that was running there is gone even if it never said so. Without such a mark it is noticed when the pane's processes are looked up, a second after it printed, that whoever reported is gone. That is the job that was in front when the report came, and if a known agent was in that job, the agent; a job that had reported before the agent came into it stays the reporter. So a program that reports for itself keeps its state when an agent it had started in its own job leaves. If nobody reported, a known agent that was in front and is not any more counts as gone.
++**Status.** A program reports status with OSC 7501: `ESC ] 7501 ; state=<s>[:kind=<k>][:msg=<base64>][:app=<name>][:title=<base64>] ESC \`, where `title`, or without it `app`, is what the sidebar calls a program that ph does not know, `s` in `idle working blocked done error clear` (`clear` sets `none`). A shell prompt mark `ESC ] 133 ; A` in a pane's output sets its state to `none`: the agent that was running there is gone even if it never said so. Without such a mark it is noticed when the pane's processes are looked up, a second after it printed, that whoever reported is gone. That is the job that was in front when the report came, and if a known agent was in that job, the agent; a job that had reported before the agent came into it stays the reporter. So a program that reports for itself keeps its state when an agent it had started in its own job leaves. If nobody reported, a known agent that was in front and is not any more counts as gone.
+ 
+ The decoded `msg` may have 2,048 bytes of UTF-8 and no newline: with more, or with one, the whole report is dropped, state and all. A program that is not sure folds its blanks and cuts.
+ 
+diff --git a/skills/ph/SKILL.md b/skills/ph/SKILL.md
+index ac164775..4263763a 100644
+--- a/skills/ph/SKILL.md
++++ b/skills/ph/SKILL.md
+@@ -127,6 +127,7 @@ Wait with `ph wait`, never with `sleep` and `ph read` in a loop. Give it a `--ti
+ ### Look around
+ 
+ - `ph ls`: every pane: its tab, program, folder, state, and what its agent asks or does. With --json also the command it was opened with (command, an array as it was given; for a shell the default one), how its program ended if the pane is still there (exit: 3 for that status, sig9 for a signal, empty while it runs; one that ends with 0 closes its pane), the project it is in (project: a repository's folder, that the shell or the agent in it was started in; it stays when the folder changes; empty if that was none), the pane whose command opened it (parent, empty if that was none), and whether its shell waits for a command (shell). Every pane also has stuck, a list of pids, while a program of a closed pane does not end: open no more panes then and tell the owner, since macOS may need a restart. Prints the tabs and their panes, laid out for a person. `--json`: `[{"pane":"p2","tab":1,"tab_name":"shop","program":"claude","command":["claude"],"exit":"","shell":false,"folder":"/path/src","project":"/path","state":"blocked","kind":"permission","message":"Bash: make","session":"<id>","parent":"p1","focused":false,"zoomed":false,"temporary":false}]`
++- `ph session AGENT ID COMMAND...`: for an agent that ph does not know, from its own pane: the session it is in, and the command that has it back after a restart.
+ - `ph feed [NAME]`: for a program that stays connected: each line of its input is a request of docs/protocol.md, section 13, that shows something in ph until it ends. NAME is the plugin it is of (default: PH_PLUGIN). Prints what ph says to it, a line of JSON each.
+ - `ph skill`: print the skill that teaches an agent to use ph; ph --skill too. Prints the skill.
+ - `ph help [COMMAND]`: every command, or one; so does ph COMMAND --help. Prints this.
+diff --git a/src/agents.rs b/src/agents.rs
+index 78e80392..0afb66ea 100644
+--- a/src/agents.rs
++++ b/src/agents.rs
+@@ -60,7 +60,7 @@ impl Session {
+     /// what ph noted of it still holds. Copilot does take one, but was seen to
+     /// refuse it for a session that has a folder and nothing in it.
+     pub fn back(&self) -> String {
+-        if !self.transcripts().is_empty() {
++        if kind(&self.agent).is_none() || !self.transcripts().is_empty() {
+             return self.resume.clone();
+         }
+         let id = &self.id;
+diff --git a/src/core.rs b/src/core.rs
+index 47845b69..add318f1 100644
+--- a/src/core.rs
++++ b/src/core.rs
+@@ -684,6 +684,7 @@ impl Core {
+             p.shape = n;
+         }
+         let seen = std::mem::take(&mut p.seen.borrow_mut().status);
++        let mut called = p.seen.borrow_mut().called.take();
+         // A bell in any pane rings the owner's terminal, as in tmux.
+         self.bell |= std::mem::take(&mut p.seen.borrow_mut().bell);
+         // And what it puts on the clipboard goes to the owner's.
+@@ -707,6 +708,9 @@ impl Core {
+             match ev {
+                 Some((st, k, msg)) => {
+                     self.note_reporter(id);
++                    if let Some(p) = self.panes.get_mut(&id).filter(|p| p.feed.is_empty()) {
++                        p.called = called.take().unwrap_or(std::mem::take(&mut p.called));
++                    }
+                     self.reported(id, &st, &k, &msg);
+                 }
+                 None => {
+@@ -1190,6 +1194,9 @@ impl Core {
+         p.asked = None;
+         p.state = state.into();
+         p.kind = kind.into();
++        if state == "none" && p.feed.is_empty() {
++            p.called.clear();
++        }
+         p.learn_due = Some(Instant::now());
+         match state {
+             "blocked" => {
+diff --git a/src/core/feed.rs b/src/core/feed.rs
+index 09b55c85..287f40ae 100644
+--- a/src/core/feed.rs
++++ b/src/core/feed.rs
+@@ -32,7 +32,7 @@ pub(super) struct Feed {
+ }
+ 
+ /// What a program says, as a row can show it.
+-fn short(s: &str, most: usize) -> String {
++pub(super) fn short(s: &str, most: usize) -> String {
+     s.chars().filter(|c| !c.is_control()).take(most).collect()
+ }
+ 
+diff --git a/src/core/list.rs b/src/core/list.rs
+index 3c838fd4..b9a0e97a 100644
+--- a/src/core/list.rs
++++ b/src/core/list.rs
+@@ -431,7 +431,7 @@ impl Core {
+         let folder = folder_name(&fg.cwd);
+         let agent = fg.agent.map_or("", |a| a.1).to_string();
+         let named = p.agent.as_ref().map(|a| a.name.clone()).unwrap_or_default();
+-        let name = if !p.called.is_empty() { p.called.clone() } else if agent.is_empty() { fg.prog.clone() } else { [named, p.auto.clone(), tab_name.clone()].into_iter().find(|n| !n.is_empty()).unwrap_or(folder.clone()) };
++        let name = if !p.called.is_empty() && (agent.is_empty() || !p.feed.is_empty()) { p.called.clone() } else if agent.is_empty() { fg.prog.clone() } else { [named, p.auto.clone(), tab_name.clone()].into_iter().find(|n| !n.is_empty()).unwrap_or(folder.clone()) };
+         Row {
+             tab: tab.unwrap_or(usize::MAX),
+             tab_name,
+diff --git a/src/core/pane.rs b/src/core/pane.rs
+index ef9266e5..4b8f7d9c 100644
+--- a/src/core/pane.rs
++++ b/src/core/pane.rs
+@@ -2,6 +2,7 @@
+ // the view into its history, and what runs in it (program, folder, agent).
+ // Not here: where a pane is on screen, its focus and its closing (core.rs).
+ use super::auto::Live;
++use super::feed;
+ use super::temp::Temp;
+ use super::{Core, Msg};
+ use crate::agents::{self, Session};
+@@ -42,6 +43,8 @@ pub(super) struct Seen {
+     /// Status reports and shell prompt marks (None), in the order they came:
+     /// a prompt then an agent's first report must end as the report.
+     pub(super) status: Vec<Option<(String, String, String)>>,
++    /// What the program called itself in its last report that did.
++    pub(super) called: Option<String>,
+     /// Columns, rows and the cell size in pixels, for size queries; None
+     /// until a client has said how big its cells are.
+     pub(super) size: Option<(u16, u16, u32, u32)>,
+@@ -67,7 +70,11 @@ impl vt::Effects for Fx {
+     fn program_status(&mut self, r: vt::ProgramStatus) {
+         if let Some((st, k)) = status_names(&r) {
+             let msg = String::from_utf8_lossy(r.message).into_owned();
+-            self.seen.borrow_mut().status.push(Some((st.into(), k.into(), msg)));
++            let mut seen = self.seen.borrow_mut();
++            seen.status.push(Some((st.into(), k.into(), msg)));
++            if !r.called.is_empty() {
++                seen.called = Some(feed::short(&String::from_utf8_lossy(r.called), 60));
++            }
+         }
+     }
+     fn prompt_start(&mut self) {
+@@ -241,7 +248,8 @@ pub struct Pane {
+     /// The agent last seen in it, by its process, and the project that one was started in.
+     /// While it runs the pane is in that (`Core::project_of`).
+     pub(super) agent_project: (i32, String),
+-    /// A row of a feed (feed.rs): whose, and what it is called. Until he goes to it, it is
++    /// A row of a feed (feed.rs): whose, and what it is called, which a program can also say of
++    /// itself in its status report. Until he goes to it, it is
+     /// `unopened`: in no tab, and its program has not begun.
+     pub(super) feed: String,
+     pub(super) called: String,
+@@ -629,8 +637,10 @@ impl Core {
+             let new = agent.is_some() && id_of(&agent) != id_of(&p.agent);
+             // A session that did not come back stays noted, but not once he has
+             // started another agent there: its command is not for that one.
++            // One that ph does not know has said its session itself, and has it until it leaves.
++            let said = !left && p.agent.as_ref().is_some_and(|s| agents::kind(&s.agent).is_none());
+             let other = p.fg.as_ref().and_then(|f| f.agent).is_some_and(|(_, k)| p.agent.as_ref().is_some_and(|s| s.agent != k));
+-            if agent.is_some() || !p.resuming || other {
++            if agent.is_some() || !(p.resuming || said) || other {
+                 p.resuming = false;
+                 self.dirty |= p.agent != agent; // a list may show its new name
+                 p.agent = agent;
+diff --git a/src/core/requests.rs b/src/core/requests.rs
+index cbb1403b..5b320d75 100644
+--- a/src/core/requests.rs
++++ b/src/core/requests.rs
+@@ -6,6 +6,7 @@ use super::popup::Kind;
+ use super::render::Client;
+ use super::saved::is_shell;
+ use super::{Core, Msg};
++use crate::agents;
+ use crate::draw;
+ use crate::fx::Win;
+ use crate::input::{self, Decoder};
+@@ -472,6 +473,18 @@ impl Core {
+                     Reply::ok()
+                 }
+             }
++            // An agent that ph does not know says its session, and what to type to have it back.
++            "session" => match need(target) {
++                Ok(_) if r.name.is_empty() || r.text.is_empty() || r.argv.is_empty() => Reply::err("a session needs name, text and argv"),
++                Ok(_) if agents::kind(&r.name).is_some() => Reply::err(format!("ph finds the sessions of {} itself", r.name)),
++                Ok(id) => {
++                    let resume = r.argv.iter().map(|w| agents::quoted(w)).collect::<Vec<_>>().join(" ");
++                    let agent = agents::Session { agent: r.name.clone(), id: r.text.clone(), resume, store: String::new(), name: String::new() };
++                    self.panes.entry(id).and_modify(|p| (p.agent, p.resuming) = (Some(agent), false));
++                    Reply::ok()
++                }
++                Err(e) => e,
++            },
+             "read" => match need(target) {
+                 Ok(id) => {
+                     Reply::text(self.panes[&id].text(r.history))
+diff --git a/src/main.rs b/src/main.rs
+index 24fa6c84..b57f0e35 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -325,6 +325,7 @@ fn main() {
+             ("clean", rest) => say(find::tmp_clean(&without_json(rest), json)),
+             _ => wrong(),
+         },
++        "session" if a.len() > 3 => done(call(json!({"op": "session", "pane": client::my_pane(), "name": a[1], "text": a[2], "argv": a[3..]})), false, |_| String::new()),
+         "feed" => match a.get(1).cloned().or(std::env::var("PH_PLUGIN").ok()) {
+             Some(name) => say(client::feed(&name)),
+             None => wrong(),
+diff --git a/src/rows.rs b/src/rows.rs
+index c68e5cc2..7bdee17b 100644
+--- a/src/rows.rs
++++ b/src/rows.rs
+@@ -307,6 +307,7 @@ pub const COMMANDS: &[Command] = &[
+     c(PERSON, "setup --check", "how each piece stands", r#"[{"piece":"shader","state":"missing","about":"...","fix":"ph setup --shader"}]"#, "how each piece stands, and what would put it right; changes nothing"),
+     c(PERSON, "setup --all, or --shader --ghostty --prompt --zshrc --neovim --agents --notify --hook --trust", "", "", "do these at once. --ghostty and --zshrc add lines to your own configs, --neovim a file to yours, --agents a few lines to what Claude Code, Codex and Copilot read at every start, so that they know ph, --notify two hooks to Claude Code's settings, by which ph knows when it waits for you"),
+     c(PERSON, "setup --undo [PIECE...]", "", "", "take out what ph setup put in (PIECE: shader ...)"),
++    c(LOOK, "session AGENT ID COMMAND...", "", "", "for an agent that ph does not know, from its own pane: the session it is in, and the command that has it back after a restart"),
+     c(LOOK, "feed [NAME]", "what ph says to it, a line of JSON each", "", "for a program that stays connected: each line of its input is a request of docs/protocol.md, section 13, that shows something in ph until it ends. NAME is the plugin it is of (default: PH_PLUGIN)"),
+     c(LOOK, "skill", "the skill", "", "print the skill that teaches an agent to use ph; ph --skill too"),
+     c(LOOK, "help [COMMAND]", "this", "", "every command, or one; so does ph COMMAND --help"),
+diff --git a/src/vt.rs b/src/vt.rs
+index c6bfd12b..4349fa73 100644
+--- a/src/vt.rs
++++ b/src/vt.rs
+@@ -38,6 +38,8 @@ pub struct ProgramStatus<'a> {
+     pub state: Option<StatusState>, // None: a state this code doesn't know
+     pub kind: StatusKind,
+     pub message: &'a [u8],
++    /// What people call the program, else its name for machines.
++    pub called: &'a [u8],
+ }
+ 
+ /// What a terminal tells its owner while it processes output. Called only
+@@ -227,7 +229,9 @@ unsafe extern "C" fn on_program_status(_t: ffi::GhosttyTerminal, ud: *mut std::f
+     };
+     let id = unsafe { bytes(r.id.ptr, r.id.len) };
+     let message = unsafe { bytes(r.message.ptr, r.message.len) };
+-    with_fx(ud, |fx| fx.program_status(ProgramStatus { id, state, kind, message }));
++    let title = unsafe { bytes(r.title.ptr, r.title.len) };
++    let called = if title.is_empty() { unsafe { bytes(r.app.ptr, r.app.len) } } else { title };
++    with_fx(ud, |fx| fx.program_status(ProgramStatus { id, state, kind, message, called }));
+ }
+ 
+ unsafe extern "C" fn on_bell(_t: ffi::GhosttyTerminal, ud: *mut std::ffi::c_void) {
+diff --git a/tests/workflows/pl07-agent.wf b/tests/workflows/pl07-agent.wf
+new file mode 100644
+index 00000000..5d0697e0
+--- /dev/null
++++ b/tests/workflows/pl07-agent.wf
+@@ -0,0 +1,24 @@
++# An agent that ph has never heard of has a name, a state and a session: the first two from its own
++# status report, the third from one command that it runs. After a restart it is back in that session,
++# and once it has quit nothing of it is left.
++ref: own
++term T 140 40
++write mine.sh "printf '\\033]7501;state=working:app=mine:title=bXkgYWdlbnQ=\\033\\\\'; $PH_BIN session mine s-42 /bin/sh mine.sh --back s-42; echo ready $*; read x"
++newtab A /bin/sh
++say A /bin/sh mine.sh
++expect A.text~="ready" A.state=working A.session=s-42
++termkeys T C-a m
++expect T.screen~="my agent"
++termkeys T Escape
++phrun J ls --json
++expect J.out~="\"called\":\"my agent\""
++sleep 1300
++expect A.session=s-42
++crash
++expect@5 A.text~="ready --back s-42" A.state=working A.session=s-42
++say A quit
++expect@5 A.state=none A.session=""
++phrun J ls --json
++expect J.out!~="my agent"
++phrun N session claude x y
++expect N.code=1 N.err~="itself"

@@ -1,0 +1,2 @@
+{"t": "2026-12-23T20:32:48", "what": "begin", "mode": "idle", "hours": 5.0, "seed_or_pid": 8, "ph": "target/release/ph"}
+{"t": "2026-12-23T20:32:48", "what": "daemon started", "pid": 63081, "restore": false, "ms": 69}

@@ -1,0 +1,15 @@
+# The daemon writes one JSON line per command and per state change to its
+# log, with who asked and the layout after it, and never what a pane
+# printed or what was typed (only its length).
+ref: own
+term T 100 30
+expect clients=1 tabs=1
+split p1 h A fake agent
+termkeys T s e c r e t Space w o r d s Enter
+say A work
+expect A.state=working
+termkeys T C-a c
+expect tabs=2
+readlog
+expect log~="\"op\":\"ui\"" log~="\"op\":\"split\"" log~="\"tabs\":[[\"p1\",\"A\"]]" log~="\"state\":\"working\"" log~="\"key\":\"c\"" log~="\"prefix\":\"C-a\""
+expect log!~="secret" log!~="working..." log~="\"op\":\"send\"" log~="\"len\":5"

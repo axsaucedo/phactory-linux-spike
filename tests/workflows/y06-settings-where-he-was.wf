@@ -1,0 +1,22 @@
+# The settings open again on the row that the host user was on when they closed, however they closed, for as long as ph runs.
+ref: the settings open where they were closed
+size 120 40
+newtab A /bin/sh
+term T 120 40
+termkeys T C-a S
+expect@5 view=settings
+termkeys T / w i d t h Enter
+expect list_at=width
+# the first Escape ends the search, the second closes the box
+termkeys T Escape
+termkeys T Escape
+expect view=
+termkeys T C-a S
+expect@5 view=settings list_at=width
+termkeys T j
+expect list_at!~="width"
+termkeys T k C-a S
+expect view=
+termkeys T C-a S
+expect@5 view=settings list_at=width
+termkeys T Escape

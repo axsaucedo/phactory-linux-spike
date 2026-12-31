@@ -1,0 +1,15 @@
+[package]
+name = "ph-tools"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# A crate of its own, not a workspace member and with no path dependency on
+# ph: see the top of src/lib.rs.
+[dependencies]
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+strip = true

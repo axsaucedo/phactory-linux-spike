@@ -1,0 +1,64 @@
+# A pane that was started with a command is an empty shell after a restart, and a watcher that was gone was noticed only hours later. So
+# the pane names the command that ran there, and Enter as the first key runs it, once, and in the folder it was started in (E had
+# gone to another one). A second restart before that says it again. One of two lines (D) is only named. If text (B) or a key (F) comes
+# there first, it is forgotten, and ph tell is refused. A shell (P) and an agent (G) say nothing. It is not typed at the prompt before
+# that Enter: what came next was joined to it, as "rm -rf build", Escape and "ls" to "rm -rf buildls".
+# By the keyboard it is the same: letters (K), a paste (M), Backspace (N) and Escape (O) first, and Enter runs nothing. Enter first runs it (L).
+# In V the shell clears the screen as it starts, so nobody sees the line, and Enter runs nothing.
+# The line leaves the arguments out, as those of C and H, since they can be a password and any session can read a pane. The Enter of a session
+# runs nothing, and the command waits on for theirs.
+# U had its folder taken away between two restarts: it must not run in the home folder.
+# The daemon of the first part is one of the script's own, with a real shell in its panes, stopped by the pid that it has from its start.
+ref: own
+size 150 40
+write job.sh "echo B >> runs; exec cat"
+write away.sh "cd away; echo E >> ../runs; exec cat"
+write count "#!/bin/sh\necho \"C-$1\" >> runs; exec cat"
+write v.sh "echo V >> runs; exec cat"
+write clears "#!/bin/sh\nclear; echo cleared; exec /bin/sh"
+write again.sh "export PH_SOCK=$PH_RUN_DIR/again-$$.sock PH_DIR=$PWD/again PH_DEFAULT_CMD=/bin/sh; unset PH_PANE; mkdir -p again away; chmod +x count clears\nahead() { $PH_BIN do $PH_SOCK '{\"op\":\"advance\",\"a\":3000}' > /dev/null; for i in $(seq 100); do cmp -s again/layout.json again/layout.json.good && break; sleep 0.1; done; }\nstart() { $PH_BIN daemon $PH_SOCK again/layout.json again/log restore 2>> again/err & d=$!; for i in $(seq 100); do $PH_BIN ls >/dev/null 2>&1 && break; sleep 0.05; done; }\nstop() { ahead; kill -9 $d; wait $d 2>/dev/null; }\nran() { for i in $(seq 100); do [ $(cat runs | wc -l) -ge $2 ] && break; sleep 0.1; done; sleep 0.5; echo $1: $(sort runs); }\nsays() { $PH_BIN wait A B C D E F H --all --text 'by itself' --timeout 10 >/dev/null; echo $1 $?; }\nnew() { n=$1; shift; $PH_BIN new -n $n -- \"$@\" >/dev/null; }\nstart; new A sh -c 'echo A >> runs; exec cat'; new B sh job.sh; new C ./count \"it's two\"; new D sh -c 'echo D >> runs\nexec cat'; new E sh away.sh; new F sh -c 'echo F >> runs; exec cat'; new P /bin/sh; new G claude; new H ./count --password=hunter2; ran first 7\nstop; start; says back; stop; start; says twice; ran still 7; $PH_BIN send A,C,D,E --enter; ran session 7; stop; export PH_TERMINAL=$PH_BIN; start; says kept\n$PH_BIN wait A --text 'runs it: sh (arguments left out)' --timeout 10 >/dev/null; echo typed $?; $PH_BIN wait B --text 'runs it: sh job.sh' --timeout 10 >/dev/null; echo whole $?; $PH_BIN wait H --text 'runs it: count (arguments left out)' --timeout 10 >/dev/null; echo named $?; echo secret $($PH_BIN read A C D H | grep -cE 'hunter|two|echo'); echo others $($PH_BIN read P G | grep -c 'by itself')\n$PH_BIN tell F hello >/dev/null 2>&1; echo told $?; $PH_BIN send F --key : --enter\n$PH_BIN send B 'echo B2 >> runs' --enter; $PH_BIN send A,C,D,E --enter; ran enter 11\nstop; start; $PH_BIN wait A B C D E F --all --text '$' --timeout 10 >/dev/null; echo quiet $($PH_BIN read A B C D E F | grep -c 'by itself'); ran end 11\nnew V sh v.sh; ran once 12; stop; PH_DEFAULT_CMD=$PWD/clears; start; $PH_BIN wait V --text cleared --timeout 10 >/dev/null; $PH_BIN send V --enter; ran unseen 12\n$PH_BIN kill-server --force; wait; rm -f $PH_SOCK*; echo over"
+newtab S /bin/sh
+say S clear; sh again.sh
+expect@90 S.text~="\nover"
+expect S.text~="first: A B C---password=hunter2 C-it's two D E F\nback 0\ntwice 0\nstill: A B C---password=hunter2 C-it's two D E F\nsession: A B C---password=hunter2 C-it's two D E F\nkept 0\ntyped 0\nwhole 0\nnamed 0\nsecret 0\nothers 0\ntold 1\nenter: A A B B2 C---password=hunter2 C-it's two C-it's two D E E F\nquiet 0\nend: A A B B2 C---password=hunter2 C-it's two C-it's two D E E F\nonce: A A B B2 C---password=hunter2 C-it's two C-it's two D E E F V\nunseen: A A B B2 C---password=hunter2 C-it's two C-it's two D E E F V\nover" unhandled=0
+# By the keyboard. The shell is phfake's here, which knows echo and says of any other command that it is not found.
+write quiet.sh "exec cat"
+newtab K /bin/sh quiet.sh
+newtab L /bin/sh quiet.sh
+newtab M /bin/sh quiet.sh
+newtab N /bin/sh quiet.sh
+newtab O /bin/sh quiet.sh
+write gone/quiet.sh "exec cat"
+say S clear; $PH_BIN new -n U -c $PWD/gone -- /bin/sh quiet.sh; echo opened-$((1+1))
+expect S.text~="opened-2"
+crash
+expect@10 K.text~="Enter as the first key runs it: sh quiet.sh" L.text~="runs it: sh quiet.sh" M.text~="runs it: sh quiet.sh" N.text~="runs it: sh quiet.sh" O.text~="runs it: sh quiet.sh" U.text~="runs it: sh quiet.sh"
+say S clear; rm -r gone && echo away-$((1+1))
+expect S.text~="away-2"
+crash
+expect@10 O.text~="runs it: sh quiet.sh" U.text~="runs it: sh quiet.sh"
+focus K
+keys e c h o Space t y p e d Enter
+expect K.text~="\ntyped" K.text!~="not found"
+focus L
+say S clear; $PH_BIN send L --enter; echo sent-$((1+1))
+expect S.text~="sent-2"
+sleep 300
+expect L.text!~="not found"
+keys Enter
+expect L.text~="/bin/sh: not found"
+focus M
+term T 150 40
+termpaste T "echo pasted"
+expect M.text~="echo pasted"
+keys Enter
+expect M.text~="\npasted" M.text!~="not found"
+focus N
+keys Backspace Enter e c h o Space b a c k Enter
+expect N.text~="\nback" N.text!~="not found"
+focus O
+keys Escape Enter e c h o Space e s c Enter
+expect O.text~="\nesc" O.text!~="not found"
+focus U
+keys Enter
+expect U.text~="$ cd /" U.text~="cd: not found"

@@ -1,0 +1,43 @@
+# A question that he marked read stays read when its session says it again in the same words: at once, after more work, after a
+# kill of ph and in a resumed session. Once it was answered, the same words are a new question.
+# 27 December 2026: one group, "needs you", the newest at the top. The owner, of a second one: "later sounds uselss tho. no? Either it needs me or i've dismissed it."
+ref: the brief of 2026-12-27: "A dismissed question that a session repeats in the same words stays read. A new one, after an answer or when its cause was over, is a new row."
+size 140 40
+newtab S /bin/sh
+newtab A fake:claude agent --session-id s-a
+newtab B fake:claude agent --session-id s-b
+term T 140 40
+phrun L set sidebar=on
+focus S
+write cue.sh "to=$1; shift; PH_PANE=B $PH_BIN send $to \"$*\" --enter"
+say S sh cue.sh A "needs a login"
+expect@5 A.kind=needs
+termkeys T C-a m Backspace Escape
+expect T.row.8~="Nothing waits for you."
+say S sh cue.sh A work
+expect@5 A.state=working
+say S sh cue.sh A "needs a login"
+say S sh cue.sh A finish
+expect@5 A.state=blocked T.row.8~="Nothing waits for you."
+crash
+term U 140 40
+focus S
+expect A.kind=needs U.row.8~="Nothing waits for you."
+# Other words are another question.
+say S sh cue.sh A "needs a name"
+expect@5 U.row.7~="NEEDS YOU                    1" U.row.9~="a name"
+# He answers, and then the same words are new.
+say A yes
+expect@5 A.kind= U.row.8~="Nothing waits for you."
+say S sh cue.sh A "needs a login"
+expect@5 U.row.7~="NEEDS YOU                    1" U.row.9~="a login"
+# A permission has the same words each time: the next one is a new one.
+say S sh cue.sh B ask
+expect@5 B.kind=permission U.row.7~="NEEDS YOU                    2"
+termkeys U C-a m X Escape
+expect U.row.8~="Nothing waits for you."
+# Only their keyboard answers it (at01).
+say B y
+expect@5 B.state=working
+say S sh cue.sh B ask
+expect@5 B.kind=permission U.row.7~="NEEDS YOU                    1" U.row.9~="permission: edit main.go" unhandled=0

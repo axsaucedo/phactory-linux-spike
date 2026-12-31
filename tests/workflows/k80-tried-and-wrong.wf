@@ -1,0 +1,65 @@
+# What was ready can turn out wrong, also after somebody had tried it. `ph tried PANE --wrong WHAT` opens its check again: the row goes, who
+# started the builder hears it, and it is ready again only once somebody tries it anew. The host user can say it too, from any shell.
+ref: a done that a person finds wrong went on standing there as ready
+size 220 45
+# The folder of the test is in ph's own repository, whose commit would stand beside each command.
+write .git "none"
+newtab S /bin/sh
+newtab A fake:claude agent --paste --session-id s-a
+newtab B fake:claude agent --paste --session-id s-b
+expect@10 A.state=idle B.state=idle
+write as.sh "p=$1; shift; clear; $PH_FAKE as $p $PH_BIN \"$@\"; echo \"$p $1 code $?\""
+focus S
+say S sh as.sh A new --hidden -n one claude agent --paste --session-id s-one
+expect@20 one.state=idle S.text~="A new code 0"
+# Nothing was called done, so nothing can be wrong.
+say S sh as.sh B tried one --wrong 'no list'
+expect S.text~="nothing of one waits to be tried" S.text~="B tried code 1"
+say one work
+expect one.state=working
+say S sh as.sh one done 'the list opens' --try 'ph list'
+expect S.text~="one done code 0"
+say one finish
+expect@5 one.state=done
+say S sh as.sh B tried one 'it opens'
+expect S.text~="B tried code 0"
+phrun R waiting
+expect R.out~="the list opens | tried by B, ph list" R.out~="it opens"
+# Who built it cannot say it, and it needs words.
+say S sh as.sh one tried one --wrong 'no'
+expect S.text~="who built it cannot say that it was tried" S.text~="one tried code 1"
+say S sh as.sh B tried one --wrong
+expect S.text~="B tried code 1"
+# Wrong after all: no row says that it is ready, and A hears it.
+say S sh as.sh B tried one --wrong 'Tab does nothing'
+expect S.text~="B tried code 0"
+expect@10 A.text~="what the session in pane one built is wrong, says B: Tab does nothing" one.text~="what you built is wrong, says B: Tab does nothing" one.state=working
+phrun R waiting
+expect R.out!~="the list opens"
+phrun J ls --json
+expect J.out~="the list opens | it is wrong, says B: Tab does nothing" J.out~="\"to_try\":\"ph list" A.text~="that did not build it: ph list"
+# Its builder says that it is mended, and that alone does not make it ready.
+say S sh as.sh one done 'Tab is mended'
+expect S.text~="one done code 0"
+say one finish
+expect@5 one.state=done one.msg="Tab is mended | called wrong by B, not tried again since: ph list"
+phrun R waiting
+expect R.out!~="Tab is mended"
+# Tried anew, it is ready again, and nothing of before stands beside it.
+say S sh as.sh B tried one 'Tab works now'
+expect S.text~="B tried code 0" one.msg="Tab is mended | tried by B, ph list: Tab works now"
+phrun R waiting
+expect R.out~="Tab works now"
+# From the host user's own shell, also when its builder has had another turn since.
+say one work
+expect one.state=working
+say one finish
+expect@5 one.state=done
+say S clear; $PH_BIN tried one --wrong 'it is too slow'; echo "own code $?"
+expect@10 S.text~="own code 0" one.text~="what you built is wrong, says the host user: it is too slow" one.state=working
+phrun J ls --json
+expect J.out~="ph list | it is wrong, says the host user: it is too slow" J.out~="\"to_try\":\"ph list"
+say one finish
+expect@5 one.state=done
+say S sh as.sh B tried one 'fast now'
+expect S.text~="B tried code 0" one.msg="ph list | tried by B, ph list: fast now"

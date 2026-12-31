@@ -1,0 +1,29 @@
+#!/bin/sh
+# branch: the branch of the pane in front. branch --watch: the same, live, in a pane.
+# branch --tabs: puts it behind the name of the tab in front, until it is stopped.
+: "${PH_BIN:?}"
+front() { # tab, its name, folder of the pane in front; a watching pane is not about itself
+    "$PH_BIN" ls --json | jq -r --arg me "${watch:+$PH_PANE}" '.[] | select(.focused and .pane != $me) | [.tab, .tab_name, .folder] | @tsv'
+}
+tab=$(printf '\t')
+look() {
+    now=$(front)
+    [ -n "$now" ] || return 1
+    IFS=$tab read -r n name dir <<END
+$now
+END
+    b=$(git -C "$dir" branch --show-current 2>/dev/null)
+}
+case $1 in
+--watch) watch=1; while :; do look && printf '\033[H\033[2J%s  %s' "${b:-no branch}" "$dir"; sleep 2; done ;;
+--tabs)
+    # Tabs have only a number, which changes when one before it closes.
+    while :; do
+        if look; then
+            want=${name%% · *}${b:+ · $b}
+            [ "$want" = "$name" ] || "$PH_BIN" rename-tab "$n" "$want"
+        fi
+        sleep 2
+    done ;;
+*) look; echo "${b:-no branch}" ;;
+esac

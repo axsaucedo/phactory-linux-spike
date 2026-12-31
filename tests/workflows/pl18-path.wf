@@ -1,0 +1,10 @@
+# A key and a feed find their programs on the PATH that ph was started with, and not on that of the shell which asks. So
+# ph plugins looks there for view and feed, and on the caller's own for run.
+ref: own
+size 200 50
+newtab S /bin/sh
+say S mkdir -p mine plugins/a; cp /bin/cat mine/only-here; echo do''ne
+expect S.text~="done"
+write plugins/a/plugin.conf "run = only-here\nview = only-here\nfeed = only-here"
+newtab P /bin/sh -c "PATH=$PWD/mine:$PATH $PH_BIN plugins | cut -c1-80; exec cat"
+expect P.text~="problem: view: no program only-here" P.text~="problem: feed: no program only-here" P.text!~="problem: run"

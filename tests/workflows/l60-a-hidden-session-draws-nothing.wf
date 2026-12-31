@@ -1,0 +1,39 @@
+# What a session prints behind another tab asks for no new picture, up to 125 times a second as it did. All that he can see of it from
+# there still comes: that it works, asks or has finished, and the counts of these, another agent in it, its bell, and what it copies. And when he
+# goes there, all that it has printed stands there at once.
+ref: the host user, 27 December 2026: "yes", to not drawing sessions that nobody sees
+term T 140 40
+newtab A fake:claude agent
+newtab H /bin/sh
+newtab F /bin/sh
+expect focus=F clients=1 tabs=4
+phrun L set sidebar=on
+expect T.row.35~="0 work, 1 idle"
+write loud.sh "i=0; while [ $i -lt 400 ]; do i=$((i+1)); echo line-$i-of-many; done; echo all-printed"
+say H sh loud.sh
+expect@10 H.text~="all-printed"
+expect focus=F T.screen!~="line-4"
+# What the agent says of itself.
+say A work
+expect@3 A.state=working T.row.35~="1 work, 0 idle"
+say A ask
+expect@3 A.state=blocked T.row.39~="1 blocked"
+say A y
+expect@3 A.state=working T.row.39!~="blocked" T.row.35~="1 work, 0 idle"
+# A need, and then another: the last one is there too, over the one before, which stays as dealt with.
+say A needs a login
+expect@5 T.screen~="│   a login"
+say A needs a name
+expect@5 T.screen~="│   a name"
+# An agent that starts there has its mark on the tab.
+expect T.row.0!~="3 l60-a-hidden-session ✻"
+say H claude --session-id hid-1
+expect@5 T.row.0~="3 l60-a-hidden-session ✻"
+# A bell and a copy, behind another tab.
+newtab K /bin/sh
+focus F
+say K sleep 1; printf '\033]52;c;Y29waWVkLWJlaGluZA==\007'
+expect@5 T.clip="copied-behind"
+# He goes there, and it is whole.
+focus H
+expect T.screen~="line-400-of-many" T.screen~="all-printed"

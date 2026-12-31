@@ -1,0 +1,41 @@
+# C-t goes round the agents that are installed, and the box always starts with
+# Claude Code, also after he took another and after a restart (the owner, 24
+# December 2026: "claude should be default"; it had started with the one he took
+# last). Tab leaves the agent alone: it goes to a shell and back (q11). ph quick
+# says it with --agent.
+ref: own
+term T 120 40
+expect clients=1 tabs=1
+termkeys T C-a Space
+expect popup=p2 p2.text~="claude  in temporary"
+termkeys T C-t
+expect p2.text~="codex  in temporary"
+termkeys T Tab
+expect p2.text~="shell  in " p2.text!~="codex"
+termkeys T C-t Tab
+expect p2.text~="codex  in temporary"
+termkeys T C-t
+expect p2.text~="copilot  in temporary"
+termkeys T C-t
+expect p2.text~="claude  in temporary"
+termkeys T C-t C-t
+termpaste T "count the words id=cop-1"
+expect p2.text~="copilot  in" p2.text~="› count"
+termkeys T Enter
+expect@5 popup=p3 p3.text~="copilot -i \"$(/bin/cat" p3.text~="prompt \"count the words id=cop-1\"" p3.session=cop-1 T.screen~="copilot · temporary"
+termkeys T C-a s
+expect popup= focus=p3
+termkeys T C-a Space
+expect popup=p4 p4.text~="claude  in temporary" p4.text!~="copilot  in"
+termkeys T C-t Escape
+expect popup=
+restart
+term U 120 40
+expect@5 p3.session=cop-1 p3.text~="copilot --resume=cop-1" p3.text~="resumed cop-1"
+termkeys U C-a Space
+expect popup=p5 p5.text~="claude  in temporary"
+termkeys U Escape
+phrun A quick --agent codex "one id=tmp-1"
+expect@5 A.out=p6 p6.session~="tmp-10000" p6.text~="codex \"$(/bin/cat"
+phrun B quick --agent nobody "one"
+expect B.code=1 B.err~="is not one of claude, codex, copilot"

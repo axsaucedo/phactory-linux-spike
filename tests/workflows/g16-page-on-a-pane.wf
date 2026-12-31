@@ -1,0 +1,93 @@
+# `ph view FILE` opens the page over the pane that asks and covers only that one's place. The
+# others stay in view and alive: C-h/j/k/l and a click leave the page and come back to it, and
+# it stays. The pane under it runs on, and is as it was when the page closes: by q, by C-a x,
+# or by Escape where the program has no use for that key. The owner, 2026-12-26: "the ph show on
+# popup is quite jarring and interrupting. I want to explore, is there a way in which we could
+# have it that the popup opens not for the full screen but it opens as a popup on the current
+# pane [...] This would help because often i've wanted to do other stuff."
+ref: own
+newtab S /bin/sh
+write doc.md "# Plan\n\nFirst we build it.\n\nThen we sell it."
+write code.rs "fn main() {}"
+term G 160 40 +shader
+expect clients=1 tabs=1
+split S h B /bin/sh
+split B v D /bin/sh
+focus S
+expect S.box=0,1,80,38 B.box=80,1,80,19
+say S "(sleep 0.3; echo ran-on-$((1+1)); touch ran) & $PH_BIN view doc.md"
+expect popup= focus=p4 p4.over=S p4.box=0,1,80,38 p4.size=78x36 S.size=78x36 tab.1.panes=S,p4,B,D
+# It has the title of a page, the others are seen beside it, and nothing of S is seen.
+expect G.row.1~="╭─ doc.md ─" G.row.1~="C-a s i c takes it out" G.screen~="q closes" G.screen!~="ran-on" S.text~="ran-on-2"
+# Away from it and back, by the keys. The page stays, and what is typed goes where he is.
+termkeys G C-l
+expect focus=B p4.over=S G.screen~=" doc.md " G.screen~="q closes" G.row.1~="─ over S ─╮" G.row.1!~="takes it out"
+termkeys G e c h o Space h i Enter
+expect B.text~="\nhi\n"
+termkeys G C-j
+expect focus=D
+termkeys G C-h
+expect focus=p4
+termkeys G C-backslash
+expect focus=D
+# By a click, at the middle of D, of the page, of B. None closes it.
+termraw G "\x1b[<0;1920;400M\x1b[<0;1920;400m"
+expect focus=B p4.over=S popup=
+termraw G "\x1b[<0;900;700M\x1b[<0;900;700m"
+expect focus=p4
+termkeys G Enter n o t e Enter
+expect G.screen~="kept in"
+# The line between two panes is dragged as ever, and both have the new size.
+termraw G "\x1b[<0;1272;700M\x1b[<32;1432;700M\x1b[<0;1432;700m"
+expect p4.size=88x36 S.size=88x36 B.box=90,1,70,19
+phrun Z resize S left 10
+expect Z.code=0 p4.size=78x36 S.size=78x36
+# In its place in the tab as if it was S: they change places, and it goes along.
+termkeys G C-a "}"
+expect tab.1.panes=B,S,p4,D focus=p4
+termkeys G C-a "{"
+expect tab.1.panes=S,p4,B,D focus=p4
+# A second page on it is refused, and one on another pane is not.
+phrun V view doc.md
+expect V.code=1 V.err~="a page is open over S (p4); one at a time"
+focus B
+say B $PH_BIN view code.rs
+expect focus=p5 p5.over=B p4.over=S popup=
+kill p5
+expect focus=B tab.1.panes=S,p4,B,D
+phrun L ls --json
+expect L.out~="\"over\":\"S\"" L.out!~="\"over\":\"B\""
+# q closes it, S is there as it was, and the notes are there.
+focus p4
+termkeys G q
+expect focus=S tab.1.panes=S,B,D popup= G.screen~="ran-on-2" G.screen!~="q closes"
+say S clear; cat notes/doc-1.txt; echo looked-$((1+1))
+expect S.text~="doc.md:5: note\n    > Then we sell it.\nlooked-2"
+# C-a x closes the page and not the pane under it, and so does Escape where it has no use for the key.
+say S clear; $PH_BIN view doc.md
+expect focus=p6 p6.over=S
+termkeys G C-a x
+expect focus=S tab.1.panes=S,B,D
+say S clear; mkdir -p plugins/words; echo ma''de
+expect S.text~="made"
+write plugins/words/plugin.conf "opens = words\nview = /bin/sh words.sh"
+write words.sh "cat \"$1\"; read x"
+write some.words "from the file"
+say S clear; $PH_BIN view some.words
+expect focus=p7 p7.over=S p7.text~="from the file" G.row.1~="─ some.words ─"
+termkeys G Escape
+expect focus=S tab.1.panes=S,B,D
+# After a restart, and after a crash, the page is gone and the pane is back.
+say S clear; $PH_BIN view doc.md
+expect focus=p8 p8.over=S G.screen~="q closes"
+crash
+expect tab.1.panes=S,B,D focus=S S.text~="$"
+gone p8
+term H 160 40 +shader
+expect clients=2
+say S clear; cat notes/doc-3.txt; echo looked-$((1+2))
+expect S.text~="closed early: ph stopped\nlooked-3"
+say S clear; $PH_BIN view doc.md
+expect focus=p9 p9.over=S H.screen~="q closes"
+restart
+expect tab.1.panes=S,B,D focus=S S.text~="$"

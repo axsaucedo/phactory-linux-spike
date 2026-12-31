@@ -1,0 +1,25 @@
+# However a client with the numbers ends (a detach, a signal, its daemon
+# gone), its terminal has its own palette again and is as it was.
+ref: own
+term G 100 30 +shader
+expect clients=1 G.fx=on
+termkeys G C-a d
+expect G.alive=false G.code=0 clients=0 G.fx=off G.fx.set=0 G.tty=cooked
+term H 100 30 +shader
+expect H.fx=on
+termkill H 15
+expect H.alive=false H.fx.set=0 H.modes="alt=0 mouse=0 paste=0 focus=0 kitty=0"
+term I 100 30 +shader
+expect I.fx=on
+termkill I 1
+expect I.alive=false I.fx.set=0
+term J 100 30 +shader
+expect J.fx=on
+crash
+expect J.alive=false J.fx.set=0 J.tty=cooked
+# A ph in a pane of ours is not told that it has the shader, whatever started
+# the daemon.
+term K 100 30 +shader @own
+expect@5 K.fx=on
+termkeys K e n v Space P H _ S H A D E R Enter
+expect K.screen~="PH_SHADER=(unset)"

@@ -1,0 +1,32 @@
+%%{
+  init: {
+    'theme': 'base',
+    'themeVariables': {
+      'primaryColor': '#4F43DD',
+      'primaryTextColor': '#FFFFFF',
+      'primaryBorderColor': '#231F1B',
+      'lineColor': '#DEDDFF',
+      'secondaryColor': '#BDBAB7',
+      'tertiaryColor': '#FFFFFF'
+    }
+  }
+}%%
+  graph TD
+
+    subgraph DagsterObjects[Dagster Objects]
+      Asset
+      AssetCheck[Asset Check]
+      AutomationCondition[Automation Condition]
+      Executor
+      Graph
+      IOManager[IO Manager]
+      Job
+      Op
+      Resource
+      Schedule
+      Sensor
+    end
+
+    Component ==> DagsterObjects[Dagster Objects]
+    DagsterObjects ==> Definitions
+    Definitions ==> CodeLocation[Code Location]

@@ -1,0 +1,22 @@
+# What the host user types or pastes themselves for a program that reads nothing: once there is no room, the status line says that it did
+# not go in. In another pane nothing is said.
+ref: own
+size 200 40
+write slow.sh "stty raw -echo; printf 'ready '; exec sleep 60"
+write fill.sh "x=$(head -c 900000 /dev/zero | tr '\\0' a); for i in 1 2 3 4; do $PH_BIN send R \"$x\"; done; $PH_BIN send R \"$(head -c 594304 /dev/zero | tr '\\0' a)\"; echo \"filled code $?\""
+newtab R /bin/sh slow.sh
+newtab S /bin/sh
+term T 200 40
+expect clients=1 R.text~="ready"
+say S clear; sh fill.sh
+expect@20 S.text~="filled code 0"
+focus S
+termkeys T e c h o
+expect S.text~="echo" T.screen!~="not typed"
+focus R
+termraw T "\x1b[200~some words\x1b[201~"
+expect T.row.39~="not typed" T.row.39~="4194304 bytes"
+sleep 3000
+expect T.row.39!~="not typed"
+termkeys T z
+expect T.row.39~="not typed"

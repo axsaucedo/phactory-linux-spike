@@ -1,0 +1,12 @@
+# A multi-line paste arrives as one bracketed paste, not as lines that
+# run one by one; a shell without bracketed paste gets the lines.
+ref: own
+size 120 40
+attach
+newtab K fake keys
+expect K.text~="keys ready"
+paste "line1\nline2\nline3"
+expect K.text~="got \\x1b[200~line1\\nline2\\nline3\\x1b[201~"
+newtab S
+paste "echo one\necho two\n"
+expect S.text~="one\n$ echo two\ntwo"

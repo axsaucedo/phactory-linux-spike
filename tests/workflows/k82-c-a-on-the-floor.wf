@@ -1,0 +1,149 @@
+# The answers on the Phactory Floor are behind C-a, as ph's own keys are, since somebody who begins to write a comment with nothing
+# chosen presses letters too. While the Floor has the keys, ph tells it of the C-a, so its buttons glow together with the tabs, and one
+# of the letters that it has named goes to it with a sign that no key and no paste has. A plain letter has none, so it answers nothing, also
+# if the two were out of step. For every other key, after 5 seconds, and when something else comes in front, it is told to turn dark.
+# The Floor is a stand-in here (phfake floor with a file of letters), which says what arrives.
+ref: own
+write phantom/.transcript "/an-older-talk"
+write letters "ynE"
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent
+write repo.sh "git init -q r; cd r; git config user.email a@b.c; git config user.name a; git commit -q --allow-empty -m one; git remote add origin https://example.com/shop.git; echo made-$((1+1))"
+say S sh repo.sh
+expect@10 S.text~="made-2"
+term T 200 45 +shader
+expect clients=1 A.state=idle
+write floor.sh "cd $PH_DIR; exec $PH_FAKE floor"
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+expect P.code=0
+termkeys T C-a g
+expect@15 focus=phantom tab.3.panes=phantom,p4 p4.text~="takes [ynE]"
+write ask.sh "$PH_BIN send A \"$(sed s@[$]PH_DIR@$PH_DIR@ q1)\" --enter"
+write q1 "permit Bash {\"command\":\"git -C $PH_DIR/r push --force origin main\"}"
+say S sh ask.sh
+expect@5 A.state=blocked A.kind=permission
+expect@10 asks~="A held"
+# In another pane it is ph's alone, also with a letter that the Floor has named.
+focus S
+termkeys T C-a y
+expect@5 T.row.44~="is no key of ph" unhandled=1 p4.text!~="glow" p4.text!~="plain"
+# A sentence that somebody writes there answers nothing.
+focus p4
+termkeys T n o t y e t
+expect@5 p4.text~="plain n\nplain o\nplain t\nplain y\nplain e\nplain t" A.state=blocked mandate-ledger.md.lines=0
+# The Floor hears of the C-a at once. With no key it ends after 5 seconds, in ph and there together, and a y after that is a plain one.
+termkeys T C-a
+expect@5 p4.text~="plain t\nglow" T.row.44~=" C-a"
+advance 5500
+expect@5 p4.text~="glow\ndark" T.row.44!~=" C-a"
+# Not before: ph says how long it was by its own clock, since on a full Mac a look after 4 seconds comes after 5.
+write glowed.sh "jq -c -s 'map(select(.op == \"dark\").after) | [length, last >= 5000]' ph.log; echo glowed-$((1+1))"
+say S clear; sh glowed.sh
+expect S.text~="[1,true]\nglowed-2"
+termkeys T y
+expect@5 p4.text~="glow\ndark\nplain y" A.state=blocked mandate-ledger.md.lines=0
+# What would be the sign of a yes is none from a keyboard or in a paste.
+termraw T "\x1b[9121~\x1b[121;17u\x1b[200~\x1b[9121~\x1b[201~"
+sleep 200
+expect p4.text!~="yes:" A.state=blocked
+# Nor from another session, whichever way it writes there: none of them is a key of the host user. eQ is y, AXk is C-a and y, and G1s5MTIxfg is the sign.
+write other.sh "r() { $PH_BIN do $PH_SOCK \"$1\"; }; for d in eQ== AXk= G1s5MTIxfg==; do r '{\"op\":\"send\",\"pane\":\"p4\",\"data\":\"'$d'\"}'; r '{\"op\":\"input\",\"hand\":true,\"data\":\"'$d'\"}'; done; r '{\"op\":\"key\",\"pane\":\"p4\",\"data\":\"eQ==\"}'; $PH_BIN send p4 y; $PH_BIN send p4 --key C-a --key y; $PH_BIN press C-a y; echo sent-$((1+1))"
+say S clear; sh other.sh > said 2>&1; echo sent-$((1+1))
+expect@10 S.text~="sent-2"
+sleep 200
+expect p4.text!~="yes:" p4.text!~="glow\ndark\nplain y\nglow" A.state=blocked mandate-ledger.md.lines=0
+# C-a and the letter: that is the yes, once.
+termkeys T C-a y
+expect@10 p4.text~="plain y\nglow\nyes: A has the yes" A.state=working mandate-ledger.md.lines=1 T.row.44!~=" C-a"
+termkeys T y
+expect@5 p4.text~="A has the yes\nplain y" mandate-ledger.md.lines=1
+# Every other key is ph's as anywhere, also a letter that is not named now, and Escape. Pressed twice the C-a is the program's.
+write letters "y"
+expect@5 p4.text~="takes [y]"
+termkeys T C-a z
+expect@5 tab.3.zoom=p4 p4.text~="takes [y]\nglow\ndark"
+termkeys T C-a z
+expect@5 tab.3.zoom= p4.text~="takes [y]\nglow\ndark\nglow\ndark"
+write letters "yE"
+expect@5 p4.text~="takes [yE]"
+termkeys T C-a Escape
+expect@5 p4.text~="takes [yE]\nglow\ndark"
+termkeys T C-a C-a
+expect@5 p4.text~="takes [yE]\nglow\ndark\nglow\ndark\nplain \\u{1}"
+# C-a and Enter send. C-a n is the Floor's while it names it. C-a o is the pane before, on an open card as anywhere.
+write letters "Eny"
+expect@5 p4.text~="takes [Eny]"
+termkeys T C-a Enter
+expect@5 p4.text~="takes [Eny]\nglow\nsend"
+termkeys T C-a n
+expect@5 p4.text~="glow\nsend\nglow\nsign \\u{1b}[9110~" focus=p4
+focus S
+focus p4
+termkeys T C-a o
+expect@5 focus=S p4.text~="[9110~\nglow\ndark"
+# Elsewhere C-a n and C-a Enter are no keys of ph.
+termkeys T C-a n
+expect@5 focus=S T.row.44~="C-a n is no key of ph"
+termkeys T C-a Enter
+expect@5 focus=S T.row.44~="is no key of ph"
+focus p4
+# The card closes between the two keys: the y is ph's, which has none, and answers nothing.
+write letters "Eyn"
+expect@5 p4.text~="takes [Eyn]"
+termkeys T C-a
+expect@5 p4.text~="takes [Eyn]\nglow"
+write letters ""
+expect@5 p4.text~="takes []"
+termkeys T y
+expect@5 p4.text~="takes []\ndark" p4.text!~="takes []\ndark\nyes"
+# With none named it hears nothing of a C-a.
+termkeys T C-a Escape
+sleep 200
+expect p4.text!~="takes []\ndark\nglow"
+# Another pane in front, a popup, a click and a window that closes end it too.
+write letters "n"
+expect@5 p4.text~="takes [n]"
+termkeys T C-a
+expect@5 p4.text~="takes [n]\nglow"
+phrun F focus S
+expect@5 focus=S p4.text~="takes [n]\nglow\ndark"
+termkeys T Escape
+focus p4
+write letters "E"
+expect@5 p4.text~="takes [E]"
+termkeys T C-a
+expect@5 p4.text~="takes [E]\nglow"
+phrun F popup /bin/sh
+expect@5 popup=p5 p4.text~="takes [E]\nglow\ndark"
+termkeys T Escape
+kill p5
+expect@5 popup= focus=p4
+write letters "yy"
+expect@5 p4.text~="takes [yy]"
+termkeys T C-a
+expect@5 p4.text~="takes [yy]\nglow"
+termraw T "\x1b[<0;2;10M\x1b[<0;2;10m"
+expect@5 p4.text~="takes [yy]\nglow\ndark"
+focus p4
+term U 200 45 +shader
+expect clients=2
+write letters "nn"
+expect@5 p4.text~="takes [nn]"
+termkeys U C-a
+expect@5 p4.text~="takes [nn]\nglow" T.row.44~=" C-a"
+termclose U
+expect@5 clients=1 p4.text~="takes [nn]\nglow\ndark" T.row.44!~=" C-a"
+# No other program names letters, and when the Floor's ends, what it named goes with it: the next one there is told nothing.
+write letters.sh "$PH_BIN do $PH_SOCK '{\"op\":\"answer\",\"text\":\"ready\",\"data\":\"eW4=\"}'; echo tried-$((1+1))"
+say S clear; sh letters.sh
+expect@5 S.text~="only the program of the Phactory Floor itself answers a question" S.text!~="\"ok\":true" S.text~="tried-2"
+write keys.sh "exec $PH_FAKE keys"
+phrun P set "panel=exec sh $PH_DIR/keys.sh"
+expect P.code=0
+expect@10 tab.3.panes=phantom,p6 p6.text~="keys ready"
+focus p6
+termkeys T C-a y
+expect@5 T.row.44~="is no key of ph"
+termkeys T y
+expect@5 p6.text~="got y" p6.text!~="90" p6.text!~="91"

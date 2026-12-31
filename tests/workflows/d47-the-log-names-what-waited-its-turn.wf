@@ -1,0 +1,31 @@
+# A command that a session runs by `ph heavy` often waits its turn first, longer than ph takes between two looks. When it has ended the log
+# names the command that ran, and not the `ph` that waited for it.
+ref: a reader of the version before it was public; d43 has the rest of the line
+size 120 40
+newtab S /bin/sh
+newtab A fake agent
+expect A.state=idle
+say A work
+expect A.state=working
+write load 125.2
+say A spawn $PH_BIN heavy sh -c 'echo $$ > ran.pid; exec sleep 77' 2> heavy.txt
+write waits.sh "until grep -q waiting heavy.txt; do sleep 0.1; done; echo it-waits-$((1+1))"
+say S sh waits.sh
+expect@10 S.text~="it-waits-2"
+# ph sees it while it waits, and again once it runs.
+advance 6000
+sleep 500
+write load 3.5
+write runs.sh "until [ -s ran.pid ]; do sleep 0.1; done; echo it-runs-$((1+1))"
+say S clear; sh runs.sh
+expect@25 S.text~="it-runs-2"
+advance 6000
+sleep 500
+write end.sh "kill $(cat ran.pid); echo it-ended-$((1+1))"
+say S clear; sh end.sh
+expect S.text~="it-ended-2"
+sleep 500
+advance 6000
+sleep 500
+readlog
+expect log~="\"command\":\"sleep\",\"pane\":\"A\"" log!~="\"command\":\"ph\""

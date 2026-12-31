@@ -1,0 +1,134 @@
+# In the list, m takes up the pane that is selected, he picks a tab, and Enter moves it there. From a pane that is C-a m,
+# which goes to the sidebar, and m, which opens the overview for it. Until he tried it, C-a m alone picked up the pane in front, and C-a g was the
+# sidebar: "c-a m seems bad because it replicates c-a g, i would rather keep m (ie justone)" (the owner, 2026-12-25).
+# The rest is as he asked for it first. The owner, 2026-12-25: "i'd like also a simple way to
+# move things from tab location, so perhaps if i click ctrl+a and another button like <m> ... m should allow me to then
+# move my mouse and then i press enter", and "you go to one pane, you click m and then you move it to another tab". The
+# list shows the tabs meanwhile, whatever it is by. It is ph move-pane underneath.
+# Rewritten on 26 December 2026: the list of all panes left the sidebar and is in the overview only (C-a w), so what is said here of it is checked there. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+# 26 December 2026: C-a w opens with the cursor in the search now, so an arrow comes first here, which leads into the list, where
+# letters are keys. The owner, after his first trial: "when i press c-a w, itshould autmoatically be on the search, unlike the sidebar".
+ref: own
+term T 160 40
+term G 160 40 +shader
+expect clients=2 tabs=1
+phrun R rename-tab 1 one
+newtab A fake agent
+split A h B fake agent
+newtab C fake agent
+newtab D fake agent
+phrun R rename-tab 2 two
+phrun R rename-tab 3 three
+phrun R rename-tab 4 four
+phrun L set sidebar=on
+focus B
+expect T.screen!~="moving"
+# From a pane, by the keys. The next tab is picked at first.
+termkeys T C-a m
+expect side_at=search list_at= T.screen!~="moving"
+termkeys T m
+expect list_at="heading 3 three" T.screen~="▌3 three" T.screen~=" moving " T.screen~="│ +  new tab" T.cursor_visible=false
+termkeys T j
+expect list_at="heading 4 four"
+termkeys T j j
+expect list_at="new tab" T.screen~="▌+  new tab"
+# Its own tab is no place to go to.
+termkeys T k k k k
+expect list_at="heading 1 one"
+termkeys T j
+expect list_at="heading 3 three"
+termkeys T Enter
+expect tab.2.panes=A tab.3.panes=C,B focus=B active=3 list_at= T.screen!~="moving"
+# By its number, and Escape leaves all as it was, with the row of the pane selected, and once more leads back to it. Other letters are nothing.
+termkeys T C-a m m 2
+expect list_at="heading 2 two"
+termkeys T x e / p
+expect list_at="heading 2 two"
+termkeys T Escape
+expect list_at=B focus=B tab.3.panes=C,B
+termkeys T Escape
+expect list_at= focus=B
+termkeys T C-a m m 2 Enter
+expect tab.2.panes=A,B focus=B active=2
+# With the mouse: the row under the pointer, a pane's too, with no button down. A click picks as well, and Enter moves.
+termkeys T C-a m m
+expect list_at="heading 3 three"
+termraw T "\x1b[<35;20;19M"
+expect T.row.18~="phfake" list_at="heading 4 four"
+termraw T "\x1b[<35;20;8M"
+expect list_at="heading 1 one"
+termraw T "\x1b[<35;20;11M\x1b[<35;20;4M\x1b[<35;90;14M"
+expect list_at="heading 1 one"
+termraw T "\x1b[<0;20;18M\x1b[<0;20;18m"
+expect list_at="heading 4 four" focus=B
+termkeys T Enter
+expect tab.4.panes=D,B focus=B
+# To a tab of its own. Alone in one, there is none to go to but the others.
+termkeys T C-a m m k k k k j j j Enter
+expect tabs=5 tab.5.panes=B focus=B active=5
+termkeys T C-a m m
+expect list_at="heading 1 one" T.screen!~="new tab"
+termkeys T Escape Escape
+phrun R rename-tab 5 five
+# From the row of one that waits it is that pane, and Escape leads to it in the overview.
+say D ask
+expect D.state=blocked
+termkeys T C-a m
+expect side_at=D
+termkeys T m
+expect list_at="heading 5 five" T.screen~="moving"
+termkeys T Escape
+expect list_at=D
+termkeys T m 2 Enter
+expect tab.2.panes=A,D tabs=4 focus=D list_at=
+say D y
+expect D.state=working
+# A click on a pane or another tab lets go of it.
+termkeys T C-a m m
+termkeys T C-Tab
+expect list_at= active=3 tab.2.panes=A,D T.screen!~="moving"
+# On an entry it is the pane in front, and a heading is no pane.
+termkeys T C-a m j m
+expect view=overview T.screen~="moving"
+termkeys T Escape Escape
+termkeys T C-a w Down Up h m
+expect T.row.39~="select a pane first"
+termkeys T Escape Escape
+# C-a x in the sidebar closes no pane, as it did when it had them all.
+focus A
+termkeys T C-a m C-a x
+expect tab.2.panes=A,D
+termkeys T Escape
+kill A
+focus D
+# Without a sidebar C-a m opens it, and m goes on from there. It stays open.
+phrun L set sidebar=off
+expect D.size=158x36
+termkeys T C-a m
+expect side_at=search D.size=124x36
+termkeys T m
+expect list_at="heading 3 three" T.screen~=" moving "
+termkeys T Escape Escape
+termkeys T C-a m C-a m
+expect side_at= side=0 D.size=158x36
+# In the overview m does the same, and no program is resized for it.
+termkeys T C-a w
+expect view=overview list_at=D
+termkeys T Down Up m
+expect view=overview list_at="heading 3 three" T.screen~=" moving " D.size=158x36
+termkeys T Escape
+expect view=overview list_at=D
+termkeys T m Enter
+expect view= tab.2.panes=C,D focus=D tabs=3 unhandled=0
+# C-a g, which was the sidebar, is the way to the phantom (the lead, until he said on 26 December 2026 never to call it that, and named it phantom): "A click on φ, and C-a g, open or go to the pane lead in a tab of
+# its own", to which the owner wrote "ok" on 2026-12-25. Here it is off, and the status line says so.
+phrun G set phantom=off
+termkeys T C-a g
+expect view= side=0 list_at= unhandled=0 tabs=3 focus=D T.row.39~="the phantom is off"
+# The only pane there is has no place to go.
+kill C
+kill B
+kill p1
+termkeys T C-a m m
+expect tabs=1 list_at=D T.row.39~="there is no other tab"

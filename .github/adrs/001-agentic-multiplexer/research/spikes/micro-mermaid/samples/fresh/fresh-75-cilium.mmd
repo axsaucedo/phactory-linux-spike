@@ -1,0 +1,27 @@
+flowchart TD
+    node["nodeState<br/>Persistent desired-state owner"]
+    state["rollbackState<br/>Live caller and response lifecycle sets"]
+    caller["rollbackLifecycle: caller-owned<br/>Terminal Revert or Finalize<br/>Usable after an Envoy ACK"]
+    response["rollbackLifecycle: response-owned<br/>Survives caller timeout or finalization<br/>Claimed by a response<br/>Retained after recovery failure"]
+    inverse["resources<br/>Caller rollback state"]
+    singleton["singletonResource<br/>One TypeURL, name, and previous resourceEntry"]
+    maps["resourceMaps<br/>Larger caller rollback state by TypeURL and name"]
+    resources["rollbackResources<br/>Response recovery by name for one TypeURL"]
+    entry["rollbackEntry<br/>Previous resourceEntry and expected TransactionID"]
+    types["resourceRollbackState<br/>Per-TypeURL unsent lifecycle reference<br/>Removal-owner counts by name and transaction"]
+    pending["pendingPublication<br/>Sparse per-TypeURL rollback state<br/>Not yet transferred to a response lifecycle"]
+
+    node -->|pendingPublication: optional| pending
+    pending -->|rollbacks: Map| resources
+    node -->|rollbacks| state
+    state -->|callers| caller
+    state -->|responses| response
+    caller -.->|persistent state reference| node
+    response -.->|persistent state reference| node
+    caller -->|inverse| inverse
+    inverse -->|singleton| singleton
+    inverse -->|entries| maps
+    response -->|resources| resources
+    resources -->|name entries| entry
+    node -->|typeStates slot: rollbacks| types
+    types -.->|unsent| response

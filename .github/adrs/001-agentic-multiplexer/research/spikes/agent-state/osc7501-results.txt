@@ -1,0 +1,508 @@
+### claude-xterm
+   0.00 ===== pty-start
+   0.93 osc-title Claude Code
+   1.09 osc-title ✳ Claude Code
+   1.09 osc7501-probe ?
+   1.10     FILE idle|alive=True
+   1.16 OSC7501  idle   
+   1.18 osc-title Claude Code
+   1.20   HOOK   SessionStart  
+   8.01 ===== P1-answer
+   8.40 OSC7501  working   
+   8.43     FILE busy|alive=True
+   8.57   HOOK   UserPromptSubmit  
+   9.15 osc-title Ok
+   9.44   HOOK   Stop  
+   9.47 OSC7501  done   
+   9.48     FILE idle|alive=True
+  16.33 ===== P2-tool
+  16.72 OSC7501  working   
+  16.78     FILE busy|alive=True
+  16.98   HOOK   UserPromptSubmit  
+  18.08 OSC7501  working   Listing all entries in current directory
+  18.14   HOOK   PreToolUse Bash 
+  19.92   HOOK   PostToolUse Bash 
+  20.02   HOOK   PostToolBatch  
+  20.89   HOOK   Stop  
+  20.91 OSC7501  done   
+  20.99     FILE idle|alive=True
+  22.16   HOOK   SubagentStop  
+  28.63 ===== P3-permission
+  28.95 OSC7501  working   
+  29.01     FILE busy|alive=True
+  29.06   HOOK   UserPromptSubmit  
+  30.45 OSC7501  working   Writing b.txt
+  30.49   HOOK   PreToolUse Write 
+  30.54 OSC7501  blocked permission  approve Write: <path>
+  30.59   HOOK   PermissionRequest Write 
+  30.60     FILE waiting|alive=True
+  36.59   HOOK   Notification permission_prompt 
+  38.94 ===== P3-approve
+  38.96 OSC7501  working   
+  39.00     FILE busy|alive=True
+  39.03   HOOK   PostToolUse Write 
+  39.08   HOOK   PostToolBatch  
+  39.90   HOOK   Stop  
+  39.91 OSC7501  done   
+  39.95     FILE idle|alive=True
+  41.19   HOOK   SubagentStop  
+  46.95 ===== P4-question
+  47.26 OSC7501  working   
+  47.33     FILE busy|alive=True
+  47.33   HOOK   UserPromptSubmit  
+  48.30 OSC7501  working   Do you prefer red or blue?
+  48.37   HOOK   PreToolUse AskUserQuestion 
+  48.38 OSC7501  blocked question  answer: Do you prefer red or blue? (Red · Blue)
+  48.43   HOOK   PermissionRequest AskUserQuestion 
+  48.49     FILE waiting|alive=True
+  54.45   HOOK   Notification permission_prompt 
+  59.26 ===== P4-answer
+  59.28 OSC7501  working   
+  59.34   HOOK   PostToolUse AskUserQuestion 
+  59.38     FILE busy|alive=True
+  59.39   HOOK   PostToolBatch  
+  60.08   HOOK   Stop  
+  60.09 OSC7501  done   
+  60.14     FILE idle|alive=True
+  60.92   HOOK   SubagentStop  
+  67.26 ===== P5-background
+  67.57 OSC7501  working   
+  67.64   HOOK   UserPromptSubmit  
+  67.67     FILE busy|alive=True
+  68.53 OSC7501  working   Sleeping 15 seconds then echo done
+  68.57   HOOK   PreToolUse Bash 
+  68.60 OSC7501  working  id=btnb1l9h8 Sleep 15 seconds then echo done
+  68.64   HOOK   PostToolUse Bash 
+  68.70   HOOK   PostToolBatch  
+  69.44   HOOK   Stop  
+  69.46 OSC7501  working   1 shell still running
+  69.47     FILE shell|alive=True
+  70.31   HOOK   SubagentStop  
+  83.72 OSC7501  working   
+  83.72 OSC7501  clear  id=btnb1l9h8 
+  83.82     FILE busy|alive=True
+  83.94   HOOK   UserPromptSubmit  
+  84.98   HOOK   Stop  
+  85.04 OSC7501  done   
+  85.09     FILE idle|alive=True
+  86.12   HOOK   SubagentStop  
+  95.57 ===== P8-interrupt
+  95.90 OSC7501  working   
+  95.95     FILE busy|alive=True
+  95.98   HOOK   UserPromptSubmit  
+  96.83 OSC7501  working   Sleeping 30 seconds in the foreground
+  96.87   HOOK   PreToolUse Bash 
+ 102.88 ===== P8-esc
+ 103.00 OSC7501  idle   
+ 103.05     FILE idle|alive=True
+ 103.08   HOOK   Interrupt  
+ 107.88 ===== P11-exit
+ 108.20 OSC7501  clear   
+ 108.20 osc-title 
+ 108.25   HOOK   SessionEnd  
+ 108.51 ===== pty-exit
+ 129.65     FILE idle|alive=True
+ 129.65     FILE None|alive=True
+ 129.66     FILE None|alive=True
+ 129.66     FILE idle|alive=True
+ 129.78     FILE idle|alive=True
+ 129.78     FILE idle|alive=True
+ 129.99     FILE idle|alive=True
+ 137.27     FILE busy|alive=True
+ 137.27     FILE busy|alive=True
+ 137.27     FILE busy|alive=True
+ 137.27     FILE busy|alive=True
+ 137.27     FILE busy|alive=True
+ 138.44     FILE idle|alive=True
+ 138.54     FILE idle|alive=True
+ 138.54     FILE idle|alive=True
+ 138.54     FILE idle|alive=True
+ 138.65     FILE idle|alive=True
+ 172.16     FILE event_msg:task_started
+ 172.79     FILE event_msg:thread_settings_applied
+ 173.32     FILE event_msg:item_completed
+ 184.41     FILE event_msg:task_started
+ 184.83     FILE event_msg:item_completed
+ 186.54     FILE response_item:message
+ 200.49     FILE event_msg:item_completed
+ 210.70     FILE event_msg:task_started
+ 211.33     FILE event_msg:item_completed
+ 213.54     FILE response_item:message
+ 214.51     FILE event_msg:item_completed
+ 239.03     FILE event_msg:task_started
+ 239.46     FILE event_msg:item_completed
+ 242.31     FILE response_item:message
+ 248.05     FILE response_item:message
+ 248.26     FILE event_msg:turn_aborted
+ 253.33     FILE event_msg:item_completed
+### codex-xterm
+   0.00 ===== pty-start
+   2.64 osc-title proj-codex
+   2.66 osc status=Idle;indicator=#00d75f;status-color=;detail=
+   2.66 OSC7501  idle   
+   2.67 osc ;https://github.com/openai/codex/releases/latest
+   2.67 osc ;
+   2.87 osc-title ⠹ proj-codex
+   2.95 osc-title ⠸ proj-codex
+   3.05 osc-title ⠼ proj-codex
+   3.16 osc-title ⠴ proj-codex
+   3.33 osc-title ⠦ proj-codex
+   3.43 osc-title ⠧ proj-codex
+   3.53 osc-title ⠇ proj-codex
+   3.63 osc-title ⠏ proj-codex
+   3.74 osc-title ⠋ proj-codex
+   3.74 osc-title ⠙ proj-codex
+   3.85 osc-title ⠹ proj-codex
+   3.95 osc-title ⠸ proj-codex
+   4.06 osc-title ⠼ proj-codex
+   4.15 osc-title ⠴ proj-codex
+   4.26 osc-title ⠦ proj-codex
+   4.36 osc-title ⠧ proj-codex
+   4.46 osc-title ⠇ proj-codex
+   4.56 osc-title ⠏ proj-codex
+   4.67 osc-title ⠋ proj-codex
+   4.78 osc-title ⠙ proj-codex
+   4.89 osc-title ⠹ proj-codex
+   4.99 osc-title ⠸ proj-codex
+   5.08 osc-title ⠼ proj-codex
+   5.18 osc-title proj-codex
+  12.01 ===== X1-answer
+  12.33 osc status=Working;indicator=#ff9500;status-color=;detail=
+  12.33 OSC7501  working   
+  12.87 osc-title ⠹ proj-codex
+  12.97 osc-title ⠸ proj-codex
+  13.04 osc-title ⠼ proj-codex
+  13.15 osc-title ⠴ proj-codex
+  13.25 osc-title ⠦ proj-codex
+  13.30   HOOK   SessionStart  
+  13.35 osc-title ⠧ proj-codex
+  13.46 osc-title ⠇ proj-codex
+  13.56 osc-title ⠏ proj-codex
+  13.55   HOOK   UserPromptSubmit  
+  13.57 osc-title ⠏ Reply with just the word ok. | proj-codex
+  13.65 osc-title ⠋ Reply with just the word ok. | proj-codex
+  13.75 osc-title ⠙ Reply with just the word ok. | proj-codex
+  13.85 osc-title ⠹ Reply with just the word ok. | proj-codex
+  13.95 osc-title ⠸ Reply with just the word ok. | proj-codex
+  14.06 osc-title ⠼ Reply with just the word ok. | proj-codex
+  14.17 osc-title ⠴ Reply with just the word ok. | proj-codex
+  14.27 osc-title ⠦ Reply with just the word ok. | proj-codex
+  14.35 osc-title ⠧ Reply with just the word ok. | proj-codex
+  14.45 osc-title ⠇ Reply with just the word ok. | proj-codex
+  14.55 osc-title ⠏ Reply with just the word ok. | proj-codex
+  14.65 osc-title ⠋ Reply with just the word ok. | proj-codex
+  14.76 osc-title ⠙ Reply with just the word ok. | proj-codex
+  14.87 osc-title ⠹ Reply with just the word ok. | proj-codex
+  14.96 osc-title ⠸ Reply with just the word ok. | proj-codex
+  15.12 osc-title ⠼ Reply with just the word ok. | proj-codex
+  15.18 osc-title ⠴ Reply with just the word ok. | proj-codex
+  15.23   HOOK   Stop  
+  15.29 osc-title ⠦ Reply with just the word ok. | proj-codex
+  15.35 osc-title ⠧ Reply ok | proj-codex
+  15.35 osc-title Reply ok | proj-codex
+  15.36 osc status=Idle;indicator=#00d75f;status-color=;detail=
+  15.36 OSC7501  done   
+  24.33 ===== X3-permission
+  24.38 osc status=Idle;indicator=#00d75f;status-color=;detail=
+  24.38 OSC7501  idle   
+  24.63 osc status=Working;indicator=#ff9500;status-color=;detail=
+  24.63 OSC7501  working   
+  24.66 osc-title ⠋ Reply ok | proj-codex
+  24.76 osc-title ⠙ Reply ok | proj-codex
+  24.84 osc-title ⠹ Reply ok | proj-codex
+  24.94 osc-title ⠸ Reply ok | proj-codex
+  25.04 osc-title ⠼ Reply ok | proj-codex
+  25.05   HOOK   UserPromptSubmit  
+  25.16 osc-title ⠴ Reply ok | proj-codex
+  25.26 osc-title ⠦ Reply ok | proj-codex
+  25.36 osc-title ⠧ Reply ok | proj-codex
+  25.46 osc-title ⠇ Reply ok | proj-codex
+  25.57 osc-title ⠏ Reply ok | proj-codex
+  25.67 osc-title ⠋ Reply ok | proj-codex
+  25.77 osc-title ⠙ Reply ok | proj-codex
+  25.84 osc-title ⠹ Reply ok | proj-codex
+  25.94 osc-title ⠸ Reply ok | proj-codex
+  26.05 osc-title ⠼ Reply ok | proj-codex
+  26.19 osc-title ⠴ Reply ok | proj-codex
+  26.27 osc-title ⠦ Reply ok | proj-codex
+  26.38 osc-title ⠧ Reply ok | proj-codex
+  26.48 osc-title ⠇ Reply ok | proj-codex
+  26.55 osc-title ⠏ Reply ok | proj-codex
+  26.64 osc-title ⠋ Reply ok | proj-codex
+  26.75 osc-title ⠙ Reply ok | proj-codex
+  26.86 osc-title ⠹ Reply ok | proj-codex
+  26.97 osc-title ⠸ Reply ok | proj-codex
+  27.04 osc-title ⠼ Reply ok | proj-codex
+  27.14 osc-title ⠴ Reply ok | proj-codex
+  27.26 osc-title ⠦ Reply ok | proj-codex
+  27.36 osc-title ⠧ Reply ok | proj-codex
+  27.45 osc-title ⠇ Reply ok | proj-codex
+  27.55 osc-title ⠏ Reply ok | proj-codex
+  27.61   HOOK   PreToolUse Bash 
+  27.64 osc-title ⠋ Reply ok | proj-codex
+  27.74 osc-title ⠙ Reply ok | proj-codex
+  27.84   HOOK   PermissionRequest Bash 
+  27.85 osc-title ⠹ Reply ok | proj-codex
+  27.86 osc-title [ . ] Action Required | Reply ok | proj-codex
+  27.86 osc status=Waiting;indicator=#5f87ff;status-color=;detail=
+  27.86 OSC7501  blocked permission  
+  28.87 osc-title [ ! ] Action Required | Reply ok | proj-codex
+  29.88 osc-title [ . ] Action Required | Reply ok | proj-codex
+  30.88 osc-title [ ! ] Action Required | Reply ok | proj-codex
+  31.88 osc-title [ . ] Action Required | Reply ok | proj-codex
+  32.88 osc-title [ ! ] Action Required | Reply ok | proj-codex
+  33.88 osc-title [ . ] Action Required | Reply ok | proj-codex
+  34.88 osc-title [ ! ] Action Required | Reply ok | proj-codex
+  35.89 osc-title [ . ] Action Required | Reply ok | proj-codex
+  36.89 osc-title [ ! ] Action Required | Reply ok | proj-codex
+  37.89 osc-title [ . ] Action Required | Reply ok | proj-codex
+  38.90 osc-title [ ! ] Action Required | Reply ok | proj-codex
+  39.90 osc-title [ . ] Action Required | Reply ok | proj-codex
+  40.63 ===== X3-approve
+  40.64 osc-title ⠋ Reply ok | proj-codex
+  40.64 osc status=Working;indicator=#ff9500;status-color=;detail=
+  40.64 OSC7501  working   
+  40.74 osc-title ⠙ Reply ok | proj-codex
+  40.85 osc-title ⠹ Reply ok | proj-codex
+  40.96 osc-title ⠸ Reply ok | proj-codex
+  40.96   HOOK   PostToolUse Bash 
+  41.05 osc-title ⠼ Reply ok | proj-codex
+  41.15 osc-title ⠴ Reply ok | proj-codex
+  41.25 osc-title ⠦ Reply ok | proj-codex
+  41.35 osc-title ⠧ Reply ok | proj-codex
+  41.46 osc-title ⠇ Reply ok | proj-codex
+  41.57 osc-title ⠏ Reply ok | proj-codex
+  41.67 osc-title ⠋ Reply ok | proj-codex
+  41.74 osc-title ⠙ Reply ok | proj-codex
+  41.85 osc-title ⠹ Reply ok | proj-codex
+  41.96 osc-title ⠸ Reply ok | proj-codex
+  42.07 osc-title ⠼ Reply ok | proj-codex
+  42.17 osc-title ⠴ Reply ok | proj-codex
+  42.25 osc-title ⠦ Reply ok | proj-codex
+  42.35 osc-title ⠧ Reply ok | proj-codex
+  42.53 osc-title ⠇ Reply ok | proj-codex
+  42.63 osc-title ⠏ Reply ok | proj-codex
+  42.63   HOOK   Stop  
+  42.64 osc-title ⠋ Reply ok | proj-codex
+  42.64 osc-title Reply ok | proj-codex
+  42.65 osc status=Idle;indicator=#00d75f;status-color=;detail=
+  42.65 OSC7501  done   
+  50.64 ===== X6-background
+  50.73 osc status=Idle;indicator=#00d75f;status-color=;detail=
+  50.73 OSC7501  idle   
+  50.94 osc status=Working;indicator=#ff9500;status-color=;detail=
+  50.94 OSC7501  working   
+  50.98 osc-title ⠸ Reply ok | proj-codex
+  51.05 osc-title ⠼ Reply ok | proj-codex
+  51.15 osc-title ⠴ Reply ok | proj-codex
+  51.25 osc-title ⠦ Reply ok | proj-codex
+  51.37 osc-title ⠧ Reply ok | proj-codex
+  51.47 osc-title ⠇ Reply ok | proj-codex
+  51.54 osc-title ⠏ Reply ok | proj-codex
+  51.56   HOOK   UserPromptSubmit  
+  51.65 osc-title ⠋ Reply ok | proj-codex
+  51.75 osc-title ⠙ Reply ok | proj-codex
+  51.85 osc-title ⠹ Reply ok | proj-codex
+  51.96 osc-title ⠸ Reply ok | proj-codex
+  52.06 osc-title ⠼ Reply ok | proj-codex
+  52.16 osc-title ⠴ Reply ok | proj-codex
+  52.24 osc-title ⠦ Reply ok | proj-codex
+  52.34 osc-title ⠧ Reply ok | proj-codex
+  52.44 osc-title ⠇ Reply ok | proj-codex
+  52.55 osc-title ⠏ Reply ok | proj-codex
+  52.65 osc-title ⠋ Reply ok | proj-codex
+  52.75 osc-title ⠙ Reply ok | proj-codex
+  52.85 osc-title ⠹ Reply ok | proj-codex
+  52.96 osc-title ⠸ Reply ok | proj-codex
+  53.06 osc-title ⠼ Reply ok | proj-codex
+  53.16 osc-title ⠴ Reply ok | proj-codex
+  53.27 osc-title ⠦ Reply ok | proj-codex
+  53.37 osc-title ⠧ Reply ok | proj-codex
+  53.44 osc-title ⠇ Reply ok | proj-codex
+  53.54 osc-title ⠏ Reply ok | proj-codex
+  53.69 osc-title ⠋ Reply ok | proj-codex
+  53.79 osc-title ⠙ Reply ok | proj-codex
+  53.86 osc-title ⠹ Reply ok | proj-codex
+  53.94 osc-title ⠸ Reply ok | proj-codex
+  54.04 osc-title ⠼ Reply ok | proj-codex
+  54.15 osc-title ⠴ Reply ok | proj-codex
+  54.25 osc-title ⠦ Reply ok | proj-codex
+  54.36 osc-title ⠧ Reply ok | proj-codex
+  54.47 osc-title ⠇ Reply ok | proj-codex
+  54.55 osc-title ⠏ Reply ok | proj-codex
+  54.65 osc-title ⠋ Reply ok | proj-codex
+  54.73   HOOK   PreToolUse Bash 
+  54.74 osc-title ⠙ Reply ok | proj-codex
+  54.83 osc ;https://github.com/openai/codex/releases/latest
+  54.83 osc ;
+  54.84 osc-title ⠹ Reply ok | proj-codex
+  54.84 osc ;https://github.com/openai/codex/releases/latest
+  54.84 osc ;
+  54.94 osc-title ⠸ Reply ok | proj-codex
+  55.02   HOOK   PostToolUse Bash 
+  55.04 osc-title ⠼ Reply ok | proj-codex
+  55.14 osc-title ⠴ Reply ok | proj-codex
+  55.24 osc-title ⠦ Reply ok | proj-codex
+  55.35 osc-title ⠧ Reply ok | proj-codex
+  55.45 osc-title ⠇ Reply ok | proj-codex
+  55.55 osc-title ⠏ Reply ok | proj-codex
+  55.66 osc-title ⠋ Reply ok | proj-codex
+  55.74 osc-title ⠙ Reply ok | proj-codex
+  55.85 osc-title ⠹ Reply ok | proj-codex
+  55.97 osc-title ⠸ Reply ok | proj-codex
+  56.05 osc-title ⠼ Reply ok | proj-codex
+  56.16 osc-title ⠴ Reply ok | proj-codex
+  56.26 osc-title ⠦ Reply ok | proj-codex
+  56.37 osc-title ⠧ Reply ok | proj-codex
+  56.45 osc-title ⠇ Reply ok | proj-codex
+  56.57 osc-title ⠏ Reply ok | proj-codex
+  56.65 osc-title ⠋ Reply ok | proj-codex
+  56.75 osc-title ⠙ Reply ok | proj-codex
+  56.86 osc-title ⠹ Reply ok | proj-codex
+  56.97 osc-title ⠸ Reply ok | proj-codex
+  57.04 osc-title ⠼ Reply ok | proj-codex
+  57.15 osc-title ⠴ Reply ok | proj-codex
+  57.26 osc-title ⠦ Reply ok | proj-codex
+  57.37 osc-title ⠧ Reply ok | proj-codex
+  57.44 osc-title ⠇ Reply ok | proj-codex
+  57.54 osc-title ⠏ Reply ok | proj-codex
+  57.64 osc-title ⠋ Reply ok | proj-codex
+  57.75 osc-title ⠙ Reply ok | proj-codex
+  57.85 osc-title ⠹ Reply ok | proj-codex
+  57.95 osc-title ⠸ Reply ok | proj-codex
+  58.07 osc-title ⠼ Reply ok | proj-codex
+  58.14 osc-title ⠴ Reply ok | proj-codex
+  58.24 osc-title ⠦ Reply ok | proj-codex
+  58.35 osc-title ⠧ Reply ok | proj-codex
+  58.46 osc-title ⠇ Reply ok | proj-codex
+  58.56 osc-title ⠏ Reply ok | proj-codex
+  58.69 osc-title ⠋ Reply ok | proj-codex
+  58.79 osc-title ⠙ Reply ok | proj-codex
+  58.86 osc-title ⠹ Reply ok | proj-codex
+  58.99 osc-title ⠸ Reply ok | proj-codex
+  59.09 osc-title ⠼ Reply ok | proj-codex
+  59.09   HOOK   Stop  
+  59.11 osc-title Reply ok | proj-codex
+  59.12 osc status=Idle;indicator=#00d75f;status-color=;detail=
+  59.12 OSC7501  done   
+  78.95 ===== X8-interrupt
+  79.01 osc status=Idle;indicator=#00d75f;status-color=;detail=
+  79.01 OSC7501  idle   
+  79.26 osc status=Working;indicator=#ff9500;status-color=;detail=
+  79.27 OSC7501  working   
+  79.27 osc ;https://github.com/openai/codex/releases/latest
+  79.27 osc ;
+  79.31 osc-title ⠦ Reply ok | proj-codex
+  79.31 osc ;https://github.com/openai/codex/releases/latest
+  79.31 osc ;
+  79.34 osc-title ⠧ Reply ok | proj-codex
+  79.44 osc-title ⠇ Reply ok | proj-codex
+  79.54 osc-title ⠏ Reply ok | proj-codex
+  79.65 osc-title ⠋ Reply ok | proj-codex
+  79.71   HOOK   UserPromptSubmit  
+  79.76 osc-title ⠙ Reply ok | proj-codex
+  79.86 osc-title ⠹ Reply ok | proj-codex
+  79.97 osc-title ⠸ Reply ok | proj-codex
+  80.04 osc-title ⠼ Reply ok | proj-codex
+  80.15 osc-title ⠴ Reply ok | proj-codex
+  80.25 osc-title ⠦ Reply ok | proj-codex
+  80.36 osc-title ⠧ Reply ok | proj-codex
+  80.47 osc-title ⠇ Reply ok | proj-codex
+  80.54 osc-title ⠏ Reply ok | proj-codex
+  80.65 osc-title ⠋ Reply ok | proj-codex
+  80.75 osc-title ⠙ Reply ok | proj-codex
+  80.86 osc-title ⠹ Reply ok | proj-codex
+  80.96 osc-title ⠸ Reply ok | proj-codex
+  81.05 osc-title ⠼ Reply ok | proj-codex
+  81.15 osc-title ⠴ Reply ok | proj-codex
+  81.26 osc-title ⠦ Reply ok | proj-codex
+  81.37 osc-title ⠧ Reply ok | proj-codex
+  81.44 osc-title ⠇ Reply ok | proj-codex
+  81.55 osc-title ⠏ Reply ok | proj-codex
+  81.66 osc-title ⠋ Reply ok | proj-codex
+  81.76 osc-title ⠙ Reply ok | proj-codex
+  81.87 osc-title ⠹ Reply ok | proj-codex
+  81.95 osc-title ⠸ Reply ok | proj-codex
+  82.12 osc-title ⠼ Reply ok | proj-codex
+  82.22 osc-title ⠴ Reply ok | proj-codex
+  82.32 osc-title ⠦ Reply ok | proj-codex
+  82.38 osc-title ⠧ Reply ok | proj-codex
+  82.49 osc-title ⠇ Reply ok | proj-codex
+  82.59 osc-title ⠏ Reply ok | proj-codex
+  82.67 osc-title ⠋ Reply ok | proj-codex
+  82.74 osc-title ⠙ Reply ok | proj-codex
+  82.84 osc-title ⠹ Reply ok | proj-codex
+  82.95 osc-title ⠸ Reply ok | proj-codex
+  83.07 osc-title ⠼ Reply ok | proj-codex
+  83.17 osc-title ⠴ Reply ok | proj-codex
+  83.24 osc-title ⠦ Reply ok | proj-codex
+  83.24   HOOK   PreToolUse Bash 
+  83.35 osc-title ⠧ Reply ok | proj-codex
+  83.47 osc-title ⠇ Reply ok | proj-codex
+  83.54 osc-title ⠏ Reply ok | proj-codex
+  83.64 osc-title ⠋ Reply ok | proj-codex
+  83.75 osc-title ⠙ Reply ok | proj-codex
+  83.86 osc-title ⠹ Reply ok | proj-codex
+  83.96 osc-title ⠸ Reply ok | proj-codex
+  84.07 osc-title ⠼ Reply ok | proj-codex
+  84.17 osc-title ⠴ Reply ok | proj-codex
+  84.24 osc-title ⠦ Reply ok | proj-codex
+  84.35 osc-title ⠧ Reply ok | proj-codex
+  84.45 osc-title ⠇ Reply ok | proj-codex
+  84.56 osc-title ⠏ Reply ok | proj-codex
+  84.67 osc-title ⠋ Reply ok | proj-codex
+  84.74 osc-title ⠙ Reply ok | proj-codex
+  84.84 osc-title ⠹ Reply ok | proj-codex
+  84.94 osc-title ⠸ Reply ok | proj-codex
+  85.05 osc-title ⠼ Reply ok | proj-codex
+  85.16 osc-title ⠴ Reply ok | proj-codex
+  85.26 osc-title ⠦ Reply ok | proj-codex
+  85.37 osc-title ⠧ Reply ok | proj-codex
+  85.44 osc-title ⠇ Reply ok | proj-codex
+  85.54 osc-title ⠏ Reply ok | proj-codex
+  85.65 osc-title ⠋ Reply ok | proj-codex
+  85.76 osc-title ⠙ Reply ok | proj-codex
+  85.87 osc-title ⠹ Reply ok | proj-codex
+  85.97 osc-title ⠸ Reply ok | proj-codex
+  86.05 osc-title ⠼ Reply ok | proj-codex
+  86.15 osc-title ⠴ Reply ok | proj-codex
+  86.25 osc-title ⠦ Reply ok | proj-codex
+  86.36 osc-title ⠧ Reply ok | proj-codex
+  86.47 osc-title ⠇ Reply ok | proj-codex
+  86.57 osc-title ⠏ Reply ok | proj-codex
+  86.64 osc-title ⠋ Reply ok | proj-codex
+  86.75 osc-title ⠙ Reply ok | proj-codex
+  86.85 osc-title ⠹ Reply ok | proj-codex
+  86.96 osc-title ⠸ Reply ok | proj-codex
+  87.07 osc-title ⠼ Reply ok | proj-codex
+  87.17 osc-title ⠴ Reply ok | proj-codex
+  87.24 osc-title ⠦ Reply ok | proj-codex
+  87.35 osc-title ⠧ Reply ok | proj-codex
+  87.46 osc-title ⠇ Reply ok | proj-codex
+  87.56 osc-title ⠏ Reply ok | proj-codex
+  87.66 osc-title ⠋ Reply ok | proj-codex
+  87.77 osc-title ⠙ Reply ok | proj-codex
+  87.87 osc-title ⠹ Reply ok | proj-codex
+  87.94 osc-title ⠸ Reply ok | proj-codex
+  88.05 osc-title ⠼ Reply ok | proj-codex
+  88.15 osc-title ⠴ Reply ok | proj-codex
+  88.25 osc-title ⠦ Reply ok | proj-codex
+  88.26 ===== X8-esc
+  88.36 osc-title ⠧ Reply ok | proj-codex
+  88.46 osc-title ⠇ Reply ok | proj-codex
+  88.51   HOOK   Interrupt  
+  88.52 osc-title Reply ok | proj-codex
+  88.53 osc status=Idle;indicator=#00d75f;status-color=;detail=
+  88.53 OSC7501  idle   
+  93.26 ===== X11-exit
+  93.83   HOOK   SessionEnd  
+  94.36 osc-title 
+  94.37 osc status=;indicator=;status-color=;detail=
+  94.37 OSC7501  clear   
+  94.65 ===== pty-exit
+### probe gating (short runs)
+noanswer-xterm: 0 OSC 7501 records, 1 probe
+noanswer-ghostty: 0 OSC 7501 records, 1 probe
+noanswer-kitty: 0 OSC 7501 records, 1 probe
+noanswer-iterm: 0 OSC 7501 records, 1 probe
+answer-faketmux: 4 OSC 7501 records, 1 probe

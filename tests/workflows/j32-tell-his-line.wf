@@ -1,0 +1,80 @@
+# A message of ph tell is never joined to a line that he typed and has not sent, however long ago that was: he stops to
+# think with half a sentence in the box. ph looked only at the time since his last key, and after 10 seconds it typed
+# behind his words and sent both as one message (the owner, 26 December 2026: "you copied my text, that seems like a bug").
+# ph sees keys and not the box: what it cannot be sure of counts as a line.
+ref: own
+size 160 40
+newtab A fake agent --paste
+newtab L /bin/sh
+expect A.state=idle
+attach
+focus A
+# Half a line, and a pause longer than the time after a key.
+keys h a l f
+expect A.text~="> half"
+advance 60000
+# Held, and not refused: a draft left standing would block every message to the master session.
+phrun T tell A "me too"
+expect@10 T.code=0 T.out="A held" T.err=
+expect A.text!~="me too" A.text!~="took" A.state=idle
+# He goes on, and his line goes alone.
+keys x Enter
+expect A.text~="said: halfx\n"
+# Now the message, as one of its own (j34 has the rest of what is held).
+advance 11000
+expect@10 A.text~="| me too" A.state=working
+# The same while the agent works, where the answer was queued.
+keys w a i t
+advance 60000
+# Held, and not refused: a draft left standing would block every message to the master session.
+phrun T tell A "and me"
+expect@10 T.code=0 T.out="A held"
+expect A.text!~="and me"
+# He has sent it: now the message is queued, and is one of its own.
+keys Enter
+expect@10 A.text~="said: wait\n> From a program outside of ph, not typed by the host user:and me\nqueued"
+say A finish
+expect A.text~="took 2 lines: From a program outside of ph, not typed by the host user: | and me" A.state=working
+say A finish
+expect A.state=done
+# Taken back letter by letter it is empty, and ph knows it.
+keys a b Backspace Backspace
+advance 11000
+phrun T tell A "third"
+expect@10 T.code=0 T.out="A taken" A.text~="| third"
+say A finish
+expect A.state=done
+# What was pasted is a line, and a key that may clear it or not leaves it one: until his Enter.
+paste "some words"
+keys C-u
+advance 60000
+# Held, and not refused: a draft left standing would block every message to the master session.
+phrun T tell A "fourth"
+expect@10 T.code=0 T.out="A held" A.text!~="fourth"
+# Enter ends that, and the message arrives.
+keys Enter
+expect A.text!~="fourth"
+advance 11000
+expect@10 A.text~="| fourth" A.state=working
+say A finish
+expect A.state=done
+# After a backslash Enter is a new line of the same text.
+keys o n e \\ Enter
+advance 60000
+# Held, and not refused: a draft left standing would block every message to the master session.
+phrun T tell A "fifth"
+expect@10 T.code=0 T.out="A held" A.text!~="fifth"
+keys Enter
+advance 11000
+expect@10 A.text~="| fifth" A.state=working
+say A finish
+expect A.state=done
+# A key while a message is being typed, in the 300 ms before its Enter: it waits, and is a line of his after it.
+phbg R tell A "sixth"
+expect A.text~="sixth"
+keys z
+expect@10 R.code=0 R.out="A taken" A.text~="| sixth\nz" A.text!~="sixthz"
+advance 60000
+# Held, and not refused: a draft left standing would block every message to the master session.
+phrun T tell A "seventh"
+expect@10 T.code=0 T.out="A held" A.text!~="seventh"

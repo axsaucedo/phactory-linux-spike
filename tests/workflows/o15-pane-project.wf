@@ -1,0 +1,39 @@
+# A pane is in the project it was started in, for as long as it lives. The owner, 2026-12-25: "I don't like that when you
+# just change the folder of a specific shell it just moves across projects, that's weird. I'd say that starting a shell
+# starts it in a project, and stays irrespective." What was started in no repository is under one heading at the end:
+# "let's call it Misc instead, and make it clear that it's temporary or such". ph ls --json says the same.
+# Rewritten on 26 December 2026: the list of all panes left the sidebar and is in the overview only (C-a w), so what is said here of it is checked there. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+ref: own
+term T 140 40
+expect clients=1 tabs=1
+newtab M /bin/sh
+say M mkdir -p shop/.git shop/src docs/.git; cd shop; $PH_BIN new -n S /bin/sh; cd ..; $PH_BIN new -n U -c /usr /bin/sh; $PH_BIN new -n V -c /usr/lib /bin/sh; exit
+expect@5 tabs=4 V.cwd~="/usr/lib"
+tab 2
+termkeys T C-a w
+expect T.row.10~="│ shop " T.row.11~="bash · tab 2 " T.row.13~="│ misc · temporary, loose" T.row.14~="bash · tab 3 · usr" T.row.15~="bash · tab 4 · lib"
+# It goes to another project, and to none, and stays. Its row says where it is.
+say S cd ../docs
+expect S.cwd~="/docs" T.row.10~="│ shop " T.row.11~="bash · tab 2 · docs" T.screen!~="│ docs"
+say S cd /usr
+expect S.cwd=/usr T.row.11~="bash · tab 2 · usr"
+say U cd $OLDPWD; cd /; echo ok
+expect U.cwd=/ T.row.14~="bash · tab 3 · /"
+phrun J ls --json
+expect J.out~="\"folder\":\"/usr\"" J.out~="/shop\",\"session\":" J.out~="\"pane\":\"U\"" J.out~="\"project\":\"\""
+# In another tab, and after a restart, where the shell starts in the folder it was last in.
+phrun R move-pane S 1
+expect tabs=3 T.row.10~="│ shop " T.row.11~="bash · tab 1 · usr"
+advance 1500
+crash
+term U2 140 40
+termkeys U2 C-a w
+expect S.cwd=/usr U2.row.10~="│ shop " U2.row.11~="bash · tab 1 · usr" U2.row.13~="│ misc "
+# The last heading has no words where there is no room for them, and it cannot be pinned.
+termsize U2 32 40
+expect U2.screen~="│ misc  " U2.screen!~="loose"
+termsize U2 140 40
+phrun L set group=tabs
+expect U2.screen!~="misc"
+expect unhandled=0

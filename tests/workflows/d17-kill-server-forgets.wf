@@ -1,0 +1,16 @@
+# ph kill-server is an explicit request to stop: it forgets the layout, so
+# the next ph starts with one fresh tab. (A crash or a signal keeps the
+# layout; w07 and the restore workflows check that.)
+ref: own
+term T 80 24 @own
+expect@5 T.alive=true T.row.0~=" 1 "
+phrun N @own new -c /usr
+expect N.code=0 N.out=p2
+phrun K @own kill-server
+expect K.code=0 T.alive=false
+phrun L @own ls
+expect L.code=1
+term U 80 24 @own
+expect@5 U.alive=true U.row.0~=" 1 "
+phrun L2 @own ls --json
+expect L2.code=0 L2.out~="\"pane\":\"p1\"" L2.out!~="\"pane\":\"p2\"" L2.out!~="/usr"

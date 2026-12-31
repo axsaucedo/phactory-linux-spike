@@ -1,0 +1,62 @@
+# When a question is not held, or no longer: Claude Code's dialog in its own pane is the place to answer. So it is with no board
+# that can answer, when they look at the pane or come to it, when it is none of the five acts, when it is answered there, and when the
+# board goes. Claude Code does not end the hook when its dialog is answered, so without this a later yes would count, and
+# stand in the ledger, for a command that has run already.
+ref: the design record 005-asks, step 3
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent
+write asks.sh "jq -r '.[] | \"held by \" + .pane + \": \" + .text' phantom/asks.json; echo listed-$((1+1))"
+term T 200 45 +shader
+expect clients=1 A.state=idle
+# No board.
+say A "permit Bash {\"command\":\"gh repo delete one\"}"
+expect@5 A.text~="no word from it: approve Bash: gh repo delete one" A.state=blocked
+say A y
+write floor.sh "exec $PH_FAKE floor"
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+expect P.code=0
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+# They look at the pane, and they come to it.
+focus A
+say A "permit Bash {\"command\":\"gh repo delete two\"}"
+expect@5 A.text~="no word from it: approve Bash: gh repo delete two" A.state=blocked
+say A y
+focus phantom
+say A "permit Bash {\"command\":\"gh repo delete three\"}"
+expect@5 A.msg="approve Bash: gh repo delete three"
+expect@10 asks~="A held"
+say S clear; sh asks.sh
+expect@5 S.text~="gh repo delete three\nlisted-2"
+focus A
+expect@5 A.text~="no word from it: approve Bash: gh repo delete three" A.state=blocked
+say A y
+focus phantom
+# Another act than the five, however much it sounds like one, and what is no command.
+say A "permit Bash {\"command\":\"git push origin main\"}"
+expect@5 A.text~="no word from it: approve Bash: git push origin main" A.state=blocked
+say A y
+say A "permit Bash {\"command\":\"gh repo create shop --private\"}"
+expect@5 A.text~="no word from it: approve Bash: gh repo create shop --private"
+say A y
+say A "permit AskUserQuestion {\"questions\":[]}"
+expect@5 A.text~="no word from it: approve AskUserQuestion"
+say A y
+# Answered in its pane: over in ph too.
+say A "permit Bash {\"command\":\"gh release create v1\"}"
+expect@5 A.msg="approve Bash: gh release create v1"
+expect@10 asks~="A held"
+say A y
+expect@5 A.text~="no word from it: approve Bash: gh release create v1" A.state=working
+type p4 "yes\r"
+expect@10 p4.text~="no question none waits here" A.text!~="hook:" mandate-ledger.md.lines=0
+# The board ends, and the one after it does not say that it can answer.
+say A "permit Bash {\"command\":\"gh repo delete five\"}"
+expect@5 A.msg="approve Bash: gh repo delete five"
+expect@10 asks~="A held"
+say S clear; touch phantom/mute; echo mute-$((1+1))
+expect S.text~="mute-2"
+kill p4
+expect@10 A.text~="no word from it: approve Bash: gh repo delete five" A.state=blocked

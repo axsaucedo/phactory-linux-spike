@@ -1,0 +1,15 @@
+# The number of a line that the phantom says yes under is a typed word too: if there is no such line it is said to the one who typed it, and
+# is not in the log.
+ref: a reader of the version before it was public; d43 has the other words
+size 160 40
+phrun K set phantom=true
+newtab phantom /bin/sh
+newtab A fake agent --paste
+expect A.state=idle
+write mandate.md "**Who:** the phantom.\n\n1. A plan that spends nothing.\n"
+# Without the path of the mandate, which can be so long that the words after it are broken over two lines.
+write yes.sh "out=$($PH_BIN tell A --yes hunter-two 'go on' 2>&1); echo code-$?; echo \"${out##*mandate.md }\""
+say phantom sh yes.sh
+expect@10 phantom.text~="has no line \"hunter-two\"" phantom.text~="code-1"
+readlog
+expect log~="has no line" log!~="hunter"

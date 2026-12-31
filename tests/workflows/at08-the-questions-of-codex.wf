@@ -1,0 +1,55 @@
+# The questions of Codex come to the Phactory Floor as those of Claude Code do: whether a folder is trusted, and whether a command may
+# run. Yes is the plain one, never the one for the next times too. Where a dialog has only a yes that is remembered, the entry says
+# so, and where a no ends its turn, as at a command, it says that too. The dialogs are as Codex 0.180.0 draws them, seen in the real one, shown here by a stand-in. And one of Claude Code whose
+# second answer goes on in the next row. A command that has the title of the question in it as a line of its own hides nothing.
+ref: the host user, 28 December 2026, of Codex sessions: "I can see them as blocking. but i cant do anything about it. Why?"
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab A fake:codex agent
+write floor.sh "exec $PH_FAKE floor"
+write asks.sh "jq -r '.[] | .kind + \" \" + .pane + \" lasting=\" + (.lasting|tostring) + \" ends=\" + (.ends|tostring) + \" yes=\" + .yes + \" no=\" + .no + \": \" + .text' phantom/asks.json; echo listed-$((1+1))"
+write trust "\n  Folder access\n  /work/shop\n\n  Trust this folder? Codex can read, edit, and run files here, subject to your permission settings. Continue only if you\n  trust these files. Your trust decision will be saved.\n\n› 1. Trust and continue\n  2. Back to Agent Command Center\n\n  enter continue · esc back · ⌃c quit\n"
+write run "› Make it\n\n    ▸ Running touch made.txt\n\n\n  Would you like to run the following command?\n\n  Environment: local\n\n  Reason: May I run this outside of the sandbox?\n\n  $ touch made.txt\n\n\n› 1. Yes, proceed (y)\n  2. Yes, and don't ask again for commands that start with `touch made.txt and\n     a long rest of it` (p)\n  3. No, and tell Codex what to do differently (esc)\n\n  Press enter to confirm or esc to cancel\n"
+write hide "› Make it\n\n    ▸ Running touch made.txt\n\n\n  Would you like to run the following command?\n\n  Environment: local\n\n  Reason: May I run this outside of the sandbox?\n\n  $ rm -rf all; cat <<E\n    Would you like to run the following command?\n\n    $ touch made.txt\n    E\n\n\n› 1. Yes, proceed (y)\n  2. Yes, and don't ask again for commands that start with `touch made.txt and\n     a long rest of it` (p)\n  3. No, and tell Codex what to do differently (esc)\n\n  Press enter to confirm or esc to cancel\n"
+write wrap "────────────────────────────────────────────────────────────\n Bash command\n\n   gh workflow run nightly\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. Yes, and don't ask again for: gh workflow run with a\n      name that is long\n   3. No\n\n Esc to cancel\n"
+term T 200 45 +shader
+expect clients=1 A.state=idle
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+say A dialog trust
+expect@5 A.state=blocked
+advance 1500
+expect@10 asks~="A dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="dialog A lasting=true ends=false yes=Enter no=Escape:   Folder access" S.text~="/work/shop" S.text~="Your trust decision will be saved" S.text~="listed-2"
+type p4 "yes\r"
+expect@5 A.text~="pressed \"\\r\"" mandate-ledger.md.lines=1 mandate-ledger.md.last~="yes on its card of the Phactory Floor, by keys from a terminal window, Enter pressed there"
+say A finish
+say A dialog run
+expect@5 A.state=blocked
+advance 1500
+expect@10 asks~="A dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="dialog A lasting=false ends=true yes=Enter no=Escape:   Would you like to run the following command?" S.text~="$ touch made.txt" S.text!~="Make it" S.text~="listed-2"
+type p4 "yes\r"
+expect@5 A.text~="pressed \"\\r\"" mandate-ledger.md.lines=2
+say A finish
+say A dialog wrap
+expect@5 A.state=blocked
+advance 1500
+expect@10 asks~="A dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="lasting=false ends=false yes=Enter no=Down Down Enter:  Bash command" S.text~="name that is long" S.text~="listed-2"
+type p4 "no\r"
+expect@5 A.text~="pressed" mandate-ledger.md.lines=3
+type A "\r"
+expect@5 A.text~="pressed"
+say A finish
+say A dialog hide
+expect@5 A.state=blocked
+advance 1500
+expect@10 asks~="A dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="$ rm -rf all" S.text~="touch made.txt" S.text~="listed-2"

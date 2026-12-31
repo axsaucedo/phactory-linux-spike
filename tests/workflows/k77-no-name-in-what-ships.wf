@@ -1,0 +1,9 @@
+# What ph ships as text goes to everybody, so `make lint` refuses a home folder in it, and the login and the name of whoever builds
+# it, which it asks for at the time. The public address of a repository may have a name. What ph has now passes.
+ref: .github/adrs/005-share-the-phantom, step 2
+size 130 50
+newtab S /bin/sh
+write l.sh "repo=${PH_BIN%/target/*}; mkdir -p src/deep skills; git init -q .; git config user.name 'Planted Person'\nlint() { git add src skills; make -s -C $repo names-check NAMES_IN=$PWD > out 2>&1; echo \"$1: code $? $(grep -c '^src/deep/a.md:1' out)\"; }\nput() { echo \"$1\" > src/deep/a.md; }\nput 'ask the host user, see https://github.com/Planted/ph and ~/.ph'; lint clean\nput 'see /Users/somebody/notes'; lint mac; put 'see /home/somebody/notes'; lint linux\nput 'ask Planted first'; lint name; put \"the login $(id -un) has it\"; lint login; put 'nothing'; lint again\nmake -s -C $repo names-check > out 2>&1; echo \"ph: code $?\"; echo end"
+say S bash l.sh
+expect@20 S.text~="\nend"
+expect S.text~="clean: code 0 0" S.text~="mac: code 2 1" S.text~="linux: code 2 1" S.text~="name: code 2 1" S.text~="login: code 2 1" S.text~="again: code 0 0" S.text~="ph: code 0"

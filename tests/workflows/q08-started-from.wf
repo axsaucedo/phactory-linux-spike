@@ -1,0 +1,47 @@
+# A session remembers the one it was started from: by the quick prompt from the
+# pane that was in front, and by ph new and ph quick from inside an agent's pane.
+# ph show and the finder's preview say so on both sides. A pane without an agent
+# is no parent, a session that is only opened again gets none, and one that was
+# discarded is no longer listed.
+ref: own
+term T 160 40
+expect clients=1 tabs=1
+write fix.sh "$PH_FAKE transcript claude old-1 shop cli 3d 'an old one'; $PH_FAKE transcript claude main-1 shop cli 1d 'the main work'; echo pu''t"
+newtab S /bin/sh
+say S sh fix.sh
+expect S.text~="put"
+newtab M /bin/sh
+say M claude --session-id main-1
+expect@5 M.session=main-1 focus=M
+termkeys T C-a Space
+expect popup=p4
+termkeys T a Space
+termpaste T "side question id=tmp-1"
+termkeys T Enter
+expect@5 p5.session=tmp-1 popup=p5
+termkeys T C-a s
+expect popup= tab.3.panes=M,p5
+# As an agent does it: from its own pane, and in time for a pane that is new.
+say M quit
+expect M.text~="bye"
+say M (sleep 1; $PH_BIN quick "a second one id=tmp-2"; $PH_BIN new claude --session-id kid-3; $PH_BIN open old-1) & claude --resume main-1
+expect@8 p6.session=tmp-2 p7.session=kid-3 p8.session=old-1
+phrun P show main-1
+expect@5 P.out~="led to   tmp-1  a side question" P.out~="led to   tmp-2  a second one" P.out!~="old-1"
+phrun Q show tmp-1
+expect Q.out~="started  from main-1  the main work"
+phrun R show old-1
+expect R.out!~="from main-1"
+phrun J find second --json
+expect J.out~="\"parent\":\"main-1\""
+# Kept, it is still from there. Discarded, it is not listed any more.
+phrun K keep tmp-1 --name aside
+expect K.code=0
+phrun C close p6
+phrun P show main-1
+expect P.out~="led to   tmp-1  aside" P.out!~="tmp-2"
+# From a shell there is nothing to link.
+phrun A quick "alone id=tmp-4"
+expect@5 p9.session=tmp-4
+phrun P show tmp-4
+expect P.out!~="started  from"

@@ -1,0 +1,11 @@
+flowchart TD
+    A[Pod Starts] --> B[Load Goal from CRD]
+    B --> C[Iteration N: Send Goal to Agent]
+    C --> D{Agent Reasons + Uses Tools}
+    D --> E[Store Results in Memory]
+    E --> F[Wait intervalSeconds]
+    F --> C
+    style A fill:#2d6a4f,color:#fff
+    style C fill:#1a5276,color:#fff
+    style D fill:#7d3c98,color:#fff
+    style F fill:#b7950b,color:#fff

@@ -1,0 +1,21 @@
+sequenceDiagram
+    participant M as Model
+    participant H as Host and client
+    participant S as MCP server
+    participant T as Target
+
+    M->>H: Call save_to_folder
+    Note over H: User or operator policy approves sending the file
+    H->>S: tools/call with file metadata
+    alt Server rejects the file
+        S-->>H: Result with isError: true
+    else Server accepts the file
+        S-->>H: upload_required with uploads and requestState
+        H->>T: PUT or POST file bytes
+        T-->>H: 2xx
+        H->>S: tools/call with same arguments and requestState
+        Note over S: Confirm with storage that the bytes arrived
+        Note over S: Finalize if needed, then run the tool
+        S-->>H: Tool result
+    end
+    H-->>M: Result, with no target

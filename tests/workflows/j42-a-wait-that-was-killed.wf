@@ -1,0 +1,28 @@
+# A wait goes with its command. The shell of an agent has a limit, an agent is interrupted: then `ph wait` is killed, and the
+# session that ran it waits for nothing any more. So it is told when its worker is done, as one that does not wait, and the
+# place of the connection is free again: 600 such waits, more than the daemon serves at once, leave it as it was.
+ref: finding 1 of the bug hunt of 2026-12-27: "A wait whose command was killed stays, and swallows 'your worker is done'"
+size 140 40
+newtab S /bin/sh
+newtab boss fake:claude agent --paste --session-id s-boss
+write new.sh "PH_PANE=boss $PH_BIN new --hidden -n one claude agent --session-id s-one"
+say S sh new.sh
+expect@20 one.state=idle boss.state=idle
+# The wait is in the log once the daemon has it.
+write w.sh "PH_PANE=boss $PH_BIN wait one & w=$!; until grep -q '\"op\":\"wait\"' ph.log; do sleep 0.1; done; kill -9 $w; wait $w 2>/dev/null; clear; echo it is ki''lled"
+say S sh w.sh
+expect@20 S.text~="it is killed"
+write as.sh "clear; PH_PANE=one $PH_BIN done \"$1\"; echo \"code $?\""
+say one work
+expect one.state=working
+say S sh as.sh '41 tests pass, committed abc123'
+expect@10 S.text~="code 0" boss.state=working boss.text~="the session in pane one, which you started, is done: 41 tests pass, committed abc123"
+write many.pl "use IO::Socket::UNIX; $r = '{\"op\":\"wait\",\"panes\":[\"S\"],\"state\":\"closed\"}'; for (1..600) { $s = IO::Socket::UNIX->new(Peer => $ENV{PH_SOCK}) or die \"none at $_\"; syswrite $s, 'J' . pack('N', length $r) . $r; close $s; select(undef, undef, undef, 0.01) } print \"all are go\", \"ne\\n\""
+say S clear; /usr/bin/perl many.pl
+expect@60 S.text~="all are gone"
+phrun L ls
+expect L.code=0 L.out~="one" unhandled=0
+# And one whose command is there still ends.
+phbg W wait one --timeout 20
+say one finish
+expect@10 W.code=0 W.out=done

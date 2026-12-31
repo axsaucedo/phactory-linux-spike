@@ -1,0 +1,29 @@
+# A hundred rows and no more, all feeds together. They come and go with what a feed says, and ph stays quick with them.
+# Rewritten on 26 December 2026: the sidebar has a row lit only when the pane in front has one there, or for what is selected. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+ref: own
+term T 140 40
+newtab S /bin/sh
+write many.sh "i=0; while [ $i -lt 101 ]; do i=$((i+1)); echo '{\"op\":\"row\",\"pane\":\"r'$i'\",\"state\":\"'$1'\",\"text\":\"row '$i'\",\"argv\":[\"/bin/cat\"]}'; done"
+write feed.sh "{ /bin/sh many.sh blocked; read -r _ < go; /bin/sh many.sh working; read -r _ < go; /bin/sh many.sh closed; read -r _ < go; } | $PH_BIN feed many"
+say S mkfifo go; echo re''ady
+expect S.text~="ready"
+newtab F /bin/sh feed.sh
+expect@20 T.row.39~="100 blocked" F.text~="there are 100 rows already"
+phrun J ls --json
+expect J.code=0 J.out~="\"pane\":\"r100\"" J.out!~="r101"
+termkeys T C-a m
+# 27 December 2026: the newest row is at the top, so the list opens on the last one that came. The owner's brief of that day: "Newest at the top."
+expect T.screen~="more below" side_at=r100
+termkeys T Escape
+focus S
+say S echo go > go
+expect@10 T.row.39!~="blocked"
+focus r50
+expect r50.state=working tabs=4
+say S echo go > go
+expect@10 unopened=
+phrun L ls
+expect@10 L.out!~="not open" L.out~="r50"
+say S echo go > go
+expect r50.state=unknown

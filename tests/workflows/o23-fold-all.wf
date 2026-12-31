@@ -1,0 +1,49 @@
+# One key closes all headings but his own and opens them all again. The owner, 2026-12-25: "I would like to have a fast
+# expand / shrink (or toggle)", and then "Toggle works ... maybe e for expand". C-a e from anywhere, and e where letters
+# move. A heading that is closed has its count and the mark of the one that waits, as when he closes it himself (o09).
+# Rewritten on 26 December 2026: the list of all panes left the sidebar and is in the overview only (C-a w), so what is said here of it is checked there. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+# 26 December 2026: C-a w opens with the cursor in the search now, so an arrow comes first here, which leads into the list, where
+# letters are keys. The owner, after his first trial: "when i press c-a w, itshould autmoatically be on the search, unlike the sidebar".
+ref: own
+term T 160 40
+expect clients=1 tabs=1
+newtab M /bin/sh
+# Two are pinned, so that they stay the first when one waits in the third (o34). By tab nothing is pinned.
+say M mkdir -p shop/.git docs/.git infra/.git; $PH_BIN set pin=shop; $PH_BIN set pin=docs; for d in shop docs infra; do $PH_BIN new -n $d -c $d $PH_FAKE agent; $PH_BIN new --right $d -n $d-b -c $d $PH_FAKE agent; done; exit
+expect@20 tabs=4 infra-b.state=idle
+phrun C close p1
+focus docs
+say infra ask
+expect infra.state=blocked
+termkeys T C-a w
+expect infra.state=blocked T.row.7~="│ shop " T.row.7~="▾ " T.row.11~="│ docs " T.row.11~="▾ " T.row.15~="│ infra " T.row.15~="▾ "
+# e, about what is selected, which is who waits.
+expect list_at=infra
+termkeys T Down Up e
+expect list_at=infra T.row.7~="2 ▸ " T.row.8~="2 ▸ " T.row.10~="│ infra " T.row.10~="▾ "
+termkeys T e
+expect list_at=infra T.row.7~="▾ " T.row.11~="▾ " T.row.15~="▾ "
+termkeys T k k k k k k e
+expect list_at=shop T.row.7~="▾ " T.row.11~="2 ▸ " T.row.12~="▲ 2 ▸ "
+# One that he opened himself counts as open.
+termkeys T j j j Enter
+expect list_at="heading infra" T.row.13~="▌infra" T.row.13~="▾ "
+termkeys T e
+expect list_at="heading infra" T.row.7~="2 ▸ " T.row.8~="2 ▸ " T.row.10~="▾ "
+termkeys T e
+expect list_at="heading infra" T.row.15~="▌infra" T.row.15~="▾ "
+termkeys T Escape
+# From a pane it opens the overview, and it is about the pane in front.
+expect view= focus=docs
+termkeys T C-a w Down Up e
+termkeys T e Escape
+termkeys T C-a e
+expect view=overview T.screen~=" 2 ▸ "
+termkeys T C-a e
+expect view=overview T.screen!~=" 2 ▸ "
+# Searching, e is a letter.
+termkeys T / e
+expect T.row.5~="/  e"
+termkeys T Escape Escape
+expect view= unhandled=0

@@ -1,0 +1,23 @@
+# Feature 1. A program killed by a signal in a tab the owner is not looking
+# at. A pane opened without a program (a shell) closes. A pane started with
+# a program stays, says which signal, and its tab asks for attention.
+ref: own
+size 120 40
+attach
+newtab X fake sh
+newtab Y
+newtab Z
+focus Y
+expect tabs=3 active=2 X.pid>=1 Z.pid>=1
+signal Z 9
+expect tabs=2 active=2 focus=Y
+gone Z
+signal X 9
+expect X.exit=sig9 X.state=error X.unseen=true tab.1.mark=error
+gone X
+term T 120 40
+focus X
+expect X.unseen=false tab.1.mark=
+expect T.screen~="ended by a signal (Killed: 9), C-a x closes" X.text!~="ended by"
+keys C-a x
+expect tabs=1 focus=Y T.screen!~="ended by"

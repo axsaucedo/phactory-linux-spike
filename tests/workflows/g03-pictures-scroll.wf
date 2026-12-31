@@ -1,0 +1,37 @@
+# A picture printed into a pane is text to ph: it scrolls away with the output,
+# comes back whole when he scrolls back, also in a window that came later, and
+# what covers a part of it does not shift the rest. Its program can say what its
+# rows say, and then that is what is read and copied in its place.
+ref: own
+newtab A fake pictures
+term G 100 30 +shader
+expect clients=1
+type A "say 3 lost\nsend 3 AAAA BBBB\nsay 3 first line/second line\nshow 3 60 2\n"
+expect A.text~="first line\nsecond line\nshown 3" G.programs="AAAABBBB" A.text!~="􎻮"
+# Each of its rows starts with the character that says which one it is.
+expect G.row.7~="│􎻮̅̅" G.row.8~="│􎻮̍̅"
+# The popup covers the first 19 columns of it, and the next says that it is number 19.
+phrun X popup --size 20x50 --at 0,0 --title over /bin/sh
+expect popup=p2 G.row.7~="│􎻮̅ͥ􎻮"
+kill p2
+expect popup=
+type A "show 90 1 8\nshow 90 1 8\nshow 90 1 8\nshow 90 1 8\n"
+expect G.screen!~="􎻮"
+term H 100 30 +shader
+expect clients=2 H.programs= G.programs="AAAABBBB"
+termkeys G C-a [ g
+expect A.mode=copy G.screen~="􎻮" H.programs="AAAABBBB"
+samescreen G H
+termkeys G / s h o w n Enter V k k y
+expect A.mode= G.clip~="first line\nsecond line\nshown 3"
+# Past 32 MB the oldest pictures are let go, and not before, and what they say is shown in
+# their place. In three parts, so that the wait is for a third of it and not for the machine.
+newtab B fake pictures
+type B "send 1 AAAA BBBB\nsay 1 the oldest\nshow 1 20 1\n"
+expect B.text~="the oldest\nshown 1" G.screen~="􎻮" G.screen!~="│the oldest"
+type B "flood 2 10\n"
+expect@60 B.text~="flooded 10"
+type B "flood 12 11\n"
+expect@60 B.text~="flooded 11" G.screen~="􎻮" G.screen!~="│the oldest"
+type B "flood 23 13\n"
+expect@60 B.text~="flooded 13" G.screen~="│the oldest"

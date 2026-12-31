@@ -1,0 +1,22 @@
+# While a wait prints, another one looks, and a message comes. What two print at once can come twice and is never lost, and what came
+# meanwhile stays for the next turn: only what was printed goes out of the file.
+ref: own
+write phantom/.transcript "/an-older-talk"
+size 200 40
+newtab S /bin/sh
+write in "{\"hook_event_name\":\"Stop\"}"
+write said "{\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"hm\"}"
+write first.sh "$PH_BIN tell phantom \"$(head -c 200000 /dev/zero | tr '\\0' x) is this the first?\"; echo \"told $?\""
+write two.sh "mkfifo p; exec 3<>p; $PH_BIN phantom-wait < in 2> p 3>&- & w=$!\ndd bs=1 count=5 <&3 > began 2> dd.txt\n$PH_BIN tell phantom 'half of the second'\n$PH_BIN phantom-state --hook < said > other\n$PH_BIN tell phantom 'the third'\nexec 4<p 3>&-; cat <&4 > rest; wait $w; echo \"code $?\"\necho \"first $(cat rest other | grep -c 'is this the first')\"; echo \"second $(cat rest other phantom/.post | grep -c 'half of the second')\"; echo \"third left $(grep -c 'the third' phantom/.post), of $(grep -c . phantom/.post)\""
+write last.sh "$PH_BIN phantom-state --hook < said > last; echo \"last $(grep -c 'half of the second' last) $(grep -c 'the third' last)\"; echo \"left $(grep -c . phantom/.post)\""
+phrun P phantom
+expect@15 phantom.state=working
+say phantom finish
+expect phantom.state=done
+say S clear; sh first.sh
+expect@15 S.text~="phantom taken\ntold 0"
+say S clear; sh two.sh
+expect@20 S.text~="code 2\nfirst " S.text~="third left 1"
+expect S.text~="\nsecond 1\nthird left 1, of 2" S.text!~="first 0"
+say S clear; sh last.sh
+expect@15 S.text~="last 1 1\nleft 0"

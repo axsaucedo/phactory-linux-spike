@@ -1,0 +1,84 @@
+# What floats lies over all that is drawn, so it is gone while anything asks for him or is his: a popup, a list, a name that
+# he types, the cursor, a selection, the phantom's tab, and a pane that asks: by its state, by `ph needs`, or by what stands on its screen while its state says nothing of it. Then it is back.
+ref: it is gone while anything asks (adrs/client.md, "What floats is a picture above the text")
+term G 120 40 +shader
+write fill.sh "stty -echo; i=0; while [ $i -lt 30 ]; do printf '%0118d' 7 | tr 0 x; i=$((i+1)); done; exec cat"
+write at.sh "stty -echo raw; printf '\\033[1;112H'; head -c1 > /dev/null; printf '\\033[20;1H'; exec cat"
+write lead.sh "$PH_BIN new --no-focus -n phantom -- $PH_FAKE agent && $PH_BIN focus phantom"
+write any "⏺ I stopped there.\n\n╭ Run anyway? Auto mode blocked it: Destructive or Unwanted Actions\n│ Claude says: Push the three lines\n│ git push origin main\n╰ ctrl+x o once · ctrl+x d deny · https://code.claude.com/docs/en/permission-modes\n────────────────────────────────────────────────────────────\n❯ show me the commit\n────────────────────────────────────────────────────────────\n"
+phrun L phantom "cmd=. $PH_DIR/lead.sh"
+newtab F /bin/sh -c "stty -echo; exec $PH_BIN feed ghost"
+newtab T /bin/sh fill.sh
+expect T.text~="x7"
+type F "{\"op\":\"float\",\"picture\":\"iVBORw0KGgoAAAANSUhEUgAAAyAAAADI\",\"shape\":[\"####\",\".##.\"],\"place\":[110,1]}\r"
+expect G.float="110,1 4x2"
+phrun P popup --size 40x40 /bin/sh
+expect popup~=p G.float= G.programs=
+termkeys G C-a x
+expect popup= G.float="110,1 4x2"
+termkeys G C-a w
+expect G.float= G.programs=
+termkeys G Escape
+expect G.float="110,1 4x2"
+termkeys G C-a ,
+expect G.row.39~="rename tab" G.float=
+termkeys G Escape
+expect G.float="110,1 4x2"
+# He selects under it: it is away as soon as he does, and what he copies is whole.
+termraw G "\x1b[<0;60;3M\x1b[<32;100;3M"
+expect G.float=
+termraw G "\x1b[<32;119;3M\x1b[<0;119;3m"
+expect G.clip~="xxxx7" G.float="110,1 4x2"
+# This program puts its cursor there, and takes it away again at a key.
+newtab C /bin/sh at.sh
+expect G.cursor="112,2" G.float=
+type C "x"
+expect G.float="110,1 4x2"
+termkeys G C-a g
+expect G.float= G.programs=
+termkeys G C-a g
+expect G.float="110,1 4x2"
+# An agent that asks, and another beside it that does not: only where it asks.
+newtab A fake agent
+split A h B /bin/sh
+expect G.float="110,1 4x2"
+say A report state=blocked,app=claude-code,kind=permission,msg=may I push?
+expect A.state=blocked G.float="110,1 4x2"
+type F "{\"op\":\"float\",\"shape\":[\"####\",\".##.\"],\"place\":[20,10]}\r"
+expect G.float= G.programs=
+say A report state=working,app=claude-code
+expect A.state=working G.float="20,10 4x2"
+# It works on, and says that it needs him.
+say A needs which one?
+expect@20 A.state=working A.kind=needs G.float= G.programs=
+# Copilot asks whether it may trust the folder and says that it is idle: a click there is for the question.
+newtab K fake:copilot agent
+say K box
+expect K.state=idle K.text~="❯" G.float="20,10 4x2"
+say K trust
+expect K.state=idle K.text~="Confirm folder trust" G.float= G.programs=
+# Claude Code's question after a block of auto mode stands there when its turn is over: it says done.
+newtab R fake:claude agent
+expect R.state=idle G.float="20,10 4x2"
+say R dialog any
+expect R.state=done R.text~="Run anyway?" G.float= G.programs=
+type R "\x18o"
+expect R.text~="pressed" G.float="20,10 4x2"
+# It is drawn while the turn goes on, and only the hook says that this has ended: no new letter comes with that.
+write asks "wait\n"
+write working.sh "printf '\\033]7501;state=working\\033\\\\' > $(cat v.tty)"
+write ended.sh "echo '{\"hook_event_name\":\"Stop\",\"background_tasks\":[{\"id\":\"t\"}]}' | PH_PANE=V $PH_BIN hook"
+newtab V /bin/sh
+say V tty > v.tty; claude --session-id S9
+expect@10 V.state=idle G.float="20,10 4x2"
+say V dialog asks
+expect V.state=blocked G.float=
+say B sh working.sh
+expect V.state=working G.float="20,10 4x2"
+write asks "⏺ I stopped there.\n\n╭ Run anyway? Auto mode blocked it: Destructive or Unwanted Actions\n│ git push origin main\n╰ ctrl+x o once · ctrl+x d deny\n────────────────────────────────────────\n❯ \n────────────────────────────────────────\n"
+expect V.text~="Run anyway?" V.state=working G.float="20,10 4x2"
+say B sh ended.sh
+expect V.state=done V.text~="Run anyway?" G.float= G.programs=
+# One that has not said its state yet may ask whether its folder is trusted, or whether to resume: no report tells of that.
+newtab N fake:claude keys
+expect N.shown=unknown N.text~="keys ready" G.float= G.programs=

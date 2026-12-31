@@ -1,0 +1,14 @@
+# Closing the focused pane gives its space to its neighbour, and focus goes
+# to the pane that took its place, not somewhere else in the tab.
+ref: tmux
+size 120 40
+attach
+newtab A
+split A h B
+split B v C
+focus B
+expect focus=B
+kill B
+expect focus=C C.size=59x38 tab.1.panes=A,C
+keys C-a x
+expect focus=A A.size=120x39 tab.1.panes=A

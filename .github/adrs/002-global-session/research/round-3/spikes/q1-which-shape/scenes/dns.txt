@@ -1,0 +1,4 @@
+state=working|msg=Moving name 7 of 14
+
+* 6 of 14 names point to the new cluster.
+* Moving name 7 of 14: mail. The old entry is taken out, the new one is next. ({-71})

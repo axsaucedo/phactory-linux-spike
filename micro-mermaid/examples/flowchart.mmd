@@ -1,0 +1,11 @@
+flowchart LR
+    order[Order received] --> stock{In stock?}
+    stock -->|yes| pack[Pack the box]
+    stock -->|no| wait[Order from supplier]
+    wait -.-> pack
+    subgraph ship[Shipping]
+        pack --> label[Print label]
+        label --> van([Hand to courier])
+    end
+    classDef late stroke:#c62828,stroke-dasharray:4 3
+    class wait late

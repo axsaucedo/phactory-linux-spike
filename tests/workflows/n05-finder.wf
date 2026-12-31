@@ -1,0 +1,78 @@
+# C-a f opens the finder, fzf over the sessions, in a popup that leaves no
+# trace: no program is resized, closing it leads back to the pane he was in, and
+# it is not saved. Typing searches in everything he typed; keys switch to
+# projects and to this project only, and choose where the pick opens, seen from
+# the pane he came from. fzf keeps C-j and C-k.
+ref: own
+term T 120 40
+expect clients=1 tabs=1
+split p1 h S /bin/sh
+newtab Z /bin/sh
+write fix.sh "t() { $PH_FAKE transcript \"$@\"; }\nadd() { for f in claude/projects/*/$1.jsonl; do echo \"$2\" >> $f; done; }\nrepo() { mkdir -p $1/.git; }\ntree() { mkdir -p $1/.git/worktrees/$2 $1/.trees/$2; echo \"gitdir: $PWD/$1/.git/worktrees/$2\" > $1/.trees/$2/.git; }\nrepo shop; repo notes; tree shop fix\nt claude aaa-1 shop cli 3d 'make the basket round prices up' 'now the tests of the Zanzibar rate'\nadd aaa-1 '{\"type\":\"ai-title\",\"aiTitle\":\"Basket rounding\",\"sessionId\":\"aaa-1\"}'\nt claude bbb-2 shop/.trees/fix cli 2h 'the login page is slow'\nt claude ccc-3 notes sdk-cli 1h 'summarise the Zanzibar notes'\nt codex 11111111-2222-4333-8444-555555555555 notes cli 5h 'which index does the search use'\nt codex 11111111-2222-4333-8444-666666666666 notes exec 1h 'count the words'\necho made\n"
+say S sh fix.sh
+expect S.text~="made"
+say S cd shop
+expect S.cwd~="/shop"
+focus S
+termkeys T C-a f
+expect@10 tabs=2 active=1 popup=p4 T.screen~="╭─ find ──" p4.text~="find>" p4.text~="Basket rounding" p4.text~="the login page" S.size=58x36
+# The three panes come first (k01), then the sessions.
+termkeys T C-j C-j C-j C-j
+expect@5 popup=p4 focus=p4 p4.text~="agent    codex"
+termkeys T C-e
+expect@5 p4.text~="find all>" p4.text~="summarise the Zanzibar notes"
+termkeys T C-e
+expect@5 p4.text!~="find all>" p4.text!~="summarise the Zanzibar notes"
+termkeys T Escape
+expect@5 popup= tabs=2 active=1 focus=S S.size=58x36
+termkeys T C-a f
+expect@10 p5.text~="Basket rounding"
+termkeys T C-a f
+expect popup= tabs=2 active=1 focus=S
+termkeys T C-a f
+expect@10 p6.text~="Basket rounding"
+# In brackets: sh gives each command that is typed a process group, and once in some thousand macOS refuses it. sh then says
+# "child setpgid ...: Operation not permitted" between the two numbers and goes on. In a subshell it asks for none.
+say Z clear; (grep -c finder.,.--pane state.json; grep -c shop state.json)
+expect Z.text~="0\n1\n"
+termkeys T z a n z i
+expect@5 p6.text~="Zanzibar rate" p6.text!~="the login page is slow"
+termkeys T C-s
+expect@5 tab.1.panes=p1,S,p7 tabs=2 popup= focus=p7 p7.text~="claude --resume aaa-1"
+focus S
+termkeys T C-a f
+expect@10 p8.text~="which index"
+termkeys T C-r
+expect@5 p8.text~="find here>" p8.text!~="which index" p8.text~="the login page"
+termkeys T C-t
+expect@5 p8.text~="projects>" p8.text~="folder notes"
+termkeys T n o t s
+expect@5 p8.text~="projects> nots" p8.text~="which index does the search use"
+termkeys T Enter
+expect@5 popup= tabs=3 active=3 focus=p9 p9.cwd~="/notes" tab.3.name=notes
+# A split closes it first, and is of the pane under it. Another popup makes way
+# for it, and a click outside closes it.
+termkeys T C-a f
+expect@10 popup=p10 p10.text~="find>"
+termkeys T C-a s
+expect popup= tab.3.panes=p9,p11 focus=p11
+phrun P popup fake sh
+expect popup=p12
+termkeys T C-a f
+expect@10 popup=p13 p13.text~="find>"
+termraw T "\x1b[<0;2;4M\x1b[<0;2;4m"
+expect popup= focus=p11
+# What cannot be opened says why, and Escape takes that away.
+newtab E fake agent
+termkeys T C-a f
+expect@10 popup=p15 p15.text~="find>"
+termkeys T i n d e x
+expect@5 p15.text~="find> index" p15.text~="which index" p15.text!~="login page"
+termkeys T C-o
+expect@5 popup=p15 T.screen~="not a shell"
+termkeys T Escape
+expect popup= focus=E
+termkeys T C-a f
+expect@10 popup=p16
+crash
+expect popup= tabs=4 tab.3.panes=p9,p11

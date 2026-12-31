@@ -1,0 +1,69 @@
+# A click on a notification brings him to its pane and he sees it: in another tab,
+# beside another one, zoomed or not, and with the overview, the sidebar or the finder
+# open, which go. A popup he runs something in stays, and the status line says where
+# the pane is. The click of a pane that is closed changes nothing. Two agents of one
+# kind in one tab have their folders in the title, or he cannot tell which to click.
+ref: own
+size 160 40
+newtab S /bin/sh
+newtab A /bin/sh
+split A h B /bin/sh
+newtab C fake:claude agent
+say A mkdir -p blue; cd blue; exec claude agent
+say B mkdir -p green; cd green; exec claude agent
+# Both agents are up: each has said it is ready and reported idle. ("unknown", the
+# state before the first report, lasts only until the agent prints its first line.)
+expect@5 A.text~="agent  ready" B.text~="agent  ready" A.shown=idle B.shown=idle
+phrun R rename-tab 2 shop
+phrun N set mode=on wait=1
+# macOS starts the app for a click, and no pane does: ph goes by that, so it is cut loose from S here.
+write loose.pl "use POSIX; fork and exit; POSIX::setsid(); select(undef, undef, undef, 0.01) until getppid() == 1; system @ARGV; mkdir 'clicked';"
+write click.sh "/usr/bin/perl loose.pl $PH_NOTIFY_HELPER click $1@$PH_SOCK 2> said; until rmdir clicked 2>/dev/null; do sleep 0.02; done; echo went to $1"
+term T 160 40
+focus S
+say A fail
+expect@5 banners.lines=1 banners.last~="post	A	A	" banners.last~="	shop · claude · blue	failed"
+say B fail
+expect@5 banners.lines=2 banners.last~="post	B	B	" banners.last~="	shop · claude · green	failed"
+say C fail
+expect@5 banners.lines=3 banners.last~="post	C	C	" banners.last~=" · claude	failed"
+# One is up for 5 s at least, so that of a pane he has been at goes when those are over. For
+# B and C that is here, or it would come between any two of the clicks below.
+focus C
+focus B
+focus S
+advance 5000
+expect banners.lines=5 banners~="clear	B" banners~="clear	C"
+# To another tab, and there to the pane that was not in front. Its notification goes with it.
+say S clear; sh click.sh A
+expect@5 focus=A active=2 S.text~="went to A" banners.lines=7 banners~="clear	A" banners~="open	com.mitchellh.ghostty"
+# Beside it, zoomed: the zoom ends.
+termkeys T C-a z
+expect tab.2.zoom=A
+say S clear; sh click.sh B
+expect@5 focus=B tab.2.zoom=
+# The overview goes, and the keys leave the sidebar.
+termkeys T C-a w
+expect list_at~="" T.screen~="╭─ overview"
+say S clear; sh click.sh C
+expect@5 focus=C active=3 S.text~="went to C" T.screen!~="type to filter"
+termkeys T C-a w Escape C-a m
+expect side_at=C
+say S clear; sh click.sh A
+expect@5 focus=A S.text~="went to A" side_at=
+# So does a popup of ph's own.
+termkeys T C-a f
+expect@10 popup=p5
+say S clear; sh click.sh C
+expect@5 popup= focus=C active=3
+# What he runs in a popup is not ended for it.
+phrun P popup /bin/sh
+expect@5 popup=p6 focus=p6
+say S clear; sh click.sh A
+expect@5 popup=p6 active=2 T.screen~="the pane you asked for is under it"
+kill p6
+expect@5 popup= focus=A
+# Its pane has closed meanwhile: he stays where he is, and Ghostty comes all the same.
+kill C
+say S clear; sh click.sh C; cat said
+expect@5 S.text~="cannot focus C" S.text~="no such pane C" focus=A banners.last="open	com.mitchellh.ghostty"

@@ -1,0 +1,76 @@
+# Neither the phantom nor the page of its tasks can be closed: the key that closes a pane does nothing on them and says why, what
+# ends is there again in the same place, and `ph close` starts it anew. On purpose both are switched off. The splits in its tab
+# are panes like any other. A window that is too narrow hides the page with its program, and a wide one brings it back.
+ref: the host user, 27 December 2026: "we need to make sure that neither the phantom session can be quit nor the panel completely closed. I think it's ok that we can open split panels", and of the build that had it "it's looking good [...] we can just upgrade to it"
+write phantom/.transcript "/an-older-talk"
+newtab S /bin/sh
+term T 200 45 +shader
+expect clients=1 tabs=1
+termkeys T C-a g
+expect@15 tabs=2 focus=phantom tab.2.panes=phantom,p3 phantom.text~="How do things stand?"
+expect@10 T.screen~="q closes"
+termkeys T C-a !
+expect tabs=2 T.screen~="the phantom keeps a tab of its own"
+termkeys T C-a x
+expect tabs=2 T.screen~="stays open · ph set phantom=off turns it off"
+focus p3
+termkeys T C-a x
+expect tab.2.panes=phantom,p3 T.screen~="ph set panel=off turns it off"
+# Ended by its own key, it is there again, and he is with the phantom.
+termkeys T q
+expect@10 focus=phantom tab.2.panes=phantom,p3
+expect@10 T.screen~="q closes"
+kill p3
+expect@10 tab.2.panes=phantom,p3
+# Claude Code ended while it worked: it is there again, and nothing says that it is gone.
+write kill.sh "p=$($PH_BIN do $PH_SOCK '{\"op\":\"state\"}' | jq '.text | fromjson | .tabs[].panes[] | select(.name == \"phantom\") | .pid')\n[ $p -gt 1 ] || exit\nkill -9 $p; sleep 1; echo killed-$p; $PH_BIN waiting --history | grep -c gone"
+say S clear; sh kill.sh
+expect@15 S.text~="killed-" S.text~="\n0" tab.2.panes=phantom,p3 phantom.exit=
+expect T.screen!~="error"
+kill phantom
+expect@10 tab.2.panes=phantom,p3 phantom.exit= focus=phantom
+# Splits.
+termkeys T C-a i
+expect tab.2.panes~="p4"
+termkeys T C-a x
+expect tab.2.panes=phantom,p3
+# Too narrow, and wide again.
+termsize T 110 45
+expect tab.2.panes=phantom
+termsize T 200 45
+expect tab.2.panes=phantom,p3
+# On purpose.
+phrun P set panel=off
+expect P.code=0 tab.2.panes=phantom
+phrun P set phantom=off
+focus phantom
+termkeys T C-a x
+expect@10 tabs=1
+phrun P set phantom=claude
+termkeys T C-a g
+# Its program writes its files as it starts: only then can one be taken away for good.
+expect@15 tabs=2 focus=phantom phantom.text~="ready"
+# One that cannot start is tried three times, and then the pane says what is wrong and what he can do. Here it cannot write one
+# of its files.
+say S clear; rm phantom/.claude/settings.json; mkdir phantom/.claude/settings.json; echo broken-$((1+1))
+expect S.text~="broken-2"
+kill phantom
+expect@15 phantom.exit=1 phantom.state=error phantom.text~="cannot write" phantom.text~="it ended 3 times in a minute" phantom.text~="C-a x here starts it, ph set phantom=off turns it off"
+sleep 1500
+expect phantom.exit=1 tabs=2
+say S clear; rmdir phantom/.claude/settings.json; echo mended-$((1+1))
+expect S.text~="mended-2"
+focus phantom
+termkeys T C-a x
+expect@15 phantom.exit= phantom.text~="ready"
+phrun W waiting
+expect W.out!~="ended with"
+# Nor when its folder is gone.
+say S clear; mv phantom away; echo gone-$((1+1))
+expect S.text~="gone-2"
+kill phantom
+expect@15 phantom.state=error phantom.text~="it cannot be started" phantom.text~="C-a x here starts it" tabs=2
+say S clear; mv away phantom; echo back-$((1+1))
+expect S.text~="back-2"
+termkeys T C-a x
+expect@15 phantom.exit= phantom.text~="ready"

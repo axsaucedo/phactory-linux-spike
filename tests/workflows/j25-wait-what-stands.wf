@@ -1,0 +1,55 @@
+# The first `ph wait --any` knows no number. What a session needed the owner for before it began has no event to come, so a
+# lead slept through it. So it ends at once with what stands, each with the word `still`: who needs him, asks, has failed or
+# has stalled. With the number that it gives nothing of that is told again, and what happens then is. With nothing standing it waits.
+ref: the worker that wrote the getting started guide of the leads, 26 December 2026: a need from before the first wait is missed
+size 160 40
+# In ph's own repository a commit of this minute would count as a step (j19).
+write .git "none"
+newtab L /bin/sh
+newtab A fake:claude agent
+newtab B fake agent
+newtab C fake agent
+newtab D fake agent
+expect A.state=idle B.state=idle C.state=idle D.state=idle
+# Nothing stands, though one works and one is done: it waits.
+say D finish
+say A work
+expect D.state=done A.state=working
+phbg W wait --any
+expect@10 waits>=1
+expect W.code=
+# The need ends that wait as news, without the word.
+say A needs 4 downloads
+expect@5 A.state=working W.code=0 W.out~="A needs: 4 downloads\nsince " W.out!~="still"
+# It was raised before this one, which says it at once and does not wait, also while the session works on.
+phrun W wait --any --timeout 20
+expect W.code=0 W.out~="A still needs: 4 downloads\nsince " W.out!~="D "
+# The next, with the number, does not hear of it again, and hears of what comes.
+phrun N wait --any --timeout 0.5 --since W.since
+expect N.code=1 N.err~="timed out: nothing happened"
+phbg N wait --any --since W.since
+say B ask
+expect@5 N.code=0 N.out~="B blocked: permission: edit main.go\nsince " N.out!~="A "
+# All that stands, and in JSON. Not what the pane that waits needs him for itself.
+say C fail
+expect C.state=error
+phrun J wait --any --json --timeout 20
+expect J.code=0 J.out~="\"pane\":\"A\",\"standing\":true,\"why\":\"needs\"" J.out~="\"pane\":\"B\",\"standing\":true,\"why\":\"blocked\"" J.out~="\"pane\":\"C\",\"standing\":true,\"why\":\"failed\"" J.out!~="\"pane\":\"D\""
+write own.sh "$PH_FAKE as A $PH_BIN wait --any"
+say L clear; sh own.sh
+expect@5 L.text~="B still blocked: permission: edit main.go" L.text~="C still failed" L.text!~="downloads"
+# A stall that another wait was told of stands too, for as long as it goes on.
+kill B
+kill C
+kill A
+say D work
+expect D.state=working
+phbg W wait --any --stall 100
+advance 101000
+expect W.code=0 W.out~="D stalled: works for"
+phrun W wait --any --stall 100 --timeout 20
+expect W.code=0 W.out~="D still stalled: works for" W.out~="\nwith --stall 100"
+say D finish
+expect D.state=done
+phrun W wait --any --timeout 0.3
+expect W.code=1 W.err~="timed out: nothing happened"

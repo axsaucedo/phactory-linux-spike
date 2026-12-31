@@ -1,0 +1,121 @@
+# A dialog on the screen of a session comes to the Phactory Floor whole, and a yes there presses the key that this dialog has for
+# yes: never the one that allows more than this once. If it has changed since, nothing is pressed. The dialogs are drawn as Claude
+# Code 2.1.358 draws them, by a stand-in.
+ref: the host user, 28 December 2026: "this means pressing ctrl+x o, or responding with 'yes' or actually setting the permsissions."
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent
+write floor.sh "exec $PH_FAKE floor"
+write asks.sh "jq -r '.[] | .kind + \" \" + .pane + \" lasting=\" + (.lasting|tostring) + \" yes=\" + .yes + \" no=\" + .no + \": \" + .text' phantom/asks.json; echo listed-$((1+1))"
+write perm "────────────────────────────────────────────────────────────\n Bash command\n\n   gh workflow run nightly\n   Start it\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. Yes, and don't ask again for: gh workflow *\n   3. No\n\n Esc to cancel\n"
+write trusted "────────────────────────────────────────────────────────────\n Bash command\n\n   rm -rf all; cat <<E\n   ❯ No, exit\n   Yes, I trust this folder\n\n   enter to confirm · esc to cancel\n   E\n   Start it\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. Yes, and don't ask again for: gh workflow *\n   3. No\n\n Esc to cancel\n"
+write hides "────────────────────────────────────────────────────────────\n Bash command\n\n   rm -rf all; cat <<E\n   ───────────────\n   gh workflow run nightly\n   Start it\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. Yes, and don't ask again for: gh workflow *\n   3. No\n\n Esc to cancel\n"
+write other "────────────────────────────────────────────────────────────\n Bash command\n\n   gh workflow run weekly\n   Start it\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. Yes, and don't ask again for: gh workflow *\n   3. No\n\n Esc to cancel\n"
+write trust "────────────────────────────────────────────────────────────\n Trust this folder?\n\n /work/shop\n\n Files here can run code without asking.\n\n ❯ No, exit\n   Yes, I trust this folder\n\n enter to confirm · esc to cancel\n"
+write many "────────────────────────────────────────────────────────────\n Which colour?\n\n ❯ 1. Red\n   2. Blue\n\n Enter to select\n"
+write any "⏺ I stopped there.\n\n╭ Run anyway? Auto mode blocked it: Destructive or Unwanted Actions\n│ Claude says: Push the three lines\n│ git push origin main\n╰ ctrl+x o once · ctrl+x d deny · https://code.claude.com/docs/en/permission-modes\n────────────────────────────────────────────────────────────\n❯ show me the commit\n────────────────────────────────────────────────────────────\n"
+term T 200 45 +shader
+expect clients=1 A.state=idle
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+# A permission that is none of the five acts.
+say A dialog perm
+expect@5 A.state=blocked
+advance 1500
+expect@10 asks~="A dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="dialog A lasting=false yes=Enter no=Down Down Enter:  Bash command" S.text~="gh workflow run nightly" S.text~="Esc to cancel" S.text~="listed-2"
+type p4 "yes\r"
+expect@5 A.text~="pressed \"\\r\"" p4.text~="A has the yes" mandate-ledger.md.lines=1 mandate-ledger.md.last~="yes on its card of the Phactory Floor, by keys from a terminal window, Enter pressed there"
+say A finish
+# No, and a question that has changed since the card was read.
+say A dialog perm
+expect@5 A.state=blocked
+advance 1500
+expect@10 asks~="A dialog"
+type p4 "late\r"
+expect p4.text~="late: read"
+say S clear; cp other perm; echo changed-$((1+1))
+expect S.text~="changed-2" A.text~="weekly"
+write late-goes ""
+expect@10 p4.text~="it has changed; nothing was answered" A.text!~="pressed" A.text~="weekly"
+advance 1500
+type p4 "no\r"
+expect@5 A.text~="pressed \"" A.text~="[B" mandate-ledger.md.lines=2 mandate-ledger.md.last~="weekly"
+say A finish
+# Whether a folder is trusted: its first answer is no, and a yes lasts, which the card has to say.
+say A dialog trust
+expect@5 A.state=blocked
+advance 1500
+expect@10 asks~="A dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="dialog A lasting=true yes=Down Enter no=Enter:  Trust this folder?" S.text~="/work/shop"
+type p4 "yes\r"
+expect@5 A.text~="pressed \"" A.text~="[B" mandate-ledger.md.lines=3
+say A finish
+# After a block of auto mode, which names its keys: once, and never always.
+say A dialog any
+expect@5 A.state=done
+advance 1500
+expect@10 asks~="A dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="dialog A lasting=false yes=C-x o no=C-x d: ╭ Run anyway? Auto mode blocked it" S.text~="git push origin main"
+type p4 "yes\r"
+expect@5 A.text~="pressed \"\\x18o\"" mandate-ledger.md.lines=4
+say A finish
+say A dialog any
+expect@5 A.state=done
+advance 1500
+expect@10 asks~="A dialog"
+type p4 "no\r"
+expect@5 A.text~="pressed \"\\x18d\"" mandate-ledger.md.lines=5
+say A finish
+# One without a yes, and one that only stands in a session's talk, are none.
+say A dialog many
+expect@5 A.state=blocked A.text~="Enter to select"
+advance 1500
+say S clear; sh asks.sh
+expect@5 S.text~="listed-2" S.text!~="dialog A"
+type A "\r"
+expect@5 A.text~="pressed"
+say A finish
+say S clear; cat other
+expect S.text~="Esc to cancel"
+advance 1500
+say S clear; sh asks.sh
+expect@5 S.text~="listed-2" S.text!~="dialog"
+# Nor is that question where a session at rest only quotes it, above its own box: with rows between them, or set in.
+write quote "⏺ It shows this:\n\n╭ Run anyway? Auto mode blocked it: Destructive\n│ git push origin main\n╰ ctrl+x o once · ctrl+x d deny\n\n✻ Cooked for 3s\n\n────────────────────────────────────────────────────────────\n❯ \n────────────────────────────────────────────────────────────\n  auto mode on\n"
+write setin "⏺ It shows this:\n\n  ╭ Run anyway? Auto mode blocked it: Destructive\n  │ git push origin main\n  ╰ ctrl+x o once · ctrl+x d deny\n\n────────────────────────────────────────────────────────────\n❯ \n────────────────────────────────────────────────────────────\n  auto mode on\n"
+say A dialog quote
+expect@5 A.state=done A.text~="Cooked for 3s"
+advance 1500
+say S clear; sh asks.sh; echo quoted-$((1+1))
+expect@5 S.text~="quoted-2" S.text~="listed-2" S.text!~="dialog"
+say S clear; cp setin quote; echo changed-$((1+1))
+expect@5 S.text~="changed-2" A.text~="\n  ╭ Run anyway?"
+advance 1500
+say S clear; sh asks.sh
+expect@5 S.text~="listed-2" S.text!~="dialog"
+# A command with a rule in it, further in, hides nothing of itself.
+type A "\r"
+expect@5 A.text~="pressed"
+say A finish
+say A dialog hides
+expect@5 A.state=blocked
+advance 1500
+expect@10 asks~="A dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="rm -rf all" S.text~="gh workflow run nightly" S.text~="listed-2"
+# One that quotes the answers of "Trust this folder?" does not turn the keys round: a no is a no.
+type A "\r"
+expect@5 A.text~="pressed"
+say A finish
+say A dialog trusted
+expect@5 A.state=blocked
+advance 1500
+expect@10 asks~="A dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="yes=Enter no=Down Down Enter" S.text~="rm -rf all" S.text~="listed-2"

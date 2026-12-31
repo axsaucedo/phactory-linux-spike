@@ -1,0 +1,21 @@
+# The file calm beside the places of ph heavy holds more back, and can say until when, in UTC, and for whom. Those who wait are told so.
+# After that time it counts no more: a forgotten one had held everybody for half an hour at a load of 3. One whose end was past when it was
+# written holds nobody either.
+ref: own
+size 150 40
+newtab S /bin/sh
+write load "3 90 1"
+write h.sh "exec perl -e 'alarm 60; exec @ARGV' $PH_BIN heavy \"$@\""
+write at.sh "date -u -v$1 +%H:%MZ"
+# Half a day and more ahead, and a name with a number in it. Beside it one, in a place of its own, whose end is not written as it has to be: it says so.
+write end.sh "mkdir -p heavy other; echo '1 1 9:05Z' > other/calm; HEAVY_DIR=$PWD/other sh h.sh true 2> no-end & e=$(sh at.sh +13H); echo \"1 1 $e engine 2\" > heavy/calm; sh h.sh echo went 2> said & until [ -s said ]; do sleep 0.1; done; until [ -s no-end ]; do sleep 0.1; done; rm other/calm; cat no-end; sed \"s/$e/END/\" said; echo \"1 1 $(sh at.sh -1H) engine\" > heavy/calm; touch -t $(date -v-2H +%Y%m%d%H%M) heavy/calm; wait; echo ended-$((1+1))"
+say S clear; sh end.sh
+expect@20 S.text~="ph heavy: waiting, the load is 3, above 1, held back with no end that can be read, 9:05Z, by the file calm\nph heavy: waiting, the load is 3, above 1, held back until END by the file calm, for engine 2\nwent\nended-2"
+# With the idle share, which is a number, and with no end and for nobody in particular.
+write idle.sh "e=$(sh at.sh +30M); echo \"50 1 95 $e\" > heavy/calm; rm -f said; sh h.sh echo went 2> said & until [ -s said ]; do sleep 0.1; done; sed \"s/$e/END/\" said; echo '50 1 95' > heavy/calm; until [ $(grep -c . said) = 2 ]; do sleep 0.1; done; tail -1 said; rm heavy/calm; wait; echo idle-$((1+1))"
+say S clear; sh idle.sh
+expect@40 S.text~="waiting, 90% of the processor is idle, and it takes 95%, held back until END by the file calm\nph heavy: waiting, 90% of the processor is idle, and it takes 95%, held back by the file calm\nwent\nidle-2"
+# Ten minutes past already when it is written.
+write past.sh "echo \"1 1 $(sh at.sh -10M)\" > heavy/calm; sh h.sh echo went at once; echo past-$((1+1))"
+say S clear; sh past.sh
+expect@10 S.text~="went at once\npast-2"

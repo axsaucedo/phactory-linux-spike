@@ -1,0 +1,35 @@
+# A phantom that nobody has met is asked who it is, and gets up to five folders that the person worked in lately, the latest first,
+# with the day. No word that was typed there comes with them, nor what a script did or a folder that is gone. With none it asks. The question is
+# ph's and not theirs, so it is in no log of their words. Notes that are in use, as from a backup, are asked how things stand.
+ref: .github/adrs/005-share-the-phantom, step 6
+size 130 40
+newtab S /bin/sh
+term T 130 40
+write made.sh "i=1; for f in shop harbor lamp orchard mill quarry; do $PH_FAKE transcript claude old-$i $PWD/w/$f cli ${i}d 'a private word'; mkdir w/$f/.git; i=$((i+1)); done; $PH_FAKE transcript claude old-8 $PWD/w/script sdk-cli 1h 'a private word'; $PH_FAKE transcript claude old-9 $PWD/w/gone cli 1h 'a private word'; mkdir w/gone/.git; $PH_BIN index > o; rm -r w/gone; echo made"
+write args.sh "clear; tr '|' '\\n' < told-args-phantom > a; grep -c 'We have not met' a; grep '^- [a-z]*: ' a | sed 's/:.*//' | tr '\\n' ' '; grep -c \"^- shop: $PWD/w/shop, last on $(date -v-1d +%Y-%m-%d)\" a; grep -c private a; grep -c 'Ask me which folder' a; echo end"
+say S sh made.sh
+expect@15 S.text~="\nmade"
+termkeys T C-a g
+expect@15 phantom.text~="Enter  start it"
+termkeys T Enter
+expect@30 phantom.text~="We have not met"
+say S sh args.sh
+expect S.text~="1\n- shop - harbor - lamp - orchard - mill 1\n0\n0\nend"
+write log.sh "clear; echo '{\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"'\"$(tr '|' '\\n' < told-args-phantom | grep 'We have not met')\"'\\\\n\\\\n- shop\"}' | $PH_BIN phantom-state --hook > o; echo '{\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"yes, the shop\"}' | $PH_BIN phantom-state --hook > o; grep -c 'host user said' phantom/log.md; grep -c 'yes, the shop' phantom/log.md; echo end"
+say S sh log.sh
+expect S.text~="1\n1\nend"
+# Nobody has worked anywhere.
+write none.sh "clear; mkdir -p none b; printf '#!/bin/sh\\n[ $1 = auth ] || echo \"$*\" > asked\\n' > b/claude; chmod +x b/claude; PATH=$PWD/b:$PATH PH_DIR=$PWD/none PH_STORES=$PWD/none $PH_BIN phantom-run; grep -c 'We have not met' none/phantom/asked; grep -c '^Ask me which folder I work in.$' none/phantom/asked; echo end"
+say S sh none.sh
+expect@10 S.text~="Enter  start it"
+type S "\r"
+expect@30 S.text~="1\n1\nend"
+# The notes came back while the card stood there.
+write back.sh "clear; rm -r none; mkdir none; (sleep 1; echo '- small commits' >> none/phantom/rules.md; echo back > none/there) & PATH=$PWD/b:$PATH PH_DIR=$PWD/none PH_STORES=$PWD/none $PH_BIN phantom-run; cat none/phantom/asked | grep -c 'How do things stand?'; echo end"
+say S sh back.sh
+expect@10 S.text~="Enter  start it" S.text!~="\nend"
+newtab W /bin/sh -c "until [ -e none/there ]; do sleep 0.1; done; echo they are back; exec cat"
+expect W.text~="they are back"
+focus S
+type S "\r"
+expect@30 S.text~="1\nend"

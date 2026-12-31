@@ -1,0 +1,9 @@
+# The benches refuse to run at low priority, with one line. macOS stretches ph's wait between two frames there from 8 ms
+# to about 40, and on 26 December 2026 six runs through a script like ph heavy looked like a ph that had become slow.
+ref: the design record, 004-publish/echo-2.md
+size 160 40
+newtab S /bin/sh
+write t.sh "r=$(dirname $PH_FAKE)/runner; for c in bench bench-update drive drive-update; do taskpolicy -c utility $r $c --daemon-cmd none --baseline none > out 2> err; echo $c $? $(wc -l < err) $(cat out | wc -c); done; cut -c1-40 err; echo end"
+say S clear; sh t.sh
+expect@20 S.text~="end\n"
+expect S.text~="bench 2 1 0\nbench-update 2 1 0\ndrive 2 1 0\ndrive-update 2 1 0\ndrive-update: this runs at low priority"

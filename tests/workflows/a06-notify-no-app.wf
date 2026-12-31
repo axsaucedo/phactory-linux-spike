@@ -1,0 +1,9 @@
+# Without the app that shows notifications they cannot be switched on: ph says so and
+# what to do, and stays as it was. ph kill-server takes the notifications away that
+# are up, since the next panes get the same names.
+ref: own
+newtab S /bin/sh
+write own.sh "export PH_SOCK=$PH_RUN_DIR/notify-$$.sock PH_DIR=$PWD/own PH_DEFAULT_CMD=/bin/sh; h=$PH_NOTIFY_HELPER\nstart() { $PH_BIN daemon $PH_SOCK own/layout.json > d.txt 2>&1 & while ! $PH_BIN ls > ls.txt 2>&1; do sleep 0.1; done; }\nmkdir own; unset PH_NOTIFY_HELPER; start\n$PH_BIN set mode=on; $PH_BIN set | grep ^mode; $PH_BIN kill-server --force; wait\nexport PH_NOTIFY_HELPER=$h; start\n$PH_BIN set mode=on > on.txt; p=$($PH_BIN new /bin/sh); $PH_BIN send $p \"printf '\\033]7501;state=error\\033\\\\\\\\'\" --enter\nwhile ! grep -q ^post banners; do sleep 0.1; done; $PH_BIN kill-server --force; wait\ntail -1 banners; rm -f $PH_SOCK*; echo end"
+say S clear; sh own.sh
+expect@20 S.text~="\nend"
+expect S.text~="ph setup --notify" S.text~="mode     log" S.text~="clear   all"

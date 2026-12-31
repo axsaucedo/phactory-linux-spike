@@ -1,0 +1,8 @@
+restore-active-tab     B     caught=yes by=h01-restore-second-tab of=3 wall_s=1.9 run_ms=19.8
+restore-active-tab     A     caught=yes by=h01-restore-second-tab of=3 wall_s=3.2 run_ms=2191.5
+restore-links          B     caught=yes by=h01-restore-second-tab of=3 wall_s=2.2 run_ms=54.1
+restore-links          A     caught=yes by=h01-restore-second-tab of=3 wall_s=3.9 run_ms=2216.6
+reply-leak             B     caught=yes by=h02-typing-is-exact of=3 wall_s=2.0 run_ms=23.3
+reply-leak             A     caught=yes by=h02-typing-is-exact of=3 wall_s=3.5 run_ms=2253.3
+tab-mark-priority      B     caught=yes by=h03-mixed-marks of=3 wall_s=2.1 run_ms=18.2
+tab-mark-priority      A     caught=yes by=h03-mixed-marks of=3 wall_s=3.2 run_ms=2242.5

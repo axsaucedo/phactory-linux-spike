@@ -1,0 +1,461 @@
+From c70985d38e29a2809f02bb70019fd797c02422fb Mon Sep 17 00:00:00 2001
+From: Alejandro Saucedo <1447507+axsaucedo@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 21:06:06 +0000
+Subject: [PATCH] feat: a program that stays connected has an entry in the
+ sidebar
+
+ph feed NAME keeps a connection open. Each line of its input is a request, read one after another, so a program that floods waits as a pane's does. The first such request is entry: a line under ph's own three with a short text, and Enter opens the view of the plugin of that name. It goes with the connection and is not saved. One feed of each name, 32 at most.
+
+read_full no longer gives up when macOS refuses a read timeout on a socket whose peer has closed: the last answer was lost that way.
+
+Verified: pl03, o0*, o1*, f4*, i0*, j07, clippy.
+
+Run: 2026-12-25-ph-plugins
+---
+ docs/protocol.md              |  9 ++++
+ skills/ph/SKILL.md            |  1 +
+ src/client.rs                 | 34 +++++++++++++++
+ src/core.rs                   | 13 +++++-
+ src/core/feed.rs              | 80 +++++++++++++++++++++++++++++++++++
+ src/core/list.rs              | 20 ++++++---
+ src/core/requests.rs          |  1 +
+ src/main.rs                   |  4 ++
+ src/proto.rs                  |  3 +-
+ src/rows.rs                   |  1 +
+ src/server.rs                 | 13 +++++-
+ tests/workflows/pl03-entry.wf | 36 ++++++++++++++++
+ 12 files changed, 205 insertions(+), 10 deletions(-)
+ create mode 100644 src/core/feed.rs
+ create mode 100644 tests/workflows/pl03-entry.wf
+
+diff --git a/docs/protocol.md b/docs/protocol.md
+index 28ef3bfc..2a70152a 100644
+--- a/docs/protocol.md
++++ b/docs/protocol.md
+@@ -191,6 +191,7 @@ Reply: `{"ok":true|false, "v":4, "err":"...", "id":N, "text":"...", "data":"base
+ | `frames` | For the tests: what each client that draws the window should show by now, a list of rows of cells for each. A cell is its text, empty for a blank one and for the second half of a wide one. With them the links, and the numbers of the programs' pictures in each row. Not logged. | `text` = JSON |
+ | `panes` | Every pane but a popup of ph's own (the finder), without the screens, so that the finder can ask at every letter: `pane`, `tab`, `focused` (in front in its tab, whatever floats over it), `state` (as `shown` in section 4), `program`, `folder`, `shell` (its own shell is in front, so something can be typed into it), `session`, and `resume`, the command that resumes that session, `temporary` (its key, or null), and `row`, what a list shows of it (`rows::Row`: tab, name, icon's agent, state, what it says, how long). Not logged. | `text` = JSON list |
+ | `subscribe` | Turns the connection into a stream (section 7). | ok, then frames |
++| `feed` | A program that stays connected and shows something in ph (section 13): `name`. | ok, then `J` frames |
+ | `ui` | An attached client (section 7): `cols`, `rows`, `cwd`, `ascii`. With `pane`, "attach to one pane". With no tabs yet, opens one in `cwd`. | ok, then `O` frames |
+ | `wait` | Reply once the state as drawn (`shown` in section 4, what `ph ls` shows) of one of `panes` (or of `pane`) is one of `state`, or once `text` is on its visible screen; with `all` once that was so for every one. After a `send` or a `key` the state from before does not count until the agent has reported another, for at most 3 seconds. A pane is over too when nothing more can come of it: `closed`; `error`, when its program ended badly; and `quit`, when the agent that ran in it is gone and nothing was typed since. `closed` and `quit` can be asked for in `state`. An error if `timeout_ms` passes, with the state of each pane still waited for, and for a pane or a state that does not exist. Checked when a pane's output or state changes, never polled. A finished agent is `idle` once the owner has seen it, as in `ph ls`, but still ends a wait for `done`, which would otherwise never end when he was watching. | `text` = JSON, one for each pane that is over: `[{"pane":"A","state":"done","text":false,"ok":true}]`. `text`: the text ended it. `ok`: it is what was asked for |
+ | `kill-server` | Remove the layout file and stop as on SIGTERM. What he has set (`settings.json`) stays. | ok |
+@@ -532,3 +533,11 @@ When an agent needs the owner, ph shows a macOS notification, or in `mode=log`,
+ **`outcome`**: the first word is one of the first four outcomes, or the file counts for nothing. After it, up to the first `{`, a line that is the path of a file (seen from `folder`) is the `report` and the first other line the `reason`; from there on, JSON for `counters`. It counts more than the exit code.
+ 
+ **Each of `ph auto --json`** has `name`, `when`, `says` and `preview` (in words, the second with the next time), `next` (null while paused), `paused`, `error` (why it cannot run, else empty), `agent`, `model`, `folder`, `prompt`, `cmd`, `skip_if`, `timeout` (seconds or null), `resume`, `file` and `registered` (whether that is somewhere else), `last` and `running` (a line of `runs.jsonl`, or null), `overdue` (`last` is `failed`, `interrupted`, `missed` or `skipped`), and `pane` with its `state` (of the run that goes on, or that was the last).
++
++## 13. Feeds
++
++A program that wants to show something in ph stays connected: `{"op":"feed","name":"shop"}` replies ok, or an error if one of that name is connected (at most 32). After that every `J` frame from the program is one of the requests below, read one after another, and a `J` frame comes back only for one that is wrong. What it shows is not saved and goes when the connection does. `ph feed NAME` does this for a script: a line of its input is a request, a line of its output is a frame.
++
++| op | Does |
++|---|---|
++| `entry` | An entry in the sidebar with the feed's name and at its right `text` (12 characters). Enter on it opens the view of the plugin of that name. |
+diff --git a/skills/ph/SKILL.md b/skills/ph/SKILL.md
+index c40a7d5b..ac164775 100644
+--- a/skills/ph/SKILL.md
++++ b/skills/ph/SKILL.md
+@@ -127,6 +127,7 @@ Wait with `ph wait`, never with `sleep` and `ph read` in a loop. Give it a `--ti
+ ### Look around
+ 
+ - `ph ls`: every pane: its tab, program, folder, state, and what its agent asks or does. With --json also the command it was opened with (command, an array as it was given; for a shell the default one), how its program ended if the pane is still there (exit: 3 for that status, sig9 for a signal, empty while it runs; one that ends with 0 closes its pane), the project it is in (project: a repository's folder, that the shell or the agent in it was started in; it stays when the folder changes; empty if that was none), the pane whose command opened it (parent, empty if that was none), and whether its shell waits for a command (shell). Every pane also has stuck, a list of pids, while a program of a closed pane does not end: open no more panes then and tell the owner, since macOS may need a restart. Prints the tabs and their panes, laid out for a person. `--json`: `[{"pane":"p2","tab":1,"tab_name":"shop","program":"claude","command":["claude"],"exit":"","shell":false,"folder":"/path/src","project":"/path","state":"blocked","kind":"permission","message":"Bash: make","session":"<id>","parent":"p1","focused":false,"zoomed":false,"temporary":false}]`
++- `ph feed [NAME]`: for a program that stays connected: each line of its input is a request of docs/protocol.md, section 13, that shows something in ph until it ends. NAME is the plugin it is of (default: PH_PLUGIN). Prints what ph says to it, a line of JSON each.
+ - `ph skill`: print the skill that teaches an agent to use ph; ph --skill too. Prints the skill.
+ - `ph help [COMMAND]`: every command, or one; so does ph COMMAND --help. Prints this.
+ 
+diff --git a/src/client.rs b/src/client.rs
+index a6bd2bd1..173b37eb 100644
+--- a/src/client.rs
++++ b/src/client.rs
+@@ -130,6 +130,40 @@ pub fn ask(from: &str, req: Value) -> Result<String, String> {
+     }
+ }
+ 
++/// `ph feed NAME`: each line from here goes to the daemon as a request, and what it sends back is a
++/// line here. The end of the input ends it, but not for one that never said anything.
++pub fn feed(name: &str) -> Result<String, String> {
++    check_version()?;
++    let gone = |e: std::io::Error| e.to_string();
++    let mut s = UnixStream::connect(sock()).map_err(gone)?;
++    proto::write_json(&mut s, &json!({"op": "feed", "name": name, "v": proto::PROTO})).map_err(gone)?;
++    let first = proto::read_frame(&mut s, Instant::now() + Duration::from_secs(5)).map_err(|_| "no answer from the daemon")?.1;
++    let first: Value = serde_json::from_slice(&first).unwrap_or_default();
++    if first["ok"] != true {
++        return Err(first["err"].as_str().unwrap_or("failed").into());
++    }
++    let mut to = s.try_clone().map_err(gone)?;
++    std::thread::spawn(move || {
++        let mut said = false;
++        for l in std::io::stdin().lines().map_while(Result::ok).filter(|l| !l.trim().is_empty()) {
++            said = true;
++            if to.write_all(&frame(b'J', l.as_bytes())).is_err() {
++                return;
++            }
++        }
++        if said {
++            let _ = to.shutdown(std::net::Shutdown::Write);
++        }
++    });
++    while let Ok((_, b)) = proto::read_frame(&mut s, Instant::now() + Duration::from_secs(10 * 365 * 86400)) {
++        let mut out = std::io::stdout();
++        if out.write_all(&[&b[..], b"\n"].concat()).and_then(|_| out.flush()).is_err() {
++            break;
++        }
++    }
++    Err("the connection to ph has ended".into())
++}
++
+ /// `ph restart`: the daemon stops with its layout saved, and each attached client
+ /// becomes the ph that is installed now, which starts the new daemon. One from
+ /// before there was `restart` can only be stopped.
+diff --git a/src/core.rs b/src/core.rs
+index 390767f3..f265c5fa 100644
+--- a/src/core.rs
++++ b/src/core.rs
+@@ -7,11 +7,12 @@
+ // client or a program: pane input goes through a per-pane writer thread, and
+ // stream output through a per-client queue with a byte budget.
+ //
+-// The rest of `impl Core` is in src/core/, one file per kind of work: auto.rs,
++// The rest of `impl Core` is in src/core/, one file per kind of work: auto.rs, feed.rs,
+ // pane.rs, keys.rs, list.rs, popup.rs, render.rs, requests.rs, saved.rs, temp.rs, views.rs. Same struct, same thread; they
+ // are only separate files. Here: the struct, the loop, opening, closing and
+ // moving panes, attention and layout.
+ mod auto;
++mod feed;
+ mod keys;
+ mod list;
+ mod pane;
+@@ -82,6 +83,9 @@ pub enum Msg {
+     /// its connection (its size).
+     ClientIn(u64, Vec<u8>),
+     ClientReq(u64, Box<Req>),
++    /// What a feed sent, and where to say that it was dealt with: until then no more is read
++    /// from it, so one that floods waits like a pane's program.
++    Feed(u64, Result<Box<Req>, String>, SyncSender<()>),
+     /// One program or more ended (SIGCHLD).
+     Exited,
+     SubGone(u64),
+@@ -143,6 +147,7 @@ pub struct Core {
+     ui_rows: u16,
+     clients: i64,
+     subs: Vec<Sub>,
++    feeds: Vec<feed::Feed>,
+     drops: u64,
+     unhandled: u64,
+     /// For the raw `input` request; each client has its own.
+@@ -268,6 +273,7 @@ impl Core {
+             ui_rows: 40,
+             clients: 0,
+             subs: Vec::new(),
++            feeds: Vec::new(),
+             drops: 0,
+             unhandled: 0,
+             dec: Decoder::default(),
+@@ -467,6 +473,10 @@ impl Core {
+                 let _ = self.request(*r, None);
+                 self.save();
+             }
++            Msg::Feed(id, r, done) => {
++                self.feed(id, r);
++                let _ = done.send(());
++            }
+             Msg::Req(r, _, reply) if r.op == "wait" => {
+                 self.log(serde_json::json!({"op": "wait", "from": r.from, "pane": if r.panes.is_empty() { r.pane.clone() } else { r.panes.join(",") }, "state": r.state, "len": r.text.len()}));
+                 self.wait(*r, reply)
+@@ -515,6 +525,7 @@ impl Core {
+                     s.id != id
+                 });
+                 self.client_gone(id);
++                self.feed_gone(id);
+             }
+             Msg::Shutdown => {
+                 if self.shutting.is_none() {
+diff --git a/src/core/feed.rs b/src/core/feed.rs
+new file mode 100644
+index 00000000..e07a5e1d
+--- /dev/null
++++ b/src/core/feed.rs
+@@ -0,0 +1,80 @@
++// Programs that stay connected (`ph feed`) and what each shows in ph while it does: what it
++// sets is not saved, and goes with the connection. Not here: the connection (server.rs, stream.rs).
++use super::Core;
++use super::views::id_of;
++use crate::layout::PaneId;
++use crate::plug;
++use crate::proto::{self, Reply, Req, frame};
++use crate::stream::{self, Sub};
++use std::os::unix::net::UnixStream;
++
++/// More of them than this are refused.
++const FEEDS: usize = 32;
++
++pub(super) struct Feed {
++    sub: Sub,
++    pub(super) name: String,
++    /// What its entry in the sidebar says at the right, if it has one.
++    entry: Option<String>,
++}
++
++/// What a program says, as a row can show it.
++fn short(s: &str, most: usize) -> String {
++    s.chars().filter(|c| !c.is_control()).take(most).collect()
++}
++
++impl Core {
++    /// The first request of a connection. One of each name, so that two never fight over a row.
++    pub(super) fn begin_feed(&mut self, r: &Req, conn: Option<(u64, UnixStream)>) -> Option<Reply> {
++        let Some((id, sock)) = conn else { return Some(Reply::err("feed needs a connection")) };
++        if r.name.is_empty() || self.feeds.iter().any(|f| f.name == r.name) || self.feeds.len() >= FEEDS {
++            return Some(Reply::err(if r.name.is_empty() { "feed needs a name".into() } else { format!("{} is connected already, or too many are", r.name) }));
++        }
++        let Some(sub) = stream::start(id, None, sock, self.cfg.client_buffer, usize::MAX) else { return Some(Reply::err("cannot start stream")) };
++        sub.push(&frame(b'J', &serde_json::to_vec(&Reply { ok: true, v: proto::PROTO, ..Default::default() }).unwrap_or_default()));
++        self.feeds.push(Feed { sub, name: short(&r.name, 40), entry: None });
++        None
++    }
++
++    /// Each one after it. Only what is wrong is answered.
++    pub(super) fn feed(&mut self, id: u64, r: Result<Box<Req>, String>) {
++        let Some(i) = self.feeds.iter().position(|f| f.sub.id == id) else { return };
++        let done = r.and_then(|r| match r.op.as_str() {
++            "entry" => {
++                self.feeds[i].entry = Some(short(&r.text, 12));
++                Ok(())
++            }
++            other => Err(format!("a feed has no op {other:?}")),
++        });
++        if let Err(e) = done
++            && !self.feeds[i].sub.push(&frame(b'J', &serde_json::to_vec(&Reply::err(e)).unwrap_or_default()))
++        {
++            self.feed_gone(id);
++        }
++    }
++
++    pub(super) fn feed_gone(&mut self, id: u64) {
++        if let Some(i) = self.feeds.iter().position(|f| f.sub.id == id) {
++            self.feeds.remove(i).sub.close();
++        }
++    }
++
++    // ---- its entry in the sidebar ----
++
++    /// The entries, each with the number of its line, its name and what it says.
++    pub(super) fn feed_entries(&self) -> Vec<(PaneId, String, String)> {
++        self.feeds.iter().filter_map(|f| Some((id_of(&format!("feed {}", f.name)), f.name.clone(), f.entry.clone()?))).collect()
++    }
++
++    pub(super) fn feed_of(&self, id: PaneId) -> Option<String> {
++        self.feed_entries().into_iter().find(|e| e.0 == id).map(|e| e.1)
++    }
++
++    /// Enter on it opens the view of the plugin with that name.
++    pub(super) fn press_feed(&mut self, name: &str) {
++        match plug::find(&self.dir().unwrap_or_default(), name) {
++            Some(p) => self.open_plugin(&p),
++            None => self.say(name, "it has no folder in plugins, so there is nothing to open".into()),
++        }
++    }
++}
+diff --git a/src/core/list.rs b/src/core/list.rs
+index 59ca882f..52542522 100644
+--- a/src/core/list.rs
++++ b/src/core/list.rs
+@@ -172,6 +172,7 @@ pub(super) struct Side {
+     from: Option<(Vec<Open>, PaneId, Rect, Brush, usize)>,
+     /// How many automations are late and run now.
+     late: (usize, usize),
++    feeds: Vec<(PaneId, String, String)>,
+     /// Drawn while ph waited for the key after C-a.
+     prefix: bool,
+     /// What was typed at its top, if he searched.
+@@ -334,7 +335,7 @@ impl Core {
+ 
+     /// What is selected, for the snapshot, if it is a heading.
+     pub(super) fn heading_name(&self, id: PaneId) -> Option<String> {
+-        self.keyed_groups().into_iter().find(|g| g.id() == id).map(|g| format!("heading {}", g.name))
++        self.feed_of(id).map(|f| format!("entry {f}")).or_else(|| self.keyed_groups().into_iter().find(|g| g.id() == id).map(|g| format!("heading {}", g.name)))
+     }
+ 
+     /// Enter or a click on a heading: only that, or its panes too. A pinned project
+@@ -821,7 +822,7 @@ impl Core {
+         let l = self.keyed_ref()?;
+         let all = self.stops(l);
+         // The pane it was on is gone: the first pane, before any entry.
+-        let pane = || all.iter().find(|id| l.filter.is_empty() && entry(**id).is_none() && **id != SEARCH);
++        let pane = || all.iter().find(|id| l.filter.is_empty() && entry(**id).is_none() && **id != SEARCH && self.feed_of(**id).is_none());
+         let heading = || self.heading_of(l.at).and_then(|h| all.iter().find(|id| **id == h));
+         all.iter().find(|id| **id == l.at).or_else(heading).or_else(pane).or(all.first()).copied()
+     }
+@@ -854,6 +855,9 @@ impl Core {
+         } else if let Some(id) = to.filter(|id| self.panes.contains_key(id)) {
+             (self.list, self.side_keys) = (None, None);
+             self.focus_pane(id);
++        } else if let Some(name) = to.and_then(|id| self.feed_of(id)) {
++            self.press_feed(&name);
++            self.back = to.map(|id| (id, self.front()));
+         } else if let Some(id) = to {
+             self.press_heading(id);
+             self.unfilter(to);
+@@ -1007,7 +1011,11 @@ impl Core {
+                 l.text[0].1 = Style { bold: true, ..draw::fg(draw::BRIGHT) };
+             }
+         }
+-        let (head, foot) = (some(0, TOP), some(TOP, ENTRIES.len()));
++        let (mut head, foot) = (some(0, TOP), some(TOP, ENTRIES.len()));
++        for (id, name, says) in self.feed_entries().into_iter().filter(|e| e.1.starts_with(typed.trim())) {
++            let on = id == at;
++            head.push(Line { pane: Some(id), text: vec![(" : ".into(), if on { ink_of(true) } else { lead }), (format!(" {name}"), ink_of(on))], right: vec![(says, plain)], wash: if on { 2 } else { 0 }, ..Default::default() });
++        }
+         let alone = |body| Zones { head: Vec::new(), body, foot: Vec::new() };
+         match (typed.is_empty(), r.h < SHORT) {
+             (true, false) => Zones { head, body, foot },
+@@ -1024,8 +1032,8 @@ impl Core {
+         let sel = self.side_keys.as_ref().map_or(0, |l| l.at);
+         let typed = self.side_keys.as_ref().filter(|l| l.typing).map(|l| l.filter.clone());
+         let rows = self.side_panes();
+-        let (late, held) = (self.auto_late(), self.held());
+-        let same = |s: &Side| s.from.as_ref().is_some_and(|f| f.0 == rows && (f.1, f.2, f.3, f.4) == (sel, r, *brush, s.top)) && s.typed == typed && (s.late, s.prefix, s.held) == (late, self.prefix, held);
++        let (late, held, feeds) = (self.auto_late(), self.held(), self.feed_entries());
++        let same = |s: &Side| s.from.as_ref().is_some_and(|f| f.0 == rows && (f.1, f.2, f.3, f.4) == (sel, r, *brush, s.top)) && s.typed == typed && (s.late, s.prefix, s.held, &s.feeds) == (late, self.prefix, held, &feeds);
+         if !same(&self.side) {
+             let at = self.side_keys.as_ref().and_then(|_| self.list_at()).unwrap_or(0);
+             let mut zones = self.side_zones(&self.groups(&rows, self.side_typed()), at, r, brush);
+@@ -1067,7 +1075,7 @@ impl Core {
+             for (new, had) in g.iter_mut().zip(&self.side.cells).filter(|(new, had)| new == had) {
+                 *new = had.clone();
+             }
+-            self.side = Side { from: Some((rows, sel, r, *brush, top)), late, prefix: self.prefix, typed, held, cells: g, top, shown, under, row, icons, rows: rows_of };
++            self.side = Side { from: Some((rows, sel, r, *brush, top)), late, prefix: self.prefix, typed, held, cells: g, top, shown, under, row, icons, rows: rows_of, feeds };
+         }
+         Some((bx, self.side.cells.clone(), self.side.row, self.side.icons.clone()))
+     }
+diff --git a/src/core/requests.rs b/src/core/requests.rs
+index 3ccea303..c1b276b0 100644
+--- a/src/core/requests.rs
++++ b/src/core/requests.rs
+@@ -371,6 +371,7 @@ impl Core {
+                 self.subs.push(sub);
+                 return None;
+             }
++            "feed" => return self.begin_feed(&r, conn),
+             "ui" => {
+                 let Some((sid, sock)) = conn else { return Some(Reply::err("ui needs a connection")) };
+                 let pane = if r.pane.is_empty() { None } else { target };
+diff --git a/src/main.rs b/src/main.rs
+index 02e47618..f87f561c 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -325,6 +325,10 @@ fn main() {
+             ("clean", rest) => say(find::tmp_clean(&without_json(rest), json)),
+             _ => wrong(),
+         },
++        "feed" => match a.get(1).cloned().or(std::env::var("PH_PLUGIN").ok()) {
++            Some(name) => say(client::feed(&name)),
++            None => wrong(),
++        },
+         "kill-server" => quiet(json!({"op": "kill-server"})),
+         "restart" => say(client::restart()),
+         "--skill" | "skill" => {
+diff --git a/src/proto.rs b/src/proto.rs
+index c326ffbf..7af5e543 100644
+--- a/src/proto.rs
++++ b/src/proto.rs
+@@ -62,7 +62,8 @@ fn read_full(s: &mut UnixStream, mut b: &mut [u8], deadline: Instant) -> Result<
+         }
+         // A deadline days away means none (an attached client may be quiet for days).
+         let t = if left > Duration::from_secs(86400) { None } else { Some(left.max(Duration::from_millis(1))) };
+-        s.set_read_timeout(t).map_err(|_| ReadErr::Gone)?;
++        // macOS refuses it once the peer has closed, and then a read does not wait: there may be a last answer to read.
++        let _ = s.set_read_timeout(t);
+         match s.read(b) {
+             Ok(0) => return Err(ReadErr::Gone),
+             Ok(n) => b = &mut b[n..],
+diff --git a/src/rows.rs b/src/rows.rs
+index cf8c3039..c68e5cc2 100644
+--- a/src/rows.rs
++++ b/src/rows.rs
+@@ -307,6 +307,7 @@ pub const COMMANDS: &[Command] = &[
+     c(PERSON, "setup --check", "how each piece stands", r#"[{"piece":"shader","state":"missing","about":"...","fix":"ph setup --shader"}]"#, "how each piece stands, and what would put it right; changes nothing"),
+     c(PERSON, "setup --all, or --shader --ghostty --prompt --zshrc --neovim --agents --notify --hook --trust", "", "", "do these at once. --ghostty and --zshrc add lines to your own configs, --neovim a file to yours, --agents a few lines to what Claude Code, Codex and Copilot read at every start, so that they know ph, --notify two hooks to Claude Code's settings, by which ph knows when it waits for you"),
+     c(PERSON, "setup --undo [PIECE...]", "", "", "take out what ph setup put in (PIECE: shader ...)"),
++    c(LOOK, "feed [NAME]", "what ph says to it, a line of JSON each", "", "for a program that stays connected: each line of its input is a request of docs/protocol.md, section 13, that shows something in ph until it ends. NAME is the plugin it is of (default: PH_PLUGIN)"),
+     c(LOOK, "skill", "the skill", "", "print the skill that teaches an agent to use ph; ph --skill too"),
+     c(LOOK, "help [COMMAND]", "this", "", "every command, or one; so does ph COMMAND --help"),
+ ];
+diff --git a/src/server.rs b/src/server.rs
+index 9996c276..3d1f6d61 100644
+--- a/src/server.rs
++++ b/src/server.rs
+@@ -208,7 +208,8 @@ fn serve(mut s: UnixStream, tx: Sender<Msg>, next_sub: &AtomicU64) {
+         return reply(&mut s, Reply::err(proto::mismatch(proto::PROTO)));
+     }
+     let is_ui = req.op == "ui";
+-    let is_sub = req.op == "subscribe" || is_ui;
++    let is_feed = req.op == "feed";
++    let is_sub = req.op == "subscribe" || is_ui || is_feed;
+     let conn = if is_sub {
+         let id = next_sub.fetch_add(1, Ordering::SeqCst);
+         match s.try_clone() {
+@@ -232,9 +233,17 @@ fn serve(mut s: UnixStream, tx: Sender<Msg>, next_sub: &AtomicU64) {
+             // are ignored.
+             let _ = s.set_read_timeout(None);
+             let id = sid.unwrap_or_default();
+-            if is_ui {
++            if is_ui || is_feed {
+                 let forever = Instant::now() + Duration::from_secs(10 * 365 * 86400);
+                 while let Ok((kind, payload)) = proto::read_frame(&mut s, forever) {
++                    if is_feed {
++                        let (done, wait) = sync_channel(1);
++                        let r = serde_json::from_slice(&payload).map_err(|e| format!("bad request: {e}"));
++                        if tx.send(Msg::Feed(id, r, done)).is_err() || wait.recv().is_err() {
++                            break;
++                        }
++                        continue;
++                    }
+                     let m = match kind {
+                         b'I' => Msg::ClientIn(id, payload),
+                         b'J' => match serde_json::from_slice::<Req>(&payload) {
+diff --git a/tests/workflows/pl03-entry.wf b/tests/workflows/pl03-entry.wf
+new file mode 100644
+index 00000000..9c7308ba
+--- /dev/null
++++ b/tests/workflows/pl03-entry.wf
+@@ -0,0 +1,36 @@
++# A program that stays connected has an entry in the sidebar, under ph's own three, with a short
++# text at its right. Enter opens the plugin's view, and closing that leads back to the entry. The
++# entry goes with the program. A second program of the same name is refused.
++ref: own
++term T 140 40
++newtab S /bin/sh
++say S mkdir -p plugins/shop && echo ma''de
++expect S.text~="made"
++write plugins/shop/plugin.conf "about = a shop\nkey = t\nview = /bin/cat"
++write feed.sh "stty -echo; $PH_BIN feed shop; echo it ended"
++termkeys T C-a m
++newtab F /bin/sh feed.sh
++sleep 300
++type F "{\"op\":\"entry\",\"text\":\"3 open\"}\r"
++expect T.row.6~=" :  shop" T.row.6~="3 open"
++type F "{\"op\":\"entry\",\"text\":\"4 of many many many\"}\r"
++expect T.row.6~="4 of many ma" T.row.6!~="many many"
++phrun G feed shop
++expect G.code=1 G.err~="shop is connected already"
++type F "{\"op\":\"nonsense\"}\r"
++expect F.text~="a feed has no op"
++type F "not json\r"
++expect F.text~="bad request"
++termkeys T C-a m C-a m
++expect side_at=F
++termkeys T k k k k k
++expect side_at=projects
++termkeys T j
++expect side_at="entry shop"
++termkeys T Enter
++expect popup=p4 T.screen~="shop"
++termkeys T Escape
++expect popup= side_at="entry shop"
++termkeys T Escape
++signal F 9
++expect T.row.6!~="shop"

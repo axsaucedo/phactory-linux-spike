@@ -1,0 +1,8 @@
+[["wait",10],["key","\\x1b"],["wait",2],
+ ["mark","X1-answer"],["type","Reply with just the word ok."],["key","\\r"],["wait",12],
+ ["mark","X3-permission"],["type","Create a file c.txt containing hi using a shell command (echo hi > c.txt). Ask for approval if needed."],["key","\\r"],["wait",16],
+ ["mark","X3-approve"],["key","y"],["wait",10],
+ ["mark","X6-background"],["type","Start the shell command 'sleep 15; echo done' so that it keeps running in the background after your turn ends, then end your turn immediately without polling it."],["key","\\r"],["wait",28],
+ ["mark","X8-interrupt"],["type","Run this shell command in the foreground and wait: sleep 30"],["key","\\r"],["wait",9],
+ ["mark","X8-esc"],["key","\\x1b"],["wait",5],
+ ["mark","X11-exit"],["type","/quit"],["key","\\r"],["wait",4]]

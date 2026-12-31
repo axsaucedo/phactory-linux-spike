@@ -1,0 +1,9 @@
+flowchart LR
+  subgraph realm["Keycloak realm: kaos"]
+    direction TB
+    G["groups<br/>researchers · support"]
+    US["users<br/>alice · bob"]
+  end
+  US -->|"kaos auth login"| TOK["signed token<br/><i>sub=alice, groups=[researchers]</i>"]
+  G -.->|"membership stamped<br/>as a claim"| TOK
+  TOK -->|"sent with every request"| GWK["Gateway Mesh<br/>reads the groups claim"]

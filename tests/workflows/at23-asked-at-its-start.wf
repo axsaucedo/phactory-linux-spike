@@ -1,0 +1,49 @@
+# What Claude Code asks at its start in a folder that brings something along. It says no state then, so ph looks for it, and the
+# pane waits for them. Each has a card without a key, which says in which tab it is answered.
+write phantom/.transcript "/an-older-talk"
+write start-m "New MCP server found in this project: made-up\n\nMCP servers may execute code or access system resources.\n\n- Use this MCP server\n- Use this and all future MCP servers in this project\n* Continue without using this MCP server\n\nenter to confirm · esc to reject"
+write start-i "Allow external CLAUDE.md file imports?\n\nExternal imports:\n  /made/up/outside.md\n\n* No, disable external imports\n- Yes, allow external imports\n\nenter to confirm · esc to disable"
+write start-b "WARNING: Claude Code running in Bypass Permissions mode\n\n* No, exit\n- Yes, I accept\n\nenter to confirm · esc to cancel"
+write start-t "2 new MCP servers found in this project\n\n❯ [✔] made-up\n  [✔] second\n     Enable selected\n\nspace to select · esc to reject all"
+write start-k "Detected a custom API key in your environment\n\nDo you want to use this API key?\n\n- Yes\n* No (recommended)\n\nenter to confirm · esc to cancel"
+write start-u "Something new\n\n* An answer that nobody knows\n- Another one\n\nenter to confirm · esc to cancel"
+write asks.sh "jq -r '.[] | \"card \" + .pane + \" yes=\" + .yes + \" no=\" + .no + \" options=\" + (.options|length|tostring), (.options[] | \"option \" + (.n|tostring) + \" \" + .words + \" lasting=\" + (.lasting|tostring))' phantom/asks.json; echo listed-$((1+1))"
+write floor.sh "exec $PH_FAKE floor"
+size 200 45
+newtab S /bin/sh
+term T 200 45 +shader
+expect clients=1
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+newtab M fake:claude agent --session-id m
+newtab I fake:claude agent --session-id i
+newtab B fake:claude agent --session-id b
+newtab N fake:claude agent --session-id t
+newtab K fake:claude agent --session-id k
+newtab U fake:claude agent --session-id u
+focus S
+expect@5 M.text~="Continue without" I.text~="allow external" B.text~="Yes, I accept" N.text~="Enable selected" U.text~="Another one"
+advance 1500
+expect@5 M.state=blocked I.state=blocked B.state=blocked N.state=blocked K.state=blocked U.state=none
+advance 1500
+say S clear; sh asks.sh
+expect@5 S.text~="listed-2"
+expect S.text~="card M yes= no= options=0" S.text~="card I yes= no= options=0" S.text~="card B yes= no= options=0" S.text~="card N yes= no= options=0" S.text~="card K yes= no= options=0" S.text!~="card U"
+# No key for any of them, whatever the Floor sends.
+type p3 "yes B\r"
+expect@5 p3.text~="this question is answered in its tab, B; nothing was answered"
+type p3 "2 B\r"
+expect@5 B.text!~="chose" B.state=blocked
+type p3 "1 M\r"
+expect@5 p3.text~="this question is answered in its tab, M; nothing was answered"
+type p3 "2 I\r"
+expect@5 p3.text~="this question is answered in its tab, I; nothing was answered" M.text!~="chose" I.text!~="chose"
+# Answered in its tab, the card goes with the question.
+type B "\r"
+type M "\r"
+expect@5 B.text~="chose: No, exit" M.text~="chose: Continue without using this MCP server"
+advance 1500
+expect@10 B.state=idle M.state=idle I.state=blocked
+say S clear; sh asks.sh
+expect@5 S.text~="listed-2" S.text!~="card B" S.text!~="card M"

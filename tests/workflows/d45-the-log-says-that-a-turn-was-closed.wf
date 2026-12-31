@@ -1,0 +1,27 @@
+# A session that is closed while it works has a last line in the log: its state is none. Without it a plugin that adds up the turns
+# takes this one as still open, whether a key, the closing of its tab or ph kill closed it.
+ref: own, found while reading what counts from the log
+term T 100 30
+expect clients=1 tabs=1
+newtab A fake agent
+expect A.state=idle
+say A work
+expect A.state=working
+termkeys T C-a x
+expect tabs=1
+newtab B fake agent
+expect B.state=idle
+say B work
+expect B.state=working
+phrun C close-tab 2
+expect C.code=0 tabs=1
+newtab D fake agent
+expect D.state=idle
+say D work
+expect D.state=working
+kill D
+expect tabs=1
+readlog
+expect log~="\"kind\":\"\",\"pane\":\"A\",\"state\":\"none\""
+expect log~="\"kind\":\"\",\"pane\":\"B\",\"state\":\"none\""
+expect log~="\"kind\":\"\",\"pane\":\"D\",\"state\":\"none\""

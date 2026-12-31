@@ -1,0 +1,41 @@
+# C-a Z gives the pane in front the whole window, over the sidebar too, and again puts it back. C-a z leaves the sidebar where it is.
+# From one to the other goes with the key of the other. It works for a pane that is alone in its tab, and it comes back after a restart.
+ref: the host user, 27 December 2026: "yes", to "the sidebar always stays, for panes and pages alike, and full screen gets a key of its own"
+newtab A /bin/sh
+split A h B /bin/sh
+focus A
+term G 160 40 +shader
+phrun R set group=tabs sidebar=on width=30
+expect side=30 A.box=30,1,65,38
+termkeys G C-a Z
+expect tab.1.zoom=A A.box=0,1,160,38 A.size=158x36 B.size=63x36 focus=A G.screen!~="Automations" G.fx.popup~="0,1,160,38"
+termkeys G C-a Z
+expect tab.1.zoom= A.box=30,1,65,38 G.screen~="Automations"
+# from the zoom to full screen, and back to the zoom
+termkeys G C-a z
+expect tab.1.zoom=A A.size=120x32 G.screen~="Automations"
+termkeys G C-a Z
+expect tab.1.zoom=A A.box=0,1,160,38
+restart
+term H 160 40 +shader
+expect tab.1.zoom=A A.box=0,1,160,38
+phrun Z zoom A
+expect Z.code=0 tab.1.zoom=A A.size=120x32
+phrun Z zoom A --full
+expect Z.code=0 A.box=0,1,160,38
+# To the sidebar, and to another pane: it is over.
+termkeys H C-a m
+expect tab.1.zoom= A.box=30,1,65,38 H.screen~="Automations"
+termkeys H Escape
+expect side_at= focus=A
+termkeys H C-a Z
+expect tab.1.zoom=A
+termkeys H C-l
+expect focus=B tab.1.zoom=
+# alone in its tab
+kill B
+expect A.box=30,1,130,38
+termkeys H C-a Z
+expect tab.1.zoom=A A.box=0,1,160,38 H.screen!~="Automations"
+termkeys H C-a Z
+expect tab.1.zoom= A.box=30,1,130,38

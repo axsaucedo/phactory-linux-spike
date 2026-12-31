@@ -1,0 +1,21 @@
+# The automations and the settings are found in the palette, among the commands, by name.
+ref: own
+term T 140 40
+expect clients=1 tabs=1
+termkeys T C-a f
+expect@20 popup=p2 p2.text~="find>"
+termkeys T > a u t o m a t i o n s
+expect@20 p2.text~="C-a a         automations: what ph starts by itself" p2.text!~="C-a s "
+termkeys T Enter
+expect@20 popup= view=automations
+termkeys T C-a f
+expect@20 view= popup=p3 p3.text~="find>"
+termkeys T > s e t t i n g s
+expect@20 p3.text~="C-a S         settings: the look" p3.text!~="C-a a"
+termkeys T Enter
+expect@20 popup= view=settings
+# The commands press the keys too, and close it again.
+phrun P press "C-a a"
+expect P.code=0 view=automations
+phrun P press "C-a a"
+expect P.code=0 view=

@@ -1,0 +1,34 @@
+# s puts a row off for 60 minutes: it is dim, says when it comes back, and is in no count. Then it is unread again, also when
+# ph was killed in between. X leaves it alone.
+# 27 December 2026: one group, "needs you", the newest at the top. The owner, of a second one: "later sounds uselss tho. no? Either it needs me or i've dismissed it."
+ref: the owner, 2026-12-27: "i dont like later, makes more sense to add a snooze; which could be s or such"
+size 140 40
+newtab S /bin/sh
+newtab A fake:claude agent --session-id s-a
+newtab B fake:claude agent --session-id s-b
+term T 140 40
+phrun L set sidebar=on
+focus S
+say A needs a login
+expect@5 A.kind=needs
+advance 60000
+say B needs a name
+expect@5 B.kind=needs
+termkeys T C-a m s
+expect side_at=A T.row.7~="NEEDS YOU                    1" T.row.8~="back " T.row.9~="a name" T.row.39~="▲ 1 blocked"
+phrun W waiting
+expect W.out!~="a name"
+termkeys T X Escape
+expect T.row.8~="Nothing waits for you." T.screen~="back " T.row.39!~="blocked"
+advance 3000000
+expect T.row.8~="Nothing waits for you." T.screen~="back "
+advance 660000
+expect@5 T.row.7~="NEEDS YOU                    1" T.screen!~="back " T.row.39~="▲ 1 blocked"
+# Backspace takes it before its time, and a kill of ph changes nothing in it.
+termkeys T C-a m s Escape
+expect T.screen~="back "
+crash
+term U 140 40
+expect U.row.8~="Nothing waits for you." U.screen~="back "
+termkeys U C-a m C-j k k Backspace
+expect U.screen!~="back " U.screen~="a name" unhandled=0

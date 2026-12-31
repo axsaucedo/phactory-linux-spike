@@ -1,0 +1,30 @@
+{"round":1,"run":{"mode": "none", "scene": "idle", "with": "FX_CALM=1", "ghostty_cpu_pct": 0.2, "ghostty_gpu_pct": 0.0, "fx_cpu_pct": 0.0, "ghostty_mb": 93}}
+{"round":1,"run":{"mode": "px", "scene": "idle", "with": "FX_CALM=1", "ghostty_cpu_pct": 0.2, "ghostty_gpu_pct": 0.0, "fx_cpu_pct": 0.0, "ghostty_mb": 204}}
+{"round":1,"run":{"mode": "px", "scene": "idle", "with": "", "ghostty_cpu_pct": 7.7, "ghostty_gpu_pct": 3.0, "fx_cpu_pct": 0.0, "ghostty_mb": 199}}
+{"round":1,"run":{"mode": "px", "scene": "idle", "with": "FX_CALM=1 FX_PANES=22", "ghostty_cpu_pct": 0.7, "ghostty_gpu_pct": 0.1, "fx_cpu_pct": 0.0, "ghostty_mb": 187}}
+{"round":1,"run":{"mode": "px", "scene": "idle", "with": "FX_PANES=22", "ghostty_cpu_pct": 8.1, "ghostty_gpu_pct": 6.3, "fx_cpu_pct": 0.0, "ghostty_mb": 187}}
+{"round":1,"run":{"mode": "px", "scene": "live", "with": "FX_CALM=1", "ghostty_cpu_pct": 9.1, "ghostty_gpu_pct": 6.3, "fx_cpu_pct": 1.5, "ghostty_mb": 199}}
+{"round":1,"run":{"mode": "px", "scene": "live", "with": "", "ghostty_cpu_pct": 11.3, "ghostty_gpu_pct": 4.6, "fx_cpu_pct": 1.8, "ghostty_mb": 199}}
+{"round":1,"run":{"mode": "px", "scene": "live", "with": "FX_PANES=22", "ghostty_cpu_pct": 15.8, "ghostty_gpu_pct": 4.3, "fx_cpu_pct": 2.9, "ghostty_mb": 187}}
+{"round":1,"run":{"mode": "px", "scene": "live", "with": "FX_CALM=1 FX_HZ=60", "ghostty_cpu_pct": 8.3, "ghostty_gpu_pct": 3.0, "fx_cpu_pct": 0.9, "ghostty_mb": 154}}
+{"round":1,"run":{"mode": "px", "scene": "live", "with": "FX_CALM=1 FX_HZ=30", "ghostty_cpu_pct": 6.0, "ghostty_gpu_pct": 3.0, "fx_cpu_pct": 0.5, "ghostty_mb": 189}}
+{"round":1,"run":{"mode": "px", "scene": "storm", "with": "", "ghostty_cpu_pct": 12.4, "ghostty_gpu_pct": 4.1, "fx_cpu_pct": 2.5, "ghostty_mb": 172}}
+{"round":1,"run":{"mode": "px", "scene": "storm", "with": "FX_PANES=22", "ghostty_cpu_pct": 9.8, "ghostty_gpu_pct": 4.9, "fx_cpu_pct": 1.9, "ghostty_mb": 141}}
+{"round":1,"run":{"mode": "cells", "scene": "live", "with": "", "ghostty_cpu_pct": 11.3, "ghostty_gpu_pct": 5.3, "fx_cpu_pct": 2.1, "ghostty_mb": 118}}
+{"round":1,"run":{"mode": "cells", "scene": "storm", "with": "FX_PANES=22", "ghostty_cpu_pct": 10.9, "ghostty_gpu_pct": 3.7, "fx_cpu_pct": 2.9, "ghostty_mb": 116}}
+{"round":2,"run":{"mode": "none", "scene": "idle", "env": "FX_CALM=1", "drawn_at_start": false, "ghostty_cpu_pct": 0.7, "ghostty_gpu_pct": 0.0, "fx_cpu_pct": 0.0, "ghostty_mb": 93}}
+{"round":2,"run":{"mode": "px", "scene": "idle", "env": "FX_CALM=1", "drawn_at_start": true, "ghostty_cpu_pct": 0.0, "ghostty_gpu_pct": 0.0, "fx_cpu_pct": 0.0, "ghostty_mb": 138}}
+{"round":2,"run":{"mode": "px", "scene": "idle", "env": "FX_CALM=1 FX_PANES=22", "drawn_at_start": true, "ghostty_cpu_pct": 0.0, "ghostty_gpu_pct": 0.0, "fx_cpu_pct": 0.0, "ghostty_mb": 139}}
+{"round":2,"run":{"mode": "px", "scene": "idle", "env": "A=1", "drawn_at_start": true, "ghostty_cpu_pct": 15.0, "ghostty_gpu_pct": 28.5, "fx_cpu_pct": 0.0, "ghostty_mb": 167}}
+{"round":2,"run":{"mode": "px", "scene": "idle", "env": "FX_PANES=22", "drawn_at_start": true, "ghostty_cpu_pct": 15.1, "ghostty_gpu_pct": 22.1, "fx_cpu_pct": 0.0, "ghostty_mb": 126}}
+{"round":2,"run":{"mode": "px", "scene": "idle", "env": "FX_LOOP_MS=100", "drawn_at_start": true, "ghostty_cpu_pct": 14.7, "ghostty_gpu_pct": 26.6, "fx_cpu_pct": 0.0, "ghostty_mb": 173}}
+{"round":2,"run":{"mode": "px", "scene": "idle", "env": "FX_LOOP_MS=200", "drawn_at_start": true, "ghostty_cpu_pct": 14.9, "ghostty_gpu_pct": 26.3, "fx_cpu_pct": 0.0, "ghostty_mb": 174}}
+{"round":2,"run":{"mode": "px", "scene": "live", "env": "FX_CALM=1", "drawn_at_start": true, "ghostty_cpu_pct": 15.5, "ghostty_gpu_pct": 22.2, "fx_cpu_pct": 2.7, "ghostty_mb": 163}}
+{"round":2,"run":{"mode": "px", "scene": "live", "env": "FX_CALM=1 FX_HZ=60", "drawn_at_start": true, "ghostty_cpu_pct": 13.4, "ghostty_gpu_pct": 5.6, "fx_cpu_pct": 1.5, "ghostty_mb": 159}}
+{"round":2,"run":{"mode": "px", "scene": "live", "env": "FX_CALM=1 FX_HZ=20", "drawn_at_start": true, "ghostty_cpu_pct": 5.7, "ghostty_gpu_pct": 2.3, "fx_cpu_pct": 0.5, "ghostty_mb": 125}}
+{"round":2,"run":{"mode": "px", "scene": "live", "env": "FX_PANES=22", "drawn_at_start": true, "ghostty_cpu_pct": 22.5, "ghostty_gpu_pct": 10.5, "fx_cpu_pct": 3.6, "ghostty_mb": 142}}
+{"round":2,"run":{"mode": "px", "scene": "storm", "env": "A=1", "drawn_at_start": true, "ghostty_cpu_pct": 19.1, "ghostty_gpu_pct": 8.9, "fx_cpu_pct": 3.4, "ghostty_mb": 191}}
+{"round":2,"run":{"mode": "px", "scene": "storm", "env": "FX_PANES=22", "drawn_at_start": true, "ghostty_cpu_pct": 19.4, "ghostty_gpu_pct": 7.8, "fx_cpu_pct": 3.5, "ghostty_mb": 161}}
+{"round":2,"run":{"mode": "cells", "scene": "live", "env": "FX_CALM=1", "drawn_at_start": true, "ghostty_cpu_pct": 17.9, "ghostty_gpu_pct": 7.6, "fx_cpu_pct": 3.2, "ghostty_mb": 105}}
+{"round":2,"run":{"mode": "cells", "scene": "storm", "env": "A=1", "drawn_at_start": true, "ghostty_cpu_pct": 20.5, "ghostty_gpu_pct": 7.7, "fx_cpu_pct": 3.6, "ghostty_mb": 101}}
+{"round":2,"run":{"mode": "cells", "scene": "storm", "env": "FX_PANES=22", "drawn_at_start": true, "ghostty_cpu_pct": 14.9, "ghostty_gpu_pct": 7.9, "fx_cpu_pct": 3.7, "ghostty_mb": 96}}

@@ -1,0 +1,34 @@
+flowchart TB
+    subgraph api["Kubernetes API Server"]
+        crd1["Agent CRD"]
+        crd2["ModelAPI CRD"]
+        crd3["MCPServer CRD"]
+        crd4["MemoryStore CRD"]
+    end
+    
+    subgraph controller["Agentic Operator Controller Manager<br/>(kaos-system namespace)"]
+        ar["AgentReconciler"]
+        mr["ModelAPIReconciler"]
+        mcpr["MCPServerReconciler"]
+        msr["MemoryStoreReconciler"]
+        aibr["AIB token-exchange reflector"]
+    end
+    
+    subgraph user["User Namespace"]
+        ad["Agent Deployment<br/>+ Service<br/>+ ConfigMap"]
+        md["ModelAPI Deploy<br/>+ Service<br/>+ ConfigMap"]
+        mcpd["MCPServer Deploy<br/>+ Service"]
+        msd["Memory Service Deploy<br/>+ Service<br/>(+ PVC / PDB)"]
+    end
+    
+    crd1 --> ar
+    crd2 --> mr
+    crd3 --> mcpr
+    crd4 --> msr
+    AIB["AIB admin API"] --> aibr
+    
+    ar --> ad
+    mr --> md
+    mcpr --> mcpd
+    msr --> msd
+    aibr --> egress["Generated egress Backends<br/>+ HTTPRoutes + ext_proc policies"]

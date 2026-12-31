@@ -1,0 +1,45 @@
+# The index follows the transcripts: a session that is new, one that goes on
+# (also when its last line was half written), and one that is gone. Deleted, of
+# another version or broken, it is made again. Only its owner can read it, all of
+# it is in one folder, and the agents' own files are not touched.
+ref: own
+size 200 50
+newtab S /bin/sh
+write fix.sh "t() { $PH_FAKE transcript \"$@\"; }\nadd() { for f in claude/projects/*/$1.jsonl; do echo \"$2\" >> $f; done; }\nrepo() { mkdir -p $1/.git; }\ntree() { mkdir -p $1/.git/worktrees/$2 $1/.trees/$2; echo \"gitdir: $PWD/$1/.git/worktrees/$2\" > $1/.trees/$2/.git; }\nrepo shop; repo notes; tree shop fix\nt claude aaa-1 shop cli 3d 'make the basket round prices up' 'now the tests of the Zanzibar rate'\nadd aaa-1 '{\"type\":\"ai-title\",\"aiTitle\":\"Basket rounding\",\"sessionId\":\"aaa-1\"}'\nt claude bbb-2 shop/.trees/fix cli 2h 'the login page is slow'\nt claude ccc-3 notes sdk-cli 1h 'summarise the Zanzibar notes'\nt codex 11111111-2222-4333-8444-555555555555 notes cli 5h 'which index does the search use'\nt codex 11111111-2222-4333-8444-666666666666 notes exec 1h 'count the words'\necho made\n"
+# ph looks for sessions 3 seconds after its start (n11): that is over before anything is counted.
+advance 3000
+say S until [ -e index/sessions.jsonl ]; do sleep 0.1; done; sh fix.sh
+expect S.text~="\nmade"
+write sums.sh "find claude codex shop notes -type f | sort | xargs cksum | cksum; ls -A | grep -v txt | tr \"\\012\" \" \""
+say S clear; sh sums.sh > before.txt; echo sum''med
+expect S.text~="summed"
+phrun A find --sessions
+expect A.out~="aaa-1" A.out~="bbb-2" A.out!~="ddd-4"
+say S clear; sh sums.sh > after.txt; diff before.txt after.txt && echo sa''me; stat -f %Lp:%N index index/*
+expect S.text~="same" S.text~="600:index/lock" S.text~="600:index/sessions.jsonl" S.text~="700:index"
+write grow.sh "t() { $PH_FAKE transcript \"$@\"; }\nt claude ddd-4 notes cli 1m 'a wombat in the pantry'\nt claude aaa-1 shop cli 1m 'and a capybara'\nprintf '%s' '{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"half a' > half; for f in claude/projects/*/aaa-1.jsonl; do cat half >> $f; done; rm half\necho grown"
+say S clear; sh grow.sh
+expect S.text~="grown"
+phrun B find wombat
+expect B.out~="ddd-4"
+phrun C find capybara --json
+expect C.out~="\"id\":\"aaa-1\"" C.out~="\"turns\":3"
+write rest.sh "echo ' porcupine\"}}' > half; for f in claude/projects/*shop/aaa-1.jsonl; do cat half >> $f; done"
+say S clear; sh rest.sh; rm claude/projects/*/ddd-4.jsonl; echo do''ne
+expect S.text~="done"
+phrun D find porcupine --json
+expect D.out~="\"id\":\"aaa-1\"" D.out~="\"turns\":4"
+phrun E find wombat
+expect E.out=
+say S clear; rm -r index; echo go''ne
+expect S.text~="gone"
+phrun F find porcupine
+expect F.out~="aaa-1"
+say S clear; echo '{"version":0}' > index/sessions.jsonl; echo ol''d
+expect S.text~="old"
+phrun G find capybara
+expect G.out~="aaa-1"
+say S clear; echo 'not an index' > index/sessions.jsonl; echo bro''ken
+expect S.text~="broken"
+phrun H find login
+expect H.out~="bbb-2"

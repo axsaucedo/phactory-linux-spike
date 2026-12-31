@@ -1,0 +1,40 @@
+[38;2;224;226;234m[48;2;20;22;27m
+[4m[38;2;20;22;27m==============================================================================[0m[38;2;224;226;234m[48;2;20;22;27m
+[1m1. Introduction[0m[38;2;224;226;234m[48;2;20;22;27m                                 [1m]8;id=3790209029;https://neovim.io/doc/user/helptag.html?tag=windows-intro\windows-intro[0m[38;2;224;226;234m[48;2;20;22;27m]8;;\ [1m]8;id=3790209030;https://neovim.io/doc/user/helptag.html?tag=window\window[0m[38;2;224;226;234m[48;2;20;22;27m]8;;\
+
+Summary:
+   A buffer is the in-memory text of a file.
+   A window is a viewport on a buffer.
+   A tab page is a collection of windows.
+
+A window is a viewport onto a buffer.  You can use multiple windows on one
+buffer, or several windows on different buffers.
+
+A buffer is a file loaded into memory for editing.  The original file remains
+unchanged until you write the buffer to the file.
+
+A buffer can be in one of three states:
+
+                                                        [1m]8;id=3790209031;https://neovim.io/doc/user/helptag.html?tag=active-buffer\active-buffer[0m[38;2;224;226;234m[48;2;20;22;27m]8;;\
+active:   The buffer is displayed in a window.  If there is a file for this
+          buffer, it has been read into the buffer.  The buffer may have been
+[38;2;44;46;51m[48;2;196;198;205mwindows.txt [Help][RO]                                                                                17,0-1          1%
+[38;2;224;226;234m[48;2;20;22;27m    [38;2;179;246;192m"Line 1: Hello World![38;2;140;248;247m\r\n[38;2;179;246;192m"[38;2;224;226;234m,           [38;2;155;158;164m// Simple text on [38;2;224;226;234m│#include [38;2;179;246;192m<stdlib.h>[38;2;224;226;234m
+[38;2;155;158;164mrow 1[38;2;224;226;234m                                                       │#include [38;2;179;246;192m<string.h>[38;2;224;226;234m
+    ([38;2;179;246;192m"Line 2: [38;2;140;248;247m\033[38;2;179;246;192m[1mBold[38;2;140;248;247m\033[38;2;179;246;192m[0m and "[38;2;224;226;234m     [38;2;155;158;164m// Bold text on r[38;2;224;226;234m│#include [38;2;179;246;192m<ghostty/vt.h>[38;2;224;226;234m
+[38;2;155;158;164mow 2[38;2;224;226;234m                                                        │
+     [38;2;179;246;192m"[38;2;140;248;247m\033[38;2;179;246;192m[4mUnderline[38;2;140;248;247m\033[38;2;179;246;192m[0m[38;2;140;248;247m\r\n[38;2;179;246;192m"[38;2;224;226;234m),                        │typedef struct {
+    [38;2;179;246;192m"Line 3: placeholder[38;2;140;248;247m\r\n[38;2;179;246;192m"[38;2;224;226;234m,            [38;2;155;158;164m// Will be overwri[38;2;224;226;234m│  FILE *file;
+[38;2;155;158;164mtten below[38;2;224;226;234m                                                  │  size_t written;
+    [38;2;179;246;192m"[38;2;140;248;247m\033[38;2;179;246;192m[3;1H"[38;2;224;226;234m,                          [38;2;155;158;164m// CUP: move curso[38;2;224;226;234m│} OutputWriter;
+[38;2;155;158;164mr back to row 3, col 1[38;2;224;226;234m                                      │
+    [38;2;179;246;192m"[38;2;140;248;247m\033[38;2;179;246;192m[2K"[38;2;224;226;234m,                            [38;2;155;158;164m// EL:  erase the [38;2;224;226;234m│static bool write_output(void *userdata, const uint8_t *dat
+[38;2;155;158;164mentire line[38;2;224;226;234m                                                 │a, size_t len) {
+    [38;2;179;246;192m"Line 3: Overwritten![38;2;140;248;247m\r\n[38;2;179;246;192m"[38;2;224;226;234m,           [38;2;155;158;164m// Rewrite row 3 w[38;2;224;226;234m│  OutputWriter *output = userdata;
+[38;2;155;158;164mith new content[38;2;224;226;234m                                             │  size_t offset = 0;
+    [38;2;179;246;192m"[38;2;140;248;247m\033[38;2;179;246;192m[5;10H"[38;2;224;226;234m,                         [38;2;155;158;164m// CUP: jump to ro[38;2;224;226;234m│  [1mwhile[0m[38;2;224;226;234m[48;2;20;22;27m (offset < len) {
+[38;2;155;158;164mw 5, col 10[38;2;224;226;234m                                                 │    size_t written = fwrite(data + offset, 1, len - offset,
+    [38;2;179;246;192m"Placed at (5,10)"[38;2;224;226;234m,                   [38;2;155;158;164m// Write at that p[38;2;224;226;234m│ output->file);
+[38;2;155;158;164mosition[38;2;224;226;234m                                                     │    output->written += written;
+[48;2;79;82;88msample.c [+]                              34,1           44% sample.c [+]                             4,19            2%
+[48;2;20;22;27m

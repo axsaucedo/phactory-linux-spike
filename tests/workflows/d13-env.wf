@@ -1,0 +1,14 @@
+# Every pane gets its name, the socket, a 256-colour TERM and true colour,
+# and never the owner's TMUX, however the daemon was started (the test
+# daemon inherits a TMUX of its own).
+ref: own
+size 100 30
+newtab A
+say A env PH_PANE
+say A env PH_SOCK
+say A env TERM
+say A env COLORTERM
+say A env TMUX
+say A env TMUX_PANE
+expect A.text~="PH_PANE=A" A.text~="PH_SOCK=/" A.text~=".sock" A.text~="TERM=xterm-256color" A.text~="COLORTERM=truecolor"
+expect A.text~="TMUX=(unset)" A.text~="TMUX_PANE=(unset)"

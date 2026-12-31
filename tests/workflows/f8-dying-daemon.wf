@@ -1,0 +1,9 @@
+# A daemon that starts while the last one's socket and lock are still held for a
+# moment waits and then runs. After a crash that is a program the daemon was just
+# starting (ph index, for a new session): until its exec it has a copy of both, so
+# connections go through and nobody answers. A perl stands in for it.
+ref: own
+newtab S /bin/sh
+write held.sh "export PH_SOCK=$PH_RUN_DIR/held-$$.sock PH_DIR=$PWD/held PH_DEFAULT_CMD=/bin/sh; unset PH_PANE\nmkdir -p held\n/usr/bin/perl -e 'use Fcntl qw(:flock); use IO::Socket::UNIX; open(L, \">\", \"$ENV{PH_SOCK}.lock\"); flock(L, LOCK_EX); $s = IO::Socket::UNIX->new(Local => $ENV{PH_SOCK}, Listen => 9); open(F, \">\", \"held/on\"); close(F); sleep 1' &\nfor i in $(seq 100); do [ -f held/on ] && break; sleep 0.05; done\n$PH_BIN daemon $PH_SOCK held/layout.json held/log restore 2> held/err & d=$!\nfor i in $(seq 100); do $PH_BIN ls 2>&1 | grep -q '^session: 0 tabs' && echo runs && break; kill -0 $d 2>/dev/null || { cat held/err; break; }; sleep 0.05; done\n$PH_BIN kill-server 2>/dev/null; wait; echo end"
+say S clear; sh held.sh
+expect@20 S.text~="runs\nend"

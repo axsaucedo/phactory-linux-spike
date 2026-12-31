@@ -1,0 +1,15 @@
+# A tab's mark is its most urgent pane, whatever order the panes are in.
+ref: own
+size 120 40
+attach
+newtab X
+newtab A fake agent --session-id S1
+split A h B fake agent --session-id S2
+split B v C fake agent --session-id S3
+tab 1
+say A work
+say B finish
+say C ask
+expect C.state=blocked tab.2.mark=blocked
+say C y
+expect tab.2.mark=done

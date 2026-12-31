@@ -1,0 +1,69 @@
+# While the phantom runs the list is its to fill: what a session needs, that it is done and that it broke off are told to the
+# phantom and make no row. Straight to him go a dialog that only he can answer, a page for him, the Mac and what the phantom needs.
+# A question that the phantom did not see to within 10 minutes is a row by itself, and when it stops all are, so nothing is lost.
+ref: the owner, 26 December 2026: "now all notifications should go to the master sessio, except perhaps some ovious ones"; the brief of 2026-12-27, points 4 and 9, and the phantom's answer to question 6
+size 140 40
+write load 5
+newtab S /bin/sh
+newtab A fake:claude agent --session-id s-a
+newtab B fake:claude agent --session-id s-b
+phrun L set "phantom=ph new -n phantom --no-focus -- claude --session-id phantom-1"
+term T 140 40
+phrun L set sidebar=on
+focus S
+# Before it runs each is a row at once.
+say A needs a login
+expect@5 A.kind=needs T.row.7~="NEEDS YOU                    1"
+say A needs --done
+expect@5 A.kind= T.row.8~="Nothing waits for you."
+phrun K phantom
+expect@10 phantom.state=idle
+focus S
+phbg W wait --any
+expect@10 waits>=1
+say A needs 4 downloads
+expect@5 A.kind=needs W.out~="A needs: 4 downloads" T.row.8~="Nothing waits for you." T.screen!~="4 downloads" T.row.39!~="blocked"
+phrun W waiting
+expect W.out="no pane is waiting for you"
+say S clear; $PH_FAKE as phantom $PH_BIN waiting
+expect@5 S.text~="with the phantom, a row at " S.text~=" unless it sees to it: A " S.text~="4 downloads"
+say S clear
+phrun W phantom-state
+expect W.out~="## Needs the host user\n- A " W.out~=", waits since "
+# Done, and broken off.
+say B work
+say B report state=done,msg=the guide is ready
+expect B.state=done
+say B work
+say B fail
+expect B.state=error T.row.8~="Nothing waits for you." T.screen!~="the guide" T.row.39!~="error" T.row.39!~="done"
+phrun H waiting --history
+expect H.out~="told the phantom at once" H.out~="the guide is ready"
+say B work
+expect B.state=working
+# A dialog is his, and so is the Mac, and what the phantom says that it needs.
+say B ask
+expect@5 B.kind=permission T.row.7~="NEEDS YOU                    1" T.row.9~="permission: edit main.go"
+# Above the limit of 200 (mac4).
+write load 213
+advance 61000
+expect@5 T.row.7~="NEEDS YOU                    2" T.screen~="the load reached 213"
+say phantom needs May round 2 start?
+expect@5 phantom.kind=needs T.row.7~="NEEDS YOU                    3" T.screen~="May round 2 start?" T.screen!~="4 downloads"
+# It did not see to the question of A in 10 minutes. The age is that of the question. A restart of ph changes nothing in that.
+restart
+term U 140 40
+focus S
+expect@10 phantom.text~="resumed phantom-1"
+expect U.screen!~="4 downloads"
+advance 661000
+expect@5 U.screen~="│   4 downloads" A.kind=needs
+# It is closed, and not back within a minute: what it had is a row.
+say A yes
+expect@5 A.kind=
+say A needs a name
+expect@5 A.kind=needs U.screen!~="│   a name"
+phrun K close phantom
+gone phantom
+advance 61000
+expect@5 U.screen~="│   a name" unhandled=0

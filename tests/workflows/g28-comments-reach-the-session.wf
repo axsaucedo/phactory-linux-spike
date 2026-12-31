@@ -1,0 +1,102 @@
+# His comments reach the session that opened the page, and it need not wait for them: when the page ends, ph tells that
+# session how many there are and in which file. He sees on the status line how many went to whom, and is back in the pane that
+# he was in when the page opened. A session at work has the message queued, one with a line of his in its box gets it once
+# that is sent, and one that has ended does not: then he is told so, and a row in his list says where the comments are.
+ref: the host user, 27 December 2026, who had closed a page, landed in the tab of another session and asked there where their comments were
+newtab S /bin/sh
+newtab A fake:claude agent
+newtab N /bin/sh
+write doc.md "# Plan\n\nFirst we build it.\n\nThen we sell it."
+write view.sh "$PH_FAKE as $1 $PH_BIN view doc.md ${2:-}"
+# The window is this wide so that no path is broken over two lines, however long that of the checkout is.
+term G 500 40 +shader
+expect clients=1 tabs=3 A.state=idle
+tab 1
+# Three comments, and q. He was in S, two tabs from there is a neighbour of A.
+say S clear; sh view.sh A
+expect focus=S A.msg="read doc.md" p4.over=A
+phrun GO focus --waiting
+expect focus=p4 active=2 G.screen~="q closes"
+type p4 "\rone\r"
+type p4 "/build\r\rtwo\r"
+type p4 "/sell\r\rthree\r"
+expect G.screen~="kept in doc-1.txt"
+type p4 "q"
+expect focus=S active=1 tab.2.panes=A G.screen~="doc.md" G.screen~="3 comments sent to A"
+expect@10 A.text~="From ph: the host user has closed doc.md, which you opened for them. They left 3 comments, in " A.text~="/notes/doc-1.txt"
+say S clear; while [ -e notes/owed/doc-1.json ]; do sleep 0.1; done; echo looked-$((1+1))
+expect@10 S.text~="looked-2"
+# None, and that is said too, to both.
+expect@10 A.state=working
+phrun F1 send A finish --enter
+expect@10 A.state=done
+say S clear; sh view.sh A
+expect p5.over=A
+phrun GO focus --waiting
+expect focus=p5 G.screen~="q closes"
+type p5 "q"
+expect focus=S G.screen~="no comments"
+expect@10 A.text~="They left no comments, which does not say that they agree."
+# A session that waits for the pane itself hears it from that, and once.
+expect@10 A.state=working
+phrun F2 send A finish --enter
+expect@10 A.state=done
+say S clear; sh view.sh A
+expect p6.over=A
+say N $PH_FAKE as A $PH_BIN wait p6 --state closed; echo wait''ed
+# The wait has to be there before the page ends.
+expect waits>=1
+phrun GO focus --waiting
+expect focus=p6 G.screen~="q closes"
+type p6 "\rwaited for\r"
+expect G.screen~="kept in doc-3.txt"
+type p6 "q"
+expect focus=S N.text~="waited" G.screen~="1 comment sent to A"
+sleep 1500
+expect A.text!~="doc-3.txt" A.state=done
+# It is at work: the message is queued, and it has it when its turn ends.
+write cue.sh "PH_PANE=N $PH_BIN send A \"$*\" --enter"
+say S clear; sh view.sh A
+expect p7.over=A
+say S sh cue.sh work
+expect A.state=working
+phrun GO focus --waiting
+expect focus=p7 G.screen~="q closes"
+type p7 "\rwhile it works\r"
+expect@10 G.screen~="kept in doc-4.txt"
+type p7 "q"
+expect focus=S G.screen~="1 comment sent to A"
+expect@10 A.text~="/notes/doc-4.txt"
+expect@10 A.text~="queued"
+say S clear; sh cue.sh finish; while [ -e notes/owed/doc-4.json ]; do sleep 0.1; done; echo looked-$((1+2))
+expect@10 S.text~="looked-3" A.text~="all done" A.state=working
+phrun F5 send A finish --enter
+expect@10 A.state=done
+# Closed by a command, by its tab, and by a signal: they reach it each time, with why.
+say S clear; sh view.sh A --tab
+expect tabs=4 focus=p8 G.screen~="q closes"
+type p8 "\rby a command\r"
+expect G.screen~="kept in doc-5.txt"
+phrun C close p8
+expect C.code=0 tabs=3 focus=S G.screen~="1 comment sent to A"
+expect@10 A.text~="doc.md was closed early, and not by the host user on the page itself: by ph close. They left 1 comment, in " A.text~="/notes/doc-5.txt"
+expect@10 A.state=working
+phrun F3 send A finish --enter
+expect@10 A.state=done
+say S clear; sh view.sh A --tab
+expect tabs=4 focus=p9 G.screen~="q closes"
+type p9 "\rhalf a comm"
+expect G.screen~="COMMENT"
+signal p9 9
+expect@10 p9.state=error A.text~="early, and not by the host user on the page itself: the reader ended with sig9. They left no comments, and one that they had not finished, in "
+kill p9
+expect@10 A.state=working
+phrun F4 send A finish --enter
+expect@10 A.state=done
+# ph is killed with the page open: the session has them once it is back.
+say S clear; sh view.sh A --tab
+expect tabs=4 focus=p10 G.screen~="q closes"
+type p10 "\rover a crash\r"
+expect G.screen~="kept in doc-7.txt"
+crash
+expect@30 A.text~="early, and not by the host user on the page itself: ph stopped. They left 1 comment, in " A.text~="/notes/doc-7.txt"

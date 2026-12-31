@@ -1,0 +1,40 @@
+[38;2;224;226;234m[48;2;20;22;27m    [38;2;179;246;192m"Line 1: Hello World![38;2;140;248;247m\r\n[38;2;179;246;192m"[38;2;224;226;234m,           [38;2;155;158;164m// Simple text on [38;2;224;226;234m│[48;2;79;82;88m#include [38;2;179;246;192m<assert.h>[38;2;224;226;234m[48;2;20;22;27m
+[38;2;155;158;164mrow 1[38;2;224;226;234m                                                       │[48;2;79;82;88m#include [38;2;179;246;192m<stdio.h>[38;2;224;226;234m[48;2;20;22;27m
+    ([38;2;179;246;192m"Line 2: [38;2;140;248;247m\033[38;2;179;246;192m[1mBold[38;2;140;248;247m\033[38;2;179;246;192m[0m and "[38;2;224;226;234m     [38;2;155;158;164m// Bold text on r[38;2;224;226;234m│[48;2;79;82;88m#include [38;2;179;246;192m<stdlib.h>[38;2;224;226;234m[48;2;20;22;27m
+[38;2;155;158;164mow 2[38;2;224;226;234m                                                        │[48;2;79;82;88m#include [38;2;179;246;192m<string.h>[38;2;224;226;234m[48;2;20;22;27m
+     [38;2;179;246;192m"[38;2;140;248;247m\033[38;2;179;246;192m[4mUnderline[38;2;140;248;247m\033[38;2;179;246;192m[0m[38;2;140;248;247m\r\n[38;2;179;246;192m"[38;2;224;226;234m),                        │#include [38;2;179;246;192m<ghostty/vt.h>[38;2;224;226;234m
+    [38;2;179;246;192m"Line 3: placeholder[38;2;140;248;247m\r\n[38;2;179;246;192m"[38;2;224;226;234m,            [38;2;155;158;164m// Will be overwri[38;2;224;226;234m│
+[38;2;155;158;164mtten below[38;2;224;226;234m                                                  │typedef struct {
+    [38;2;179;246;192m"[38;2;140;248;247m\033[38;2;179;246;192m[3;1H"[38;2;224;226;234m,                          [38;2;155;158;164m// CUP: move curso[38;2;224;226;234m│  FILE *file;
+[38;2;155;158;164mr back to row 3, col 1[38;2;224;226;234m                                      │  size_t written;
+    [38;2;179;246;192m"[38;2;140;248;247m\033[38;2;179;246;192m[2K"[38;2;224;226;234m,                            [38;2;155;158;164m// EL:  erase the [38;2;224;226;234m│} OutputWriter;
+[38;2;155;158;164mentire line[38;2;224;226;234m                                                 │
+    [38;2;179;246;192m"Line 3: Overwritten![38;2;140;248;247m\r\n[38;2;179;246;192m"[38;2;224;226;234m,           [38;2;155;158;164m// Rewrite row 3 w[38;2;224;226;234m│static bool write_output(void *userdata, const uint8_t *dat
+[38;2;155;158;164mith new content[38;2;224;226;234m                                             │a, size_t len) {
+    [38;2;179;246;192m"[38;2;140;248;247m\033[38;2;179;246;192m[5;10H"[38;2;224;226;234m,                         [38;2;155;158;164m// CUP: jump to ro[38;2;224;226;234m│  OutputWriter *output = userdata;
+[38;2;155;158;164mw 5, col 10[38;2;224;226;234m                                                 │  size_t offset = 0;
+    [38;2;179;246;192m"Placed at (5,10)"[38;2;224;226;234m,                   [38;2;155;158;164m// Write at that p[38;2;224;226;234m│  [1mwhile[0m[38;2;224;226;234m[48;2;20;22;27m (offset < len) {
+[38;2;155;158;164mosition[38;2;224;226;234m                                                     │    size_t written = fwrite(data + offset, 1, len - offset,
+    [38;2;179;246;192m"[38;2;140;248;247m\033[38;2;179;246;192m[1;72H"[38;2;224;226;234m,                         [38;2;155;158;164m// CUP: jump to ro[38;2;224;226;234m│ output->file);
+[38;2;155;158;164mw 1, col 72[38;2;224;226;234m                                                 │    output->written += written;
+    [38;2;179;246;192m"RIGHT->"[38;2;224;226;234m,                            [38;2;155;158;164m// Near the right [38;2;224;226;234m│    offset += written;
+[38;2;155;158;164medge of row 1[38;2;224;226;234m                                               │    [1mif[0m[38;2;224;226;234m[48;2;20;22;27m (written == 0) [1mreturn[0m[38;2;224;226;234m[48;2;20;22;27m false;
+  };                                                        │  }
+  [1mfor[0m[38;2;224;226;234m[48;2;20;22;27m (size_t i = 0; i < sizeof(commands) / sizeof(commands[│
+0]); i++) {                                                 │  [1mreturn[0m[38;2;224;226;234m[48;2;20;22;27m true;
+    ghostty_terminal_vt_write(terminal, (const uint8_t *)com│}
+mands[i],                                                   │
+                              strlen(commands[i]));         │int main() {
+  }                                                         │  [38;2;155;158;164m// Create a terminal with a small grid[38;2;224;226;234m
+                                                            │  GhosttyTerminal terminal;
+  [38;2;155;158;164m//! [formatter-new][38;2;224;226;234m                                       │  GhosttyResult result = ghostty_terminal_new(NULL, &termin
+  [38;2;155;158;164m// Create a formatter for the terminal and ask for plain t[38;2;224;226;234m│al, 80, 24);
+[38;2;155;158;164mext with[38;2;224;226;234m                                                    │  assert(result == GHOSTTY_SUCCESS);
+  [38;2;155;158;164m// trailing whitespace trimmed. A new formatter already do[38;2;224;226;234m│
+[38;2;155;158;164mes both, but[38;2;224;226;234m                                                │  [38;2;155;158;164m// Write VT-encoded content into the terminal to exercise
+[38;2;224;226;234m  [38;2;155;158;164m// setting them shows how options work and makes the outpu[38;2;224;226;234m│[38;2;155;158;164m various[38;2;224;226;234m
+[38;2;155;158;164mt we want[38;2;224;226;234m                                                   │  [38;2;155;158;164m// cursor movement and styling sequences.[38;2;224;226;234m
+  [38;2;155;158;164m// explicit.[38;2;224;226;234m                                              │  const char *commands[] = {
+  GhosttyFormatter formatter;                               │    [38;2;179;246;192m"Line 1: Hello World![38;2;140;248;247m\r\n[38;2;179;246;192m"[38;2;224;226;234m,           [38;2;155;158;164m// Simple text[38;2;79;82;88m@@@
+[38;2;224;226;234m[48;2;79;82;88msample.c [+]                              34,1           55% [38;2;44;46;51m[48;2;196;198;205msample.c [+]                             4,20           Top
+[38;2;179;246;192m[48;2;20;22;27m-- VISUAL LINE --[38;2;224;226;234m                                                                                            4

@@ -1,0 +1,2954 @@
+diff --git a/.github/copilot-instructions.md b/.github/copilot-instructions.md
+index 53b4266..60baf7e 100644
+--- a/.github/copilot-instructions.md
++++ b/.github/copilot-instructions.md
+@@ -7,6 +7,7 @@
+ - **Never weaken, skip or delete a workflow to make it pass.** If you think one is wrong, say so and leave it.
+ - **Commit eagerly.** One logical change per commit, as soon as it works and its checks pass. Conventional subject (`feat:`, `fix:`, `test:`, `refactor:`, `docs:`, `chore:`, `build:`) and a body that says why and how it was verified.
+ - **Checks before a commit:** `make test` and `make lint` (clippy with warnings as errors). Before a change is merged: `make battery` (about 11 minutes; `make battery-quick` while developing) and `make bench` (about a minute).
++- **State in the daemon has three bins.** Every field of `Core`, `Pane`, `Client` and `Notify` is saved with the layout, handed over by `ph reload`, or lost on reload on purpose. A new one does not compile until it is named in `src/core/reload.rs`; read the rule at the top there and in `adrs/engine.md`, and raise `HANDOVER` when something changes its meaning.
+ - **Learnings.** Append what surprised you, broke, or would change a decision to the current phase's file in `.github/adrs/001-agentic-multiplexer/learnings/` (now `phase-1-learnings.md`), one dated line each. If a finding invalidates an ADR or the plan, stop and say so.
+ - **Machine safety.** Temp files go in `./tmp` (gitignored). Test sockets live at `~/.ph-*` because of the 104-byte socket path limit; remove them and stop every process you start. Never touch the owner's tmux, terminal, shell rc or agent settings.
+ - **Writing.** No hard-wrapped Markdown, short plain sentences, no em-dashes, straight quotes. Code comments say why, not what.
+@@ -16,7 +17,7 @@
+ Run everything through `make`; `make` alone lists the targets.
+ 
+ - `make setup`: fetch the pinned libghostty-vt into `deps/` and the crates. `build`, `test` and `lint` run it on a fresh clone.
+-- `make build`: `target/release/ph`. `make install` copies it to `~/.local/bin`. `make reinstall` also stops the owner's running daemon, so only he runs it.
++- `make build`: `target/release/ph`. `make install` copies it to `~/.local/bin`. `make reinstall` also reloads the owner's running daemon, or stops it if it cannot, so only he runs it.
+ - `make test`: every workflow in `tests/workflows/` plus the binding's one test. `make lint`: clippy.
+ - `make helper`: `φactory.app`, which shows the notifications, from the crate in `helper/`. `make install` ships it beside `ph`. `ph setup` signs and installs it, with the owner's keychain, so only he runs that. Notifications never go to his screen from a test: `PH_NOTIFY_DRY` sends them to a file.
+ - `make battery-quick`, `make battery`: the robustness battery, short and full.
+diff --git a/Makefile b/Makefile
+index c55cbd8..4367f42 100644
+--- a/Makefile
++++ b/Makefile
+@@ -65,20 +65,23 @@ build: | $(GHOSTTY_DIR)/VERSION ## Build the ph binary (target/release/ph)
+ 	cargo build --release --locked
+ 
+ # The app for notifications goes with it, so that `ph setup` needs no repository.
++# ph is moved into place, never written over: a daemon runs from the old file, and
++# macOS kills a program whose file has changed under it.
+ install: build helper ## Copy ph to ~/.local/bin (it must exist and be on your PATH), and its app for notifications to ~/.local/share/ph
+ 	@case ":$$PATH:" in *":$(HOME)/.local/bin:"*) ;; *) echo "~/.local/bin is not on your PATH; copy $(PH) somewhere that is"; exit 1;; esac
+ 	@test -d $(HOME)/.local/bin || { echo "~/.local/bin does not exist; copy $(PH) somewhere on your PATH"; exit 1; }
+-	cp $(PH) $(HOME)/.local/bin/ph
++	cp $(PH) $(HOME)/.local/bin/ph.new && mv -f $(HOME)/.local/bin/ph.new $(HOME)/.local/bin/ph
+ 	@mkdir -p $(HOME)/.local/share/ph && rm -rf $(HOME)/.local/share/ph/φactory.app
+ 	@ditto $(APP) $(HOME)/.local/share/ph/φactory.app
+-	@echo "installed $(HOME)/.local/bin/ph. A daemon from an older build keeps running: ph tells you how to stop it."
+-
+-# A bridge until ph can reload itself: install, then stop the real daemon so the
+-# next `ph` starts the new build. SIGTERM keeps the layout, so tabs and splits
+-# come back and agents are resumed; running programs and scrollback are lost.
+-# The match names the real socket, so test daemons on other sockets are left alone.
+-reinstall: install ## Install, then stop the running daemon (layout kept); run ph again
+-	@pkill -TERM -f "ph daemon $(HOME)/.ph/ph.sock" && echo "stopped the old daemon; run ph to start the new build" || echo "no daemon was running; run ph"
++	@echo "installed $(HOME)/.local/bin/ph. A daemon that runs goes on as it was: ph reload puts the new ph in its place."
++
++# ph reload keeps everything running. Where it cannot (a daemon from before it, or two
++# builds that do not get along) the daemon is stopped instead, as ever: SIGTERM keeps
++# the layout, so tabs and splits come back and agents are resumed, and running
++# programs and scrollback are lost. The socket is named, so test daemons are left alone.
++reinstall: install ## Install, then have the running daemon reload; if it cannot, stop it (layout kept) and run ph again
++	@PH_SOCK=$(HOME)/.ph/ph.sock $(HOME)/.local/bin/ph reload || { \
++		pkill -TERM -f "ph daemon $(HOME)/.ph/ph.sock" && echo "stopped the old daemon; run ph to start the new build" || echo "no daemon was running; run ph"; }
+ 	@echo "then: ph setup --again does what you chose before, for this version (ph setup, if you have chosen nothing yet)"
+ 
+ helper: ## Build φactory.app, which shows the notifications (target/helper), signed ad hoc; make install and ph setup do it for you
+diff --git a/README.md b/README.md
+index 2f9b864..1e2eb27 100644
+--- a/README.md
++++ b/README.md
+@@ -12,12 +12,12 @@ You need Rust (rustup picks the stable toolchain from `rust-toolchain.toml`), `c
+ make setup      # fetch the pinned libghostty-vt into deps/, checksum verified, and the crates
+ make build      # target/release/ph
+ make install    # copy it to ~/.local/bin, if that folder exists and is on your PATH, and its app for notifications to ~/.local/share/ph
+-make reinstall  # after an upgrade: install, then stop the running daemon (the layout is kept); run ph again
++make reinstall  # after an upgrade: install, then ph reload; if that cannot be, stop the daemon (the layout is kept)
+ ```
+ 
+ Then see "Setting up".
+ 
+-After an upgrade, a daemon from the older build keeps running. `ph` refuses to talk to it and tells you how to stop it: `pkill -TERM -f "ph daemon"` keeps your layout for the next start, `ph kill-server` forgets it.
++After an upgrade, a daemon from the older build keeps running. `ph reload` puts the new one in its place: the programs in your panes run on, with their scrollback, and your window stays as it is, still for about a tenth of a second. Copy mode, a selection and a mouse drag end. If the new ph cannot take over, `ph reload` says why and nothing changes; then `pkill -TERM -f "ph daemon"` stops the old one and keeps your layout for the next start (`ph kill-server` forgets it).
+ 
+ ## Setting up
+ 
+@@ -284,6 +284,7 @@ ph close p3
+ ph attach                         # the same as ph: the whole window, where you left it
+ ph attach p3                      # that one pane alone, no chrome
+ ph move left                      # focus the pane to the left (for editors)
++ph reload                         # put a newly installed ph in the place of the one that runs; nothing stops
+ ph kill-server                    # stop everything and forget the layout
+ ph --skill                        # the skill that teaches an agent all this
+ ```
+diff --git a/TODO.md b/TODO.md
+index 174543e..a02d6b3 100644
+--- a/TODO.md
++++ b/TODO.md
+@@ -180,10 +180,6 @@ Left:
+ 
+ - [ ] **Typing echo closer to tmux (tentative, owner 2026-12-23: "leave it for now, but add it on tentative todos").** After the 8 ms look-up fix ph is at about 1.5 times tmux, about 0.15 ms a key. Getting closer means the daemon reading and writing the client's terminal itself, an estimated 200 to 300 lines and a change to the "clients only draw and forward" decision. Measures and trial patches: `.github/adrs/001-agentic-multiplexer/research/spikes/echo-gap/REPORT.md`.
+ 
+-- [ ] **Hot reload, level 2 (`ph reload`):** the daemon replaces itself in place. Kept as an open recommendation, not scheduled: it comes with clear tradeoffs. `research/spikes/hot-reload/REPORT.md`, code on branch `spike/hot-reload`, not merged.
+-  - About 300 lines in 4 files. Nothing measured was lost (same pids, history, screens, typing, client attached; the client is blank for 24 to 114 ms). The standing rule it adds: every piece of daemon state is saved, handed over or knowingly lost, handover fields need a default or a version bump, and on any mismatch the reload is refused and the old daemon keeps running. One bad case: a new build that crashes after the check passed loses every pane.
+-  - Level 1, a script that rebuilds and restarts, adds nothing for him: it is his manual upgrade, automated (5 s, every program and the history lost). Level 3, a host process per pane, is paper only: 600 to 1,000 lines and a redesign of ADR-002, for surviving a daemon crash.
+-  - Not tested: real Claude or Codex agents, a real Ghostty window, reload during copy mode, many reloads over hours.
+ - [ ] **CI: hold.** Checks run locally, which is likely faster, and macOS runners cost money.
+ - [ ] **Spaces.** A single space for now; they wait until the single-space tool is far more advanced. Known before building: the daemon has one front tab, one window size and one focus flag for all clients, so two windows on two spaces is a bigger change than the list of spaces; pane and space names would share one set of names (`ph attach <word>` already means a pane); what "wipe" deletes for a throwaway space is not defined. The 8 questions are on `research/prototypes/spaces-sidebar.html`.
+ - [ ] **Tab groups, temporary sessions inside a project, how sessions relate** (ADR-001).
+diff --git a/adrs/README.md b/adrs/README.md
+index c19b1ff..044cda8 100644
+--- a/adrs/README.md
++++ b/adrs/README.md
+@@ -40,7 +40,7 @@ The block is written by `make modgraph` from the paths in `src/`, and `make lint
+ <!-- modgraph: written by `make modgraph`, do not edit by hand -->
+ ```mermaid
+ flowchart TD
+-  main --> client & find & notify & quick & screen & server & setup
++  main --> client & find & notify & proto & quick & screen & server & setup
+   agents --> proc
+   client --> fx & proto
+   copy --> input & screen & vt
+@@ -49,11 +49,11 @@ flowchart TD
+   find --> agents & client & draw & index & look & proc & rows & temp
+   fx --> draw & layout & look
+   index --> agents & client & temp
+-  input --> vt
++  input --> proto & vt
+   layout
+   look
+   marks --> look
+-  notify --> client & layout
++  notify --> client & layout & proto
+   proc
+   proto
+   pty
+diff --git a/adrs/agents.md b/adrs/agents.md
+index 0c9b218..d6c1bde 100644
+--- a/adrs/agents.md
++++ b/adrs/agents.md
+@@ -198,7 +198,7 @@ Why: "where did this come from" is the one question he had; a tree of kinds of r
+ 
+ ## The `ph` commands are one request each, for the owner and for agents alike
+ 
+-`src/main.rs` maps each command to one request on its own connection: `ls` (`state`), `new` (`newtab`), `send` (`send`, then `key Enter` with `--enter`), `read`, `wait`, `close` (`kill`), `keep`, `rename-tab`, `look`, `notify`, `move` (`move-focus`), `attach`, `kill-server`. The commands of the palette (`find`, `show`, `open`, `finder`, `project`) and of temporary work (`quick`, `tmp`, and `keep` for a session that is closed) are the exception: they work on the index and on files, and ask the daemon with `panes`, `newtab`, `split`, `focus` and `send`. Each prints plain text or, with `--json`, the reply as JSON. `ls` without `--json` is laid out for a person (the session, its tabs, their panes) and may change; `ls --json` is a stable flat list, and what agents and workflows read. Panes are named `p<id>` unless named, and a bare number means that pane. Every request carries `from`, the caller's `PH_PANE`, and a pane opened by a request from a pane does not take the owner's focus. `ph wait` is answered when the pane's state or screen changes, never by polling, and means the states that `ph ls` shows (`Core::shown`); only `done` also matches after the owner has seen it, so an agent waiting for another does not miss the end because he was watching. Requests with no command of their own (`move-pane`, `move-tab`, `get-buffer` and the rest of `docs/protocol.md`) are reachable through the hidden `ph do SOCK JSON`; `ph daemon` and `ph screen-text` are also hidden, for the daemon itself and the tests.
++`src/main.rs` maps each command to one request on its own connection: `ls` (`state`), `new` (`newtab`), `send` (`send`, then `key Enter` with `--enter`), `read`, `wait`, `close` (`kill`), `keep`, `rename-tab`, `look`, `notify`, `move` (`move-focus`), `attach`, `reload`, `kill-server`. The commands of the palette (`find`, `show`, `open`, `finder`, `project`) and of temporary work (`quick`, `tmp`, and `keep` for a session that is closed) are the exception: they work on the index and on files, and ask the daemon with `panes`, `newtab`, `split`, `focus` and `send`. Each prints plain text or, with `--json`, the reply as JSON. `ls` without `--json` is laid out for a person (the session, its tabs, their panes) and may change; `ls --json` is a stable flat list, and what agents and workflows read. Panes are named `p<id>` unless named, and a bare number means that pane. Every request carries `from`, the caller's `PH_PANE`, and a pane opened by a request from a pane does not take the owner's focus. `ph wait` is answered when the pane's state or screen changes, never by polling, and means the states that `ph ls` shows (`Core::shown`); only `done` also matches after the owner has seen it, so an agent waiting for another does not miss the end because he was watching. Requests with no command of their own (`move-pane`, `move-tab`, `get-buffer` and the rest of `docs/protocol.md`) are reachable through the hidden `ph do SOCK JSON`; `ph daemon` and `ph screen-text` are also hidden, for the daemon itself and the tests.
+ 
+ Why: one small command set that an agent and the owner share is easier to teach and to test than a tool server, which is not planned.
+ 
+diff --git a/adrs/engine.md b/adrs/engine.md
+index 4f0e803..0df64a0 100644
+--- a/adrs/engine.md
++++ b/adrs/engine.md
+@@ -1,6 +1,6 @@
+ # Engine
+ 
+-Scope: `src/server.rs`, `src/core.rs` (the loop, opening, closing and moving panes, layout), `src/core/pane.rs`, `src/core/popup.rs`, `src/core/list.rs`, `src/core/requests.rs`, `src/core/saved.rs`, `src/proto.rs`, `src/stream.rs`, `src/pty.rs`, `src/proc.rs`, `src/layout.rs`, `src/screen.rs`, `src/vt.rs`, `src/vt/ffi.rs`, `build.rs`, the library pin in `Makefile`, and `docs/protocol.md`.
++Scope: `src/server.rs`, `src/core.rs` (the loop, opening, closing and moving panes, layout), `src/core/pane.rs`, `src/core/popup.rs`, `src/core/list.rs`, `src/core/requests.rs`, `src/core/saved.rs`, `src/core/reload.rs`, `src/proto.rs`, `src/stream.rs`, `src/pty.rs`, `src/proc.rs`, `src/layout.rs`, `src/screen.rs`, `src/vt.rs`, `src/vt/ffi.rs`, `build.rs`, the library pin in `Makefile`, and `docs/protocol.md`.
+ 
+ The engine is one background daemon that owns every pane's program, its pty and its screen, so closing a window loses nothing and a restart brings the layout back. It has to stay up for weeks with twenty or more panes, never block on a slow program or client, and survive malformed input from either side. The reasoning is in ADR-002 of the design record (`.github/adrs/001-agentic-multiplexer/adrs/ADR-002-the-engine.md`).
+ 
+@@ -16,13 +16,13 @@ Why: the owner closes windows and reboots; the panes and agents must not care. A
+ 
+ `core::Core` holds every pane, terminal, tab and client, and runs on one thread (`Core::run`). Everything else runs on its own threads and talks to the core only through the `core::Msg` channel: the accept loop and one thread per connection (`server.rs`), and per pane a reader and a writer (`Core::start_pane`), and per stream client a writer (`stream.rs`). One thread waits for signals: the stop signals, and SIGCHLD when a program ended (`server::run`). The loop takes a batch of messages, feeds each pane's output to its terminal in one `vt_write` without reordering it against requests or exits, then ticks timers and draws. With nothing due it blocks on the channel, so an idle daemon uses no CPU. A panic while handling one request is caught and answered as an error, and one while handling any other message, a pane's output, a timer or a frame costs only that piece of work (`Core::guard`) and is said on stderr; the daemon goes on. A crash inside the C library still ends it.
+ 
+-The methods of `Core` are spread over files by the kind of work: `core.rs` has the struct, the loop, opening, closing and moving panes, focus, attention and layout; `core/pane.rs` one pane and its program; `core/keys.rs` typing, bindings and the mouse; `core/popup.rs` the pane that floats over a tab; `core/list.rs` the overview of all tabs and panes; `core/render.rs` frames; `core/requests.rs` the socket's requests, `ph wait` and the snapshot; `core/saved.rs` save and restore. They are child modules of `core` that add to the same `impl Core`, so they read its fields and call each other directly. There are no traits or messages between them and none holds state of its own.
++The methods of `Core` are spread over files by the kind of work: `core.rs` has the struct, the loop, opening, closing and moving panes, focus, attention and layout; `core/pane.rs` one pane and its program; `core/keys.rs` typing, bindings and the mouse; `core/popup.rs` the pane that floats over a tab; `core/list.rs` the overview of all tabs and panes; `core/render.rs` frames; `core/requests.rs` the socket's requests, `ph wait` and the snapshot; `core/saved.rs` save and restore; `core/reload.rs` handing over to a new build. They are child modules of `core` that add to the same `impl Core`, so they read its fields and call each other directly. There are no traits or messages between them and none holds state of its own.
+ 
+ Why: libghostty-vt terminals are not `Send`, so the compiler keeps them on one thread, and one owner makes every state change easy to reason about.
+ 
+ ## Nothing the core does waits on a program or a client
+ 
+-Typing for a pane goes through its writer thread (`InputQ`); past `MAX_PENDING_INPUT` unread bytes new input is dropped rather than queued. Only a single byte, a letter typed, is written by the core itself when nothing is queued: a pty that polls as writable has room for one (`pty::write_byte`, `i04`). A pane's reader takes a credit (`Credit`, `PTY_CREDIT` chunks in flight) before handing output to the core, so a flooding program waits for the core instead of filling memory. Input waits up to `READY_WAIT` for the program's first output, so text sent to a new pane is not echoed by the tty before the program has set up its terminal. A stream client has a queue with a byte budget (`stream::Sub::push`); over it, the client is closed and counted in the snapshot's `drops`. A frame of up to 2 KiB for a client with nothing queued and room in its socket is written by the core itself (`Sub::sent_now`): a socket that polls as writable takes that much whole, so this cannot wait, and the echo of a key is spared a thread's waking up. Do not send with MSG_DONTWAIT instead: macOS does not heed it and the core hangs on a client that stopped reading (`f4a`, `w10`, `w13`, `w14` say so).
++Typing for a pane goes through its writer thread (`InputQ`), one queue of bytes that is emptied by writes which never wait, so what is left in it is exactly what the program has not been given; past `MAX_PENDING_INPUT` unread bytes new input is dropped rather than queued. Only a single byte, a letter typed, is written by the core itself when nothing is queued: a pty that polls as writable has room for one (`pty::write_byte`, `i04`). A pane's reader takes a credit (`Credit`, `PTY_CREDIT` chunks in flight) before handing output to the core, so a flooding program waits for the core instead of filling memory. Input waits up to `READY_WAIT` for the program's first output, so text sent to a new pane is not echoed by the tty before the program has set up its terminal. A stream client has a queue with a byte budget (`stream::Sub::push`); over it, the client is closed and counted in the snapshot's `drops`. A frame of up to 2 KiB for a client with nothing queued and room in its socket is written by the core itself (`Sub::sent_now`): a socket that polls as writable takes that much whole, so this cannot wait, and the echo of a key is spared a thread's waking up. Do not send with MSG_DONTWAIT instead: macOS does not heed it and the core hangs on a client that stopped reading (`f4a`, `w10`, `w13`, `w14` say so).
+ 
+ Why: one stuck program or client must never freeze the other panes or the owner's typing.
+ 
+@@ -58,9 +58,9 @@ Why: every pane inherits the daemon's environment for as long as it lives, so a
+ 
+ ## Clients and daemons check the protocol version first
+ 
+-`proto::PROTO` is the protocol a build speaks. Every `ph` command and the client send `{"op":"version"}` before anything else and stop with a clear message on a mismatch (`client::check_version`); a daemon that predates versions answers with no `v`, which reads as 1. `kill-server` always goes through, so an old daemon can be stopped. Raise `PROTO` whenever a request, reply or frame changes meaning.
++`proto::PROTO` is the protocol a build speaks. Every `ph` command and the client send `{"op":"version"}` before anything else and stop with a clear message on a mismatch (`client::check_version`); a daemon that predates versions answers with no `v`, which reads as 1. `kill-server` and `reload` always go through (`proto::any_version`), so an old daemon can be stopped or replaced. Raise `PROTO` whenever a request, reply or frame changes meaning.
+ 
+-Why: after an upgrade the old daemon keeps running, and a new client must not send it requests it would misread.
++Why: an old daemon runs on until it is reloaded, and a new client must not send it requests it would misread.
+ 
+ ## Each tab is a binary split tree, and every pane has a whole box
+ 
+@@ -86,6 +86,27 @@ Why: the default holds about a 50,000-line history at 118 columns
+ 
+ Why: the machine gets rebooted and the owner wants his agents back; a shell in the right folder is a safe base for anything else.
+ 
++## `ph reload` replaces the daemon and stops nothing
++
++`src/core/reload.rs`. The daemon executes the ph that is now at its own path (`current_exe`), in its own process: same pid, so the programs in the panes stay its children, and their ptys never close. It hands over, by descriptor number, the ptys, the lock, the listening socket and the connections of the attached clients, and as JSON in a file without a name everything else. A pane's screen goes as the bytes that make it again, scrollback and all (`screen::redraw_joined`), never as the library's memory, so a new libghostty-vt does not break it. Since the socket itself is handed over there is no moment without a daemon: who connects waits in its queue. Since the clients' connections are handed over, a client is not told and does not reconnect; what is typed meanwhile waits in its connection.
++
++In order: the new build is asked with `ph handover-check` whether it can read a handover without the screens, on a thread, while everything goes on. If not, the reload is refused with the reason and nothing has changed. Then every thread that reads stops before its next read (`pty::readable` waits for a connection and a stop pipe together; the reader of a pane is interrupted by a signal, `pty::interrupt`, since asking before every read made a program that prints a lot a third slower), what they had read and the requests that are in are dealt with, and the exec follows. The new build adopts the panes (`Core::watch_pane`, which a new pane goes through too), sends each client one whole frame, and reaps what ended meanwhile. A handover that fails after the check, on either side, becomes an ordinary restart that brings the layout back (`reload::restart`). One case is not caught: a new build that crashes the process after the check. Then what ran is gone and the next `ph` restores the layout.
++
++**The rule: every piece of state in the daemon is saved, handed over, or lost on reload on purpose.** `Core::hand`, `hand_pane`, `hand_client` and `Notify::hand` take their structs apart by naming every field, without `..`. So a field that is added does not compile until somebody has put it in one of the three groups.
++
++| Bin | What is in it |
++|---|---|
++| Saved | What the layout file has: tabs, names, zoom, focus, window size, the terminal's facts, the settings of the look and of notifications. |
++| Handed over | Each pane's program, screen, scrollback, modes, title and size, what it said of itself and since when, its agent and temporary mark, how far its view is scrolled back, and typing the program has not read. The clients, with the window each is in, when he last used it, half a paste and the prefix key. The popup and what waits under it, the overview and its filter, the sidebar's keys, a tab name being typed. Every notification that is up or due. The copy buffer, closed programs still to be killed, where the colours are in their turn. |
++| Lost, and he can notice | Copy mode and a selection (the view stays where it was), a mouse drag, the 0.6 s in which resize keys repeat. Colours that a program changed with OSC 4, 10, 11 or 12, which only it could ask for. Saved cursors and pushed keyboard modes below the ones in force. |
++| Lost, and nobody can | Caches of what is drawn, looked up or on its way across the screen: made again for the first frame. |
++
++`ph wait` asks again by itself. A `subscribe` stream ends, as when the daemon stops. What was discarded is moved to `~/.ph/held` before the exec, and the hourly deletion starts again with the new build.
++
++A handover is a contract between two builds. A field may be added with a default and may be removed. `HANDOVER` goes up when one changes its meaning, and also when the frames between an attached client and the daemon do, since the client is still of the old build: then the reload is refused. `PROTO` may differ: the client stays, the status line says for 10 s that this window runs the ph from before, and a palette that was open closes. If the new build ships another shader, the window is drawn in cells, as when he attaches with the old one.
++
++Why: the owner upgrades ph often while agents work in it, and each upgrade ended every program and all scrollback. We rejected a client that reconnects or executes itself again (its connection can simply stay open), and a host process per pane (it would also survive a crash, for 600 to 1,000 lines and a second protocol). The spike and its measurements are in `.github/adrs/001-agentic-multiplexer/research/spikes/hot-reload/REPORT.md`.
++
+ ## The log records commands and state changes, never pane output
+ 
+ With a log path, `Core::log` appends one JSON line per request (except `state` and `redraw`), key binding, client leaving, pane exit and status change. Typed data is logged as its length only. There is no export to a workflow yet.
+diff --git a/adrs/features.md b/adrs/features.md
+index ff61596..52fda0f 100644
+--- a/adrs/features.md
++++ b/adrs/features.md
+@@ -184,6 +184,15 @@ What ph does for you today, feature by feature, so we can check that the intent
+ | Keep a saved layout this build cannot read, instead of having it written over. | automatic; `~/.ph/daemon.log` says where it is kept | `r05` |
+ | Start afresh on purpose. | `ph kill-server` | `d17` |
+ 
++## Upgrading ph
++
++| What you can do, and why | How | Proof |
++|---|---|---|
++| Put a new ph in the place of the one that runs, and keep every program, its scrollback, your layout and your window. | `ph reload`, `make reinstall` | `u01`, `u04`, `u05`, `u06`, and 200 in a row in the battery. Real: Claude Code 2.1.357 and Codex 0.180.0, logged out, reloaded 6 times with a line half typed; a Ghostty window with the shader, 3 times. |
++| Keep the notifications, the window a click on one raises, the shader's look and the logos through it. | the same | `u07`, `u08`, `u10` |
++| Never lose anything to a build that cannot take over: it is asked first, and refused with the reason. | the same | `u02`. A build that fails after it said yes ends in a restart with your layout: `u03`. |
++| Go on in the same window after an upgrade that changed the protocol or the shader, and be told. | the same | `u09` |
++
+ ## The `ph` commands and the skill
+ 
+ The same commands work for you and for an agent in a pane.
+diff --git a/adrs/verification.md b/adrs/verification.md
+index 3d74603..16bd845 100644
+--- a/adrs/verification.md
++++ b/adrs/verification.md
+@@ -48,7 +48,7 @@ Why: tests of internals freeze the design and pass while the tool is broken; the
+ 
+ ## The battery abuses a daemon before every merge
+ 
+-`make battery` runs seven parts (`ALL_PARTS` in `tools/runner/src/bin/runner/battery.rs`), each against its own daemon: a soak of 22 panes over 8 tabs with agents cycling states for ten minutes, churn of thousands of opens and closes, faults (killed programs, stalled and half-open clients, an unwritable state file, a second daemon on a live socket), protocol fuzzing, hostile program output, input fuzzing and a restart loop. Each part passes or fails on a rule written next to it, and a watchdog kills a daemon that grows past 3 GB. `make battery-quick` is the same with a one-minute soak and a tenth of the iterations, for use while developing.
++`make battery` runs eight parts (`ALL_PARTS` in `tools/runner/src/bin/runner/battery.rs`), each against its own daemon: a soak of 22 panes over 8 tabs with agents cycling states for ten minutes, churn of thousands of opens and closes, faults (killed programs, stalled and half-open clients, an unwritable state file, a second daemon on a live socket), protocol fuzzing, hostile program output, input fuzzing, a restart loop, and 200 reloads under 20 panes that print while a client types. Each part passes or fails on a rule written next to it, and a watchdog kills a daemon that grows past 3 GB. `make battery-quick` is the same with a one-minute soak and a tenth of the iterations, for use while developing.
+ 
+ Why: ph is meant to run twenty or more panes for weeks; leaks, hangs and crashes show up only under time and abuse.
+ 
+diff --git a/docs/protocol.md b/docs/protocol.md
+index 5a51fb6..e00c1b8 100644
+--- a/docs/protocol.md
++++ b/docs/protocol.md
+@@ -86,6 +86,8 @@ The command is worked out when the session is found and saved in the layout, so
+ 
+ The snapshot (section 4) gives each pane's `session`: the id of the agent session last seen in it.
+ 
++**Reload.** `reload` (section 3) has the daemon execute the program at the path it was started from, in the same process, with `daemon {sock} {state} [{log}] restore`. Before that it runs `<that program> handover-check` with a handover without screens on its standard input; the answer is one line on its standard output, `ok` or why not, within 20 s. Anything but `ok` refuses the reload and nothing has changed. The new process finds the descriptor of the whole handover in `PH_HANDOVER`. Panes keep their programs, ptys (which are not resized), screens and scrollback; `{sock}` is the same listening socket throughout, so a connection made meanwhile waits and is served by the new daemon; `ui` connections stay open and get one whole frame. A `wait` is answered with the error `ph was reloaded meanwhile: ask again`, and `ph wait` does, with the time that is left. `subscribe` connections are closed after what was queued. A `ui` client that has not read what it was sent within 0.5 s is closed. Copy mode, a selection and a drag end. If the new program cannot read the handover after all, it starts as it would with `restore` after a daemon that died. The form of the handover is the daemon's own.
++
+ **Save.** Write `{state}` after every request that changes anything, including focus and tab switches, atomically (write a temporary file, then rename). The file format is the daemon's own; only the restore behaviour is tested.
+ 
+ **Temporary panes.** The mark is saved with the layout and comes back with the pane. When the daemon sees the agent session in one (above), it notes it as temporary, and the session of its `parent`'s pane as the one it was started from. When such a pane goes, closed or because its program ended, its sessions are noted as discarded at once. When its programs have ended, its folder and what the agents kept of its sessions (Claude Code's transcript and the folder of the same name beside it, Codex's rollout, Copilot's `session-state/<id>`) are renamed into `~/.ph/held/<key>/`. `ph tmp restore` puts all of it back and opens it. After 24 hours (`temp::HELD`) it is deleted; the daemon looks when it starts and every hour. Stopping the daemon discards nothing that is in a tab; what ran in the popup is held when the next one starts. Nothing else in an agent's files is touched, and no folder outside of `~/.ph/tmp`.
+@@ -145,13 +147,13 @@ Request fields (all optional except `op`):
+ | `temporary` | string | `newtab`, `split`: the pane is temporary, with this key |
+ | `parent` | string | `newtab`, `split`: the pane it was started from |
+ | `from` | string | the asking pane's `PH_PANE` (the `ph` commands send it), for the log and, later, ADR-003's grants |
+-| `v` | int | the client's protocol version (2 now); a daemon refuses any other but 0 (not said), except for `kill-server` |
++| `v` | int | the client's protocol version (3 now); a daemon refuses any other but 0 (not said), except for `kill-server` and `reload` |
+ 
+ `data` is base64 because the first daemon's JSON encoder wrote byte arrays that way. It is binary-safe and every language has base64, so it stays the rule. `a` and `b` are overloaded integers from round 3, also an accident; new ops use named fields instead.
+ 
+ Reply: `{"ok":true|false, "v":3, "err":"...", "id":N, "text":"...", "data":"base64"}`. `ok` and `v`, the daemon's protocol version, are always present.
+ 
+-**Versions.** The `ph` commands and the client first send `{"op":"version"}` and stop with a clear message if the reply's `v` is not theirs (a daemon from before versions replies with no `v`, read as 1, and never gets a request it could misread). `kill-server` always goes through, so an old daemon can be stopped. Raise the version whenever a request, reply or frame changes meaning.
++**Versions.** The `ph` commands and the client first send `{"op":"version"}` and stop with a clear message if the reply's `v` is not theirs (a daemon from before versions replies with no `v`, read as 1, and never gets a request it could misread). `kill-server` and `reload` always go through, so an old daemon can be stopped or replaced. The reply's `id` is how many reloads the daemon has been through. Raise the version whenever a request, reply or frame changes meaning.
+ 
+ | op | What it does | Reply |
+ |---|---|---|
+@@ -178,6 +180,7 @@ Reply: `{"ok":true|false, "v":3, "err":"...", "id":N, "text":"...", "data":"base
+ | `subscribe` | Turns the connection into a stream (section 7). | ok, then frames |
+ | `ui` | An attached client (section 7): `cols`, `rows`, `cwd`, `ascii`. With `pane`, "attach to one pane". With no tabs yet, opens one in `cwd`. | ok, then `O` frames |
+ | `wait` | Reply once `pane`'s state as drawn (`shown` in section 4, what `ph ls` shows) is one of `state`, or once `text` is on its visible screen; error if the pane closes or `timeout_ms` passes. Checked when the pane's output or state changes, never polled. A finished agent is `idle` once the owner has seen it, as in `ph ls`, but still ends a wait for `done`, which would otherwise never end when he was watching. | `text` = the state, or the text |
++| `reload` | Put the ph at the daemon's path in its place (section 1, Reload). The reply comes when that one has said that it can take over, just before the exec; an error says why not. That it did take over shows in the `id` of the next `version`. | `id` = that number |
+ | `kill-server` | Remove the layout file and stop as on SIGTERM. | ok |
+ | `look` | The settings of the look. `text` = `glow=high pad=1`: change those, all or none, for every client at once. | `text` = every setting with its choices, and who draws now |
+ | `clicked` | Sent by the app after a click with such a window: `text` = empty if Ghostty brought it to the front, `refused` if macOS does not let the app control Ghostty, else what Ghostty said. Kept with the layout, for `ph notify`. | ok |
+@@ -214,6 +217,7 @@ The window:
+ | `subs` | Open stream connections. |
+ | `drops` | Feature 4: stream clients dropped for going over budget, since start. |
+ | `unhandled` | Input sequences or prefix keys that did nothing. |
++| `reloads` | Reloads (section 1) since the daemon was started. |
+ | `save_error` | Only while the layout cannot be saved: why. |
+ 
+ Each of `tabs`:
+diff --git a/src/client.rs b/src/client.rs
+index cc6c756..d2f3e0a 100644
+--- a/src/client.rs
++++ b/src/client.rs
+@@ -104,7 +104,7 @@ pub fn check_version() -> Result<(), String> {
+ pub fn call_from(from: &str, mut req: Value) -> Result<Value, String> {
+     req["from"] = json!(from);
+     req["v"] = json!(proto::PROTO);
+-    if req["op"] != "kill-server" {
++    if !proto::any_version(req["op"].as_str().unwrap_or_default()) {
+         check_version()?;
+     }
+     let reply = raw(&sock(), &req.to_string());
+diff --git a/src/core.rs b/src/core.rs
+index 931831f..40690f4 100644
+--- a/src/core.rs
++++ b/src/core.rs
+@@ -8,13 +8,14 @@
+ // stream output through a per-client queue with a byte budget.
+ //
+ // The rest of `impl Core` is in src/core/, one file per kind of work: pane.rs,
+-// keys.rs, list.rs, popup.rs, render.rs, requests.rs, saved.rs, temp.rs. Same struct, same thread; they
++// keys.rs, list.rs, popup.rs, reload.rs, render.rs, requests.rs, saved.rs, temp.rs. Same struct, same thread; they
+ // are only separate files. Here: the struct, the loop, opening, closing and
+ // moving panes, attention and layout.
+ mod keys;
+ mod list;
+ mod pane;
+ mod popup;
++pub mod reload;
+ mod render;
+ mod requests;
+ mod saved;
+@@ -35,11 +36,12 @@ use keys::Drag;
+ use list::{List, Side};
+ use pane::{LEARN_AFTER, Pane, cursor_shape};
+ use popup::Popup;
++use reload::Reload;
+ use render::{CLIENT_BEHIND, Client, FRAME, folder_name};
+ use requests::Wait;
+ use serde::{Deserialize, Serialize};
+ use std::collections::BTreeMap;
+-use std::os::fd::AsRawFd;
++use std::os::fd::{AsRawFd, RawFd};
+ use std::os::unix::net::UnixStream;
+ use std::sync::mpsc::{Receiver, Sender, SyncSender};
+ use std::time::{Duration, Instant};
+@@ -61,6 +63,8 @@ pub enum Msg {
+     /// One program or more ended (SIGCHLD).
+     Exited,
+     SubGone(u64),
++    /// Whether the ph at our path can take over, or why not (reload.rs).
++    Checked(Result<(), String>),
+     Shutdown,
+ }
+ 
+@@ -78,6 +82,7 @@ pub struct Tab {
+     pub zoom: Option<PaneId>,
+ }
+ 
++#[derive(Clone)]
+ pub struct Config {
+     pub state_path: String,
+     pub log_path: String,
+@@ -86,8 +91,11 @@ pub struct Config {
+     pub default_argv: Vec<String>,
+     pub scrollback_bytes: usize,
+     pub client_buffer: usize,
++    /// The lock and the listening socket, which a reload hands over.
++    pub fds: (RawFd, RawFd),
+ }
+ 
++/// A new field also goes into one of the three bins at the top of reload.rs.
+ pub struct Core {
+     cfg: Config,
+     tx: Sender<Msg>,
+@@ -186,6 +194,11 @@ pub struct Core {
+     side_keys: Option<List>,
+     side: Side,
+     aged: Instant,
++    /// A `ph reload` under way, how many there were, and the threads it waits for,
++    /// which move away what was discarded.
++    reload: Option<Reload>,
++    reloads: u32,
++    holding: Vec<std::thread::JoinHandle<()>>,
+ }
+ 
+ impl Core {
+@@ -244,6 +257,9 @@ impl Core {
+             side_keys: None,
+             side: Side::default(),
+             aged: Instant::now(),
++            reload: None,
++            reloads: 0,
++            holding: Vec::new(),
+             bell: false,
+             clip: None,
+             drag: None,
+@@ -312,21 +328,14 @@ impl Core {
+             // with requests or exits.
+             let mut out: BTreeMap<PaneId, (Vec<u8>, i32)> = BTreeMap::new();
+             for m in batch {
+-                match m {
+-                    Msg::PtyOut(id, b) => {
+-                        let e = out.entry(id).or_default();
+-                        e.0.extend_from_slice(&b);
+-                        e.1 += 1;
+-                    }
+-                    other => {
+-                        self.flush_output(&mut out);
+-                        self.guard("a message", |c| c.handle(other));
+-                    }
+-                }
++                self.take_in(m, &mut out);
+             }
+             self.flush_output(&mut out);
+             self.guard("a timer", Self::tick);
+             self.guard("a frame", Self::render);
++            if self.reload_due() && std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.hand_over(&rx))).is_err() {
++                reload::restart(&self.cfg);
++            }
+             if let Some(t) = self.shutting
+                 && (self.dying.is_empty() || Instant::now() > t + Duration::from_millis(500))
+             {
+@@ -340,6 +349,20 @@ impl Core {
+         }
+     }
+ 
++    fn take_in(&mut self, m: Msg, out: &mut BTreeMap<PaneId, (Vec<u8>, i32)>) {
++        match m {
++            Msg::PtyOut(id, b) => {
++                let e = out.entry(id).or_default();
++                e.0.extend_from_slice(&b);
++                e.1 += 1;
++            }
++            other => {
++                self.flush_output(out);
++                self.guard("a message", |c| c.handle(other));
++            }
++        }
++    }
++
+     /// Run one piece of the loop's work. A panic in it is a bug, but one
+     /// bug must not end every pane's program: it costs that piece of work
+     /// and is said on stderr. Requests have their own guard, to answer.
+@@ -374,6 +397,8 @@ impl Core {
+                 self.log(serde_json::json!({"op": "wait", "from": r.from, "pane": r.pane, "state": r.state, "len": r.text.len()}));
+                 self.wait(&r, reply)
+             }
++            Msg::Req(r, _, reply) if r.op == "reload" => self.ask_reload(reply),
++            Msg::Checked(r) => self.checked(r),
+             Msg::Req(r, conn, reply) => {
+                 let op = r.op.clone();
+                 let mut entry = (!matches!(op.as_str(), "state" | "panes" | "redraw")).then(|| {
+@@ -432,7 +457,7 @@ impl Core {
+         let now = Instant::now();
+         let mut due: Option<Instant> = self.dying.iter().filter(|d| !d.2).map(|d| d.1).chain(self.waits.iter().filter_map(|w| w.3)).chain(self.panes.values().filter_map(|p| p.learn_due)).chain(self.look_due).chain(self.leave.map(|l| l.1)).chain(self.notice.as_ref().map(|n| n.2)).chain(self.notify.due()).chain(self.shader_due()).chain(self.spin_due()).chain(self.step_due()).chain(self.power_due()).chain(self.ages_due()).chain(self.dec.due()).chain(self.ui.iter().filter_map(|c| c.dec.due())).chain(self.panes.values().filter_map(|p| p.seen.borrow().held)).min();
+         let behind = self.ui.iter().any(|c| c.sub.queued() > CLIENT_BEHIND);
+-        if self.shutting.is_some() || !self.dying.is_empty() || (behind && self.dirty) {
++        if self.shutting.is_some() || !self.dying.is_empty() || self.reload_waits() || (behind && self.dirty) {
+             due = Some(due.map_or(now + Duration::from_millis(20), |d| d.min(now + Duration::from_millis(20))));
+         }
+         // A change waiting for its frame. (With a client behind, the 20 ms
+diff --git a/src/core/list.rs b/src/core/list.rs
+index a0daeb6..aae8542 100644
+--- a/src/core/list.rs
++++ b/src/core/list.rs
+@@ -13,6 +13,7 @@ use crate::layout::{self, PaneId, Rect};
+ use crate::look::{self, mix};
+ use crate::rows::{self, Filter, Row};
+ use crate::vt::{Key, Mods, Style};
++use serde::{Deserialize, Serialize};
+ use std::time::{Duration, Instant};
+ 
+ /// In a narrower window there is no sidebar: two panes beside it would each
+@@ -24,7 +25,7 @@ const AGES: Duration = Duration::from_secs(20);
+ const BOTH: i32 = 70;
+ 
+ /// The list that has the keys, in the popup or in the sidebar.
+-#[derive(Default)]
++#[derive(Clone, Default, Serialize, Deserialize)]
+ pub(super) struct List {
+     /// The pane selected.
+     pub(super) at: PaneId,
+diff --git a/src/core/pane.rs b/src/core/pane.rs
+index a7a3f2d..247797a 100644
+--- a/src/core/pane.rs
++++ b/src/core/pane.rs
+@@ -11,10 +11,9 @@ use crate::proc;
+ use crate::pty;
+ use crate::vt::{self, Coordinate, Point, StatusKind, StatusState, Terminal};
+ use std::cell::{Cell, RefCell};
++use std::collections::VecDeque;
+ use std::os::fd::{AsRawFd, OwnedFd};
+ use std::rc::Rc;
+-use std::sync::atomic::{AtomicUsize, Ordering};
+-use std::sync::mpsc::Sender;
+ use std::sync::{Arc, Condvar, Mutex};
+ use std::time::{Duration, Instant};
+ 
+@@ -89,31 +88,93 @@ impl vt::Effects for Fx {
+ }
+ 
+ /// Input for one pane's program, written by its own thread so a program that
+-/// stops reading cannot block the core.
++/// stops reading cannot block the core. What is in it has not reached the
++/// program, to the byte, so a reload can hand the rest over.
+ #[derive(Clone)]
+ pub(super) struct InputQ {
+-    tx: Sender<Vec<u8>>,
+-    pending: Arc<AtomicUsize>,
++    q: Arc<(Mutex<Queue>, Condvar)>,
+     pty: Rc<OwnedFd>,
+     /// The program has written something (see READY_WAIT).
+     ready: Rc<Cell<bool>>,
+ }
+ 
++#[derive(Default)]
++struct Queue {
++    bytes: VecDeque<u8>,
++    /// The writer is to end, or has.
++    closed: bool,
++}
++
+ impl InputQ {
++    fn lock(&self) -> std::sync::MutexGuard<'_, Queue> {
++        self.q.0.lock().unwrap_or_else(|e| e.into_inner())
++    }
++
+     pub(super) fn send(&self, b: Vec<u8>) {
+-        if b.is_empty() {
++        let mut q = self.lock();
++        if b.is_empty() || q.closed {
+             return;
+         }
+-        let n = b.len();
+-        if n == 1 && self.pending.load(Ordering::SeqCst) == 0 && self.ready.get() && pty::write_byte(self.pty.as_raw_fd(), b[0]) {
++        if b.len() == 1 && q.bytes.is_empty() && self.ready.get() && pty::write_byte(self.pty.as_raw_fd(), b[0]) {
+             return; // a letter typed: its echo need not wait for a thread to wake up
+         }
+-        if self.pending.fetch_add(n, Ordering::SeqCst) + n > MAX_PENDING_INPUT {
+-            self.pending.fetch_sub(n, Ordering::SeqCst);
++        if q.bytes.len() + b.len() > MAX_PENDING_INPUT {
+             return; // the program is not reading; drop rather than grow
+         }
+-        if self.tx.send(b).is_err() {
+-            self.pending.fetch_sub(n, Ordering::SeqCst);
++        q.bytes.extend(b);
++        self.q.1.notify_all();
++    }
++
++    /// End the writer; what the program has not been given.
++    pub(super) fn close(&self) -> Vec<u8> {
++        let mut q = self.lock();
++        q.closed = true;
++        self.q.1.notify_all();
++        std::mem::take(&mut q.bytes).into()
++    }
++
++    /// The writer: the only place that waits for the program to read.
++    fn write_out(q: &(Mutex<Queue>, Condvar), mut pty: std::fs::File) {
++        use std::io::Write;
++        let fd = pty.as_raw_fd();
++        let mut waits = true;
++        loop {
++            let mut g = q.0.lock().unwrap_or_else(|e| e.into_inner());
++            if g.bytes.is_empty() && !waits {
++                // Its reader goes back to waiting in the read itself, which is
++                // faster, but not when a reload wants it to stop.
++                pty::waits(fd, true);
++                if pty::stopping() {
++                    pty::waits(fd, false);
++                }
++                waits = true;
++            }
++            while g.bytes.is_empty() && !g.closed {
++                g = q.1.wait(g).unwrap_or_else(|e| e.into_inner());
++            }
++            if g.closed {
++                return;
++            }
++            // Written under the lock, which takes no time, since it takes what
++            // fits and does not wait: so what is left is known to the byte.
++            if waits {
++                pty::waits(fd, false);
++                waits = false;
++            }
++            match pty.write(g.bytes.as_slices().0) {
++                Ok(n) => drop(g.bytes.drain(..n)),
++                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
++                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
++                    drop(g);
++                    let mut p = libc::pollfd { fd, events: libc::POLLOUT, revents: 0 };
++                    // SAFETY: one valid pollfd.
++                    unsafe { libc::poll(&mut p, 1, -1) };
++                }
++                Err(_) => {
++                    g.closed = true;
++                    return;
++                }
++            }
+         }
+     }
+ }
+@@ -163,6 +224,8 @@ pub struct Pane {
+     pub(super) start: u64,
+     pub(super) input: InputQ,
+     pub(super) credit: Arc<Credit>,
++    /// The thread that reads its pty.
++    pub(super) reader: std::thread::JoinHandle<()>,
+     pub cols: u16,
+     pub rows: u16,
+     pub state: String,
+@@ -183,7 +246,7 @@ pub struct Pane {
+     /// are trimmed, so new output never moves what the owner is reading.
+     pub(super) hold: Option<vt::Tracked>,
+     /// Which screen the hold was made on: a switch drops it.
+-    held_alt: bool,
++    pub(super) held_alt: bool,
+     pub(super) msg: String,
+     /// The pane as last read for drawing, while its tab is in front. While its
+     /// program holds the screen this stays the last whole frame.
+@@ -285,6 +348,11 @@ impl Pane {
+         }
+     }
+ 
++    /// Show the pane so many rows back.
++    pub(super) fn show_back(&mut self, rows: u32) {
++        self.show(Some(self.bottom() as i64 - rows as i64));
++    }
++
+     /// After output or a resize: a held view stays on the rows it showed.
+     /// A switch to or from the alternate screen ends it.
+     pub(super) fn keep_view(&mut self) {
+@@ -330,6 +398,7 @@ impl Pane {
+ impl Drop for Pane {
+     fn drop(&mut self) {
+         self.credit.close();
++        self.input.close();
+     }
+ }
+ 
+@@ -344,57 +413,63 @@ pub(super) struct Fg {
+ 
+ impl Core {
+     pub(super) fn start_pane(&mut self, id: PaneId, name: String, argv: Vec<String>, run: Vec<String>, cwd: String, (cols, rows): (u16, u16)) -> Result<(), String> {
+-        let mut term = Terminal::new(cols, rows).map_err(|e| format!("terminal: {e:?}"))?;
+-        let _ = term.set_scrollback_max_lines(None);
+-        let _ = term.set_scrollback_max_bytes(Some(self.cfg.scrollback_bytes));
+         // Every pane knows its own name and the socket, and says it can do
+         // 256 colours and true colour however the daemon was started.
+         let env = [("PH_PANE", name.clone()), ("PH_SOCK", self.cfg.sock_path.clone()), ("COLORTERM", "truecolor".into()), ("PH_DIR", self.dir().unwrap_or_default())];
+         let sp = pty::spawn(&run, &cwd, &env, cols, rows).map_err(|e| format!("start {}: {e}", run.first().map(String::as_str).unwrap_or("")))?;
+-        let pid = sp.pid;
+-        let start = proc::start_time(pid).unwrap_or(0);
+-        let fail = |e: std::io::Error| {
+-            pty::kill_group(pid, libc::SIGKILL);
+-            e.to_string()
+-        };
+-        // Writer thread: the only place that blocks on the program's input.
++        let (pid, start) = (sp.pid, proc::start_time(sp.pid).unwrap_or(0));
++        self.watch_pane(id, name, argv, cwd, (cols, rows), (sp.master, pid, start), false).inspect_err(|_| pty::kill_group(pid, libc::SIGKILL))
++    }
++
++    /// A pane round a program that runs already: one just started, or with
++    /// `known` one that the ph before this one has handed over.
++    #[allow(clippy::too_many_arguments)] // two callers, and a struct would only name them again
++    pub(super) fn watch_pane(&mut self, id: PaneId, name: String, argv: Vec<String>, cwd: String, (cols, rows): (u16, u16), (master, pid, start): (OwnedFd, i32, u64), known: bool) -> Result<(), String> {
++        let mut term = Terminal::new(cols, rows).map_err(|e| format!("terminal: {e:?}"))?;
++        let _ = term.set_scrollback_max_lines(None);
++        let _ = term.set_scrollback_max_bytes(Some(self.cfg.scrollback_bytes));
++        let fail = |e: std::io::Error| e.to_string();
++        // Writer thread: the only place that waits on the program's input.
+         // It holds input until the program has written something (or for
+         // READY_WAIT), so text sent right after a pane opens reaches the
+         // program after it has set up its terminal, instead of being echoed
+         // by the tty's default cooked mode first.
+-        let (wtx, wrx) = std::sync::mpsc::channel::<Vec<u8>>();
+         let (ready_tx, ready_rx) = std::sync::mpsc::sync_channel::<()>(1);
+-        let pending = Arc::new(AtomicUsize::new(0));
+-        let mut wf = std::fs::File::from(sp.master.try_clone().map_err(fail)?);
+-        let master = Rc::new(sp.master);
+-        let wpending = pending.clone();
++        if known {
++            let _ = ready_tx.try_send(());
++        }
++        let wf = std::fs::File::from(master.try_clone().map_err(fail)?);
++        let master = Rc::new(master);
++        let input = InputQ { q: Default::default(), pty: master.clone(), ready: Rc::new(Cell::new(known)) };
++        let q = input.q.clone();
+         std::thread::Builder::new()
+             .name(format!("pane-{id}-in"))
+             .spawn(move || {
+-                use std::io::Write;
+                 let _ = ready_rx.recv_timeout(READY_WAIT);
+-                for b in wrx {
+-                    let ok = wf.write_all(&b).is_ok();
+-                    wpending.fetch_sub(b.len(), Ordering::SeqCst);
+-                    if !ok {
+-                        break;
+-                    }
+-                }
++                InputQ::write_out(&q, wf);
+             })
+             .map_err(fail)?;
+-        let input = InputQ { tx: wtx, pending, pty: master.clone(), ready: Default::default() };
+         // Reader thread, with credits so a flooding program waits for the core.
+         let credit = Arc::new(Credit { m: Mutex::new((PTY_CREDIT, false)), cv: Condvar::new() });
+         let mut rf = std::fs::File::from(master.try_clone().map_err(fail)?);
+         let (rtx, rcredit) = (self.tx.clone(), credit.clone());
+-        std::thread::Builder::new()
++        let reading = pty::Reading::start(); // before the thread runs, so a reload waits for it
++        pty::waits(master.as_raw_fd(), true); // the ph before this one may have left it otherwise
++        let reader = std::thread::Builder::new()
+             .name(format!("pane-{id}-out"))
+             .spawn(move || {
+                 use std::io::Read;
++                let _reading = reading;
+                 let mut buf = [0u8; 4 << 10]; // macOS gives at most 1 KiB of a pty at once
+                 let mut ready = Some(ready_tx);
+-                loop {
++                while !pty::stopping() {
+                     let n = match rf.read(&mut buf) {
++                        Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
++                        // Something is being typed that does not all fit.
++                        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
++                            pty::readable(rf.as_raw_fd(), -1);
++                            continue;
++                        }
+                         Ok(0) | Err(_) => return,
+                         Ok(n) => n,
+                     };
+@@ -408,11 +483,7 @@ impl Core {
+             })
+             .map_err(fail)?;
+         let seen = Rc::new(RefCell::new(Seen::default()));
+-        term.set_effects(Box::new(Fx { input: input.clone(), seen: seen.clone() }))
+-            .map_err(|e| {
+-                pty::kill_group(pid, libc::SIGKILL);
+-                format!("effects: {e:?}")
+-            })?;
++        term.set_effects(Box::new(Fx { input: input.clone(), seen: seen.clone() })).map_err(|e| format!("effects: {e:?}"))?;
+         self.panes.insert(
+             id,
+             Pane {
+@@ -427,6 +498,7 @@ impl Core {
+                 pid,
+                 start,
+                 input,
++                reader,
+                 credit,
+                 cols,
+                 rows,
+diff --git a/src/core/popup.rs b/src/core/popup.rs
+index 76fa7c5..5c12d47 100644
+--- a/src/core/popup.rs
++++ b/src/core/popup.rs
+@@ -5,7 +5,9 @@
+ use super::{Core, Tab, size};
+ use crate::layout::{self, Dir, Node, PaneId, Rect};
+ use crate::proto::Req;
++use serde::{Deserialize, Serialize};
+ 
++#[derive(Clone, Serialize, Deserialize)]
+ pub(super) struct Popup {
+     pub(super) id: PaneId,
+     /// What its top edge says in place of its program and folder.
+@@ -16,7 +18,7 @@ pub(super) struct Popup {
+     pub(super) under: Option<Box<Popup>>,
+ }
+ 
+-#[derive(Clone, Copy, PartialEq)]
++#[derive(Clone, Copy, PartialEq, Serialize, Deserialize)]
+ pub(super) enum Kind {
+     /// `ph popup`.
+     Asked,
+@@ -31,7 +33,7 @@ pub(super) enum Kind {
+ 
+ /// Where it floats, in percent: its size, of the window between tab bar and status line, and
+ /// where the room it leaves goes (0 none before it, 50 half, 100 all).
+-#[derive(Clone, Copy)]
++#[derive(Clone, Copy, Serialize, Deserialize)]
+ pub(super) struct Shape {
+     pub(super) size: (i32, i32),
+     pub(super) at: (i32, i32),
+diff --git a/src/core/reload.rs b/src/core/reload.rs
+new file mode 100644
+index 0000000..72b9589
+--- /dev/null
++++ b/src/core/reload.rs
+@@ -0,0 +1,569 @@
++// `ph reload`: the daemon replaces itself with the ph that is now at its path
++// and hands over what it holds. It is an exec, so the process stays the same one
++// and the programs in the panes stay its children, on ptys that never close.
++//
++// THE RULE for whoever adds state to the daemon. Every field of `Core`, `Pane`,
++// `Client` and `Notify` is in one of three bins:
++//   saved        it is in the layout file (saved.rs), and handed over with that;
++//   handed over  it is in `Handover` below;
++//   lost         on purpose: said here, and in adrs/engine.md if he can notice.
++// `Core::hand` and `Notify::hand` take those structs apart by naming every field,
++// without `..`, so a new one does not compile until somebody has chosen.
++//
++// `Handover` is a contract between two builds, and so is what an attached client
++// and the daemon say to each other (frames I, O and `ui-size`), since the client
++// keeps running and its connection is handed over. A new field needs a default
++// (`#[serde(default)]`); one may go. If either changes its meaning, raise
++// HANDOVER: then the new build is refused, and only a restart gets there.
++use super::pane::Pane;
++use super::popup::{Kind, Popup};
++use super::list::List;
++use super::render::Client;
++use super::saved::Saved;
++use super::temp::Temp;
++use super::{Core, Msg};
++use crate::agents::Session;
++use crate::fx::{self, Win};
++use crate::input::Decoder;
++use crate::layout::PaneId;
++use crate::look::Look;
++use crate::marks;
++use crate::notify;
++use crate::proto::{self, Reply, clock, frame};
++use crate::pty;
++use crate::screen;
++use crate::stream;
++use crate::vt::Terminal;
++use serde::{Deserialize, Serialize};
++use std::collections::BTreeMap;
++use std::io::{Read, Seek, Write};
++use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
++use std::os::unix::fs::OpenOptionsExt;
++use std::os::unix::net::UnixStream;
++use std::os::unix::process::CommandExt;
++use std::process::{Command, Stdio};
++use std::sync::mpsc::{Receiver, SyncSender};
++use std::time::{Duration, Instant};
++
++const HANDOVER: u32 = 1;
++/// The new build finds the handover here: the number of a descriptor.
++const VAR: &str = "PH_HANDOVER";
++/// Longest the new build may take to say whether it can take over. macOS looks
++/// at a program it has not seen before it lets it run.
++const CHECK: Duration = Duration::from_secs(20);
++/// Longest for the readers to stop and for a request to be answered.
++const DRAIN: Duration = Duration::from_secs(2);
++/// Longest for a client to read what it was sent. One that does not is let go.
++const CLIENTS: Duration = Duration::from_millis(500);
++
++#[derive(Serialize, Deserialize)]
++pub struct Handover {
++    v: u32,
++    /// What the old build speaks, and which shader its clients have.
++    proto: u32,
++    shader: String,
++    /// The lock and the socket: nobody else can take them meanwhile, and who
++    /// connects during the exec waits in the socket's queue.
++    lock: RawFd,
++    listener: RawFd,
++    files: Option<(u64, u64)>,
++    saved: Saved,
++    panes: Vec<OfPane>,
++    clients: Vec<OfClient>,
++    notify: notify::Handed,
++    popup: Option<Popup>,
++    list: Option<List>,
++    side_keys: Option<List>,
++    rename: Option<(PaneId, Option<String>)>,
++    dec: Decoder,
++    prefix: bool,
++    attached: i64,
++    term_focus: bool,
++    typist: Option<u64>,
++    came_to: Option<PaneId>,
++    last: Option<PaneId>,
++    jumped: Option<(PaneId, Moment)>,
++    dying: Vec<(i32, Moment, bool)>,
++    buffer: String,
++    clip: Option<Vec<u8>>,
++    bell: bool,
++    drops: u64,
++    unhandled: u64,
++    turn: (f64, f64),
++    reloads: u32,
++}
++
++#[derive(Serialize, Deserialize)]
++struct Moment(#[serde(with = "clock")] Instant);
++
++#[derive(Serialize, Deserialize)]
++struct OfPane {
++    id: PaneId,
++    name: String,
++    argv: Vec<String>,
++    explicit: bool,
++    cwd: String,
++    here: String,
++    master: RawFd,
++    pid: i32,
++    start: u64,
++    cols: u16,
++    rows: u16,
++    state: String,
++    kind: String,
++    msg: String,
++    unseen: bool,
++    waiting: Moment,
++    since: Moment,
++    exit: String,
++    shape: u8,
++    agent: Option<Session>,
++    resuming: bool,
++    temp: Option<Temp>,
++    parent: String,
++    title: String,
++    /// How many rows back the view is.
++    back: u32,
++    /// Bytes that make the terminal again: never its memory, whose form is the
++    /// library's own and changes with its releases.
++    #[serde(with = "proto::b64")]
++    screen: Vec<u8>,
++    /// Typed and not yet read by the program.
++    #[serde(with = "proto::b64")]
++    input: Vec<u8>,
++}
++
++#[derive(Serialize, Deserialize)]
++struct OfClient {
++    id: u64,
++    sock: RawFd,
++    tty: String,
++    used: Moment,
++    dec: Decoder,
++    ascii: bool,
++    pane: Option<PaneId>,
++    shader: bool,
++    other_shader: bool,
++    pictures: bool,
++    win: (u16, u16, (u32, u32)),
++}
++
++/// A reload that was asked for: who waits for the answer, and whether the new
++/// build has said that it can.
++pub(super) struct Reload {
++    asked: SyncSender<Option<Reply>>,
++    go: bool,
++}
++
++fn exe() -> Result<String, String> {
++    std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).map_err(|e| e.to_string())
++}
++
++// ---- the old build ----
++
++/// Everything a program needs to be back as it was: history and screen with
++/// their colours, modes, cursor. Under a program with a screen of its own lies the
++/// shell's: it is read by leaving that screen, which only this terminal hears of,
++/// and it goes first, so that the program's `CSI ? 1049 l` finds it.
++fn screen_of(t: &mut Terminal) -> Vec<u8> {
++    let own = screen::redraw_joined(t);
++    if !t.alt_screen().unwrap_or(false) {
++        return own;
++    }
++    t.vt_write(b"\x1b[?1049l");
++    [screen::redraw_joined(t), own].concat()
++}
++
++/// Ask the ph at `exe` whether it can read `sketch`, a handover without screens.
++/// Its answer is what it prints: the core reaps it, so its status is not ours.
++fn check(exe: &str, sketch: Vec<u8>) -> Result<(), String> {
++    let mut child = Command::new(exe).arg("handover-check").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| format!("cannot run {exe}: {e}"))?;
++    let (to, from) = (child.stdin.take(), child.stdout.take());
++    std::thread::spawn(move || to.map(|mut to| to.write_all(&sketch)));
++    let (tx, rx) = std::sync::mpsc::channel();
++    std::thread::spawn(move || {
++        let mut said = String::new();
++        let _ = from.map(|f| f.take(4096).read_to_string(&mut said));
++        let _ = tx.send(said);
++    });
++    let said = rx.recv_timeout(CHECK);
++    if said.is_err() {
++        let _ = child.kill();
++    }
++    let _ = child.wait();
++    match said.as_deref().map(str::trim) {
++        Ok("ok") => Ok(()),
++        Ok("") => Err(format!("the ph at {exe} does not know how to take over")),
++        Ok(why) => Err(format!("the ph at {exe} cannot take over: {why}")),
++        Err(_) => Err(format!("the ph at {exe} did not answer within {} s", CHECK.as_secs())),
++    }
++}
++
++impl Core {
++    /// `ph reload`, first half: ask the new build, on a thread, while everything
++    /// goes on. Its answer comes back as `Msg::Checked`.
++    pub(super) fn ask_reload(&mut self, asked: SyncSender<Option<Reply>>) {
++        if self.reload.is_some() || self.shutting.is_some() {
++            let _ = asked.send(Some(Reply::err("ph is being reloaded or stopped already")));
++            return;
++        }
++        let sketch = serde_json::to_vec(&self.hand(false)).map_err(|e| e.to_string());
++        self.reload = Some(Reload { asked, go: false });
++        let tx = self.tx.clone();
++        std::thread::spawn(move || {
++            let r = exe().and_then(|exe| check(&exe, sketch?));
++            let _ = tx.send(Msg::Checked(r));
++        });
++    }
++
++    pub(super) fn checked(&mut self, r: Result<(), String>) {
++        match r {
++            Ok(()) => self.reload.iter_mut().for_each(|r| r.go = true),
++            Err(e) => {
++                eprintln!("ph: not reloaded: {e}");
++                if let Some(r) = self.reload.take() {
++                    let _ = r.asked.send(Some(Reply::err(format!("not reloaded, everything runs on as it was: {e}"))));
++                }
++            }
++        }
++    }
++
++    /// The new build can take over. What was discarded is first moved to where it
++    /// is held, by a thread that an exec would end.
++    pub(super) fn reload_waits(&self) -> bool {
++        self.reload.as_ref().is_some_and(|r| r.go)
++    }
++
++    pub(super) fn reload_due(&mut self) -> bool {
++        self.holding.retain(|h| !h.is_finished());
++        self.reload_waits() && self.holding.is_empty() && self.shutting.is_none()
++    }
++
++    /// Second half. It does not come back, unless ph was told to stop meanwhile.
++    /// Whatever goes wrong from here on ends in a restart that brings the layout
++    /// back, which is what an upgrade was before.
++    pub(super) fn hand_over(&mut self, rx: &Receiver<Msg>) {
++        let began = Instant::now();
++        self.log(serde_json::json!({"op": "reload"}));
++        self.save(); // a restart after all would read this
++        // Every thread that reads stops before its next read. What they have read
++        // and the requests that are in are still dealt with.
++        pty::stop_reading();
++        self.panes.values().for_each(|p| pty::interrupt(p.master.as_raw_fd(), &p.reader));
++        // Only now: ph reload then asks who is there, and this one must not answer.
++        if let Some(r) = &self.reload {
++            let _ = r.asked.send(Some(Reply { ok: true, id: self.reloads + 1, ..Default::default() }));
++        }
++        let mut out = BTreeMap::new();
++        loop {
++            let last = pty::reading() == 0 || began.elapsed() > DRAIN;
++            while let Ok(m) = rx.try_recv() {
++                self.take_in(m, &mut out);
++            }
++            self.flush_output(&mut out);
++            for w in std::mem::take(&mut self.waits) {
++                let _ = w.4.send(Some(Reply::err(proto::RELOADED)));
++            }
++            if self.shutting.is_some() {
++                return;
++            }
++            if last {
++                break;
++            }
++            std::thread::sleep(Duration::from_micros(200));
++        }
++        if pty::reading() > 0 {
++            eprintln!("ph: {} connections or panes were still being read at the reload", pty::reading());
++        }
++        self.subs.drain(..).for_each(|s| s.end());
++        self.notify.finish();
++        let until = Instant::now() + CLIENTS;
++        while self.ui.iter().any(|c| c.sub.queued() > 0) && Instant::now() < until {
++            std::thread::sleep(Duration::from_micros(200));
++        }
++        // Half a frame may be on its way to it, so nothing can follow.
++        let stuck: Vec<u64> = self.ui.iter().filter(|c| c.sub.queued() > 0).map(|c| c.sub.id).collect();
++        self.drop_subs(stuck);
++
++        let h = self.hand(true);
++        let gone = self.pass_on(&h).err().unwrap_or_else(|| "it was not started".into());
++        eprintln!("ph: cannot hand over: {gone}");
++        restart(&self.cfg);
++    }
++
++    /// Write the handover and become the new build. The file has no name: it holds
++    /// what is on the screens, and must not stay behind.
++    fn pass_on(&self, h: &Handover) -> Result<(), String> {
++        let path = format!("{}.handover", self.cfg.state_path);
++        let mut f = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(true).mode(0o600).open(&path).map_err(|e| format!("{path}: {e}"))?;
++        let _ = std::fs::remove_file(&path);
++        let b = serde_json::to_vec(h).map_err(|e| e.to_string())?;
++        f.write_all(&b).and_then(|_| f.rewind()).map_err(|e| format!("{path}: {e}"))?;
++        for fd in h.fds().chain([f.as_raw_fd()]) {
++            pty::inherit(fd, true);
++        }
++        Err(become_ph(&self.cfg, Some(f.as_raw_fd())))
++    }
++
++    /// Everything that is handed over. A sketch for the check (`whole` false)
++    /// changes nothing and leaves out the screens; the whole one uses them up.
++    fn hand(&mut self, whole: bool) -> Handover {
++        let saved = self.saved();
++        let turn = self.fx.turn();
++        // Every field by its name and no `..`: see the rule at the top.
++        let Core {
++            // The next build is told them, or reads or makes them itself.
++            cfg, tx: _, log: _, logos: _,
++            // Saved.
++            tabs: _, cur: _, next_id: _, ui_cols: _, ui_rows: _, facts: _, fx: _,
++            // Handed over.
++            panes, ui, notify, popup, list, side_keys, rename, dec, prefix, clients, term_focus, typist, came_to, last, jumped, dying, buffer, clip, bell, drops, unhandled, reloads,
++            // Lost: they were ended or waited for before this.
++            subs: _, waits: _, holding: _, reload: _, shutting: _,
++            // Lost: a movement of the hand, a flash, a line that is up for seconds.
++            drag: _, clicks: _, leave: _, repeat: _, notice: _,
++            // Lost: made again for the next frame, or asked again.
++            last_saved: _, save_err: _, dirty: _, kept: _, over: _, drawn: _, from: _, tab_spans: _, tab_title: _, working: _, spun: _, front: _, glide: _, stepped: _, look_due: _, power_seen: _, side: _, aged: _,
++        } = self;
++        Handover {
++            v: HANDOVER,
++            proto: proto::PROTO,
++            shader: fx::shader_id(),
++            lock: cfg.fds.0,
++            listener: cfg.fds.1,
++            files: pty::file_limit(),
++            saved,
++            panes: panes.values_mut().map(|p| hand_pane(p, whole)).collect(),
++            clients: ui.iter().map(hand_client).collect(),
++            notify: notify.hand(),
++            popup: popup.clone(),
++            list: list.clone(),
++            side_keys: side_keys.clone(),
++            rename: rename.clone(),
++            dec: dec.clone(),
++            prefix: *prefix,
++            attached: *clients,
++            term_focus: *term_focus,
++            typist: *typist,
++            came_to: *came_to,
++            last: *last,
++            jumped: jumped.map(|(id, t)| (id, Moment(t))),
++            dying: dying.iter().map(|(pid, t, killed)| (*pid, Moment(*t), *killed)).collect(),
++            buffer: buffer.clone(),
++            clip: clip.clone(),
++            bell: *bell,
++            drops: *drops,
++            unhandled: *unhandled,
++            turn,
++            reloads: *reloads,
++        }
++    }
++}
++
++fn hand_pane(p: &mut Pane, whole: bool) -> OfPane {
++    let back = p.back().map_or(0, |b| b.0);
++    let title = String::from_utf8_lossy(p.term.title().unwrap_or(b"")).chars().filter(|c| !c.is_control()).collect();
++    let Pane {
++        id, name, argv, explicit, cwd, here, term, master, pid, start, input, cols, rows, state, kind, msg, unseen, waiting, since, exit, shape, agent, resuming, temp, parent,
++        // Lost: copy mode and a selection. The view stays where it is.
++        copy: _, sel: _, hold: _, held_alt: _,
++        // Lost: made again, or looked up again.
++        seen: _, credit: _, reader: _, drawn: _, stale: _, fg: _, fg_old: _, learn_due: _,
++    } = p;
++    OfPane {
++        id: *id,
++        name: name.clone(),
++        argv: argv.clone(),
++        explicit: *explicit,
++        cwd: cwd.clone(),
++        here: here.clone(),
++        master: master.as_raw_fd(),
++        pid: *pid,
++        start: *start,
++        cols: *cols,
++        rows: *rows,
++        state: state.clone(),
++        kind: kind.clone(),
++        msg: msg.clone(),
++        unseen: *unseen,
++        waiting: Moment(*waiting),
++        since: Moment(*since),
++        exit: exit.clone(),
++        shape: *shape,
++        agent: agent.clone(),
++        resuming: *resuming,
++        temp: temp.clone(),
++        parent: parent.clone(),
++        title,
++        back,
++        screen: if whole { screen_of(term) } else { Vec::new() },
++        input: if whole { input.close() } else { Vec::new() },
++    }
++}
++
++fn hand_client(c: &Client) -> OfClient {
++    let Client {
++        sub, tty, used, dec, ascii, pane, shader, other_shader, pictures, win,
++        // Lost: it gets a whole frame.
++        prev: _, cursor: _, title: _, logos: _, sent: _,
++    } = c;
++    OfClient { id: sub.id, sock: sub.fd(), tty: tty.clone(), used: Moment(*used), dec: dec.clone(), ascii: *ascii, pane: *pane, shader: *shader, other_shader: *other_shader, pictures: *pictures, win: (win.cols, win.rows, win.cell) }
++}
++
++/// Run the ph at our path in place of this one. It returns only why it cannot.
++fn become_ph(cfg: &super::Config, handover: Option<RawFd>) -> String {
++    let exe = match exe() {
++        Ok(e) => e,
++        Err(e) => return e,
++    };
++    let mut cmd = Command::new(&exe);
++    cmd.args(["daemon", &cfg.sock_path, &cfg.state_path]).args(Some(&cfg.log_path).filter(|l| !l.is_empty())).arg("restore");
++    match handover {
++        Some(fd) => cmd.env(VAR, fd.to_string()),
++        None => cmd.env_remove(VAR),
++    };
++    format!("{exe}: {}", cmd.exec())
++}
++
++/// An ordinary restart, when a handover has failed: every descriptor goes, and
++/// with the ptys the programs; then as if the daemon had died and was started.
++pub fn restart(cfg: &super::Config) -> ! {
++    eprintln!("ph: restarting instead; the layout comes back, what ran in the panes does not");
++    (3..10240).for_each(|fd| pty::inherit(fd, false));
++    eprintln!("ph: cannot start again: {}", become_ph(cfg, None));
++    std::process::exit(1);
++}
++
++// ---- the new build ----
++
++impl Handover {
++    fn read(b: &[u8]) -> Result<Handover, String> {
++        // The number first: another format may not even parse.
++        let v: serde_json::Value = serde_json::from_slice(b).map_err(|e| e.to_string())?;
++        if v["v"] != HANDOVER {
++            return Err(format!("it reads handovers of kind {HANDOVER} and this one is of kind {}", v["v"]));
++        }
++        serde_json::from_value(v).map_err(|e| e.to_string())
++    }
++
++    /// What the ph before this one left for it, if this start is a reload.
++    pub fn take() -> Option<Result<Handover, String>> {
++        let fd = std::env::var(VAR).ok()?;
++        // SAFETY: the daemon has no other thread yet.
++        unsafe { std::env::remove_var(VAR) };
++        let read = || {
++            let fd: RawFd = fd.parse().ok().filter(|fd| *fd > 2).ok_or(format!("{VAR} is {fd:?}"))?;
++            // SAFETY: the old build left this descriptor open for us alone.
++            let mut f = unsafe { std::fs::File::from_raw_fd(fd) };
++            let mut b = Vec::new();
++            f.read_to_end(&mut b).map_err(|e| e.to_string())?;
++            let h = Handover::read(&b)?;
++            h.fds().for_each(|fd| pty::inherit(fd, false)); // no program started from now on
++            pty::set_file_limit(h.files);
++            Ok(h)
++        };
++        Some(read())
++    }
++
++    fn fds(&self) -> impl Iterator<Item = RawFd> {
++        [self.lock, self.listener].into_iter().chain(self.panes.iter().map(|p| p.master)).chain(self.clients.iter().map(|c| c.sock))
++    }
++
++    /// The lock and the listening socket.
++    pub fn own(&self) -> (OwnedFd, OwnedFd) {
++        // SAFETY: the old build left them open for us alone, and this is called once.
++        unsafe { (OwnedFd::from_raw_fd(self.lock), OwnedFd::from_raw_fd(self.listener)) }
++    }
++}
++
++/// `ph handover-check`: the daemon that runs asks a new build whether it can
++/// take over, before it stops anything.
++pub fn handover_check() -> i32 {
++    let mut b = Vec::new();
++    let r = std::io::stdin().read_to_end(&mut b).map_err(|e| e.to_string()).and_then(|_| Handover::read(&b));
++    println!("{}", r.as_ref().err().map_or("ok", |e| e));
++    r.is_err() as i32
++}
++
++impl Core {
++    /// Go on where the ph before this one stopped. Returns its clients'
++    /// connections, to be read from.
++    pub fn take_over(&mut self, h: Handover) -> Result<Vec<(u64, UnixStream)>, String> {
++        self.next_id = h.saved.next_id;
++        self.facts = h.saved.facts;
++        self.fx.look = Look::restored(&h.saved.look);
++        self.fx.set_turn(h.turn);
++        (self.ui_cols, self.ui_rows) = (h.saved.cols, h.saved.rows);
++        (self.tabs, self.cur) = (h.saved.tabs, h.saved.cur);
++        for p in h.panes {
++            self.take_pane(p)?;
++        }
++        let mut socks = Vec::new();
++        for c in h.clients {
++            // SAFETY: the old build left it open for us alone.
++            let s = unsafe { UnixStream::from_raw_fd(c.sock) };
++            socks.push((c.id, s.try_clone().map_err(|e| e.to_string())?));
++            let sub = stream::start(c.id, None, s, self.cfg.client_buffer, usize::MAX).ok_or("cannot start a client's stream")?;
++            // Its window has the shader of the ph before: if ours is another, it
++            // is drawn in cells, as when he attaches.
++            let ours = c.shader && h.shader == fx::shader_id();
++            if c.shader && !ours {
++                sub.push(&frame(b'O', fx::RESET));
++            }
++            let win = Win { cols: c.win.0, rows: c.win.1, cell: c.win.2 };
++            self.ui.push(Client { sub, tty: c.tty, used: c.used.0, dec: c.dec, ascii: c.ascii, pane: c.pane, prev: Vec::new(), cursor: None, title: String::new(), shader: ours, other_shader: c.other_shader || c.shader && !ours, pictures: c.pictures, logos: Default::default(), win, sent: Vec::new() });
++        }
++        self.logos = marks::Logos::read(&self.dir().unwrap_or_default());
++        self.notify.take_over(h.notify);
++        (self.popup, self.list, self.side_keys, self.rename) = (h.popup, h.list, h.side_keys, h.rename);
++        (self.dec, self.prefix, self.clients, self.term_focus, self.typist) = (h.dec, h.prefix, h.attached, h.term_focus, h.typist);
++        (self.came_to, self.last, self.jumped) = (h.came_to, h.last, h.jumped.map(|(id, t)| (id, t.0)));
++        self.dying = h.dying.into_iter().map(|(pid, t, killed)| (pid, t.0, killed)).collect();
++        (self.buffer, self.clip, self.bell, self.drops, self.unhandled) = (h.buffer, h.clip, h.bell, h.drops, h.unhandled);
++        self.reloads = h.reloads + 1;
++        if h.proto != proto::PROTO {
++            // A palette that runs asks in words this build may not know.
++            while self.popup.as_ref().is_some_and(|p| matches!(p.kind, Kind::Own(_) | Kind::Note)) {
++                self.close_top();
++            }
++            self.notice = Some(("reloaded".into(), "this window still runs the ph from before: C-a d, then ph, for all that is new".into(), Instant::now() + Duration::from_secs(10)));
++        } else {
++            self.say("reloaded", "the new ph runs, and nothing was stopped".into());
++        }
++        if self.ui.iter().any(|c| c.other_shader && c.pane.is_none()) && h.shader != fx::shader_id() {
++            self.shader_note();
++        }
++        self.relayout(); // a new build may measure in another way
++        self.check_power();
++        self.dirty = true;
++        eprintln!("ph: reloaded, {} panes and {} clients taken over", self.panes.len(), self.ui.len());
++        Ok(socks)
++    }
++
++    fn take_pane(&mut self, h: OfPane) -> Result<(), String> {
++        // SAFETY: the old build left it open for us alone.
++        let master = unsafe { OwnedFd::from_raw_fd(h.master) };
++        self.watch_pane(h.id, h.name, h.argv, h.cwd, (h.cols, h.rows), (master, h.pid, h.start), true)?;
++        let Some(p) = self.panes.get_mut(&h.id) else { return Ok(()) };
++        p.term.vt_write(&h.screen);
++        p.term.vt_write(format!("\x1b]2;{}\x1b\\", h.title).as_bytes());
++        // What it says of itself was heard when the program wrote it.
++        let mut seen = p.seen.borrow_mut();
++        (seen.status, seen.bell, seen.clip) = (Vec::new(), false, None);
++        drop(seen);
++        p.input.send(h.input);
++        if h.back > 0 {
++            p.show_back(h.back);
++        }
++        (p.explicit, p.here, p.state, p.kind, p.msg, p.unseen) = (h.explicit, h.here, h.state, h.kind, h.msg, h.unseen);
++        (p.waiting, p.since, p.exit, p.shape) = (h.waiting.0, h.since.0, h.exit, h.shape);
++        (p.agent, p.resuming, p.temp, p.parent) = (h.agent, h.resuming, h.temp, h.parent);
++        p.learn_due = Some(Instant::now());
++        Ok(())
++    }
++
++    /// Past every id a client has had.
++    pub fn next_client(&self) -> u64 {
++        self.ui.iter().map(|c| c.sub.id).max().unwrap_or(0) + 1
++    }
++}
+diff --git a/src/core/requests.rs b/src/core/requests.rs
+index 1458127..f006420 100644
+--- a/src/core/requests.rs
++++ b/src/core/requests.rs
+@@ -397,7 +397,9 @@ impl Core {
+                 self.notify.clicked(&r.text);
+                 Reply::ok()
+             }
+-            "version" => Reply::ok(),
++            // `id`: how many reloads this daemon has been through, by which `ph
++            // reload` knows that the last one went well.
++            "version" => Reply { ok: true, id: self.reloads, ..Default::default() },
+             "get-buffer" => Reply { ok: true, text: self.buffer.clone(), ..Default::default() },
+             "kill-server" => {
+                 // Stop on purpose: forget the layout so the next start is empty.
+@@ -479,7 +481,7 @@ impl Core {
+         let area = self.area();
+         let mut s = json!({
+             "cols": self.ui_cols, "rows": self.ui_rows, "area": [area.y, area.y + area.h], "focus": focus, "clients": self.clients,
+-            "subs": self.subs.len(), "drops": self.drops, "unhandled": self.unhandled, "tabs": tabs,
++            "subs": self.subs.len(), "drops": self.drops, "unhandled": self.unhandled, "reloads": self.reloads, "tabs": tabs,
+             "looking": self.clients > 0 && self.term_focus,
+         });
+         // The overview: the columns of the sidebar, and what is selected in it
+diff --git a/src/core/saved.rs b/src/core/saved.rs
+index 96e0105..d23aad9 100644
+--- a/src/core/saved.rs
++++ b/src/core/saved.rs
+@@ -16,19 +16,19 @@ use serde::{Deserialize, Serialize};
+ use std::collections::BTreeMap;
+ 
+ #[derive(Serialize, Deserialize, Default)]
+-struct Saved {
+-    tabs: Vec<Tab>,
+-    cur: usize,
+-    next_id: PaneId,
++pub(super) struct Saved {
++    pub(super) tabs: Vec<Tab>,
++    pub(super) cur: usize,
++    pub(super) next_id: PaneId,
+     #[serde(default)]
+-    cols: u16,
++    pub(super) cols: u16,
+     #[serde(default)]
+-    rows: u16,
++    pub(super) rows: u16,
+     panes: BTreeMap<PaneId, SavedPane>,
+     #[serde(default)]
+-    facts: Facts,
++    pub(super) facts: Facts,
+     #[serde(default)]
+-    look: BTreeMap<String, String>,
++    pub(super) look: BTreeMap<String, String>,
+     #[serde(default)]
+     notify: notify::Saved,
+     /// The pid and start time of what runs in the popup. It does not come
+@@ -41,7 +41,7 @@ struct Saved {
+ }
+ 
+ #[derive(Serialize, Deserialize, Clone)]
+-struct SavedPane {
++pub(super) struct SavedPane {
+     name: String,
+     argv: Vec<String>,
+     #[serde(default)]
+@@ -62,7 +62,7 @@ struct SavedPane {
+ impl Core {
+     // ---- save and restore ----
+ 
+-    fn saved(&self) -> Saved {
++    pub(super) fn saved(&self) -> Saved {
+         let popup = self.running().or(self.popup.as_ref().map(|p| p.id));
+         Saved {
+             popup: popup.and_then(|id| self.panes.get(&id)).map(|p| (p.pid, p.start)),
+diff --git a/src/core/temp.rs b/src/core/temp.rs
+index eaf82d6..5493616 100644
+--- a/src/core/temp.rs
++++ b/src/core/temp.rs
+@@ -106,7 +106,8 @@ impl Core {
+         // Its programs may still write on their way out, so not before they
+         // have ended, and not on this thread.
+         let left: Vec<_> = [pid, t.pid].into_iter().filter(|p| *p > 0).filter_map(|p| Some((p, proc::start_time(p)?))).collect();
+-        std::thread::spawn(move || {
++        // A reload waits for it.
++        self.holding.push(std::thread::spawn(move || {
+             let until = Instant::now() + KILL_GRACE * 3;
+             while left.iter().any(|(p, start)| proc::start_time(*p) == Some(*start)) && Instant::now() < until {
+                 std::thread::sleep(Duration::from_millis(20));
+@@ -114,7 +115,7 @@ impl Core {
+             if let Err(e) = temp::hold(&dir, &t.key, t.seen) {
+                 eprintln!("ph: {e}");
+             }
+-        });
++        }));
+     }
+ 
+     /// Keep a temporary pane: its session gets a name, and its folder moves to
+diff --git a/src/fx.rs b/src/fx.rs
+index 0c1f7e9..ac24b87 100644
+--- a/src/fx.rs
++++ b/src/fx.rs
+@@ -313,6 +313,15 @@ impl Fx {
+         }
+     }
+ 
++    /// Where the colours and what moves with them are in their turn, for a reload.
++    pub fn turn(&self) -> (f64, f64) {
++        (self.phase, self.flow)
++    }
++
++    pub fn set_turn(&mut self, (phase, flow): (f64, f64)) {
++        (self.phase, self.flow) = (phase, flow);
++    }
++
+     pub fn power(&self) -> Option<bool> {
+         self.power.0
+     }
+diff --git a/src/input.rs b/src/input.rs
+index 4d859a0..15c8ac6 100644
+--- a/src/input.rs
++++ b/src/input.rs
+@@ -2,7 +2,9 @@
+ // paste) decoded into events, and keys encoded again for one pane with
+ // libghostty-vt's key encoder, set from that pane's terminal modes.
+ // Replies to the client's own queries never become events.
++use crate::proto;
+ use crate::vt::{self, Key, Mods, Terminal};
++use serde::{Deserialize, Serialize};
+ use std::time::{Duration, Instant};
+ 
+ #[derive(Clone, Debug, PartialEq)]
+@@ -52,10 +54,13 @@ const HOLD: Duration = Duration::from_secs(5);
+ const ESC_TIMEOUT: Duration = Duration::from_millis(50);
+ const MAX_PENDING: usize = 1 << 20;
+ 
+-#[derive(Default)]
++/// Handed over by `ph reload` as it is, so half a paste goes on.
++#[derive(Clone, Default, Serialize, Deserialize)]
+ pub struct Decoder {
++    #[serde(with = "proto::b64")]
+     buf: Vec<u8>,
+     in_paste: bool,
++    #[serde(with = "proto::clock::opt")]
+     last: Option<Instant>, // when the last input arrived
+     /// The terminal has kitty keys, where Escape is `ESC [ 27 u`: a lone ESC
+     /// is then always the start of something.
+diff --git a/src/main.rs b/src/main.rs
+index 3e8c698..5daa47b 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -96,6 +96,10 @@ const HELP: &str = "φactory (ph): tabs and panes for agents, in your terminal.
+                               what was sent or would have been, and what not and why
+   ph notify install [APP]     is ph setup --notify; with APP, the app from there
+   ph notify test              one notification now
++  ph reload                   put the ph that is installed now in the place of the one
++                              that runs; panes, their programs and scrollback, and
++                              your window stay. Lost: copy mode, a selection, a drag.
++                              If the new one cannot take over, nothing changes
+   ph kill-server              stop the daemon and every pane, forget the layout
+   ph setup                    set up everything ph needs outside itself: asks for
+                               each piece, says first what it would change, and can
+@@ -130,6 +134,7 @@ fn main() {
+             let restore = a.iter().skip(3).any(|x| x == "restore");
+             server::run(server::Args { sock: arg(1), state: arg(2), log: a.get(3).filter(|l| *l != "restore").cloned().unwrap_or_default(), restore })
+         }
++        "handover-check" => server::handover_check(),
+         "do" => {
+             println!("{}", client::raw(&arg(1), &arg(2)));
+             0
+@@ -202,7 +207,15 @@ fn main() {
+         "read" if a.len() > 1 => done(call(json!({"op": "read", "pane": pane(&arg(1)), "history": flag("--history")})), flag("--json"), |v| v["text"].as_str().unwrap_or("").to_string()),
+         "wait" if a.len() > 1 => {
+             let secs: f64 = opt("--timeout").and_then(|t| t.parse().ok()).unwrap_or(0.0);
+-            let r = call(json!({"op": "wait", "pane": pane(&arg(1)), "state": opt("--state").unwrap_or_default(), "text": opt("--text").unwrap_or_default(), "timeout_ms": (secs * 1000.0) as i64}));
++            let began = std::time::Instant::now();
++            let r = loop {
++                // A reload of the daemon ends the wait there, not here.
++                let left = if secs > 0.0 { (secs - began.elapsed().as_secs_f64()).max(0.001) } else { 0.0 };
++                let r = call(json!({"op": "wait", "pane": pane(&arg(1)), "state": opt("--state").unwrap_or_default(), "text": opt("--text").unwrap_or_default(), "timeout_ms": (left * 1000.0) as i64}));
++                if !r.as_ref().is_ok_and(|v| v["err"] == proto::RELOADED) {
++                    break r;
++                }
++            };
+             done(r, flag("--json"), |v| v["text"].as_str().unwrap_or("").to_string())
+         }
+         "find" => find::find(&a[1..]),
+@@ -245,6 +258,7 @@ fn main() {
+             ("clean", rest) => say(find::tmp_clean(rest)),
+             _ => fail("ph tmp list [--json], ph tmp restore [NAME], or ph tmp clean [--older-than 7d]"),
+         },
++        "reload" => reload(),
+         "kill-server" => done(call(json!({"op": "kill-server"})), false, |_| String::new()),
+         "--skill" | "skill" => {
+             print!("{}", include_str!("../skills/ph/SKILL.md"));
+@@ -282,6 +296,36 @@ fn say(r: Result<String, String>) -> i32 {
+     }
+ }
+ 
++/// `ph reload`. The old build says yes and is then replaced; that the new one
++/// answers, and has not started afresh, is asked here.
++fn reload() -> i32 {
++    let n = match call(json!({"op": "reload"})) {
++        Ok(v) if v["ok"] == true => v["id"].as_u64(),
++        Ok(v) => {
++            let e = v["err"].as_str().unwrap_or("failed");
++            return fail(if e.starts_with("unknown op") { "the daemon that runs is from before ph reload: it has to be stopped this once" } else { e });
++        }
++        Err(e) => return fail(&e),
++    };
++    // Asked again for a while: one that has to restart is not there at once.
++    let ask = || serde_json::from_str(&client::raw(&client::sock(), r#"{"op":"version"}"#)).unwrap_or_default();
++    let began = std::time::Instant::now();
++    let mut v: Value = ask();
++    while v["ok"] != true && began.elapsed().as_secs() < 5 {
++        std::thread::sleep(std::time::Duration::from_millis(20));
++        v = ask();
++    }
++    if v["ok"] != true {
++        return fail("the new ph did not come up; run ph, which brings the layout back (what ran in the panes is gone; see daemon.log)");
++    }
++    if v["id"].as_u64() == n {
++        println!("reloaded: the new ph runs, and nothing was stopped");
++    } else {
++        println!("the new ph could not take over and has restarted: the layout is back, what ran in the panes is not (see daemon.log)");
++    }
++    0
++}
++
+ /// "3" means pane p3.
+ fn pane(s: &str) -> String {
+     if !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) { format!("p{s}") } else { s.to_string() }
+diff --git a/src/notify.rs b/src/notify.rs
+index e8cf115..2f158c6 100644
+--- a/src/notify.rs
++++ b/src/notify.rs
+@@ -6,6 +6,7 @@
+ pub mod cli;
+ 
+ use crate::layout::PaneId;
++use crate::proto::clock;
+ use serde::{Deserialize, Serialize};
+ use std::collections::BTreeMap;
+ use std::io::Write;
+@@ -109,7 +110,7 @@ impl Settings {
+ }
+ 
+ /// What an agent wants, and whose it is.
+-#[derive(Clone, Default)]
++#[derive(Clone, Default, Serialize, Deserialize)]
+ pub struct Event {
+     pub pane: String,
+     pub tab: String,
+@@ -150,19 +151,24 @@ fn decide(s: &Settings, e: &Event, resumed: bool) -> Result<&'static str, &'stat
+ }
+ 
+ /// What we know of one pane.
++#[derive(Clone, Serialize, Deserialize)]
+ struct Watch {
+     event: Event,
+     /// Since when it is in this state.
++    #[serde(with = "clock")]
+     since: Instant,
+     /// Working time of this run. A question in the middle is part of the run,
+     /// but not of the time.
+     worked: Duration,
+     /// When to decide, while it is not settled.
++    #[serde(with = "clock::opt")]
+     due: Option<Instant>,
+     /// Its notification is up (or would be), and whether that is the shared one.
+     up: Option<bool>,
+     /// When it was sent, and when it is to go, once something has said so.
++    #[serde(with = "clock::opt")]
+     sent: Option<Instant>,
++    #[serde(with = "clock::opt")]
+     goes: Option<Instant>,
+     /// It came back with a restart of the daemon and has not worked since:
+     /// what it says now is old news.
+@@ -187,6 +193,14 @@ pub struct Saved {
+     click: String,
+ }
+ 
++/// What `ph reload` hands over: more than a restart keeps, since the agents go
++/// on and what they say is news.
++#[derive(Serialize, Deserialize)]
++pub struct Handed {
++    saved: Saved,
++    panes: BTreeMap<PaneId, Watch>,
++}
++
+ /// What the helper is to do: its arguments, and what else it is told, by name.
+ type Job = (Vec<String>, Vec<(&'static str, String)>);
+ 
+@@ -369,10 +383,18 @@ impl Notify {
+     /// names: a notification left behind would lead to a wrong one.
+     pub fn forget(&mut self) {
+         self.clear();
++        self.finish();
++    }
++
++    /// Wait until the helper has been told everything: this process ends next.
++    /// It takes under a second, and one that hangs is not waited for.
++    pub fn finish(&mut self) {
+         self.to_helper = None;
+-        if let Some(t) = self.helping.take() {
+-            let _ = t.join(); // the daemon ends next: only here it waits, under a second
++        let until = Instant::now() + SETTLE;
++        while self.helping.as_ref().is_some_and(|t| !t.is_finished()) && Instant::now() < until {
++            std::thread::sleep(Duration::from_millis(1));
+         }
++        self.helping = None;
+     }
+ 
+     /// Have the helper do something. A thread of its own runs one after the
+@@ -457,6 +479,23 @@ impl Notify {
+         Saved { settings: self.settings.saved(), day: self.day.clone(), sent: self.sent, up, click: self.click.clone() }
+     }
+ 
++    /// For `ph reload`, by the rule at the top of core/reload.rs: a new field does
++    /// not compile until it is in one of the three groups.
++    pub fn hand(&self) -> Handed {
++        let Notify {
++            settings: _, day: _, sent: _, click: _, // saved
++            panes,
++            // Lost: which of them share one is judged anew, and the rest is made again.
++            recent: _, log: _, helper: _, sock: _, to_helper: _, helping: _,
++        } = self;
++        Handed { saved: self.saved(), panes: panes.clone() }
++    }
++
++    pub fn take_over(&mut self, h: Handed) {
++        self.restore(h.saved, std::iter::empty());
++        self.panes = h.panes;
++    }
++
+     /// After a restart: the notifications that were up are still there, and every
+     /// pane's agent is only resumed. `panes` are the ids and names.
+     pub fn restore(&mut self, s: Saved, panes: impl Iterator<Item = (PaneId, String)>) {
+diff --git a/src/proto.rs b/src/proto.rs
+index a6e3cd9..1e3cf9a 100644
+--- a/src/proto.rs
++++ b/src/proto.rs
+@@ -15,9 +15,19 @@ pub const MAX_FRAME: usize = 16 << 20;
+ /// which reads as 1.
+ pub const PROTO: u32 = 3;
+ 
++/// Requests that every build takes from every other, or an old daemon could not
++/// be stopped or reloaded. What they mean never changes.
++pub fn any_version(op: &str) -> bool {
++    matches!(op, "kill-server" | "reload")
++}
++
++/// What `ph wait` is told when the daemon hands over to a new build while it
++/// waits. It asks again.
++pub const RELOADED: &str = "ph was reloaded meanwhile: ask again";
++
+ /// Why a client and a daemon of different builds will not talk.
+ pub fn mismatch(daemon: u32) -> String {
+-    format!("the running ph daemon is from another build (protocol {daemon}, this ph speaks {PROTO}). Stop it with `ph kill-server` (forgets the layout), or with `pkill -TERM -f \"ph daemon\"` to keep the layout for the next start, then run ph again.")
++    format!("the running ph daemon is from another build (protocol {daemon}, this ph speaks {PROTO}). `ph reload` puts this one in its place and keeps everything running, if the two get along. Else stop it with `ph kill-server` (forgets the layout), or with `pkill -TERM -f \"ph daemon\"` to keep the layout for the next start, then run ph again.")
+ }
+ 
+ pub fn frame(kind: u8, payload: &[u8]) -> Vec<u8> {
+@@ -96,6 +106,43 @@ pub mod b64 {
+     }
+ }
+ 
++/// A moment as its distance from now in microseconds, for what one build hands
++/// to the next (core/reload.rs): an Instant means nothing outside its process.
++pub mod clock {
++    use super::*;
++    use serde::{Deserializer, Serializer};
++
++    fn from_now(t: &Instant) -> i64 {
++        let now = Instant::now();
++        if *t > now { (*t - now).as_micros() as i64 } else { -((now - *t).as_micros() as i64) }
++    }
++
++    fn at(us: i64) -> Instant {
++        let (now, d) = (Instant::now(), Duration::from_micros(us.unsigned_abs()));
++        if us > 0 { now + d } else { now.checked_sub(d).unwrap_or(now) }
++    }
++
++    pub fn serialize<S: Serializer>(t: &Instant, s: S) -> Result<S::Ok, S::Error> {
++        s.serialize_i64(from_now(t))
++    }
++
++    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Instant, D::Error> {
++        i64::deserialize(d).map(at)
++    }
++
++    pub mod opt {
++        use super::*;
++
++        pub fn serialize<S: Serializer>(t: &Option<Instant>, s: S) -> Result<S::Ok, S::Error> {
++            t.as_ref().map(from_now).serialize(s)
++        }
++
++        pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Instant>, D::Error> {
++            Option::<i64>::deserialize(d).map(|t| t.map(at))
++        }
++    }
++}
++
+ #[derive(Debug, Default, Deserialize)]
+ #[serde(default)]
+ pub struct Req {
+diff --git a/src/pty.rs b/src/pty.rs
+index 0635fed..8a8adc5 100644
+--- a/src/pty.rs
++++ b/src/pty.rs
+@@ -6,6 +6,7 @@ use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
+ use std::os::unix::process::CommandExt;
+ use std::process::{Command, Stdio};
+ use std::sync::OnceLock;
++use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+ 
+ pub struct Spawned {
+     pub master: OwnedFd,
+@@ -39,6 +40,111 @@ pub fn raise_file_limit() {
+     }
+ }
+ 
++/// That limit as numbers, for the next ph (core/reload.rs), which finds it raised.
++pub fn file_limit() -> Option<(u64, u64)> {
++    FILE_LIMIT.get().map(|l| (l.rlim_cur, l.rlim_max))
++}
++
++pub fn set_file_limit(l: Option<(u64, u64)>) {
++    if let Some((rlim_cur, rlim_max)) = l {
++        let _ = FILE_LIMIT.set(libc::rlimit { rlim_cur, rlim_max });
++    }
++}
++
++// ---- threads that read, and how they stop ----
++
++/// Written to once, when the daemon hands over to a new build. A thread that
++/// reads waits for its descriptor and for this together, so it stops before a
++/// read: what it has not read stays in the kernel for the new build. A pane's
++/// reader, which has the most to read, is interrupted instead.
++static STOP: OnceLock<(OwnedFd, OwnedFd)> = OnceLock::new();
++/// The threads that hold a `Reading`.
++static READING: AtomicUsize = AtomicUsize::new(0);
++
++fn stop_pipe() -> &'static (OwnedFd, OwnedFd) {
++    STOP.get_or_init(|| {
++        let (r, w) = io::pipe().expect("a pipe"); // both close-on-exec
++        (r.into(), w.into())
++    })
++}
++
++/// Held by a thread between a read and the core's having what was read.
++pub struct Reading;
++
++impl Reading {
++    pub fn start() -> Reading {
++        READING.fetch_add(1, Ordering::SeqCst);
++        Reading
++    }
++}
++
++impl Drop for Reading {
++    fn drop(&mut self) {
++        READING.fetch_sub(1, Ordering::SeqCst);
++    }
++}
++
++pub fn reading() -> usize {
++    READING.load(Ordering::SeqCst)
++}
++
++/// Set for good at a reload, before the pipe is written to.
++static STOPPING: AtomicBool = AtomicBool::new(false);
++
++pub fn stopping() -> bool {
++    STOPPING.load(Ordering::SeqCst)
++}
++
++pub fn stop_reading() {
++    STOPPING.store(true, Ordering::SeqCst);
++    // SAFETY: writes one byte we own to a pipe we own.
++    unsafe { libc::write(stop_pipe().1.as_raw_fd(), b"x".as_ptr().cast(), 1) };
++}
++
++/// Wait until there is something to read, or an end; false after `ms` (-1: never)
++/// and once reading is to stop.
++pub fn readable(fd: RawFd, ms: i32) -> bool {
++    let at = |fd| libc::pollfd { fd, events: libc::POLLIN, revents: 0 };
++    let mut p = [at(fd), at(stop_pipe().0.as_raw_fd())];
++    loop {
++        // SAFETY: two valid pollfds.
++        let n = unsafe { libc::poll(p.as_mut_ptr(), 2, ms) };
++        if n >= 0 || io::Error::last_os_error().kind() != io::ErrorKind::Interrupted {
++            return n > 0 && p[1].revents == 0;
++        }
++    }
++}
++
++/// Whether a read or write of a pty waits. It holds for every thread that shares it.
++pub fn waits(fd: RawFd, yes: bool) {
++    // SAFETY: plain fcntl on an fd the caller owns.
++    unsafe { libc::fcntl(fd, libc::F_SETFL, libc::O_RDWR | if yes { 0 } else { libc::O_NONBLOCK }) };
++}
++
++/// Get a thread out of the read of a pty it waits in; `stop_reading` came first.
++/// Asking for something to read before every read would do without this, and
++/// make a program that prints a lot a third slower.
++pub fn interrupt(fd: RawFd, t: &std::thread::JoinHandle<()>) {
++    use std::os::unix::thread::JoinHandleExt;
++    extern "C" fn nothing(_: libc::c_int) {}
++    waits(fd, false); // the read it may be about to begin
++    // SAFETY: sigaction with a handler that does nothing and no SA_RESTART, so
++    // the read ends; the thread's id is good while its handle is there. SIGURG
++    // is ignored by a program that has no handler, as the one after an exec.
++    unsafe {
++        let mut a: libc::sigaction = std::mem::zeroed();
++        a.sa_sigaction = nothing as *const () as libc::sighandler_t;
++        libc::sigaction(libc::SIGURG, &a, std::ptr::null_mut());
++        libc::pthread_kill(t.as_pthread_t(), libc::SIGURG);
++    }
++}
++
++/// Whether programs started from here on inherit a descriptor, and an exec keeps it.
++pub fn inherit(fd: RawFd, yes: bool) {
++    // SAFETY: plain fcntl; a descriptor that is not open is an error, not a harm.
++    unsafe { libc::fcntl(fd, libc::F_SETFD, if yes { 0 } else { libc::FD_CLOEXEC }) };
++}
++
+ pub fn spawn(argv: &[String], cwd: &str, env: &[(&str, String)], cols: u16, rows: u16) -> io::Result<Spawned> {
+     if argv.is_empty() || argv[0].is_empty() {
+         return Err(io::Error::other("empty argv"));
+@@ -51,8 +157,7 @@ pub fn spawn(argv: &[String], cwd: &str, env: &[(&str, String)], cols: u16, rows
+     }
+     // SAFETY: both fds were just returned by openpty and are owned by nobody else.
+     let (master, slave) = unsafe { (OwnedFd::from_raw_fd(m), File::from_raw_fd(s)) };
+-    // SAFETY: plain fcntl on an fd we own.
+-    unsafe { libc::fcntl(master.as_raw_fd(), libc::F_SETFD, libc::FD_CLOEXEC) };
++    inherit(master.as_raw_fd(), false);
+     let mut cmd = Command::new(&argv[0]);
+     cmd.args(&argv[1..]);
+     if !cwd.is_empty() {
+diff --git a/src/screen.rs b/src/screen.rs
+index 1c7fb17..c1e1a32 100644
+--- a/src/screen.rs
++++ b/src/screen.rs
+@@ -104,6 +104,13 @@ pub fn redraw(t: &Terminal) -> Vec<u8> {
+     vt::format(t, vt::Format::Vt, false, false, true, None).unwrap_or_default()
+ }
+ 
++/// The same with the rows that the terminal wrapped as one line each, so that a
++/// terminal of this size wraps them itself and still knows that it did, for a copy or
++/// a resize later. Not if the program has turned wrapping off: then as they are.
++pub fn redraw_joined(t: &Terminal) -> Vec<u8> {
++    vt::format(t, vt::Format::Vt, false, t.mode(vt::Mode::WRAP).unwrap_or(true), true, None).unwrap_or_default()
++}
++
+ /// Replay the redraw into a fresh terminal, as a reattaching client would,
+ /// and compare cells and cursor with the pane: "same" or what differs.
+ pub fn redraw_check(t: &Terminal) -> String {
+diff --git a/src/server.rs b/src/server.rs
+index e501a42..d705139 100644
+--- a/src/server.rs
++++ b/src/server.rs
+@@ -1,11 +1,13 @@
+ // The socket side: refuse to replace a live daemon, accept connections, read
+ // one request per connection with a deadline and a size limit, hand it to the
+ // core, write the reply. A subscribe connection becomes a stream.
++pub use crate::core::reload::handover_check;
++use crate::core::reload::{self, Handover};
+ use crate::core::{Config, Core, Msg};
+ use crate::proto::{self, ReadErr, Reply, Req};
+-use crate::pty;
++use crate::pty::{self, Reading};
+ use std::io::Read;
+-use std::os::fd::AsRawFd;
++use std::os::fd::{AsRawFd, OwnedFd};
+ use std::os::unix::fs::{FileTypeExt, OpenOptionsExt, PermissionsExt};
+ use std::os::unix::net::{UnixListener, UnixStream};
+ use std::sync::Arc;
+@@ -17,6 +19,8 @@ use std::time::{Duration, Instant};
+ const REQUEST_DEADLINE: Duration = Duration::from_secs(5);
+ /// How long a new daemon waits for one that is stopping.
+ const LOCK_WAIT: Duration = Duration::from_secs(2);
++/// How long one that has only just connected has when the daemon is reloaded.
++const LAST_CALL: Duration = Duration::from_millis(50);
+ /// Connections being served at once; more are closed at once.
+ const MAX_CONNS: usize = 512;
+ 
+@@ -46,37 +50,48 @@ pub fn run(a: Args) -> i32 {
+         libc::pthread_sigmask(libc::SIG_BLOCK, &set, std::ptr::null_mut());
+     }
+ 
++    let handover = Handover::take(); // after a `ph reload`; first, since it brings the file limit
+     pty::raise_file_limit();
+-    // Held until this process ends, however it ends.
+-    let _lock = match lock(&a.sock) {
+-        Ok(f) => f,
+-        Err(e) => {
+-            eprintln!("ph: {e}");
+-            return 1;
+-        }
++    let dir = std::env::current_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_else(|_| "/".into());
++    let default_argv: Vec<String> = std::env::var("PH_DEFAULT_CMD")
++        .ok()
++        .filter(|s| !s.trim().is_empty())
++        .map(|c| c.split_whitespace().map(String::from).collect())
++        // A new pane runs the owner's shell as a login, interactive shell.
++        .unwrap_or_else(|| vec![std::env::var("SHELL").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "/bin/sh".into()), "-l".into(), "-i".into()]);
++    let num = |k: &str, d: usize| std::env::var(k).ok().and_then(|v| v.trim().parse().ok()).unwrap_or(d);
++    let mut cfg = Config {
++        state_path: a.state.clone(),
++        log_path: a.log.clone(),
++        sock_path: a.sock.clone(),
++        dir,
++        default_argv,
++        // About 50,000 rows of a 118-column pane:
++        // libghostty-vt keeps about 1 KiB per row at that width.
++        scrollback_bytes: num("PH_SCROLLBACK_BYTES", 48 << 20),
++        client_buffer: num("PH_CLIENT_BUFFER", 8 << 20),
++        fds: (-1, -1),
+     };
+-    if let Ok(meta) = std::fs::symlink_metadata(&a.sock) {
+-        if UnixStream::connect(&a.sock).is_ok() {
+-            eprintln!("ph: another daemon answers on {}; leaving it alone", a.sock);
+-            return 1;
+-        }
+-        if !meta.file_type().is_socket() {
+-            eprintln!("ph: {} exists and is not a socket", a.sock);
+-            return 1;
+-        }
+-        let _ = std::fs::remove_file(&a.sock);
+-    }
+-    Core::kill_orphans(&a.state);
+-    let listener = match UnixListener::bind(&a.sock) {
+-        Ok(l) => l,
+-        Err(e) => {
+-            eprintln!("ph: cannot listen on {}: {e}", a.sock);
+-            return 1;
++    // Held until this process ends, however it ends.
++    let (lock, listener) = match &handover {
++        Some(Ok(h)) => h.own(),
++        Some(Err(e)) => {
++            eprintln!("ph: cannot take over: {e}");
++            reload::restart(&cfg);
+         }
++        None => match listen(&a) {
++            Ok(own) => own,
++            Err(e) => {
++                eprintln!("ph: {e}");
++                return 1;
++            }
++        },
+     };
+-    let _ = std::fs::set_permissions(&a.sock, std::fs::Permissions::from_mode(0o600));
++    cfg.fds = (lock.as_raw_fd(), listener.as_raw_fd());
+ 
+     let (tx, rx) = std::sync::mpsc::channel::<Msg>();
++    // A program may have ended while nobody heard: during a reload's exec.
++    let _ = tx.send(Msg::Exited);
+     let stx = tx.clone();
+     std::thread::spawn(move || {
+         let mut sig = 0;
+@@ -91,39 +106,59 @@ pub fn run(a: Args) -> i32 {
+         }
+     });
+ 
+-    let dir = std::env::current_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_else(|_| "/".into());
+-    let default_argv: Vec<String> = std::env::var("PH_DEFAULT_CMD")
+-        .ok()
+-        .filter(|s| !s.trim().is_empty())
+-        .map(|c| c.split_whitespace().map(String::from).collect())
+-        // A new pane runs the owner's shell as a login, interactive shell.
+-        .unwrap_or_else(|| vec![std::env::var("SHELL").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "/bin/sh".into()), "-l".into(), "-i".into()]);
+-    let num = |k: &str, d: usize| std::env::var(k).ok().and_then(|v| v.trim().parse().ok()).unwrap_or(d);
+-    let cfg = Config {
+-        state_path: a.state.clone(),
+-        log_path: a.log.clone(),
+-        sock_path: a.sock.clone(),
+-        dir,
+-        default_argv,
+-        // About 50,000 rows of a 118-column pane:
+-        // libghostty-vt keeps about 1 KiB per row at that width.
+-        scrollback_bytes: num("PH_SCROLLBACK_BYTES", 48 << 20),
+-        client_buffer: num("PH_CLIENT_BUFFER", 8 << 20),
+-    };
+-    let mut core = Core::new(cfg, tx.clone());
+-    if a.restore {
++    let mut core = Core::new(cfg.clone(), tx.clone());
++    if let Some(Ok(h)) = handover {
++        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| core.take_over(h))) {
++            Ok(Ok(socks)) => {
++                for (id, s) in socks {
++                    let (tx, reading) = (tx.clone(), Reading::start());
++                    std::thread::spawn(move || read_client(s, id, &tx, reading));
++                }
++            }
++            r => {
++                eprintln!("ph: cannot take over: {}", r.map_or("internal error".into(), |r| r.err().unwrap_or_default()));
++                reload::restart(&cfg);
++            }
++        }
++    } else if a.restore {
+         core.restore();
+     }
+     core.index();
+     core.drop_held();
+-    let ltx = tx.clone();
+-    std::thread::spawn(move || accept_loop(listener, ltx));
++    let (ltx, first) = (tx.clone(), core.next_client());
++    let accept = listener.try_clone().map(UnixListener::from);
++    match accept {
++        Ok(l) => drop(std::thread::spawn(move || accept_loop(l, ltx, first))),
++        Err(e) => {
++            eprintln!("ph: cannot listen on {}: {e}", a.sock);
++            return 1;
++        }
++    }
+     eprintln!("ph: daemon pid {} on {}", std::process::id(), a.sock);
+     drop(tx);
+     core.run(rx, &a.sock);
+     0
+ }
+ 
++/// Take the socket for this daemon: the lock beside it and the socket itself.
++/// The programs of a daemon that died are ended in between.
++fn listen(a: &Args) -> Result<(OwnedFd, OwnedFd), String> {
++    let lock = lock(&a.sock)?;
++    if let Ok(meta) = std::fs::symlink_metadata(&a.sock) {
++        if UnixStream::connect(&a.sock).is_ok() {
++            return Err(format!("another daemon answers on {}; leaving it alone", a.sock));
++        }
++        if !meta.file_type().is_socket() {
++            return Err(format!("{} exists and is not a socket", a.sock));
++        }
++        let _ = std::fs::remove_file(&a.sock);
++    }
++    Core::kill_orphans(&a.state);
++    let l = UnixListener::bind(&a.sock).map_err(|e| format!("cannot listen on {}: {e}", a.sock))?;
++    let _ = std::fs::set_permissions(&a.sock, std::fs::Permissions::from_mode(0o600));
++    Ok((lock.into(), l.into()))
++}
++
+ /// Take the lock beside the socket. Everything after it (removing the socket,
+ /// ending the programs the last daemon left) would harm a daemon that is
+ /// alive, and a failed connection does not prove that it is dead. One that
+@@ -143,11 +178,13 @@ fn lock(sock: &str) -> Result<std::fs::File, String> {
+     Ok(f)
+ }
+ 
+-fn accept_loop(l: UnixListener, tx: Sender<Msg>) {
++fn accept_loop(l: UnixListener, tx: Sender<Msg>, first: u64) {
+     let live = Arc::new(AtomicUsize::new(0));
+-    let next_sub = Arc::new(AtomicU64::new(1));
+-    for s in l.incoming() {
+-        let Ok(s) = s else {
++    let next_sub = Arc::new(AtomicU64::new(first));
++    // At a reload who connects waits for the new build.
++    while pty::readable(l.as_raw_fd(), -1) {
++        let reading = Reading::start();
++        let Ok((s, _)) = l.accept() else {
+             std::thread::sleep(Duration::from_millis(10)); // EMFILE and friends
+             continue;
+         };
+@@ -157,7 +194,7 @@ fn accept_loop(l: UnixListener, tx: Sender<Msg>) {
+         live.fetch_add(1, Ordering::SeqCst);
+         let (tx, live2, ns) = (tx.clone(), live.clone(), next_sub.clone());
+         let spawned = std::thread::Builder::new().name("conn".into()).spawn(move || {
+-            serve(s, tx, &ns);
++            serve(s, tx, &ns, reading);
+             live2.fetch_sub(1, Ordering::SeqCst);
+         });
+         if spawned.is_err() {
+@@ -166,13 +203,17 @@ fn accept_loop(l: UnixListener, tx: Sender<Msg>) {
+     }
+ }
+ 
+-fn serve(mut s: UnixStream, tx: Sender<Msg>, next_sub: &AtomicU64) {
++/// `reading` is held until the request is answered, or while a client is read
++/// from: a reload waits for that.
++fn serve(mut s: UnixStream, tx: Sender<Msg>, next_sub: &AtomicU64, reading: Reading) {
+     let _ = s.set_write_timeout(Some(Duration::from_secs(5)));
+     let reply = |s: &mut UnixStream, mut r: Reply| {
+         r.v = proto::PROTO;
+         let _ = proto::write_json(s, &r);
+     };
+-    let (kind, payload) = match proto::read_frame(&mut s, Instant::now() + REQUEST_DEADLINE) {
++    // At a reload a request that is on its way is still taken.
++    let deadline = Instant::now() + if pty::readable(s.as_raw_fd(), REQUEST_DEADLINE.as_millis() as i32) { REQUEST_DEADLINE } else { LAST_CALL };
++    let (kind, payload) = match proto::read_frame(&mut s, deadline) {
+         Ok(f) => f,
+         Err(ReadErr::Gone) => return,
+         Err(ReadErr::Bad(e)) => return reply(&mut s, Reply::err(e)),
+@@ -184,7 +225,7 @@ fn serve(mut s: UnixStream, tx: Sender<Msg>, next_sub: &AtomicU64) {
+         Ok(r) => r,
+         Err(e) => return reply(&mut s, Reply::err(format!("bad request: {e}"))),
+     };
+-    if req.v != 0 && req.v != proto::PROTO && req.op != "kill-server" {
++    if req.v != 0 && req.v != proto::PROTO && !proto::any_version(&req.op) {
+         return reply(&mut s, Reply::err(proto::mismatch(proto::PROTO)));
+     }
+     let is_ui = req.op == "ui";
+@@ -213,26 +254,36 @@ fn serve(mut s: UnixStream, tx: Sender<Msg>, next_sub: &AtomicU64) {
+             let _ = s.set_read_timeout(None);
+             let id = sid.unwrap_or_default();
+             if is_ui {
+-                let forever = Instant::now() + Duration::from_secs(10 * 365 * 86400);
+-                while let Ok((kind, payload)) = proto::read_frame(&mut s, forever) {
+-                    let m = match kind {
+-                        b'I' => Msg::ClientIn(id, payload),
+-                        b'J' => match serde_json::from_slice::<Req>(&payload) {
+-                            Ok(r) => Msg::ClientReq(id, Box::new(r)),
+-                            Err(_) => continue,
+-                        },
+-                        _ => continue,
+-                    };
+-                    if tx.send(m).is_err() {
+-                        break;
+-                    }
+-                }
+-            } else {
+-                let mut buf = [0u8; 4096];
+-                while matches!(s.read(&mut buf), Ok(n) if n > 0) {}
++                return read_client(s, id, &tx, reading);
+             }
++            drop(reading);
++            let mut buf = [0u8; 4096];
++            while matches!(s.read(&mut buf), Ok(n) if n > 0) {}
+             let _ = tx.send(Msg::SubGone(id));
+         }
+         Err(_) => {}
+     }
+ }
++
++/// What an attached client sends, until it goes or the daemon is reloaded: then
++/// the rest is for the new build, which takes the connection over.
++fn read_client(mut s: UnixStream, id: u64, tx: &Sender<Msg>, _reading: Reading) {
++    let forever = Instant::now() + Duration::from_secs(10 * 365 * 86400);
++    while pty::readable(s.as_raw_fd(), -1) {
++        let Ok((kind, payload)) = proto::read_frame(&mut s, forever) else {
++            let _ = tx.send(Msg::SubGone(id));
++            return;
++        };
++        let m = match kind {
++            b'I' => Msg::ClientIn(id, payload),
++            b'J' => match serde_json::from_slice::<Req>(&payload) {
++                Ok(r) => Msg::ClientReq(id, Box::new(r)),
++                Err(_) => continue,
++            },
++            _ => continue,
++        };
++        if tx.send(m).is_err() {
++            return;
++        }
++    }
++}
+diff --git a/src/stream.rs b/src/stream.rs
+index 8b6cc2a..c67a638 100644
+--- a/src/stream.rs
++++ b/src/stream.rs
+@@ -99,6 +99,10 @@ impl Sub {
+         f.len() <= ROOM && unsafe { libc::poll(&mut p, 1, 0) } == 1 && p.revents == libc::POLLOUT && (&self.sock).write_all(f).is_ok()
+     }
+ 
++    pub fn fd(&self) -> std::os::fd::RawFd {
++        self.sock.as_raw_fd()
++    }
++
+     /// Bytes queued and not yet written to the client.
+     pub fn queued(&self) -> usize {
+         self.q.0.lock().unwrap_or_else(|e| e.into_inner()).bytes
+diff --git a/src/vt.rs b/src/vt.rs
+index e3efc91..50979f2 100644
+--- a/src/vt.rs
++++ b/src/vt.rs
+@@ -276,6 +276,7 @@ pub struct Mode(u16);
+ impl Mode {
+     pub const BRACKETED_PASTE: Mode = Mode(2004);
+     pub const FOCUS_EVENTS: Mode = Mode(1004);
++    pub const WRAP: Mode = Mode(7);
+     pub const MOUSE_SGR: Mode = Mode(1006);
+     pub const ALT_SCROLL: Mode = Mode(1007);
+     pub const MOUSE_BUTTON: Mode = Mode(1002);
+diff --git a/tests/workflows/u01-reload-keeps.wf b/tests/workflows/u01-reload-keeps.wf
+new file mode 100644
+index 0000000..4dad9a8
+--- /dev/null
++++ b/tests/workflows/u01-reload-keeps.wf
+@@ -0,0 +1,48 @@
++# ph reload puts the ph at the daemon's path in the place of the one that runs. The
++# programs in the panes run on, under their pids, with their scrollback, colours,
++# modes and size; the tabs, their names, the zoom, what the agents say and the
++# window that is attached stay. What a shell showed before an editor took the screen
++# is there again when the editor goes. A copy of what is on the screen is not left behind.
++ref: own
++term T 120 40
++expect clients=1 tabs=1
++split p1 h B fake keys
++newtab A fake:claude agent --session-id S1
++newtab E /bin/sh -c "printf 'before the \033[31meditor\033[0m\r\n\033[?1049h\033[2J\033[3;5Hin the editor\033[?1000h\033[?1006h\033[>5u'; read x; printf '\033[<u\033[?1000l\033[?1049l'; read y; echo after $y; exec cat"
++newtab W /bin/sh -c "printf '\033]7501;state=working\033\\\\'; while :; do sleep 1; done"
++say p1 flood 3000
++say A ask
++expect@5 p1.text~="line 002999" A.state=blocked A.session=S1 W.state=working E.text~="in the editor"
++phrun N rename-tab 1 the shop
++focus B
++keys C-a z
++expect tab.1.zoom=B tab.1.name="the shop" B.prog=110x32 focus=B
++history p1
++expect p1.hist.gaps=0 p1.hist.last=2999
++reload
++expect reloads=1 clients=1 tab.1.zoom=B tab.1.name="the shop" B.prog=110x32 A.state=blocked A.kind=permission A.msg="edit main.go" A.session=S1 W.state=working
++expect T.alive=true T.row.0~="the shop" T.screen~="keys ready"
++history p1
++expect p1.hist.gaps=0 p1.hist.first=0 p1.hist.last=2999
++reload 3
++expect reloads=4 E.text~="in the editor" E.text!~="before the"
++history p1
++expect p1.hist.gaps=0 p1.hist.first=0 p1.hist.last=2999 p1.hist.lines=6003
++# It still knows which rows it wrapped itself, so a wider window joins them.
++termsize T 260 40
++expect p1.text~="line 002999 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
++termsize T 120 40
++# Its keys come as it asked for them, and its editor's screen goes as ever.
++termkeys T C-a z S-Enter
++expect B.text~="[13;2u"
++focus E
++termraw T "\x1b[<0;10;5M"
++expect E.text~="[<0;9;3M"
++termkeys T Enter
++expect E.text~="before the editor" E.text!~="in the editor" T.sgr.12.2~="38;5;1m"
++termkeys T h i Enter
++expect E.text~="after hi" T.alive=true
++say A y
++expect A.state=working A.text~="approved"
++readlog
++expect log~="\"op\":\"reload\""
+diff --git a/tests/workflows/u02-reload-refused.wf b/tests/workflows/u02-reload-refused.wf
+new file mode 100644
+index 0000000..175a90f
+--- /dev/null
++++ b/tests/workflows/u02-reload-refused.wf
+@@ -0,0 +1,30 @@
++# Before anything stops, the ph at the daemon's path is asked whether it can take over.
++# If it cannot, ph reload says why and the one that runs goes on as it was: when that
++# file is no ph, one from before reloads, one that reads another kind of handover, or
++# is not there. A reload that works is tried last.
++ref: own
++term T 100 30
++expect clients=1
++newtab A fake agent --session-id S1
++say A work
++expect A.state=working
++write none "#!/bin/sh"
++write old "#!/bin/sh\necho 'ph: unknown command' >&2; exit 2"
++write newer "#!/bin/sh\ncase $1 in handover-check) sed 's/\"v\":1,/\"v\":99,/' | \"$PH_BIN\" \"$@\";; *) exec \"$PH_BIN\" \"$@\";; esac"
++install none
++phrun R reload
++expect R.code=1 R.err~="everything runs on as it was" R.err~="does not know how to take over" reloads=0 A.state=working clients=1
++install old
++phrun R reload
++expect R.code=1 R.err~="does not know how to take over" reloads=0
++install newer
++phrun R reload
++expect R.code=1 R.err~="cannot take over: it reads handovers of kind 1 and this one is of kind 99" reloads=0
++install nowhere
++phrun R reload
++expect R.code=1 R.err~="cannot run" reloads=0
++termkeys T h i
++expect A.text~="hi" A.text!~="resumed" T.alive=true tabs=2 A.state=working
++install ph
++reload
++expect reloads=1 A.text~="hi" A.state=working
+diff --git a/tests/workflows/u03-reload-fails-late.wf b/tests/workflows/u03-reload-fails-late.wf
+new file mode 100644
+index 0000000..eb7fcfb
+--- /dev/null
++++ b/tests/workflows/u03-reload-fails-late.wf
+@@ -0,0 +1,27 @@
++# The new ph says that it can take over and then cannot. It starts as after any stop:
++# the layout is back, agents are resumed and other programs are not. What ran before is
++# gone, not left behind, and ph reload says so.
++ref: own
++size 120 40
++newtab A fake:claude agent --session-id S1
++split A h B fake hupless
++expect A.text~="agent S1 ready" B.text~="hupless ready"
++write broken "#!/bin/sh\ncase $1 in handover-check) ;; *) test -n \"$PH_HANDOVER\" && export PH_HANDOVER=999;; esac\nexec \"$PH_BIN\" \"$@\""
++install broken
++phrun R reload
++expect@5 R.code=0 R.out~="could not take over and has restarted" reloads=0 tabs=1 tab.1.panes=A,B A.text~="resumed S1" B.text!~="hupless ready"
++say B echo hello
++expect B.text~="hello"
++kill B
++gone B
++# A handover that is cut short, after the check has read a whole one.
++write short "#!/bin/sh\ncase $1 in handover-check) ;; *) if test -n \"$PH_HANDOVER\"; then exec 200<state.json; export PH_HANDOVER=200; fi;; esac\nexec \"$PH_BIN\" \"$@\""
++# (What the script started runs from ph's own path.)
++install ph
++crash
++install short
++phrun R reload
++expect@5 R.code=0 R.out~="has restarted" reloads=0 tabs=1 A.text~="resumed S1"
++install ph
++reload
++expect reloads=1 A.text~="resumed S1"
+diff --git a/tests/workflows/u04-reload-flood.wf b/tests/workflows/u04-reload-flood.wf
+new file mode 100644
+index 0000000..1c96409
+--- /dev/null
++++ b/tests/workflows/u04-reload-flood.wf
+@@ -0,0 +1,44 @@
++# Programs print and are typed to while ph is reloaded again and again. Every line of
++# output is there once, and every letter arrives in its order: those the daemon had
++# read, those that waited in its queue for a program that reads nothing, and those
++# typed while there was no daemon to read them. A paste that is half there goes on.
++ref: own
++term T 100 30
++expect clients=1
++newtab A /bin/sh -c "stty raw -echo; echo go; exec cat"
++expect A.text~="go"
++split p1 v F fake sh
++say F flood 60000
++focus A
++phbg R reload
++termraw T "abcdefghij"
++termraw T "klmnopqrst"
++expect@5 reloads=1 R.code=0
++phbg R reload
++termraw T "0123456789"
++sleep 10
++termraw T "ABCDEFGHIJ"
++sleep 10
++termraw T "KLMNOPQRST"
++expect@5 reloads=2 A.text~="abcdefghijklmnopqrst0123456789ABCDEFGHIJKLMNOPQRST"
++reload 3
++expect@20 F.text~="line 059999"
++history F
++expect F.hist.gaps=0 F.hist.last=59999
++termraw T "\x1b[200~one half"
++expect T.alive=true A.text!~="one half"
++reload
++termraw T " and the other\x1b[201~"
++expect A.text~="one half and the other"
++# 100 kB typed for a program that reads nothing until long after two reloads.
++newtab P /bin/sh -c "stty raw -echo; echo ready; while [ ! -f go ]; do sleep 0.05; done; test \"$(head -c 100000 | cksum)\" = \"$(seq -w 0 19999 | tr -d '\\n' | cksum)\" && echo all of it; exec cat"
++expect P.text~="ready"
++newtab Q /bin/sh -c "$PH_BIN send P \"$(seq -w 0 19999 | tr -d '\\n')\" && echo sent; exec cat"
++expect Q.text~="sent"
++reload 2
++expect P.text!~="all of it"
++newtab G /bin/sh -c ": > go; exec cat"
++expect@5 P.text~="all of it"
++focus P
++termraw T "typed on"
++expect P.text~="typed on"
+diff --git a/tests/workflows/u05-reload-floats.wf b/tests/workflows/u05-reload-floats.wf
+new file mode 100644
+index 0000000..1e24a51
+--- /dev/null
++++ b/tests/workflows/u05-reload-floats.wf
+@@ -0,0 +1,86 @@
++# What floats and what is being typed to ph itself outlives a reload: a popup, the
++# palette, a quick prompt that runs in a popup and its hourly end, the overview with
++# its filter, the sidebar with the keys, a name half typed, the prefix just pressed,
++# a view scrolled back. Copy mode ends and leaves the view where it was.
++ref: own
++term T 130 40
++expect clients=1 tabs=1
++split p1 h B fake sh
++phrun P popup --title "a question" --size 60x50 fake sh
++expect popup=p3 p3.text~="$" T.screen~="a question"
++termkeys T h e l
++reload
++expect popup=p3 focus=p3 T.screen~="a question"
++termkeys T l o Enter
++expect p3.text~="hello"
++termkeys T Escape
++expect popup=
++termkeys T C-a f
++expect@5 popup=p4 p4.text~="phfake none"
++reload
++expect popup=p4 T.screen~="phfake none"
++termkeys T z z y
++expect@5 p4.text~="zzy" p4.text!~="phfake none"
++termkeys T Escape
++expect@5 popup=
++# A quick prompt's agent, in a temporary folder.
++phrun D look direct=on
++termkeys T C-a Space
++expect@5 popup=p5 p5.text~="claude  in temporary"
++termpaste T "count the words id=cop-1"
++termkeys T Enter
++expect@5 popup=p6 p6.session=cop-1 p6.temporary~="count-the-words"
++reload
++expect popup=p6 p6.session=cop-1 p6.temporary~="count-the-words" T.screen~="temporary"
++termkeys T C-a s
++expect popup= focus=p6 p6.tab=1
++# Closed at the very moment of a reload, it is still held for a day.
++phbg K close p6
++phbg R reload
++expect@8 reloads=4 R.code=0 tab.1.panes=p1,B
++phrun L tmp list
++expect@8 L.out~="held  count-the-words"
++# The overview and its filter, and then the sidebar with the keys.
++termkeys T C-a w t a b
++expect T.screen~="overview" list_at=
++reload
++expect T.screen~="overview" T.screen~="tab"
++termkeys T Escape
++expect T.screen!~="overview"
++phrun O look sidebar=on
++termkeys T C-a g
++expect side_at=B side>=20
++reload
++expect side_at=B side>=20 T.screen~="overview"
++termkeys T Escape
++expect side_at=
++termkeys T C-a , n e w
++expect T.row.39~="new"
++reload
++expect T.row.39~="new"
++termkeys T x Enter
++expect tab.1.name=newx
++termkeys T C-a
++reload
++termkeys T c
++expect tabs=2
++tab 1
++focus B
++say B flood 500
++expect@5 B.text~="line 000499"
++termraw T "\x1b[<64;110;10M\x1b[<64;110;10M\x1b[<64;110;10M"
++expect B.scroll~="3/"
++reload
++expect B.scroll~="3/" B.text~="line 000499"
++termkeys T Escape
++expect B.scroll=
++termkeys T C-a [ k k v
++expect B.mode=copy
++reload
++expect B.mode= B.scroll=
++termkeys T C-a PageUp
++expect B.mode=copy B.scroll~="/"
++reload
++expect B.mode= B.scroll~="/" T.screen~="esc returns"
++termkeys T q
++expect B.scroll=
+diff --git a/tests/workflows/u06-reload-waits.wf b/tests/workflows/u06-reload-waits.wf
+new file mode 100644
+index 0000000..1e48811
+--- /dev/null
++++ b/tests/workflows/u06-reload-waits.wf
+@@ -0,0 +1,32 @@
++# Who waits for a pane with ph wait goes on waiting through a reload, with the time
++# that is left. A stream ends, as when the daemon stops, and can be opened again. A
++# client of one pane stays. A program that ends just then is seen to have ended, and
++# one that was closed and does not go is still killed.
++ref: own
++term T 100 30
++newtab A fake agent --session-id S1
++newtab B fake agent --session-id S2
++term O 100 30 attach A
++expect clients=2 O.screen~="agent S1 ready"
++phbg W wait A --state done
++phbg X wait B --state done --timeout 3
++stream N A 0
++expect subs=1 N.first=R
++reload
++expect subs=0 N.closed=true W.code="" X.code="" clients=2
++stream M A 0
++expect M.first=R M.redraw~="agent S1 ready"
++say A work
++expect O.screen~="working..."
++termkeys O f i n i s h Enter
++expect A.state=done W.code=0 W.out=done O.screen~="all done"
++expect@5 X.code=1 X.err~="timed out"
++newtab H fake hupless
++newtab C /bin/sh -c "sleep 0.15; exit 3"
++expect H.text~="hupless ready"
++kill H
++reload 2
++gone H
++expect C.exit=3 C.state=error
++termkeys O C-a d
++expect O.alive=false clients=1
+diff --git a/tests/workflows/u07-reload-notifications.wf b/tests/workflows/u07-reload-notifications.wf
+new file mode 100644
+index 0000000..f2c5cde
+--- /dev/null
++++ b/tests/workflows/u07-reload-notifications.wf
+@@ -0,0 +1,27 @@
++# Notifications go on where they were: one that is up stays up and goes when its agent
++# works again, one that is due comes, once, and an agent that finishes later is news,
++# which after a restart it is not.
++ref: own
++size 120 40
++newtab S /bin/sh
++newtab A fake:claude agent --session-id a1
++newtab B fake:claude agent --session-id b1
++phrun N notify mode=on wait=2
++say B work
++say B fail
++expect banners.lines=1 banners.last~="post	B	B	"
++say A work
++say A ask
++expect A.state=blocked
++reload
++expect@5 banners.lines=2 banners.last~="post	A	A	" banners.last~="asks for permission"
++say A y
++say B work
++expect@8 banners.lines=4 banners~="clear	A" banners~="clear	B"
++reload
++say A finish
++expect@5 banners.lines=5 banners.last~="finished after" notify.jsonl!~="has not worked since"
++sleep 300
++expect banners.lines=5
++phrun M notify
++expect M.out~="mode     on" M.out~="today: 3 sent"
+diff --git a/tests/workflows/u08-reload-shader.wf b/tests/workflows/u08-reload-shader.wf
+new file mode 100644
+index 0000000..7d51050
+--- /dev/null
++++ b/tests/workflows/u08-reload-shader.wf
+@@ -0,0 +1,21 @@
++# The window with the shader and the logos: after a reload it has all its numbers again,
++# in the place they had, and the logos, whose pictures are sent again before they are
++# shown. Nothing plays as if it had just come. A window in cells and one with the shader
++# stay what they are, and each is drawn once, whole.
++ref: own
++term G 120 40 +shader
++expect clients=1 G.fx=on
++phrun L look colours=off
++split p1 h A fake:claude agent --session-id S1
++say A work
++say A ask
++expect G.logos.0~="claude blocked" G.fx.pane.2.state=blocked G.fx.tab.1.state=blocked
++term C 120 40
++expect clients=2 C.fx=off
++reload
++expect clients=2 G.fx=on G.fx.set=240 G.fx.panes=2 G.fx.pane.2.state=blocked G.fx.pane.2.box=rest G.fx.switch=rest G.fx.popup=none G.logos.0~="claude blocked" C.fx=off G.fx.active=2
++expect G.pictures~="claude blocked 32x33:27%, claude blocked"
++reload 2
++expect G.fx=on G.fx.set=240 G.logos.0~="claude blocked"
++termkeys G C-a d
++expect G.alive=false G.fx=off G.fx.set=0 G.tty=cooked G.modes="alt=0 mouse=0 paste=0 focus=0 kitty=0" C.alive=true
+diff --git a/tests/workflows/u09-reload-other-build.wf b/tests/workflows/u09-reload-other-build.wf
+new file mode 100644
+index 0000000..304541c
+--- /dev/null
++++ b/tests/workflows/u09-reload-other-build.wf
+@@ -0,0 +1,32 @@
++# The ph before spoke another protocol and shipped another shader. The window stays
++# attached, though its client is of that build: the status line says so. It is drawn in
++# cells, since its shader could misread the numbers, with its own palette back, and ph
++# says what to do. A palette that was open goes, since it asks in the old words; what
++# he runs in a popup stays. (The script changes what is handed over on its way.)
++ref: own
++term G 130 40 +shader
++expect clients=1 G.fx=on
++phrun P popup fake sh
++expect popup=p2 p2.text~="$"
++write older "#!/bin/sh\ncase $1 in handover-check) ;; *) if test -n \"$PH_HANDOVER\"; then sed 's/\"proto\":3,\"shader\":\"[0-9a-f]*\"/\"proto\":2,\"shader\":\"0\"/' <&$PH_HANDOVER >h; exec 200<h; rm h; export PH_HANDOVER=200; fi;; esac\nexec \"$PH_BIN\" \"$@\""
++install older
++phrun R reload
++expect R.code=0 R.out~="nothing was stopped" reloads=1 clients=1 popup=p2 G.row.39~="this window still runs the ph from before"
++expect G.fx=off G.fx.set=0
++phrun L look
++expect L.out~="cells draw it: this window has the shader of another ph"
++termkeys G e x i t Enter
++expect popup= focus=p1
++termkeys G C-a d
++expect clients=0
++install ph
++crash
++term H 130 40 +shader
++expect clients=1 H.fx=on
++termkeys H C-a f
++expect@5 popup=p3 p3.text~="phfake"
++install older
++phrun R reload
++expect@5 R.code=0 reloads=1 popup=p4 p4.text~="shader" H.fx=off H.fx.set=0
++termkeys H x
++expect popup= focus=p1 H.alive=true
+diff --git a/tests/workflows/u10-reload-window.wf b/tests/workflows/u10-reload-window.wf
+new file mode 100644
+index 0000000..f2ed091
+--- /dev/null
++++ b/tests/workflows/u10-reload-window.wf
+@@ -0,0 +1,24 @@
++# After a reload a click on a notification still raises the window he was in last: the
++# daemon knows each window's terminal, and when he last did something in it, though no
++# client has told it again.
++ref: own
++size 120 30
++newtab S /bin/sh
++newtab A /bin/sh
++write click.sh "$PH_NOTIFY_HELPER click $1@$PH_SOCK 2>&1; echo went to $1"
++term T 120 30 +ghostty
++expect T.device~="/dev/ttys"
++term U 120 30 +ghostty
++expect U.device~="/dev/ttys"
++termraw U "\x1b[O"
++termraw T "\x1b[I"
++reload 2
++focus S
++say S sh click.sh A
++expect@5 S.text~="went to A" focus=A banners.lines=1 banners.last~=$T.device
++termraw T "\x1b[O"
++termraw U "\x1b[I"
++reload
++focus S
++say S clear; sh click.sh A
++expect@5 S.text~="went to A" banners.lines=2 banners.last~=$U.device
+diff --git a/tools/runner/src/bin/runner/battery.rs b/tools/runner/src/bin/runner/battery.rs
+index 3661907..0bd28e9 100644
+--- a/tools/runner/src/bin/runner/battery.rs
++++ b/tools/runner/src/bin/runner/battery.rs
+@@ -2,7 +2,7 @@
+ // through the socket and looks at it only from outside (ps, lsof), so it
+ // knows nothing of the daemon's insides. Each part prints numbers and
+ // findings, and passes or fails on the rule written next to it.
+-use crate::daemon::{Daemon, children, cpu_pct, fakes_running, fd_count, kill, new_sock, rss_mb, sleep_ms, sock_prefix, thread_count};
++use crate::daemon::{Daemon, children, cpu_pct, fakes_running, fd_count, flood_lines, kill, new_sock, rss_mb, sleep_ms, sock_prefix, thread_count};
+ use crate::proto::{Conn, Req, call, frame_bytes, hang_up, is_timeout, op, read_frame};
+ use crate::wf::{flatten, last_lines, quote_max, same_layout, settle};
+ use crate::{chosen, fake_path, make_temp};
+@@ -66,6 +66,7 @@ const ALL_PARTS: &[(&str, Run)] = &[
+     ("termfuzz", term_fuzz),
+     ("inputfuzz", input_fuzz),
+     ("restart", restart_loop),
++    ("reload", reload_loop),
+ ];
+ 
+ /// Copy phfake to a folder of this run's own, so every pgrep by its path (the
+@@ -716,6 +717,101 @@ fn input_fuzz(d: &Daemon, p: &mut Part, o: &Opts) {
+     p.pass = got && d.alive();
+ }
+ 
++/// Reload: the daemon replaces itself again and again under 20 panes with full
++/// scrollbacks. One prints all the time, another one each time a burst, while the owner types and two clients are attached.
++/// Rule: every reload keeps every program, the layout and both clients; no line of the
++/// output and no letter typed is lost, doubled or out of order; the window is never
++/// without a frame for a second; from the first tenth to the end resident memory grows
++/// less than max(20 MB, 20 %), fds by at most 2, threads by at most 4; no zombies.
++fn reload_loop(d: &Daemon, p: &mut Part, o: &Opts) {
++    p.rule = "every reload: same programs, layout and clients; output and typing whole and in order; no frame missing for 1 s; from 10% to end: RSS growth < max(20 MB, 20%), fds +2, threads +4; 0 zombies".into();
++    if let Err(e) = d.start_term("T", 200, 60, &[]) {
++        return p.find(e);
++    }
++    let burst = |i: usize, n: usize| d.ok(Req { pane: &format!("s{}", i % 17), data: format!("flood {n}\r").into(), ..op("send") });
++    let sh = |r: Req, script: &str| d.ok(Req { argv: ["/bin/sh", "-c", script].map(String::from).into(), ..r });
++    sh(newtab("F"), "stty raw -echo; i=0; while :; do j=0; while [ $j -lt 40 ]; do printf 'line %06d\\r\\n' $i; i=$((i+1)); j=$((j+1)); done; sleep 0.002; done");
++    sh(split("F", "typed", "h"), "stty raw -echo; echo go; exec cat > typed");
++    for i in 0..17 {
++        let (name, before) = (format!("s{i}"), format!("s{}", i - i.min(1)));
++        d.open(if i % 3 == 0 { newtab(&name) } else { split(&before, &name, if i % 3 == 2 { "v" } else { "h" }) }, &["sh"]);
++        burst(i, 20000); // its scrollback is full from the start, or memory would grow by that
++    }
++    d.ok(Req { pane: "typed", ..op("focus") });
++    if let Err(e) = d.start_term("O", 80, 24, &["attach".into(), "F".into()]) {
++        return p.find(e);
++    }
++    sleep_ms(3000);
++    let (Ok(t), Ok(out)) = (d.term("T"), d.term("O")) else { return };
++    let n = o.times(200.0, 20);
++    let (stop, stopped) = channel::<()>();
++    let typist = t.clone();
++    let hand = std::thread::spawn(move || {
++        let mut sent = String::new();
++        for i in 0.. {
++            if stopped.recv_timeout(Duration::from_millis(2)) != Err(RecvTimeoutError::Timeout) {
++                break;
++            }
++            let word = format!("{i:05} ");
++            let _ = typist.write(word.as_bytes());
++            sent += &word;
++        }
++        sent
++    });
++    let (mut took, mut gaps, mut first, mut good) = (Vec::new(), Vec::new(), None, 0);
++    for i in 1..=n {
++        let before = d.snap().unwrap_or_default();
++        t.written();
++        burst(i, 500);
++        let t0 = Instant::now();
++        let done = d.reload();
++        took.push(t0.elapsed().as_secs_f64() * 1000.0);
++        sleep_ms(50);
++        gaps.push(t.written().1.as_secs_f64() * 1000.0);
++        let bad = done.and_then(|()| settle(d, |s| same_layout(&before, s)));
++        if let Some(bad) = bad.err().or((!t.alive() || !out.alive()).then(|| "a client left".into())) {
++            p.find(format!("reload {i}: {bad}"));
++            break;
++        }
++        good += 1;
++        if i == (n / 10).max(1) {
++            first = Some(take(d, Instant::now()));
++        }
++    }
++    drop(stop);
++    let sent = hand.join().unwrap_or_default();
++    let file = format!("{}/typed", d.dir);
++    let until = Instant::now() + Duration::from_secs(3);
++    while std::fs::metadata(&file).map_or(0, |m| m.len()) < sent.len() as u64 && Instant::now() < until {
++        sleep_ms(10);
++    }
++    let typed = std::fs::read_to_string(&file).unwrap_or_default();
++    let lines = flood_lines(&String::from_utf8_lossy(&out.written().0));
++    took.sort_by(f64::total_cmp);
++    gaps.sort_by(f64::total_cmp);
++    let spread = |v: &[f64]| [v.first(), v.get(v.len() / 2), v.last()].map(|x| x.map_or(0, |x| x.round() as i64));
++    p.number("reloads", [good, n]);
++    p.number("command_ms_min_median_max", spread(&took));
++    p.number("window_still_ms_min_median_max", spread(&gaps));
++    p.number("letters_typed_arrived", [sent.len(), typed.len()]);
++    p.number("lines_printed_gaps", [lines.lines, lines.gaps]);
++    if typed != sent {
++        p.find(format!("what was typed did not arrive as it was: {} of {} bytes, the same up to {}", typed.len(), sent.len(), typed.bytes().zip(sent.bytes()).take_while(|(a, b)| a == b).count()));
++    }
++    if lines.gaps > 0 {
++        p.find(format!("{} gaps in the output of a program", lines.gaps));
++    }
++    let Some(a) = first.filter(|_| !d.crash_note(p, "reload")) else { return };
++    let z = take(d, Instant::now());
++    let zombies = children(d.pid()).1;
++    p.number("rss_mb_start_end", [a.rss.round(), z.rss.round()]);
++    p.number("fds_start_end", [a.fds, z.fds]);
++    p.number("threads_start_end", [a.threads, z.threads]);
++    p.number("zombies", zombies);
++    let steady = z.rss - a.rss < f64::max(20.0, a.rss * 0.2) && z.fds - a.fds <= 2 && z.threads - a.threads <= 4;
++    p.pass = good == n && typed == sent && lines.gaps == 0 && gaps.last().is_some_and(|g| *g < 1000.0) && steady && zombies == 0;
++}
++
+ /// Restart loop.
+ /// Rule: 50 kill -9 and restarts, layout identical and agents resumed every
+ /// time; pane programs of killed daemons do not pile up.
+diff --git a/tools/runner/src/bin/runner/daemon.rs b/tools/runner/src/bin/runner/daemon.rs
+index 20aa83b..f96d885 100644
+--- a/tools/runner/src/bin/runner/daemon.rs
++++ b/tools/runner/src/bin/runner/daemon.rs
+@@ -128,9 +128,42 @@ impl Daemon {
+         }
+     }
+ 
++    /// The path the daemon is started from: a link to ph in the run's folder, so
++    /// that a workflow can put another program there, as an upgrade does.
++    fn bin(&self) -> String {
++        format!("{}/ph", self.dir)
++    }
++
++    /// Put `to` at the daemon's path: a script from the run's folder, or ph.
++    pub fn install(&self, to: &str) -> Result<(), String> {
++        let to = if to == "ph" { ph_bin() } else { format!("{}/{to}", self.dir) };
++        let _ = std::fs::set_permissions(&to, std::os::unix::fs::PermissionsExt::from_mode(0o755));
++        let _ = std::fs::remove_file(self.bin());
++        std::os::unix::fs::symlink(&to, self.bin()).map_err(|e| format!("{to}: {e}"))
++    }
++
++    /// `ph reload` as the owner types it: the same daemon process with the same
++    /// programs, and nothing said against it.
++    pub fn reload(&self) -> Result<(), String> {
++        let before = self.snap()?;
++        let o = self.ph_command("", &["reload".into()]).output().map_err(|e| e.to_string())?;
++        let said = lossy(&o.stdout) + &lossy(&o.stderr);
++        if !o.status.success() || !said.contains("nothing was stopped") {
++            return Err(format!("ph reload: {said}"));
++        }
++        let after = self.snap()?;
++        let pids = |s: &Snap| s.tabs.iter().flat_map(|t| &t.panes).chain(&s.popup).map(|p| (p.name.clone(), p.pid)).collect::<Vec<_>>();
++        let (a, b) = (pids(&before), pids(&after));
++        if a != b || after.reloads != before.reloads + 1 || !self.alive() {
++            return Err(format!("programs before the reload {a:?}, after it {b:?}, reloads {} to {}", before.reloads, after.reloads));
++        }
++        Ok(())
++    }
++
+     /// Fill {sock} {state} {log} {dir} {restore} in the daemon command.
+     fn expand(&self, restore: bool) -> String {
+         self.tmpl
++            .replace(&ph_bin(), &self.bin())
+             .replace("{sock}", &self.sock)
+             .replace("{state}", &self.state)
+             .replace("{log}", &self.log)
+@@ -140,6 +173,9 @@ impl Daemon {
+ 
+     pub fn start(&self, restore: bool) -> Result<(), String> {
+         let bin = ph_bin();
++        if !std::path::Path::new(&self.bin()).exists() {
++            self.install("ph")?;
++        }
+         let bin_dir = bin.rsplit_once('/').map_or(".", |(d, _)| d);
+         let stderr = std::fs::OpenOptions::new().create(true).append(true).mode(0o600).open(self.stderr_path()).map_err(|e| e.to_string())?;
+         let child = Command::new("/bin/sh")
+diff --git a/tools/runner/src/bin/runner/proto.rs b/tools/runner/src/bin/runner/proto.rs
+index 9598793..98327cf 100644
+--- a/tools/runner/src/bin/runner/proto.rs
++++ b/tools/runner/src/bin/runner/proto.rs
+@@ -119,6 +119,7 @@ pub struct Snap {
+     pub side: i64,               // the columns of the sidebar, left of the panes
+     pub side_at: Option<String>, // the pane selected in it while it has the keys
+     pub list_at: Option<String>, // the same in the overview's popup
++    pub reloads: i64,
+     pub popup: Option<SPane>, // floats over the tab in front, in no tab
+ }
+ 
+diff --git a/tools/runner/src/bin/runner/term.rs b/tools/runner/src/bin/runner/term.rs
+index bfc25dc..e64df16 100644
+--- a/tools/runner/src/bin/runner/term.rs
++++ b/tools/runner/src/bin/runner/term.rs
+@@ -58,6 +58,8 @@ pub struct Term {
+ struct Seen {
+     out: Vec<u8>,
+     last: Instant,
++    /// The longest it wrote nothing, since someone asked.
++    worst: Duration,
+     cols: i64,
+     rows: i64,
+ }
+@@ -324,6 +326,7 @@ fn read_master(master: Weak<File>, t: Arc<Term>, kind: String) {
+         {
+             let mut s = t.seen.lock().unwrap();
+             s.out.extend_from_slice(q);
++            s.worst = s.worst.max(s.last.elapsed());
+             s.last = Instant::now();
+         }
+         answer_as(&m, q, &kind);
+@@ -372,6 +375,20 @@ pub fn spawn_in_pty(mut cmd: Command, cols: i64, rows: i64) -> Result<(File, Arc
+ }
+ 
+ impl Term {
++    pub fn alive(&self) -> bool {
++        self.proc.alive()
++    }
++
++    pub fn write(&self, b: &[u8]) -> Result<(), String> {
++        write_all(&*self.master()?, b)
++    }
++
++    /// All the client has written, and the longest it wrote nothing since the last call.
++    pub fn written(&self) -> (Vec<u8>, Duration) {
++        let mut s = self.seen.lock().unwrap();
++        (s.out.clone(), std::mem::take(&mut s.worst))
++    }
++
+     fn master(&self) -> Result<Arc<File>, String> {
+         self.master.lock().unwrap().clone().ok_or_else(|| "the terminal is closed".into())
+     }
+@@ -504,7 +521,7 @@ impl Daemon {
+         text.lines().find_map(|l| l.strip_prefix("env = PH_SHADER=")).map(String::from).ok_or_else(|| format!("no PH_SHADER in {conf}"))
+     }
+ 
+-    fn start_term(&self, name: &str, cols: i64, rows: i64, args: &[String]) -> Result<(), String> {
++    pub fn start_term(&self, name: &str, cols: i64, rows: i64, args: &[String]) -> Result<(), String> {
+         let (kind, args) = match args.first() {
+             Some(k) if k.starts_with('+') => (k.clone(), &args[1..]),
+             _ => (String::new(), args),
+@@ -523,7 +540,7 @@ impl Daemon {
+         let t = Arc::new(Term {
+             master: Mutex::new(Some(m)),
+             proc,
+-            seen: Mutex::new(Seen { out: left.into(), last: Instant::now(), cols, rows }),
++            seen: Mutex::new(Seen { out: left.into(), last: Instant::now(), worst: Duration::ZERO, cols, rows }),
+             composed: args.is_empty(),
+         });
+         self.terms.lock().unwrap().insert(name.into(), t.clone());
+@@ -542,7 +559,7 @@ impl Daemon {
+         Ok(())
+     }
+ 
+-    fn term(&self, name: &str) -> Result<Arc<Term>, String> {
++    pub fn term(&self, name: &str) -> Result<Arc<Term>, String> {
+         self.terms.lock().unwrap().get(name).cloned().ok_or_else(|| format!("no client {name}"))
+     }
+ 
+diff --git a/tools/runner/src/bin/runner/wf.rs b/tools/runner/src/bin/runner/wf.rs
+index abcf8a4..6b7e791 100644
+--- a/tools/runner/src/bin/runner/wf.rs
++++ b/tools/runner/src/bin/runner/wf.rs
+@@ -19,6 +19,9 @@
+ //                            them reads what the helper was told and what was decided;
+ //                            .lines and .last are how many lines and the last of them)
+ //   restart                  stop the daemon with SIGTERM and start it with restore
++//   reload [N]               `ph reload`, N times: the same programs, the same layout
++//   install FILE             put a script of the run's folder at the path the daemon was
++//                            started from, or ph again (install ph)
+ //   write FILE "text"        write a file in the run's folder (the daemon's state folder)
+ //   sleep MS                 only for fault timing, never to wait for state
+ //   term, termkeys, ...      the real client in a pty: see term.rs
+@@ -171,6 +174,7 @@ pub fn flatten(s: &Snap) -> Keys {
+     set("unhandled".into(), s.unhandled.to_string());
+     set("drops".into(), s.drops.to_string());
+     set("active".into(), String::new());
++    set("reloads".into(), s.reloads.to_string());
+     set("cols".into(), s.cols.to_string());
+     set("rows".into(), s.rows.to_string());
+     set("looking".into(), s.looking.to_string());
+@@ -487,6 +491,12 @@ fn do_step(d: &Daemon, st: &Step) -> Result<(), String> {
+         "type" => send(d, Req { pane: &a1, data: st.raw(2).into(), ..op("send") }),
+         "restart" => same_after(d, Daemon::restart, "a clean stop"),
+         "crash" => same_after(d, Daemon::crash, "crash"),
++        "reload" => (0..n1.max(1)).try_for_each(|_| {
++            let before = d.snap()?;
++            d.reload()?;
++            settle(d, |s| same_layout(&before, s)).map_err(|bad| format!("after a reload the layout differs: {bad}"))
++        }),
++        "install" => d.install(&a1),
+         "write" => write_file(&format!("{}/{a1}", d.dir), &[st.raw(2), b"\n"].concat(), 0o600).map_err(|e| e.to_string()),
+         "client" => d.client(&a1),
+         "signal" => {

@@ -1,0 +1,4 @@
+{"daemon": "own-binding", "test": "inputscale", "seconds": 8.4, "result": {"25000": 23, "50000": 27, "100000": 92, "200000": 473, "400000": 1684}}
+{"daemon": "own-binding", "test": "stall", "seconds": 110.6, "result": {"nonreader_send_1000000": {"reply_ok": true, "reply_ms": 9, "state_after_ms": 1, "state_ok": true}, "nonreader_send_10000000": {"reply_ok": true, "reply_ms": 60, "state_after_ms": 0, "state_ok": true}, "echo_input_300000": {"reply_ok": true, "reply_ms": 918, "state_after_ms": 1, "state_ok": true}, "echo_input_3000000": {"reply_ok": false, "reply_ms": 5024, "state_after_ms": 2001, "state_ok": false}, "seconds_until_state_answers_again": 100.2, "worst_state_ms_after": 3, "alive": true}}
+{"daemon": "own-binding", "test": "latency", "seconds": 0.7, "result": {"keys": 1000, "echoed": 1000, "median_ms": 0.119, "p99_ms": 0.196, "max_ms": 0.802}}
+{"daemon": "own-binding", "test": "idle", "seconds": 5.1, "result": {"rss_mb": 3.0, "threads": 6, "fds": 10}}

@@ -1,0 +1,54 @@
+# ph wait --any without a pane waits for all others and ends with the next thing that
+# happens to one: its agent is done, asks, failed, quit or was closed, or it stalls. The
+# session that leads the others is woken by that, and does not ask again and again.
+# Until 26 December 2026 no wait said what stood before it. Now one without a number does (j25), so where something stands
+# the waits here give the number of the last one, as a phantom does.
+ref: own
+size 120 40
+newtab L /bin/sh
+newtab A fake agent
+newtab B fake agent
+newtab C fake agent
+expect A.state=idle B.state=idle C.state=idle
+say A work
+say B work
+say C work
+expect A.state=working B.state=working C.state=working
+# Nothing happens: it does not return. The clock of a limit that is not reached goes on.
+phbg W wait --any
+phbg J wait --any --json
+advance 60000
+expect W.code= J.code=
+# One ends, and it says which and why, and the number to go on from.
+say B finish
+expect W.code=0 W.out~="B done\nsince " J.code=0 J.out~="\"why\":\"done\"" J.out~="\"pane\":\"B\"" J.out~="\"since\":"
+# One asks, with the question.
+phbg W wait --any
+expect@10 waits>=1
+say A ask
+expect W.code=0 W.out~="A blocked: permission: edit main.go\nsince "
+# The pane that waits is not counted, nor what it does itself: it closes C, and hears of B.
+write l.sh "$PH_BIN wait --any > had; $PH_BIN wait --any $(tail -1 had | sed 's/^/--/') > got & sleep 1; printf '\\033]7501;state=done\\033\\\\'; $PH_BIN close C; echo closed; wait; echo \"heard: $(head -1 got)\""
+say L sh l.sh
+expect@10 L.text~="\nclosed" tabs=3
+sleep 300
+expect L.text!~="heard:"
+say B fail
+expect L.text~="heard: B failed"
+# One that someone else closes, and an agent that quits while it works.
+say A y
+expect A.state=working
+newtab D fake agent
+expect D.state=idle
+phrun N wait --any
+expect N.code=0 N.out~="B still failed"
+phbg W wait --any --since N.since
+phbg X wait --any --timeout 60 --since N.since
+expect@10 waits>=2
+kill D
+expect W.code=0 W.out~="D closed\nsince " X.code=0
+# In time nothing: it says so, and from where to go on.
+phrun T wait --any --timeout 0.2 --since W.since
+expect T.code=1 T.err~="timed out: nothing happened; go on with --since "
+phrun N wait --any --stall x
+expect N.code=1 N.err~="--stall is in seconds"

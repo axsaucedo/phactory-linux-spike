@@ -1,0 +1,18 @@
+# Shift-enter reaches a program that asked for the kitty keyboard protocol,
+# even in a split next to a plain shell, and focus moves with C-h and C-l.
+# (Until step 2 this used C-a C-a, which now sends a literal C-a instead,
+# as in tmux; see d12-keys for that.)
+ref: own
+size 120 40
+attach
+newtab A
+split A h K fake keys
+expect focus=K K.text~="keys ready"
+keys S-Enter
+expect K.text~="got \\x1b[13;2u"
+keys C-h
+expect focus=A
+keys e c h o Space h i Enter
+expect A.text~="$ echo hi" A.text~="hi"
+keys C-l S-Enter
+expect focus=K K.text~="got \\x1b[13;2u\ngot \\x1b[13;2u"

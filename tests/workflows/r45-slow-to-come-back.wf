@@ -1,0 +1,51 @@
+# A session that needs longer than 75 seconds to come back is not named as missing: while its pane still runs, ph looks once more a
+# minute later, and only what is missing then is written down. Named too early, somebody would start the same conversation a second time.
+# The same for a plugin whose second start, a minute after its end, comes later than the first look.
+# Its shell takes so long here, as on a Mac that is full after a restart: what ph typed there waits until the shell reads it.
+ref: a second reading of the look after a restart: a slow session was reported as missing, and nobody took it back
+size 160 45
+# It is what the shell reads first: a script would not be run a second time (r50).
+write slow.rc "while [ -e slow ]; do sleep 0.1; done"
+write looked.sh "until [ $(grep -c '\"op\":\"back\"' ph.log) -ge $1 ]; do sleep 0.1; done; echo looked-$1"
+newtab S /bin/sh
+newtab C /bin/bash --rcfile slow.rc -i
+say C claude --session-id s-c
+expect C.state=idle
+write slow ""
+restart
+advance 76000
+readlog
+expect log!~="\"op\":\"back\"" log!~="the session C"
+say S rm slow; echo go-$((1+1))
+expect S.text~="go-2" C.state=idle
+advance 61000
+say S clear; sh looked.sh 1
+expect S.text~="looked-1"
+readlog
+expect log~="\"missing\":[],\"op\":\"back\"" log!~="the session C"
+# A plugin that ends 20 seconds after the start.
+say S mkdir -p plugins/late; echo ma''de
+expect S.text~="made"
+write plugins/late/plugin.conf "feed = ./go"
+write plugins/late/go "#!/bin/sh\n[ -e $PH_DIR/early ] && { echo > $PH_DIR/begun; while [ -e $PH_DIR/early ]; do sleep 0.1; done; exit 3; }\n{ echo '{\"op\":\"entry\",\"text\":\"here\"}'; sleep 1000; } | $PH_BIN feed late > /dev/null\n"
+write ended.sh "until $PH_BIN plugins | grep -q 'feed: ended with 3'; do sleep 0.1; done; echo ended-late"
+say S clear; chmod +x plugins/late/go; echo re''ady
+expect S.text~="ready"
+phrun R plugins restart late
+expect R.code=0 feeds~="late"
+write early ""
+restart
+expect C.state=idle S.text~="$"
+advance 20000
+# Not before the plugin has seen that file: one that starts late on a full Mac would never end.
+say S clear; until [ -e begun ]; do sleep 0.1; done; rm early; sh ended.sh
+expect S.text~="ended-late"
+advance 56000
+write looks.sh "grep -c '\"op\":\"back\"' ph.log; echo looks-$((1+1))"
+say S clear; sh looks.sh
+expect S.text~="1\nlooks-2"
+advance 61000
+say S clear; sh looked.sh 2
+expect S.text~="looked-2" feeds~="late"
+readlog
+expect log!~="the plugin late" log!~="the session C"

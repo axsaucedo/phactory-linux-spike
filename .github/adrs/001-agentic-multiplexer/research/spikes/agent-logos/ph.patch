@@ -1,0 +1,347 @@
+diff --git a/shader/phactory.glsl b/shader/phactory.glsl
+index 80d2738..3ffdd97 100644
+--- a/shader/phactory.glsl
++++ b/shader/phactory.glsl
+@@ -350,6 +350,56 @@ float sdWord(vec2 v, float r) {  // "actory", from the middle of the a
+     v.x -= 1.80 * r; d = min(d, min(sdSeg(v, vec2(0.0, -r), vec2(0.0, r)), sdArc(v - vec2(0.75, -0.25) * r, 0.75 * r, vec2(-0.609, -0.793), 0.92)));
+     v.x -= 2.12 * r; return min(d, min(sdSeg(v, vec2(-0.86 * r, -r), vec2(0.0, 0.94 * r)), sdSeg(v, vec2(0.86 * r, -r), vec2(-0.40 * r, 1.95 * r))));
+ }
++// ---- SPIKE: the mark of an agent tool -----------------------------------------------------------------------------
++// The daemon fills the two cells of a mark with a dark key colour: which of red, green and blue are on is the tool.
++int toolKey(vec2 s) {
++    vec2 at = ORG + floor((s - ORG) / CELL) * CELL;
++    int k = 0;
++    for (int i = 0; i < 2; i++) {
++        vec3 c = src(at + (i == 0 ? vec2(1.5) : CELL - 1.5)) - PAPER;
++        float m = inkOf(c);
++        if (m < 0.10 || m > 0.30) return 0;
++        int b = int(c.r > 0.6 * m) + 2 * int(c.g > 0.6 * m) + 4 * int(c.b > 0.6 * m);
++        if (b == 7 || (i == 1 && b != k)) return 0;
++        k = b;
++    }
++    return k;
++}
++float sdPill(vec2 v, vec2 h) { vec2 d = abs(v) - h + min(h.x, h.y); return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - min(h.x, h.y); }
++vec3 toolMark(vec3 col, vec2 v, int t, float k) {
++    float r = CELL.y * 0.345, w = max(CELL.y * 0.034, 0.8), d;
++    vec3 c;
++    if (t == 1) {                                                 // a starburst: nine rays, thinner to the middle
++        float a = atan(v.x, -v.y), s = TAU / 9.0; a = mod(a + s * 0.5, s) - s * 0.5;
++        vec2 q = length(v) * vec2(sin(a), cos(a));
++        d = sdSeg(q, vec2(0.0, r * 0.22), vec2(0.0, r * 0.98)) - mix(0.7, 1.55, clamp(q.y / r, 0.0, 1.0)) * CELL.y / 33.0;
++        c = mix(vec3(1.0, 0.62, 0.38), vec3(0.87, 0.42, 0.26), clamp(0.5 + v.y / r * 0.5, 0.0, 1.0)); w = 0.0;
++    } else if (t == 2) {                                          // a knot: three links, a sixth of a turn apart
++        d = 1e3;
++        for (int i = 0; i < 3; i++) { float a = float(i) * 1.0472 + 0.5236; vec2 q = vec2(v.x * cos(a) + v.y * sin(a), v.y * cos(a) - v.x * sin(a)); d = min(d, abs(sdPill(q, r * vec2(1.02, 0.52)))); }
++        c = vec3(0.92, 0.93, 0.97);
++    } else if (t == 3) {                                          // goggles: two glasses under a strap
++        vec2 q = vec2(abs(v.x), v.y - r * 0.16);
++        d = min(abs(sdRound(q, r * vec4(0.13, -0.42, 1.12, 0.50), r * 0.36)), sdSeg(q, vec2(0.0), vec2(r * 0.13, 0.0)));
++        d = min(d, sdArc(v - vec2(0.0, -0.10) * r, 0.92 * r, vec2(0.0, -1.0), 1.10));
++        float eye = sdSeg(q, r * vec2(0.60, -0.10), r * vec2(0.60, 0.16));
++        d = min(d, eye);
++        c = mix(vec3(0.42, 0.66, 1.0), vec3(0.76, 0.48, 1.0), clamp(0.5 + v.x / r * 0.5, 0.0, 1.0));
++    } else {                                                      // a prompt
++        d = min(min(sdSeg(v, r * vec2(-0.72, -0.62), r * vec2(-0.05, 0.0)), sdSeg(v, r * vec2(-0.05, 0.0), r * vec2(-0.72, 0.62))), sdSeg(v, r * vec2(0.16, 0.66), r * vec2(0.86, 0.66)));
++        c = vec3(0.62, 0.62, 0.68);
++    }
++    return ink(col, c, aa(d, w) * k);
++}
++// The mark of the cell that s is in, or col. A mark's second cell has the same key at its left.
++vec3 toolHere(vec3 col, vec2 s, float k) {
++    int t = toolKey(s);
++    if (t == 0) return col;
++    vec2 at = ORG + floor((s - ORG) / CELL) * CELL;
++    if (toolKey(at - vec2(CELL.x * 0.5, -CELL.y * 0.5)) == t) at.x -= CELL.x;
++    return toolMark(PAPER, s - at - floor(vec2(CELL.x, CELL.y * MARKY)), t, k);
++}
++
+ float grain(vec2 p) { return (fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0; }   // hides the steps of a faint light
+ // Now and then, while the colours turn, a soft light passes over the name.
+ float sheen(vec2 v, float r) {
+@@ -483,11 +533,12 @@ vec3 tabBar(vec3 raw, vec2 p, int nTabs) {
+     float ga = age(W(16) >> 8), gu = ease(ga, MOVE);
+     vec3 col = PAPER, text = vec3(0.0), newsC = vec3(0.0);
+     float cov = 0.0, newsW = 0.0, last = 0.0;
++    int tool = 0; vec2 toolV = vec2(0.0); float toolK = 0.0; vec3 pic = vec3(0.0);
+     vec2 sign_ = vec2(0.0); int at = 0;                               // the mark that is here, and its state
+     // Which tab is here, and the colour under every tab with news.
+     for (int i = 0; i < 16; i++) {
+         if (i >= nTabs) break;
+-        int nw = W(TABS + i * 4), ow = W(TABS + i * 4 + 1), s = W(TABS + i * 4 + 2), marks = W(TABS + i * 4 + 3), st = (s >> 4) & 0xf, was = s & 0xf;
++        int nw = W(TABS + i * 4), ow = W(TABS + i * 4 + 1), s = W(TABS + i * 4 + 2), marks = W(TABS + i * 4 + 3), st = (s >> 4) & 0xf, was = s & 0x7;
+         vec2 n = vec2(hi12(nw), lo12(nw)), r = ga < MOVE ? mix(vec2(hi12(ow), lo12(ow)), n, gu) : n;
+         if (n.y < 1.0 || n.x + n.y > GRID.x + 0.5) return raw;                    // not a tab of this window
+         vec4 t = vec4(ORG.x + r.x * CELL.x, top, ORG.x + (r.x + r.y) * CELL.x, bot);
+@@ -511,7 +562,9 @@ vec3 tabBar(vec3 raw, vec2 p, int nTabs) {
+         float from = n.x + n.y - 2.0 - floor(x);                      // cells from the last mark
+         if ((W(16) & 0x80) != 0) from = mod(from, 2.0) == 0.0 ? from * 0.5 : -1.0;   // a blank between them
+         int m = from >= 0.0 && from < 8.0 ? (marks >> (3 * int(from))) & 7 : 0;
+-        if (faint) {}
++        bool mine = (s & 8) != 0 && x - n.x >= 3.0 && x - n.x < 5.0;     // of a tool: no letters, so none of what is done to those
++        if (mine) { tool = toolKey(q); toolV = q - ORG - vec2((n.x + 4.0) * CELL.x, floor(CELL.y * MARKY)); toolK = i == front ? 1.0 : 0.72; if (tool > 0) cov = 0.0; else { pic = c; cov = 0.0; } }
++        else if (faint) {}
+         else if (isNews(m)) text = stateHue(m, 0.0);
+         else if (m == 0) {          // a name lights up as the rise comes over it, and changes over to a state's colour
+             float over = front == 255 ? 0.0 : smoothstep(a.x - 6.0, a.x + 10.0, p.x) * (1.0 - smoothstep(a.z - 10.0, a.z + 6.0, p.x));
+@@ -543,6 +596,8 @@ vec3 tabBar(vec3 raw, vec2 p, int nTabs) {
+     if (p.x < word) col = logo(col, p, word - ORG.x > 5.0 * CELL.x, ridge, base);
+     if (PIECE > 0 && p.x > last) col = piece(col, p, last, base, ridge);
+     col = mix(col, text, cov);
++    if (tool > 0) col = toolMark(col, toolV, tool, toolK);
++    col = col * (1.0 - smoothstep(0.0, 0.5, inkOf(pic))) + pic;
+     if (at == 2) return markRing(col, mix(BLUE, vec3(1.0), inside(p, a) ? 0.45 : 0.0), p, sign_, CELL.x * 0.34);
+     return at > 0 ? markOf(col, stateHue(at, 0.0), p - sign_, at) : col;
+ }
+@@ -654,7 +709,7 @@ vec3 popup(vec3 col, vec2 p, vec4 box, bool open, float lift, int label, float n
+     vec2 c = floor((s - box.xy) / CELL), n = floor((box.zw - box.xy) / CELL + 0.5);
+     bool lab = open && c.y == 0.0 && c.x < n.x - 2.0 && ((c.x >= 2.0 && c.x < 2.0 + float(label)) || c.x >= n.x - 2.0 - note);
+     if (lab) col = mix(PAPER, plain(pane(s, false, 0.0)), smoothstep(0.80, 1.0, lift));            // its title and note come last, when the line is there
+-    else if (sd < 0.0) col = mix(col, open && c.x >= 1.0 && c.y >= 1.0 && c.x < n.x - 1.0 && c.y < n.y - 1.0 ? litRow(pane(s, true, float(FOCUSED)), s, textOf(box), true) : PAPER, open ? smoothstep(0.0, 0.6, lift) : lift * 0.8);
++    else if (sd < 0.0) col = mix(col, open && c.x >= 1.0 && c.y >= 1.0 && c.x < n.x - 1.0 && c.y < n.y - 1.0 ? litRow((W(23) & 1) != 0 ? toolHere(pane(s, true, float(FOCUSED)), s, 0.95) : pane(s, true, float(FOCUSED)), s, textOf(box), true) : PAPER, open ? smoothstep(0.0, 0.6, lift) : lift * 0.8);
+     else if (open && inside(p, box)) col = PAPER;                               // what it covers is not in the picture
+     if (lab) d = max(d, smoothstep(0.80, 1.0, lift) * (c.x < 2.0 + float(label) ? min(s.x - box.x - 2.0 * CELL.x, box.x + (2.0 + float(label)) * CELL.x - s.x) : min(s.x - box.z + (2.0 + note) * CELL.x, box.z - 2.0 * CELL.x - s.x)));
+     // The same line as round a pane in front, and a soft light outside that lifts it off the rest.
+@@ -823,13 +878,14 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+             bool top = c.y < 0.5, rim = top || c.y > n.y - 1.5 || c.x < 0.5 || c.x > n.x - 1.5;
+             bool lab = top && c.x < n.x - 2.0 && ((c.x >= 2.0 && c.x < 2.0 + label) || at.x >= n.x - 2.0 - note);
+             if (!shown || (rim && !lab)) col = PAPER;                 // the cell-drawn line gives way to ours
++            else if (lab && toolKey(s) > 0) col = toolHere(PAPER, s, lift > 0.0 ? 0.4 : hit == actI ? 1.0 : 0.72);
+             else if (lift > 0.0) col = neon(soft(s, fin, pop, popOpen, lift), s, 0.0);
+             else if (lab) col = plain(pane(s, false, 0.0));
+             else {
+                 float turn = ease(age(W(7) >> 8), MOVE), lit = !FOCUSED ? 0.0 : hit == actI ? turn : swA >= MOVE && fin == px(rectOf(W(5), W(6))) ? 1.0 - turn : 0.0;   // the pane that was in front lets go as the next one lights up
+                 col = pane(s, (W(o + 1) & 4) != 0 && inside(s, textOf(fin)), lit);
+             }
+-            if (shown && !lab && hit == 0 && side) col = litRow(col, s, textOf(fin), false);
++            if (shown && !lab && hit == 0 && side) col = litRow(toolHere(col, s, 0.95), s, textOf(fin), false);
+             if (shown && lab && st >= 1 && st <= 5 && label > 16.0) {
+                 float sa = age(sv >> 8);
+                 if (sa < MOVE && c.x >= 2.0 && c.x < 18.0) col = mix(mix(behind(col), vec3(1.0), letter(col)), col, ease(sa, MOVE));   // a new state flares up
+diff --git a/src/agents.rs b/src/agents.rs
+index 4a4980b..5e9dee6 100644
+--- a/src/agents.rs
++++ b/src/agents.rs
+@@ -18,6 +18,7 @@ pub fn kind(name: &str) -> Option<&'static str> {
+     match name.strip_suffix(".exe").unwrap_or(name) {
+         "claude" => Some("claude"),
+         "codex" => Some("codex"),
++        "copilot" => Some("copilot"),
+         _ => None,
+     }
+ }
+diff --git a/src/core/list.rs b/src/core/list.rs
+index 548cae4..1ba1cb0 100644
+--- a/src/core/list.rs
++++ b/src/core/list.rs
+@@ -324,7 +324,7 @@ impl Core {
+         let rows = self.rows("");
+         let shown = if at > 0 { at } else { self.front().unwrap_or(0) };
+         let same = |s: &Side| s.from.as_ref().is_some_and(|f| f.0 == rows && (f.1, f.2, f.3, f.4) == (at, r, *brush, s.top));
+-        if !same(&self.side) {
++        if !same(&self.side) || !crate::tool::mode().is_empty() {
+             let all = lines(&rows, at, r.w, brush);
+             // What is selected, or in front, is in view when that changes, and
+             // the wheel moves away from it.
+@@ -453,7 +453,10 @@ fn lines(rows: &[Row], at: PaneId, w: i32, b: &Brush) -> Vec<Line> {
+         out.push(Line {
+             tab,
+             pane: Some(r.pane),
+-            text: vec![(format!("  {mark} "), state), (r.program.clone(), name), (folder, plain(draw::DIM))],
++            text: match crate::tool::mark(crate::tool::of(&r.program), r.front || r.waits || r.pane == at, b.shader) {
++                Some((s, st)) => vec![(format!("  {mark} "), state), (s, st), (format!(" {}", r.program), name), (folder, plain(draw::DIM))],
++                None => vec![(format!("  {mark} "), state), (r.program.clone(), name), (folder, plain(draw::DIM))],
++            },
+             right: (r.age.clone(), if r.waits { state } else { plain(draw::GREY) }),
+             wash,
+         });
+diff --git a/src/core/render.rs b/src/core/render.rs
+index 0c35350..3d97751 100644
+--- a/src/core/render.rs
++++ b/src/core/render.rs
+@@ -149,10 +149,13 @@ impl Core {
+             };
+             let mut bytes = draw::diff(&cl.prev, g, cl.cursor.as_ref(), c, shader, self.fx.look.theme()[0]);
+             let cells = !bytes.is_empty();
++            if cl.prev.is_empty() {
++                bytes = [crate::tool::upload(), bytes].concat();
++            }
+             let numbers = if shader { self.fx.bytes(&mut cl.sent, cl.win) } else { Vec::new() };
+             if !numbers.is_empty() {
+                 // In the same synchronised update, so cells and numbers land together.
+-                let end = if cells { bytes.split_off(SYNC.len()) } else { b"\x1b[?2026l".to_vec() };
++                let end = if cells { bytes.clone() } else { b"\x1b[?2026l".to_vec() };
+                 bytes = [SYNC, &numbers, &end].concat();
+             }
+             // The window title names the tab in front; ST, not BEL, ends it.
+@@ -356,18 +359,20 @@ impl Core {
+                     c.1 += 1;
+                 }
+             }
+-            tabs.push(draw::TabView { name: t.name.clone(), marks, active: ti == self.cur, zoom: t.zoom.is_some() });
++            let tool = |id: &PaneId| self.panes.get(id).and_then(|p| p.fg.as_ref()).map_or(0, |f| crate::tool::of(&f.prog));
++            let tool = Some(tool(&t.active)).filter(|t| (1..4).contains(t)).or(ids.iter().map(tool).find(|t| (1..4).contains(t))).unwrap_or(tool(&t.active));
++            tabs.push(draw::TabView { tool, name: t.name.clone(), marks, active: ti == self.cur, zoom: t.zoom.is_some() });
+         }
+         self.tab_title = tabs.iter().find(|t| t.active).map(|t| t.name.clone()).unwrap_or_default();
+         self.working = tabs.iter().any(|t| t.marks.contains(&"working"));
+         let bar = draw::tab_bar(&mut top, &tabs, &brush);
+         self.tab_spans = bar.tabs.iter().map(|t| (t.from, t.to)).collect();
+         let dragging = matches!(self.drag, Some(Drag::Border { .. }));
+-        let mut scene = fx::Scene { cols, rows, focus: self.term_focus, prefix: self.prefix, dragging, logo: bar.logo, apart: bar.apart, tab: self.cur, ..Default::default() };
++        let mut scene = fx::Scene { cols, rows, focus: self.term_focus || !crate::tool::mode().is_empty(), prefix: self.prefix, dragging, logo: bar.logo, apart: bar.apart, tab: self.cur, ..Default::default() };
+         for ((t, v), at) in self.tabs.iter().zip(&tabs).zip(&bar.tabs) {
+             let state = v.marks.iter().copied().max_by_key(|s| draw::rank(s)).unwrap_or("none");
+             let marks = v.marks.iter().copied().filter(|m| *m != "none").collect();
+-            scene.tabs.push(fx::TabAt { id: t.root.first(), at: *at, state, marks });
++            scene.tabs.push(fx::TabAt { tool: crate::tool::mark(v.tool, true, true).is_some(), id: t.root.first(), at: *at, state, marks });
+         }
+         // What has the light: the list, the sidebar, or the pane with the keys.
+         let focus = if self.list.is_some() { None } else if self.side_keys.is_some() { Some(SIDE) } else { self.focus() };
+diff --git a/src/draw.rs b/src/draw.rs
+index 82f15fc..fadb6a1 100644
+--- a/src/draw.rs
++++ b/src/draw.rs
+@@ -363,6 +363,7 @@ pub fn label(st: &str) -> String {
+ // ---- chrome ----
+ 
+ pub struct TabView {
++    pub tool: usize,
+     pub name: String,
+     pub marks: Vec<&'static str>, // shown state of each pane
+     pub active: bool,
+@@ -585,7 +586,7 @@ fn logos(ascii: bool) -> [&'static str; 3] {
+ fn tab_width(i: usize, t: &TabView, apart: bool) -> i32 {
+     let marks = t.marks.iter().filter(|m| **m != "none").count() as i32;
+     let marks = if apart { 2 * marks } else { marks + (marks > 0) as i32 };
+-    columns(&format!(" {} {}  ", i + 1, tab_name(t))) + 2 * t.zoom as i32 + marks
++    3 * crate::tool::mark(t.tool, false, true).is_some() as i32 + columns(&format!(" {} {}  ", i + 1, tab_name(t))) + 2 * t.zoom as i32 + marks
+ }
+ 
+ fn tab_name(t: &TabView) -> String {
+@@ -620,10 +621,16 @@ pub fn tab_bar(g: &mut Grid, tabs: &[TabView], b: &Brush) -> Bar {
+         // The number is there to be found, the name to be read.
+         let of = |quiet: Rgb| if news && !t.active { b.state(roll) } else if t.active { base } else { fg(quiet) };
+         x = put(g, x, 0, &format!("{} ", i + 1), of(NUMBER), w);
++        let m = crate::tool::mark(t.tool, t.active, b.shader);
++        let m0 = x;
++        x += 3 * m.is_some() as i32;
+         x = put(g, x, 0, &tab_name(t), of(NAME), w);
+         if t.active {
+             b.colour(g, n0, x, 0);
+         }
++        if let Some((s, st)) = m {
++            put(g, m0, 0, &s, st, w);
++        }
+         if t.zoom {
+             x = put(g, x, 0, " Z", fg(MODE), w);
+         }
+@@ -733,6 +740,10 @@ fn pane_box(g: &mut Grid, p: &PaneView, brush: &Brush) -> Title {
+         x = put(g, x, b.y, &format!(" {} {}", brush.mark(p.state), p.state), st, end);
+         x = put(g, x, b.y, sep, text, end);
+     }
++    if let Some((s, st)) = crate::tool::mark(crate::tool::of(p.prog.split(' ').next().unwrap_or("")), p.focused, brush.shader).filter(|_| x + 3 < end) {
++        x = put(g, x, b.y, &s, st, end);
++        x = put(g, x, b.y, " ", text, end);
++    }
+     let n0 = x;
+     let name: Vec<&str> = [&p.prog, &p.msg, &p.folder].into_iter().map(String::as_str).filter(|s| !s.is_empty()).collect();
+     x = put(g, x, b.y, &cut(&name.join(sep), end - 1 - x, ascii), text, end); // a blank between the name and the line, however long it is
+diff --git a/src/fx.rs b/src/fx.rs
+index 49e5396..cdd5ca3 100644
+--- a/src/fx.rs
++++ b/src/fx.rs
+@@ -80,6 +80,7 @@ pub struct Win {
+ }
+ 
+ pub struct TabAt {
++    pub tool: bool,
+     pub id: PaneId, // the first pane of a tab stands for the tab
+     pub at: draw::TabCols,
+     pub state: &'static str,
+@@ -727,7 +728,7 @@ impl Fx {
+             let Some(t) = self.tabs.get(&q.id) else { continue };
+             let o = TAB + i * 4;
+             (w[o], w[o + 1]) = (pair(t.new), pair(t.old));
+-            w[o + 2] = t.st.stamp(now) << 8 | t.state << 4 | t.was;
++            w[o + 2] = t.st.stamp(now) << 8 | t.state << 4 | t.was | (q.tool as u32) << 3;
+             w[o + 3] = q.marks.iter().rev().take(8).enumerate().fold(0, |a, (j, m)| a | state_no(m) << (3 * j)); // from the right end
+         }
+         for (i, (id, p)) in order.iter().enumerate() {
+diff --git a/src/main.rs b/src/main.rs
+index d475b47..76cdbc3 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -5,6 +5,7 @@ mod client;
+ mod copy;
+ mod core;
+ mod draw;
++mod tool;
+ mod find;
+ mod fx;
+ mod index;
+diff --git a/src/tool.rs b/src/tool.rs
+new file mode 100644
+index 0000000..e51d1b4
+--- /dev/null
++++ b/src/tool.rs
+@@ -0,0 +1,59 @@
++// SPIKE agent-logos: a mark per agent tool, in five ways. PH_MARKS names a folder; its file `mode` says which.
++use crate::draw::{fg, rgb};
++use crate::look::Rgb;
++use crate::vt::Style;
++
++pub fn mode() -> String {
++    std::env::var("PH_MARKS").ok().and_then(|d| std::fs::read_to_string(format!("{d}/mode")).ok()).map(|s| s.trim().to_string()).unwrap_or_default()
++}
++/// The pictures as kitty commands, made by marks.py.
++pub fn upload() -> Vec<u8> {
++    std::env::var("PH_MARKS").ok().and_then(|d| std::fs::read(format!("{d}/upload")).ok()).unwrap_or_default()
++}
++pub fn of(prog: &str) -> usize {
++    match prog {
++        "claude" => 1,
++        "codex" => 2,
++        "copilot" => 3,
++        "zsh" | "bash" | "fish" | "sh" => 4,
++        _ => 0,
++    }
++}
++const COLOUR: [Rgb; 5] = [(0, 0, 0), (232, 128, 84), (226, 228, 236), (142, 128, 255), (138, 138, 150)];
++/// Four rows of four dots; the block form takes rows 0, 1 and 3.
++const DOTS: [[&str; 4]; 5] = [["", "", "", ""], ["#..#", ".##.", ".##.", "#..#"], [".##.", "#..#", "#..#", ".##."], [".##.", "####", "#..#", "####"], ["#...", ".#..", ".#..", "#.##"]];
++
++fn dot(t: usize, x: usize, y: usize) -> u32 {
++    (DOTS[t][y].as_bytes()[x] == b'#') as u32
++}
++fn sextant(b: u32) -> char {
++    match b {
++        0 => ' ',
++        21 => '▌',
++        42 => '▐',
++        63 => '█',
++        _ => char::from_u32(0x1fb00 + b - 1 - (b > 21) as u32 - (b > 42) as u32).unwrap_or(' '),
++    }
++}
++/// The two cells of a mark, and how they are drawn. Nothing for no mark.
++pub fn mark(t: usize, front: bool, shader: bool) -> Option<(String, Style)> {
++    let mode = mode();
++    if t == 0 || mode.is_empty() || mode == "none" {
++        return None;
++    }
++    let own = fg(if front { COLOUR[t] } else { crate::look::mix((0, 0, 0), COLOUR[t], 0.62) });
++
++    Some(match mode.as_str() {
++        "font" => ([" ", "✻", "\u{f02d9}", "\u{f4b8}", "\u{f489}"][t].to_string() + " ", own),
++        "blocks" => ((0..2).map(|c| sextant([0, 1, 3].iter().enumerate().map(|(r, y)| dot(t, c * 2, *y) << (2 * r) | dot(t, c * 2 + 1, *y) << (2 * r + 1)).sum())).collect(), own),
++        "image" | "real" | "big" => {
++            let set = match mode.as_str() { "image" => 0, "real" => 1, _ => 2 };
++            ("\u{10EEEE}\u{305}\u{305}\u{10EEEE}\u{305}\u{30D}".into(), fg((80, 72, (set * 16 + t * 2 + front as usize) as u8)))
++        }
++        "shader" if shader => {
++            let on = |b: usize| if t & b != 0 { 48 } else { 0 };
++            ("  ".into(), Style { bg_color: rgb((on(1), on(2), on(4))), ..Default::default() })
++        }
++        _ => ((0..2).map(|c| char::from_u32(0x2800 + [(0, 0, 1), (0, 1, 2), (0, 2, 4), (1, 0, 8), (1, 1, 16), (1, 2, 32), (0, 3, 64), (1, 3, 128)].iter().map(|(x, y, b)| dot(t, c * 2 + x, *y) * b).sum::<u32>()).unwrap_or(' ')).collect(), own),
++    })
++}

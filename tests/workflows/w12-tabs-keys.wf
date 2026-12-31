@@ -1,0 +1,67 @@
+# Tabs and panes from the keyboard, as in a tmux prefix table, but for C-a p. The owner, 2026-12-25: "I don't
+# like that ctrl+a p is a new tab or something, that's weird, we should make it the one for ... projects". So that opens
+# the projects (o16), C-a P is nothing, and the next and the previous tab
+# have a key without the prefix: "previous tab ctrl+pageup no, should be ctrl+tab and ctrl+shift+tab for forward and
+# back" (the same day). They go round, from a pane, the sidebar and what floats, and C-PageUp and C-PageDown, which did
+# that before, are the program's.
+ref: tmux
+size 140 40
+attach
+newtab A
+newtab B
+newtab C
+keys C-a 1
+expect active=1 focus=A
+keys C-Tab
+expect active=2 focus=B
+keys C-S-Tab C-S-Tab
+expect active=3 focus=C unhandled=0
+keys C-a p
+expect@20 active=3 popup=p4
+keys C-a p
+expect@10 popup= active=3 unhandled=0
+keys C-a P
+expect active=3 popup= unhandled=1
+keys C-a c
+expect tabs=4 active=4
+keys C-a s
+expect tab.4.panes~=","
+keys C-a x
+expect tab.4.panes!~=","
+# Without the prefix, through a real client, and round at both ends.
+newtab K fake keys
+expect K.text~="keys ready" tabs=5 active=5
+term T 140 40
+termkeys T C-Tab
+expect active=1 focus=A
+termkeys T C-S-Tab
+expect active=5 focus=K
+termkeys T C-S-Tab
+expect active=4
+termkeys T C-Tab
+expect active=5
+# In both of the forms that Ghostty has for them, with kitty keys and without. The owner, 2026-12-25: "ctrl+tab doesnt
+# work at all, (+ shift neither)". Ghostty never sent them, which what `ph setup` writes now puts right (l11, v03).
+termraw T "\x1b[9;5u"
+expect active=1
+termraw T "\x1b[9;6u"
+expect active=5
+termraw T "\x1b[27;5;9~"
+expect active=1
+termraw T "\x1b[27;6;9~"
+expect active=5
+# From the sidebar and from the overview, which they leave.
+phrun L set sidebar=on
+termkeys T C-a m C-Tab
+expect active=1 side_at= side=34
+termkeys T C-a m / x C-S-Tab
+expect active=5 side_at=
+termkeys T C-a w C-S-Tab
+expect active=4 view=
+termkeys T C-a S C-Tab
+expect active=5 view=
+# Tab and S-Tab are the program's, and so are the two keys from before.
+termkeys T Tab S-Tab C-PageUp C-PageDown
+expect K.text~="got \\t" K.text~="[9;2u" K.text~="[5;5~" K.text~="[6;5~" active=5
+phrun J keys --json
+expect J.out~="\"key\":\"C-Tab\"" J.out~="\"key\":\"C-S-Tab\"" J.out!~="C-PageUp" unhandled=1

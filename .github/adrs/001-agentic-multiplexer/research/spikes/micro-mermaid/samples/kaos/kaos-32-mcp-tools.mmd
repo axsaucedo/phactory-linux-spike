@@ -1,0 +1,10 @@
+flowchart TB
+    subgraph agent["Agent (Pydantic AI)"]
+        pydantic["pydantic_ai.Agent<br/>• MCP servers as toolsets<br/>• Native tool discovery"]
+    end
+    
+    subgraph mcp["MCP Server (FastMCP)"]
+        fastmcp["FastMCP<br/>• /mcp → Streamable HTTP<br/>• /health → Health check"]
+    end
+    
+    agent -->|"MCP Protocol (Streamable HTTP)"| mcp

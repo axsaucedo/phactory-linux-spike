@@ -1,0 +1,103 @@
+# The name stands at the far left of the tab bar, in the theme's purple. It takes
+# all of it only where the tabs leave the room, and else is its first letter alone, which stays. The owner, 2026-12-25:
+# "I thought that it becomes a phi if smaller, but it completely disappeared. let's make it so that its
+# the former". Then the names of the tabs get shorter, all alike, down to 8 letters. Until later that day it was to 3, so
+# that more tabs were in view with their numbers, and he: "I also dont like the ellipsis becoming too short, maybe we allow
+# them to be longer", and of 8: "yes this sounds reasonable". Where that does not fit the row scrolls and counts the rest (o30).
+# What moves at the far right is the shader's: it takes
+# what the last tab leaves of the row, so it needs no number but
+# its own clock, which goes with the colours and faster while an agent works.
+ref: own
+term G 60 30 +shader
+term T 60 30
+expect clients=2 tabs=1
+phrun R rename-tab 1 shop
+expect T.row.0=" φactory   1 shop" T.sgr.1.0="\x1b[0;1;4;38;2;168;112;255m" T.sgr.2.0="\x1b[0;4;38;2;134;90;204m"
+expect G.row.0~=" φactory   1 shop" G.fx.logo=10 G.fx.tab.1=10,8
+# In cells alone nothing stands at the right. A click on the logo is no tab. It opens the phantom, which a new ph has since
+# 26 December 2026 (k30), so here that is off, as it was when this was written.
+phrun G set phantom=off
+newtab B fake agent
+phrun R rename-tab 2 bakery
+expect active=2 G.fx.tab.2=19,13
+termraw T "\x1b[<0;3;1M\x1b[<0;3;1m"
+expect active=2
+termraw T "\x1b[<0;13;1M\x1b[<0;13;1m"
+expect active=1
+# It is told how many work and how many wait, and goes there and does not jump.
+expect G.fx.counts="0 0"
+say B work
+expect G.fx.counts="1 0"
+say B ask
+expect G.fx.counts="0 1"
+say B y
+say B finish
+focus B
+expect G.fx.counts="0 0" B.shown=idle
+tab 1
+# Tabs of 9 and 14 cells: 33 hold the name too, 31 its letter, and in 25 only
+# one tab is left beside that, whole, and the other is counted.
+termsize G 33 30
+termsize T 33 30
+expect cols=33 G.fx.logo=10 G.row.0~=" φactory   1 shop"
+termsize G 31 30
+expect cols=31 G.fx.logo=4 G.fx.tab.1=4,8 G.row.0~=" φ   1 shop   2 bakery " G.logos.0="other idle narrow"
+termsize G 25 30
+expect cols=25 G.fx.logo=4 G.fx.tab.1=4,8 G.row.0=" φ   1 shop            1›" G.logos.0=""
+termsize G 23 30
+expect cols=23 G.fx.logo=4 G.row.0=" φ   1 shop          1›" G.logos.0=""
+# The logos of the agents have two cells each as long as the whole name has room.
+termsize G 60 30
+termsize T 60 30
+split B h C fake agent
+expect T.row.0=" φactory   1 shop   2 bakery › ›" G.logos.0="other idle, other idle" G.fx.apart=1 G.fx.tab.2=19,15
+termsize G 32 30
+termsize T 32 30
+expect cols=32 T.row.0=" φ   1 shop   2 bakery ››" G.logos.0="other idle narrow, other idle narrow" G.fx.apart=0 G.fx.logo=4
+termsize G 60 30
+crash
+term H 60 30 +shader
+expect H.fx.logo=10
+# Its clock goes, and rests with the colours (on battery, as here: 5 s after his
+# last act), so it costs nothing then.
+expect H.fx.flow.at>=1 H.fx.waves=on
+advance 6500
+expect@15 H.fx.level=0 H.quiet>=600
+# With more tabs than the shader is told of, cells draw those and nothing is there.
+termsize H 480 30
+newtab X1 fake sh
+newtab X2 fake sh
+newtab X3 fake sh
+newtab X4 fake sh
+newtab X5 fake sh
+newtab X6 fake sh
+newtab X7 fake sh
+newtab X8 fake sh
+newtab X9 fake sh
+newtab Y1 fake sh
+newtab Y2 fake sh
+newtab Y3 fake sh
+newtab Y4 fake sh
+newtab Y5 fake sh
+expect tabs=16 H.fx.tabs.more=0
+# 15 of them where they fit with 8 letters: the letter, and every tab with its number and those 8.
+kill Y5
+termsize H 210 30
+expect cols=210 tabs=15 H.fx.logo=4 H.fx.tabs=15 H.row.0~=" φ   1 shop   2 bakery   3 l19-log…   4 " H.row.0~=" 15 l19-log…"
+# In a narrower window they do not, nor do 18: the last ones are counted.
+termsize H 160 30
+tab 1
+expect cols=160 H.fx.tabs=15 H.row.0~=" φ   1 shop   2 bakery " H.row.0~="11 l19-log…                 4›"
+newtab Y5 fake sh
+newtab Y6 fake sh
+newtab Y7 fake sh
+tab 1
+expect tabs=18 H.fx.tabs=16 H.row.0~="11 l19-log…                 7›"
+kill Y7
+kill Y6
+kill Y5
+termsize H 480 30
+expect H.fx.logo=10 H.row.0~=" φactory   1 shop "
+newtab Y5 fake sh
+newtab Y6 fake sh
+expect tabs=17 H.fx.tabs=16 H.fx.tabs.more=1

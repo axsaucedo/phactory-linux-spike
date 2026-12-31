@@ -1,0 +1,12 @@
+# Settings saved with names or choices that this build does not have open without an error: what is no setting is passed over, a choice that is
+# none is the default, and the others are kept.
+ref: own
+newtab S /bin/sh
+say S mkdir own-own; echo made-$((1+1))
+expect S.text~="made-2"
+write own-own/layout.json "{\"tabs\":[{\"root\":{\"Leaf\":1},\"active\":1,\"name\":\"one\"}],\"cur\":0,\"next_id\":2,\"panes\":{\"1\":{\"name\":\"p1\",\"argv\":[\"/bin/sh\"],\"cwd\":\"/usr\"}}}"
+write own-own/settings.json "{\"look\":{\"glow\":\"high\",\"flow\":\"liquid\",\"tabs\":\"card\",\"logo\":\"badge\",\"cursor\":\"blaze\",\"zoom\":\"fill\",\"emblem\":\"factory\",\"marks\":\"ring\",\"line\":\"corners\",\"theme\":\"ice\",\"colours\":\"round\",\"icons\":\"glyph\",\"direct\":\"off\",\"lights\":\"15\"}}"
+term T 100 30 @own
+expect@5 T.row.0~=" 1 one" T.row.1~="╭─ "
+phrun L @own set
+expect L.code=0 L.err= L.out~="pad      0 " L.out~="glow     high " L.out~="colours  auto " L.out!~="marks" L.out!~="tabs " L.out!~="emblem" L.out!~="flow " L.out!~="logo " L.out!~="zoom " L.out!~="corners" L.out!~="theme " L.out!~="icons " L.out!~="direct" L.out!~="\nlights "

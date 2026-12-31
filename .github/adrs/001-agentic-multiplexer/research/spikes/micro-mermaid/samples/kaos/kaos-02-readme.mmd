@@ -1,0 +1,18 @@
+flowchart TB
+    subgraph operator["KAOS Operator"]
+        ac["Agent Controller"]
+        mc["MCPServer Controller"]
+        mac["ModelAPI Controller"]
+    end
+    
+    subgraph resources["Managed Resources"]
+        agent["Agent Pod<br/>Agent Runtime"]
+        mcp["MCP Server Pod<br/>MCP Tools"]
+        model["ModelAPI Pod<br/>Ollama/LiteLLM"]
+    end
+    
+    ac --> agent
+    mc --> mcp
+    mac --> model
+    agent --> mcp
+    agent --> model

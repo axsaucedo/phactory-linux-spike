@@ -1,0 +1,14 @@
+{
+ "tag": "window-5",
+ "seconds": 12.7,
+ "error": false,
+ "cost": 0.00166367,
+ "input": 2,
+ "cache_write": 1960,
+ "cache_read": 547,
+ "output": 2532,
+ "models": [
+  "claude-haiku-5-5"
+ ],
+ "text": "{\"id\": 41, \"h\": \"pin\", \"line\": 0, \"say\": \"miner-labels hit plan limit, stopped; resets 06:00.\"}\n{\"id\": 42, \"h\": \"pin\", \"line\": 0, \"say\": \"miner-scan hit plan limit, stopped; resets 06:00.\"}\n{\"id\": 43, \"h\": \"pin\", \"line\": 0, \"say\": \"harness-eval hit plan limit, stopped; resets 06:00.\"}\n{\"id\": 44, \"h\": \"pin\", \"line\": 0, \"say\": \"price-scan found 1 new match; it closes today at 12:00. Details in out/matches.md.\"}\n{\"id\": 45, \"h\": \"drop\", \"line\": 0, \"say\": \"\"}\n{\"id\": 46, \"h\": \"pin\", \"line\": 5, \"say\": \"ph-view merged to main; all 10 notes done, test-all and lint passed.\"}\n{\"id\": 47, \"h\": \"answer\", \"line\": 0, \"say\": \"Stop the hung 'make test', report its last output, then retry once.\"}\n{\"id\": 48, \"h\": \"now\", \"line\": 0, \"say\": \"Disk at 97%. ph-main wants to delete target/ of merged worktrees (rebuildable). Your call.\"}\n{\"id\": 49, \"h\": \"drop\", \"line\": 0, \"say\": \"\"}\n{\"id\": 50, \"h\": \"pin\", \"line\": 0, \"say\": \"harness-research wants to brew install uv for a trial. Installs are yours.\"}"
+}

@@ -1,0 +1,62 @@
+# Enter or a click on a heading closes it, and again opens it. The owner, 2026-12-25: "it
+# should toggle it, expand vs shrink", and then "maybe we just have a single toggle".
+# Closed there is only the heading, with how many panes it has and the mark of one that
+# waits, so that nothing that needs him is hidden. It stands for the pane in front then.
+# Typing finds what is under it. After a restart all are open.
+# Rewritten on 26 December 2026: the list of all panes left the sidebar and is in the overview only (C-a w), so what is said here of it is checked there. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+# 26 December 2026: C-a w opens with the cursor in the search now, so an arrow comes first here, which leads into the list, where
+# letters are keys. The owner, after his first trial: "when i press c-a w, itshould autmoatically be on the search, unlike the sidebar".
+ref: own
+term T 140 40
+expect clients=1 tabs=1
+newtab M /bin/sh
+# The first project is pinned, so that it stays the first when one waits in the other (o34).
+say M mkdir -p shop/.git; $PH_BIN set pin=.; cd shop; $PH_BIN new -n S /bin/sh; exit
+expect@5 tab.2.panes=S tabs=2
+phrun R rename-tab 2 desk
+say S for n in A B C D; do $PH_BIN new -n $n $PH_FAKE agent; done; echo rea''dy
+expect@5 S.text~="ready" tabs=6 D.state=idle
+tab 1
+termkeys T C-a w
+# All of them, however many.
+expect T.row.10~="│ shop " T.row.11~="bash · tab 2" T.row.12~="tab 3" T.row.13~="tab 4" T.row.14~="tab 5" T.row.15~="tab 6"
+termkeys T Down
+expect list_at="heading shop" T.row.10~="▌shop"
+termkeys T Enter
+expect list_at="heading shop" T.row.10~="▌shop" T.row.10~=" 5 ▸ " T.row.11!~="bash" T.screen!~="tab 3" focus=p1
+termkeys T k
+expect list_at=p1
+# One waits: its mark is on the heading.
+say B ask
+expect B.state=blocked T.row.10~="▲ 5 ▸ " T.screen!~="permission"
+termkeys T / p e r m i s s i o n
+expect list_at=B T.screen~="permission: edit main.go" T.row.7~="│ shop "
+termkeys T Escape
+termraw T "\x1b[<0;20;11M\x1b[<0;20;11m"
+expect T.row.10~=" ▾ " T.row.11~="phfake · tab 4 ← desk" T.row.12~="permission" focus=p1
+# Closed over the pane in front, it stands for that.
+tab 3
+focus A
+termkeys T C-a w
+termraw T "\x1b[<0;20;11M\x1b[<0;20;11m"
+expect T.row.10~="▲ 5 ▸ " focus=A
+expect list_at="heading shop" focus=A
+termkeys T Enter j j j
+expect list_at=A T.row.10~=" ▾ "
+termkeys T k k k Enter
+expect T.row.10~=" 5 ▸ "
+# A tab's heading does the same, each for itself.
+say B y
+phrun L set group=tabs
+expect B.state=working T.row.7~="1 o09" T.row.16~="│ 4 shop"
+termkeys T Escape C-a w Up Enter
+expect list_at="heading 3 shop" T.row.13~="▌3 shop" T.row.13~=" 1 ▸ " T.row.15~="│ 4 shop"
+# The tab before it goes, and its number changes.
+kill S
+expect T.row.10~="▌2 shop" T.row.10~=" 1 ▸ " T.row.12~="│ 3 shop" list_at="heading 2 shop"
+crash
+term U 140 40
+termkeys U C-a w
+expect U.row.10~="│ 2 shop" U.row.10~=" ▾ "
+expect unhandled=0

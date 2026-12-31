@@ -1,0 +1,37 @@
+# What reaches the global session by one line, with ph as it is: from a pane, from a shell outside of ph, while it
+# works, while it asks something, while he types there, and when it is not open. And whether the answer comes back.
+# A spike of round 3 (question 8), not a workflow of ph: it stands here and is run by hand.
+ref: own
+size 140 40
+newtab S /bin/sh
+write lead.sh "$PH_BIN new -n lead -- $PH_FAKE agent"
+phrun L lead "cmd=. $PH_DIR/lead.sh"
+expect L.code=0
+# 1. Not open yet: a line does not start it.
+phrun A tell lead "what waits for me?"
+expect A.code=1 A.err~="no such pane lead"
+# 2. Open: from a plain shell outside of ph, and it says that he did not type it.
+phrun O lead
+expect lead.state=idle
+phrun B tell lead "what waits for me?"
+expect@10 B.code=0 B.out="lead taken" lead.text~="From a program outside of ph, not typed by the owner: what waits for me?"
+# 3. While it works: queued, and there when its turn ends.
+phrun C tell lead "and the parser?"
+expect C.code=0 C.out="lead queued"
+say lead finish
+expect@10 lead.text~="and the parser?"
+say lead finish
+# 4. From a shell in a pane of ph: the pane is named, and it is still not his word.
+say S $PH_BIN tell lead 'put maple on the list'
+expect@10 S.text~="lead taken" lead.text~="From sh (pane S), not typed by the owner: put maple on the list"
+# 5. The answer: nothing comes back by itself. Wait for the end of the turn, then read its screen.
+phbg W wait lead --state done --timeout 10
+say lead finish
+expect@10 W.code=0
+phrun R read lead
+expect R.code=0 R.out~="put maple on the list"
+# 6. It asks something: nothing is typed, and the line is not kept for later.
+say lead ask
+expect lead.state=blocked
+phrun D tell lead "never mind"
+expect D.code=1 D.err~="nothing was typed"

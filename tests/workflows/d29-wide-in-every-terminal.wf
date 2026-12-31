@@ -1,0 +1,54 @@
+# What a client shows is what the daemon thinks it shows, in every cell. Ghostty
+# counts characters in clusters: 🗑️ is a narrow character and a sign that makes it
+# wide. ph once counted it as one column, and everything after it in that row of the
+# window was one further right: the borders and the text of every pane beside it. The
+# runner compares the two after every step. First the names and messages ph draws,
+# then what a program prints, then many repaints with everything moving.
+ref: own
+size 140 30
+newtab A fake agent
+split A h B fake agent
+newtab C fake agent
+tab 1
+term T 140 30
+expect clients=1 A.state=idle
+phrun R set sidebar=on width=20
+expect side=20
+phrun R rename-tab 2 "🗑️ 👨‍💻 ⚛️ x"
+expect T.row.0~="🗑️ 👨‍💻 ⚛️ x"
+type C "\n"
+tab 2
+tab 1
+# One in each row: the pane's program, and then the border and the pane beside it.
+newtab P /bin/sh -c "printf 'a⚛️b\\r\\n🗑️🗑️ c\\r\\n👨‍💻 d\\r\\n👍🏽e\\r\\n🇩🇪f\\r\\n1️⃣g\\r\\n❤︎h\\r\\n漢i\\r\\n\\033[9;3Hready'; exec cat"
+split P h Q fake
+expect P.text~="ready" T.row.2~="a⚛️b"
+kill P
+kill Q
+# Now everything at once, in two panes beside the sidebar.
+newtab M fake tui 1
+split M h N fake tui 2
+expect M.text~="ready" N.text~="ready" T.screen~="ready"
+type M "one\n"
+type N "one\n"
+termkeys T C-a m
+termkeys T Escape
+phrun R set width=34
+phrun R set width=20
+termsize T 130 28
+expect@20 M.text~="painted one" N.text~="painted one"
+type M "two\n"
+type N "two\n"
+termkeys T C-a z
+termkeys T C-a z
+termkeys T C-h C-h Escape
+termsize T 150 32
+tab 1
+tab 3
+phrun R set sidebar=off
+phrun R set sidebar=on
+expect@20 M.text~="painted two" N.text~="painted two"
+# And a client that comes later shows the same.
+term U 150 32
+expect clients=2
+samescreen T U

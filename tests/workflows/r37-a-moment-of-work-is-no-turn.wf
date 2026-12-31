@@ -1,0 +1,21 @@
+# Claude Code says `working` for less than a second when it resumes a conversation, and then `idle`. That is no turn: a session that
+# a stop of ph cut is still told to go on. One that somebody else has sent on, and that works, is not told again.
+ref: the phantom, 28 December 2026, for the restart of that day: "look whether each cut session really goes on, by its screen, and tell me the ones that do not". Two of four did not, both after such a moment.
+size 200 40
+newtab A fake:claude agent --session-id blip-a
+newtab B fake:claude agent --session-id s-b
+newtab C fake:claude agent --session-id blip-c
+say A work
+say B work
+expect A.state=working B.state=working C.state=idle
+crash
+expect@20 A.text~="resumed blip-a" A.state=working A.text~="took 1 lines: From ph: ph stopped at "
+expect@20 B.state=working B.text~="took 1 lines: From ph: ph stopped at "
+# One that rested says it too, and is told nothing.
+expect C.state=idle C.text~="resumed blip-c" C.text!~="From ph"
+# Nobody is told twice, and no row comes of it.
+advance 40000
+expect A.text!~="queued" B.text!~="queued"
+advance 601000
+phrun W waiting
+expect W.out!~="cut by" W.out!~="work was running" unhandled=0

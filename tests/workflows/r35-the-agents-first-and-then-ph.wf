@@ -1,0 +1,23 @@
+# Something outside of ph ends the agents and then ph, one after the other (r12 has the shells). Those that were in a turn are still told
+# to go on. For 10 s after a pane was ended by a signal nothing is saved, and until 28 December 2026 that held only for the shells: of an
+# agent that ph had started itself it was written down at once that it was in no turn any more, and it came back without a word.
+# If ph lives on for longer, it was only the agent that ended: that is a row, and nobody is told anything after a later crash.
+ref: make crash, 28 December 2026, seed 1, round 2: "shells after 1718 ms: P10 was told 0 times to go on and not 1"
+size 160 40
+newtab S /bin/sh
+newtab A fake:claude agent --session-id s-a
+newtab B fake:claude agent --session-id s-b
+say A work
+expect A.state=working B.state=idle
+signal A 1
+signal B 1
+expect@5 A.exit=sig1 B.exit=sig1
+crash runs
+expect@20 A.state=working B.state=idle A.text~="took 1 lines: From ph: ph stopped at " B.text!~="From ph"
+signal A 1
+expect@5 A.exit=sig1
+advance 11000
+crash runs
+expect@20 A.text~="resumed s-a" A.state=idle
+sleep 1000
+expect A.text!~="From ph" unhandled=0

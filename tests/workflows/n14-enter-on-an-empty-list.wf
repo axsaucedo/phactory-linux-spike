@@ -1,0 +1,39 @@
+# C-a f, only this project (C-r), and something typed that nothing here fits: the list is empty, and Enter opens nothing and says so. It opened what fits in
+# another project, though the list was empty. In the whole list the same letters still go there.
+ref: own
+term T 160 40
+newtab M /bin/sh
+write make.sh "mkdir -p shop/.git; mkdir -p farm/.git; $PH_FAKE transcript claude aaa-1 farm cli 1h 'the zebra crossing'; $PH_FAKE transcript claude bbb-2 shop cli 2h 'a basket'; $PH_BIN index; cd shop; echo ma''de"
+say M . ./make.sh
+expect@15 M.text~="made" M.cwd~="/shop"
+say M clear
+focus M
+termkeys T C-a f
+expect@20 T.screen~="a basket"
+termkeys T C-r
+expect@20 T.screen~="find here>" T.screen!~="zebra"
+termkeys T z e b r a
+# Once the list is empty: before that Enter always knew where it was (n13).
+expect@20 T.screen!~="a basket" T.screen~=" 0/0"
+termkeys T Enter
+expect@20 p3.text="ph: nothing matches" tabs=2
+termkeys T Escape
+expect@20 popup= tabs=2 focus=M unhandled=0
+# Nor in the list of projects.
+termkeys T C-a f
+expect@20 T.screen~="a basket"
+termkeys T C-t
+expect@20 T.screen~="projects>" T.screen~="farm"
+termkeys T z e b r a
+expect@20 T.screen!~="farm" T.screen~=" 0/0"
+termkeys T Enter
+expect@20 p4.text="ph: nothing matches" tabs=2
+termkeys T Escape
+expect@20 popup= tabs=2 focus=M unhandled=0
+# In the whole list it is there.
+termkeys T C-a f
+expect@20 T.screen~="a basket"
+termkeys T z e b r a
+expect@20 T.row.10~="zebra crossing"
+termkeys T Enter
+expect@20 popup= tabs=3 unhandled=0

@@ -1,0 +1,41 @@
+# In `ph view` no key changes the page. `dd` and `x` take a comment away and nothing else, a key that would change the text says
+# that `ph edit FILE` does it, with the path as he can type it, and after all of them `q` closes as ever. The panel beside the phantom
+# says it too. Enter on a line with a link is a comment, and the link stays closed.
+ref: the host user after the trial of 27 December 2026: "It seems that i ended up being abel to edit a file on read only. is this expected?"
+newtab S /bin/sh
+say S mkdir -p sub; echo made-$((1+1))
+expect S.text~="made-2"
+write sub/doc.md "# Plan\n\nFirst we build it, see [the other](other.md).\n\n- one\n- two"
+write sub/other.md "# Other"
+term G 200 40 +shader
+expect clients=1 tabs=1
+say S clear; cp sub/doc.md was.md; echo kept-$((1+1))
+expect S.text~="kept-2"
+phrun V view --split sub/doc.md
+expect focus=p2 G.screen~="READING  doc.md"
+type p2 "jdd"
+expect G.screen~="sub/doc.md" G.screen~="ph edit "
+type p2 "xDoAcc~pi"
+expect G.screen~="ph edit " G.screen~="READING  doc.md"
+type p2 "ddq"
+expect tab.1.panes=S
+say S clear; cmp was.md sub/doc.md && echo the-sa''me; cat notes/doc-1.txt
+expect S.text~="the-same\nno notes"
+# A comment on the line with the link, and dd on it takes that away.
+phrun W view --split sub/doc.md
+expect focus=p3 G.screen~="READING  doc.md"
+type p3 "/First\r\rabout the link\r"
+expect G.screen~="kept in doc-2.txt" G.screen~="READING  doc.md"
+say S clear; cat notes/open/doc-2.txt; echo looked-$((1+1))
+expect S.text~="sub/doc.md:3: about the link\n" S.text~="looked-2"
+type p3 "gg]cdd"
+say S clear; while [ -s notes/open/doc-2.txt ]; do sleep 0.1; done; cmp was.md sub/doc.md && echo the-sa''me
+expect@5 S.text~="the-same"
+type p3 "q"
+expect tab.1.panes=S
+# The panel.
+termkeys G C-a g
+expect@15 focus=phantom
+expect@10 G.screen~="READING  tasks.md"
+type p5 "dd"
+expect G.screen~="ph edit "

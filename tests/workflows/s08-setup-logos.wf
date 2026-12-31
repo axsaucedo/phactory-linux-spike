@@ -1,0 +1,15 @@
+# ph setup says which official logos are in ~/.ph/logos, and for those that are
+# not where they go and in which form. It never makes or fetches one, and they are
+# no piece of the setup: without them everything can be set up. HOME is a folder of
+# the test, as in s02.
+ref: own
+size 140 60
+newtab S /bin/sh
+write check.sh "mkdir -p home; HOME=$PWD/home PH_DIR= ZDOTDIR= XDG_CONFIG_HOME= CLAUDE_CONFIG_DIR= SHELL=/bin/zsh $PH_BIN setup --check 2>&1 | sed -n '/^logos/,$p'; find home -type f | grep -c pam"
+write codex.pam "P7\nWIDTH 2\nHEIGHT 2\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff"
+say S clear; sh check.sh
+expect@10 S.text~="logos: none of the official ones, so ph draws marks of its own" S.text~="put claude.pam, codex.pam, copilot.pam in ~/.ph/logos, then attach again" S.text~="PAM with transparency" S.text~="neither ships nor fetches them.\n0\n"
+say S clear; mkdir -p home/.ph/logos; cp codex.pam home/.ph/logos; cp check.sh home/.ph/logos/claude.pam; sh check.sh
+expect@10 S.text~="logos: official for codex" S.text~="cannot read that of claude" S.text~="put claude.pam, copilot.pam in ~/.ph/logos"
+say S clear; cd home/.ph/logos; cp codex.pam claude.pam; cp codex.pam copilot.pam; cd ../../..; sh check.sh
+expect@10 S.text~="logos: official for claude, codex, copilot\n3\n"

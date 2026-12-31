@@ -1,0 +1,24 @@
+# A program can ask whether pictures show, and is told why one does not: no
+# window that shows them, no characters that place it, a file that would be gone
+# after one window, something that moves, one that is too large. It hears nothing
+# if it said so (q=2), and only errors with q=1.
+ref: own
+newtab A fake pictures
+expect A.text~="pictures ready"
+type A "put 9 a=q,U=1,s=1,v=1,f=24 AAAA\n"
+expect A.text~="got \\x1b_Gi=9;ENOTSUP:no window that shows pictures"
+term G 160 40 +shader
+type A "put 8 a=q,U=1,s=1,v=1,f=24 AAAA\n"
+expect A.text~="got \\x1b_Gi=8;OK"
+type A "put 7 a=q,s=1,v=1,f=24 AAAA\n"
+expect A.text~="got \\x1b_Gi=7;EINVAL:ph shows only pictures placed by characters (U=1)"
+type A "clear\nsend 11 AAAA AAAA a=T\n"
+expect A.text~="got \\x1b_Gi=11;EINVAL:ph shows only pictures placed by characters"
+type A "clear\nput 12 a=T,U=1,t=t AAAA\n"
+expect A.text~="got \\x1b_Gi=12;EINVAL:ph takes pictures as data"
+type A "put 13 a=f AAAA\nput 14 a=p,U=1\n"
+expect A.text~="got \\x1b_Gi=13;EINVAL:ph has no moving pictures" A.text~="Gi=14;ENOENT:no such picture"
+type A "clear\nput 15 a=T,q=2 AAAA\nput 16 a=T,U=1,s=1,v=1,q=1 AAAA\nput 17 a=T,q=1 AAAA\n"
+expect A.text~="got \\x1b_Gi=17;EINVAL" A.text!~="Gi=15;" A.text!~="Gi=16;" G.programs=
+type A "show 16 2 1\n"
+expect G.programs="AAAA"

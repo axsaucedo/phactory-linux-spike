@@ -1,0 +1,27 @@
+# A command that a shell was started for is not run again by a restart: it may send, buy or delete something. The shell comes
+# back without it. One that was only started with options keeps them.
+ref: own
+size 120 40
+attach
+write job.sh "echo ran >> runs; exec cat"
+newtab A /bin/sh -c "echo ran >> runs; exec cat"
+newtab B /bin/sh job.sh
+newtab C /bin/bash --norc
+newtab D /bin/bash --rcfile rc -i
+newtab E /bin/bash -lc "echo ran >> runs; exec cat"
+advance 500
+newtab L /bin/sh
+# The last of them can take a moment on a busy Mac.
+say L until [ $(cat runs | wc -l) -ge 3 ]; do sleep 0.1; done; wc -l < runs; echo en''d
+expect@10 L.text~="3\nend"
+advance 1500
+restart
+expect@5 A.text~="$"
+advance 1500
+newtab M /bin/sh
+say M wc -l < runs; echo en''d
+expect@5 M.text~="3\nend"
+say C echo "now $0 $-"; ps -o args= -p $$
+expect@5 C.text~="bash --norc"
+say D ps -o args= -p $$
+expect@5 D.text~="bash --rcfile rc -i"

@@ -1,0 +1,97 @@
+# The panes of a tab go into an arrangement, round and round, as with prefix Space in tmux: columns, rows, a large pane
+# at the left, one on top, tiled, and at the end as they were. The owner, 2026-12-25: "something i realise that we have
+# in tmux is that ctrl+A + space is what resets the rearrangement ... it likely has to be a diff shortcut because it's
+# already taken, but i'd like to have similar feature capability, so i can rearrange". C-a r was "more like a refresh",
+# so it is C-a =. The pane in front stays that and is the large one, programs keep running and hear of their size, and
+# one that changes nothing is left out. The large pane has 60 percent.
+ref: tmux
+term T 120 42
+expect clients=1 tabs=1
+newtab A fake agent
+split A h B fake agent
+expect tab.2.panes=A,B focus=B A.size=58x38 B.size=58x38
+# Two: they are columns already, so rows are first.
+termkeys T C-a =
+expect T.row.41~="layout" T.row.41~="rows" focus=B A.pos=1,2 A.size=118x18 B.pos=1,22 B.size=118x18
+termkeys T C-a =
+expect T.row.41~="main-left" B.pos=1,2 B.size=70x38 A.pos=73,2 A.size=46x38 focus=B
+termkeys T C-a =
+expect T.row.41~="main-top" B.pos=1,2 B.size=118x22 A.pos=1,26 A.size=118x14
+termkeys T C-a =
+expect T.row.41~="tiled" A.pos=1,2 A.size=58x38 B.pos=61,2 B.size=58x38
+# As they were is the same, and so are columns.
+termkeys T C-a =
+expect T.row.41~="rows" A.size=118x18
+kill A
+kill B
+# Three, which he has put in order himself: C a third of the height, under B.
+newtab A2 fake agent
+split A2 h B2 fake agent
+split B2 v C2 fake agent
+termkeys T C-a Down C-a Up C-a Up
+expect A2.size=58x38 B2.size=58x13 C2.size=58x23 focus=C2
+phrun L layout 2
+expect L.code=0 L.out=columns A2.pos=1,2 A2.size=38x38 B2.pos=41,2 B2.size=38x38 C2.pos=81,2 C2.size=38x38
+termkeys T C-a =
+expect A2.size=118x11 B2.pos=1,15 B2.size=118x12 C2.pos=1,29 C2.size=118x11
+# The large one is the pane in front now. The order of the others stays.
+focus B2
+termkeys T C-a =
+expect B2.size=70x38 A2.pos=73,2 A2.size=46x18 C2.pos=73,22 C2.size=46x18 focus=B2
+termkeys T C-a =
+expect B2.size=118x22 A2.pos=1,26 A2.size=58x14 C2.pos=61,26 C2.size=58x14
+termkeys T C-a =
+expect A2.pos=1,2 A2.size=58x18 B2.pos=61,2 B2.size=58x18 C2.pos=1,22 C2.size=118x18
+# It is only the layout, so it is there after a restart, and what he had is still the next.
+crash
+expect A2.size=58x18 C2.size=118x18 tabs=2
+term U 120 42
+termkeys U C-a =
+expect U.row.41~="own" A2.pos=1,2 A2.size=58x38 B2.pos=61,2 B2.size=58x13 C2.pos=61,17 C2.size=58x23 focus=B2
+# By name. When he changes one, that is his own from then on.
+phrun L layout 2 main-left --json
+expect L.out~="{\"layout\":\"main-left\"}" B2.size=70x38
+termkeys U C-a Left
+expect B2.size=65x38
+phrun L layout 2 tiled
+expect L.out=tiled
+phrun L layout 2 own
+expect L.out=own B2.size=65x38 A2.pos=68,2
+# Zoomed, that ends first.
+termkeys U C-a z
+expect tab.2.zoom=B2
+termkeys U C-a =
+expect tab.2.zoom= A2.size=38x38 B2.size=38x38
+# Five, in the grid of 3 and 2.
+split C2 v D2 fake sh
+split D2 v E2 fake sh
+phrun L layout 2 tiled
+expect B2.pos=1,2 B2.size=38x18 A2.pos=41,2 C2.pos=81,2 D2.pos=1,22 D2.size=58x18 E2.pos=61,22 E2.size=58x18
+phrun L layout 2 columns
+expect B2.pos=1,2 A2.size=22x38 E2.pos=97,2 E2.size=22x38
+phrun L layout 2 main-top
+expect L.out=main-top focus=E2 E2.size=118x22 B2.pos=1,26 B2.size=28x14 D2.pos=91,26
+# Nine have no room for rows in a low window: that one is left out, and by name it says so. The grid has.
+split E2 h F2 fake sh
+split F2 v G2 fake sh
+split E2 v H2 fake sh
+split A2 v I2 fake sh
+phrun L layout 2 rows
+expect L.code=0 A2.size~=118x
+termsize U 120 30
+expect rows=30
+phrun L layout 2 rows
+expect L.code=1 L.err~="9 panes have no room for rows"
+phrun L layout 2 columns
+termkeys U C-a =
+expect U.row.29~="main-top"
+phrun L layout 2 tiled
+expect L.code=0 A2.size~=38x I2.size~=38x
+phrun L layout 2 sideways
+expect L.code=1 L.err~="no layout \"sideways\"; there are next, columns, rows, main-left, main-top, tiled, own"
+phrun L layout 9
+expect L.code=1 L.err~="tabs are numbered 1 to 2"
+# One pane alone has none.
+newtab Z fake sh
+termkeys U C-a =
+expect U.row.29~="it is the only pane of its tab" unhandled=0

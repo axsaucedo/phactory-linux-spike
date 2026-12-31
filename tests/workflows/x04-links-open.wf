@@ -1,0 +1,83 @@
+# A click on a link to a file opens the file in ph view beside the pane, whatever the
+# program there does with the mouse, and the program hears nothing of that click. A link to
+# a folder opens it in Neovim there, and one for VS Code leads to the same. All else goes to
+# the program as it was made, the press before the release: a link to the web, to a file that is not there, a drag that begins on a link, a press that is let go
+# somewhere else or with a modifier. The click that brings the pane to the front does only
+# that, and the program does not hear of it either: Claude Code would show the file in Finder.
+# The program is cat -v, which shows what it is sent, so a click is ^[[<0;COLUMN;ROWM and ...m.
+# The owner, 27 December 2026: "the links from claude dont work, how do we fix this?"
+# Restated 2026-12-27 for md-editor, which took the place of ph's own reader. The host user: "yes", to replacing ph view "as
+# soon as it can do all that ph view does".
+ref: own
+write doc.md "# The plan\n\nFirst we build it."
+write "a b.txt" "it has a blank in its name"
+write links.sh "i=0; while [ $i -lt 90 ]; do i=$((i+1)); echo \"line $i.\"; done > code.txt\nl() { printf '\\033]8;;%s\\033\\\\%s\\033]8;;\\033\\\\\\r\\n' \"$1\" \"$2\"; }\n[ -n \"$1\" ] && printf '\\033[?1000h\\033[?1002h\\033[?1006h'\nstty -echo raw; l \"file://$PWD/doc.md\" page; l \"file://$PWD/code.txt#L50\" line; l code.txt:70 near; l \"file://localhost$PWD/a%20b.txt\" blank; l \"file://$PWD\" folder; l https://example.com/a web; l \"file://$PWD/gone.md\" gone; l \"file://elsewhere$PWD/doc.md\" host; l \"vscode://file$PWD/code.txt:60:5?windowId=_blank\" code; echo ready; exec cat -v"
+term G 160 40 +shader
+expect clients=1 tabs=1
+newtab M /bin/sh links.sh mouse
+expect M.text~="ready" focus=M tab.2.panes=M
+# A page of Markdown.
+termraw G "\x1b[<0;3;3M"
+expect tab.2.panes=M M.text!~="[<0"
+termraw G "\x1b[<0;3;3m"
+expect tab.2.panes=M,p3 focus=p3 G.screen~="q closes" M.text!~="[<0"
+# The click that comes back to M, on a link to a file, does only that.
+# While the page is there the mouse is in pixels of a cell of 16 by 33.
+termraw G "\x1b[<0;40;115M\x1b[<0;40;115m"
+expect focus=M M.text!~="[<0" tab.2.panes=M,p3
+kill p3
+expect focus=M tab.2.panes=M
+# At a line, by # and by : and with a name from the pane's folder, and a blank as %20.
+termraw G "\x1b[<0;3;4M\x1b[<0;3;4m"
+expect tab.2.panes=M,p4 focus=p4 G.screen~="READING  code.txt" G.screen~=" 50/90"
+kill p4
+expect focus=M
+termraw G "\x1b[<0;3;5M\x1b[<0;3;5m"
+expect tab.2.panes=M,p5 focus=p5 G.screen~=" 70/90"
+kill p5
+expect focus=M
+termraw G "\x1b[<0;3;6M\x1b[<0;3;6m"
+expect tab.2.panes=M,p6 focus=p6 G.screen~="READING  a b.txt"
+kill p6
+expect focus=M M.text!~="[<0;2;3M" M.text!~="[<0;2;4M"
+# A folder, in Neovim, which is a stand-in here. Two quick clicks open one, and it keeps the keys.
+termraw G "\x1b[<0;3;7M\x1b[<0;3;7m\x1b[<0;3;7M\x1b[<0;3;7m"
+expect tab.2.panes=M,p7 focus=p7 M.text!~="[<0"
+phrun N ls --json
+expect N.out~="\"program\":\"nvim\""
+kill p7
+expect focus=M
+# One for VS Code, at its line, with a column behind it.
+termraw G "\x1b[<0;3;11M\x1b[<0;3;11m"
+expect tab.2.panes=M,p8 focus=p8 G.screen~="READING  code.txt" G.screen~=" 60/90"
+kill p8
+expect focus=M M.text!~="[<0"
+# What is neither goes to the program.
+termraw G "\x1b[<0;3;8M\x1b[<0;3;8m"
+expect M.text~="^[[<0;2;6M^[[<0;2;6m" tab.2.panes=M
+termraw G "\x1b[<0;3;9M\x1b[<0;3;9m"
+expect M.text~="^[[<0;2;7M^[[<0;2;7m" tab.2.panes=M
+termraw G "\x1b[<0;3;10M\x1b[<0;3;10m"
+expect M.text~="^[[<0;2;8M^[[<0;2;8m" tab.2.panes=M
+# Held on a file's link, moved, and let go there: the program has the whole drag.
+newtab N /bin/sh links.sh mouse
+expect N.text~="ready" focus=N
+termraw G "\x1b[<0;2;3M\x1b[<32;4;3M\x1b[<32;2;3M\x1b[<0;2;3m"
+expect N.text~="^[[<0;1;1M^[[<32;3;1M^[[<32;1;1M^[[<0;1;1m" tab.3.panes=N
+# Let go elsewhere with no move between, another button before the release, and a modifier.
+termraw G "\x1b[<0;4;3M\x1b[<0;9;12m"
+expect N.text~="^[[<0;3;1M^[[<0;8;10m" tab.3.panes=N
+termraw G "\x1b[<0;5;3M\x1b[<64;5;3M\x1b[<0;5;3m"
+expect N.text~="^[[<0;4;1M^[[<64;4;1M^[[<0;4;1m" tab.3.panes=N
+termraw G "\x1b[<8;3;3M\x1b[<8;3;3m"
+expect N.text~="^[[<8;2;1M^[[<8;2;1m" tab.3.panes=N
+# In a pane that did not ask for the mouse a drag selects, and two clicks open one page.
+newtab S /bin/sh links.sh
+expect S.text~="ready" focus=S tab.4.panes=S
+termraw G "\x1b[<0;2;3M\x1b[<32;4;3M\x1b[<32;5;3M\x1b[<0;5;3m"
+expect G.clip="page" tab.4.panes=S S.mode=
+termraw G "\x1b[<0;3;9M\x1b[<0;3;9m\x1b[<0;3;9M\x1b[<0;3;9m"
+expect G.clip="gone" tab.4.panes=S
+termraw G "\x1b[<0;3;3M\x1b[<0;3;3m\x1b[<0;3;3M\x1b[<0;3;3m"
+expect tab.4.panes=S,p11 focus=p11 G.screen~="q closes"
+termclose G

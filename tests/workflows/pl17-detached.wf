@@ -1,0 +1,38 @@
+# The plugin detached: sessions that run without a pane are rows from its file. One that asks is gone to, opened with its own
+# CLAUDE_CONFIG_DIR and answered in its pane. One that leaves the file leaves the list, one that he closes is listed again,
+# and when the feeder is killed its rows say unknown until ph plugins restart.
+ref: own
+size 200 50
+term T 140 40
+newtab S /bin/sh
+say S mkdir -p plugins plugins-data/detached; cp -R ${PH_BIN%/target/*}/plugins/detached plugins/; cp plugins/detached/sessions.jsonl plugins-data/detached/; echo do''ne
+expect S.text~="done"
+write plugins/detached/go "#!/bin/sh\necho $$ > pid; exec ./feed\n"
+say S chmod +x plugins/detached/go; sed -i.old s:./feed:./go: plugins/detached/plugin.conf; echo re''ady
+expect S.text~="ready"
+phrun R plugins restart detached
+expect R.code=0
+expect@10 T.row.39~="1 blocked"
+phrun J ls --json
+expect J.out~="which shop?" J.out~="fix the cart" J.out~="write the docs"
+phrun X send cart no
+expect X.code=1
+phrun GO focus --waiting
+expect@5 cart.text~="/tmp/claude-work asks: which shop?"
+type cart "ours\r"
+expect cart.text~="you said ours" cart.state=done
+say S grep -v docs plugins/detached/sessions.jsonl > plugins-data/detached/sessions.jsonl; echo cu''t
+expect S.text~="cut"
+expect@10 unopened!~="docs"
+phrun L ls
+expect L.out~="fix the cart" L.out!~="write the docs"
+phrun C close cart
+expect@10 unopened~="cart"
+phrun P plugins
+expect P.out~="feed: running; rows: cart blocked"
+say S kill -9 $(cat plugins/detached/pid); until $PH_BIN plugins | grep -q 'ended with'; do sleep 0.1; done; echo it is o''ver
+expect S.text~="it is over"
+phrun P plugins
+expect P.out~="feed: ended with sig9; rows: cart unknown"
+phrun R plugins restart detached
+expect@10 T.row.39~="1 blocked"

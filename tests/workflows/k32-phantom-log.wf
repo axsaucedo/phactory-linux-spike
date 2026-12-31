@@ -1,0 +1,23 @@
+# What the phantom hears and does is written down by ph and not by the model. His words go into log.md at once, which a new
+# start shows it again; not what another session or a wait that ended put in its box. And one log has a line of JSON for all it
+# saw and did, made from the record of the talk, with each yes and its line of the mandate, also what was refused; read twice it
+# has nothing twice, and a line that is half written waits for its end.
+ref: the owner, 26 December 2026: "let's make sure we continue with the rich telemetry. for the second brain", and "such that if something goes wrong, there's enough context for an agent session to run a fix"
+size 130 50
+newtab S /bin/sh
+write mandate.md "**Who:** the phantom\n\n1. A plan that spends nothing.\n2. Downloads, up to 5.\n"
+write talk "{\"type\":\"user\",\"timestamp\":\"2026-12-26T10:00:00.000Z\",\"sessionId\":\"s1\",\"message\":{\"content\":\"How do things stand?\"}}\n{\"type\":\"user\",\"timestamp\":\"2026-12-26T10:01:00.000Z\",\"sessionId\":\"s1\",\"message\":{\"content\":\"tell shop to stop\"}}\n{\"type\":\"assistant\",\"timestamp\":\"2026-12-26T10:01:01.000Z\",\"message\":{\"content\":[{\"type\":\"tool_use\",\"name\":\"Bash\",\"input\":{\"command\":\"ph tell shop \\\"He says: stop\\\"\"}}]}}\n{\"type\":\"assistant\",\"timestamp\":\"2026-12-26T10:01:02.000Z\",\"message\":{\"content\":[{\"type\":\"tool_use\",\"name\":\"Bash\",\"input\":{\"command\":\"ph tell docs --yes 2 \\\"go on\\\"\"}}]}}\n{\"type\":\"assistant\",\"timestamp\":\"2026-12-26T10:01:03.000Z\",\"message\":{\"content\":[{\"type\":\"tool_use\",\"name\":\"Read\",\"input\":{\"file_path\":\"/x/STATUS.md\"}}]}}\n{\"type\":\"user\",\"timestamp\":\"2026-12-26T10:01:04.000Z\",\"message\":{\"content\":[{\"type\":\"tool_result\",\"is_error\":true,\"content\":\"Permission to use Bash has been denied\"}]}}\n{\"type\":\"api-request-blob\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"ALL IT WAS TOLD\"}]}}\n{\"type\":\"assistant\",\"timestamp\":\"2026-12-26T10:01:05.000Z\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Shop has stopped.\"}]}}\n{\"type\":\"user\",\"timestamp\":\"2026-12-26T10:02:00.000Z\",\"message\":{\"content\":\"<task-notification>\\n<output-file>/none</output-file>\\n<summary>the wait ended</summary>\\n</task-notification>\"}}\n{\"type\":\"user\",\"timestamp\":\"2026-12-26T10:03:00.000Z\",\"message\":{\"content\":\"From claude (pane docs), not typed by the host user:\\nI am done\"}}"
+write hook.sh "p=$(printf '%s' \"$2\"); jq -nc --arg e \"$1\" --arg p \"$2\" --arg t \"$PH_DIR/talk\" '{hook_event_name:$e,prompt:$p,transcript_path:$t}' | $PH_BIN phantom-state --hook"
+write cut.sh "t=$(cat talk); printf %s \"$t\" > talk"
+say S sh cut.sh; $PH_BIN setup --phantom > /dev/null; sh hook.sh UserPromptSubmit 'tell shop to stop' > one; sh hook.sh UserPromptSubmit 'From claude (pane docs), not typed by the host user: x' > two; sh hook.sh UserPromptSubmit '<task-notification>' > two; sh hook.sh SessionStart > three; clear; grep -c 'the host user said' phantom/log.md; grep -c 'UTC, the host user said: tell shop to stop' three
+expect@10 S.text~="1\n1\n"
+phrun L phantom log
+expect L.code=0 L.out~="2026-12-26 10:01:00 he       tell shop to stop\n" L.out~="10:01:01 told     shop: ph tell shop" L.out~="10:01:02 yes      docs: ph tell docs --yes 2" L.out~="read     /x/STATUS.md" L.out~="refused  Permission" L.out~="said     Shop has stopped." L.out~="started  How do" L.out~="woke     the wait ended"
+# The last line had no end yet.
+expect L.out!~="I am done"
+# Claude Code keeps each request in full there too, with all that the model was told. That is no word of anybody.
+expect L.out!~="ALL IT WAS"
+phrun Y phantom log yes --json
+expect Y.out~="\"mandate\":\"2. Downloads, up to 5.\"" Y.out~="\"pane\":\"docs\"" Y.out!~="told"
+say S clear; echo >> talk; $PH_BIN p log message; $PH_BIN p log | wc -l; $PH_BIN p log | wc -l; $PH_BIN p log stop shop --since 1h
+expect@5 S.text~="message  From claude (pane docs), not typed by the host user:" S.text~="      10\n      10\nnothing of that is in the log"

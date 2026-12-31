@@ -1,0 +1,18 @@
+# Detach and reattach: every pane, including one in an editor on the
+# alternate screen, redraws exactly as it was, cursor included.
+ref: tmux
+size 100 30
+attach
+newtab A
+say A echo hello world
+split A h E
+say E edit
+expect E.cursor=3,2 E.text~="line five"
+newtab C
+say C echo third tab
+reattach
+detach
+size 90 28
+attach
+reattach
+expect E.text~="line five" A.text~="hello world" C.text~="third tab"

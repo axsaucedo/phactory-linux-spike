@@ -1,0 +1,22 @@
+flowchart LR
+    subgraph Kubernetes Cluster
+        subgraph KAOS Resources
+            MA[ModelAPI<br/>Ollama smollm2:135m]
+            MCP1[MCP: kubernetes<br/>kubectl get pods, svcs]
+            MCP2[MCP: python-string<br/>generate_health_report<br/>check_pod_status]
+            AG[Agent: cluster-monitor<br/>autonomous loop ∞]
+        end
+        subgraph RBAC
+            SA[ServiceAccount<br/>k8s-monitor-sa]
+            R[Role: read-only<br/>pods, services, events]
+        end
+    end
+    AG -->|model calls| MA
+    AG -->|tool calls| MCP1
+    AG -->|tool calls| MCP2
+    MCP1 ---|uses| SA
+    SA ---|bound to| R
+    style AG fill:#2d6a4f,color:#fff
+    style MA fill:#b7950b,color:#fff
+    style MCP1 fill:#7d3c98,color:#fff
+    style MCP2 fill:#7d3c98,color:#fff

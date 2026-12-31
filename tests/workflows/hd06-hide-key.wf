@@ -1,0 +1,57 @@
+# C-a b both ways: it hides the tab in front, and in a hidden session that he visits it gives that its tab again. After hiding he is
+# in the tab he was in before, and with the phantom only when no tab is left, since that has a key. C-a ! is about a pane and its
+# tab, and where there is nothing to do it says so. One that is hidden is found again when it has finished.
+ref: the owner, 2026-12-26, after his first trial: "when i hit c-a b i dont understand why  it sends me to the phantom c-a 0, if we already have tha shortcut", "what is this c-a !; these two do not make sense at all. also c-a ! doesnt work" and "thesoun one i thin it disapperaed but i coudlnt find it again after"
+size 110 36
+term T 110 36
+phrun L set sidebar=on width=20
+write lead.sh "$PH_BIN new --no-focus -n phantom -- $PH_FAKE agent && $PH_BIN focus phantom"
+phrun L set "phantom=. $PH_DIR/lead.sh"
+newtab engine fake:claude agent --session-id s-engine
+newtab sound fake:claude agent --session-id s-sound
+phrun L phantom
+expect@5 focus=phantom
+# 1. From the phantom to a tab, and that hidden: he was with the phantom last, and yet he is in the tab before that.
+tab 2
+termkeys T M-0
+tab 3
+expect focus=sound
+termkeys T C-a b
+expect focus=engine T.row.0!~="3 " T.row.35~="sound is hidden · C-a o goes back to it"
+# 2. It works on, finishes, and is found under hidden in the tabs and in the overview. Until 27 December 2026 it also was a row to read. With
+# the phantom there, as here, that is told to the phantom. The owner: "now all notifications should go to the master sessio, except perhaps some ovious ones".
+say sound work
+say sound finish
+expect sound.state=done T.screen~="Nothing waits"
+phrun H waiting --history
+expect H.out~="told the phantom" H.out~="sound " H.out~="finished"
+termkeys T C-a m Tab
+expect T.screen~="│ hidden         1 │" T.screen~="  ✻ sound  "
+termkeys T Tab Escape
+# Read, it is off the list of what waits, and still under hidden.
+focus sound
+tab 2
+expect T.screen~="Nothing waits"
+termkeys T C-a w s o u n
+expect T.screen~="│ hidden  " T.screen~="✻ sound" list_at=sound
+# 3. Enter visits it, and the same key gives it its tab again, where it stays.
+termkeys T Enter
+expect focus=sound T.row.0~="· sound"
+termkeys T C-a b
+expect focus=sound T.row.0!~="· sound" T.row.0~=" 3 " T.row.35~="sound has a tab again · C-a b hides it"
+tab 2
+expect T.row.0~=" 3 "
+# 4. C-a ! in a tab with one pane says why nothing happens, and moves no tab.
+termkeys T C-a !
+expect focus=engine active=2 T.row.35~="C-a ! it has a tab of its own already"
+split engine h side /bin/sh
+termkeys T C-a !
+expect focus=side tab.4.panes=side tab.2.panes=engine
+kill side
+# 5. The last tab: then he is with the phantom.
+phrun H hide engine sound
+tab 1
+termkeys T C-a b
+expect focus=phantom
+termkeys T C-a b
+expect focus=phantom T.row.35~="the phantom is behind the φ" unhandled=0

@@ -1,0 +1,28 @@
+# Two colours mean neon: rgb 184,44,255 and its deep form 55,13,77. A client
+# with the shader gets them as they are, with word that this pane has some,
+# and the shader makes them glow. Without it they are the theme's purple, flat.
+# A colour that the shader could take for neon is moved off it for everyone,
+# and one that is only purple too is left alone. The shader is told in which
+# rows of the window there is any, and looks for it in no other.
+ref: own
+term G 100 30 +shader
+term T 100 30
+newtab N /bin/sh
+expect clients=2 active=2 G.fx.pane.1.neon=0 G.fx.neon=none
+say N clear; printf '\033[38;2;184;44;255mneon\033[0m \033[48;2;55;13;77mdeep\033[0m \033[38;2;180;45;250mnear\033[0m \033[38;2;147;51;234mother\033[0m \033[38;5;129mindex\033[0m\n'
+expect G.row.2~="neon deep near other index" G.fx.pane.1.neon=1 G.fx.neon=2
+say N printf '\n\n\033[48;2;55;13;77m \033[0m\n'
+expect G.fx.neon~="2 "
+say N clear; printf '\033[38;2;184;44;255mneon\033[0m \033[48;2;55;13;77mdeep\033[0m \033[38;2;180;45;250mnear\033[0m \033[38;2;147;51;234mother\033[0m \033[38;5;129mindex\033[0m\n'
+expect G.fx.neon=2
+expect G.sgr.1.2~="38;2;184;44;255" T.sgr.1.2~="38;2;168;112;255"
+expect G.sgr.6.2~="48;2;55;13;77" T.sgr.6.2~="48;2;50;34;77"
+expect G.sgr.11.2~="38;2;180;86;250" T.sgr.11.2~="38;2;180;86;250"
+expect G.sgr.16.2~="38;2;147;51;234" T.sgr.16.2~="38;2;147;51;234"
+expect G.sgr.22.2~="38;2;175;0;255" T.sgr.22.2~="38;5;129"
+phrun L set shader=off
+expect G.sgr.1.2~="38;2;168;112;255"
+phrun L set shader=on
+expect G.fx.pane.1.neon=1
+say N clear
+expect G.fx.pane.1.neon=0

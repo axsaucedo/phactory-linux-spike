@@ -1,0 +1,13 @@
+flowchart TD
+    facts["What it shows<br/>ph, sessions, a folder, make"]
+    project["A project<br/>home, timeline, disk, monitor"]
+    engine["e2d, the engine<br/>draws, and knows what is hit"]
+    pane["ph, then Ghostty<br/>the pane and the window"]
+    agent["An agent that builds a project"]
+    facts -->|facts| project
+    project -->|a scene of shapes| engine
+    engine -->|clicks, keys, sizes| project
+    engine -->|whole pictures| pane
+    pane -->|mouse and keys| engine
+    engine -->|a sheet and hints| agent
+    agent -->|mends the code| project

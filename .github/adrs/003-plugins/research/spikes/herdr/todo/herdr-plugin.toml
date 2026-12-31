@@ -1,0 +1,37 @@
+id = "spike.todo"
+name = "Todo"
+version = "0.1.0"
+min_herdr_version = "0.9.0"
+description = "Counts and lists the TODO lines of the folder in front."
+platforms = ["macos", "linux"]
+
+[[actions]]
+id = "count"
+title = "Count TODO lines"
+command = ["sh", "todo.sh", "count"]
+
+[[actions]]
+id = "show"
+title = "Show the TODO list"
+command = ["sh", "todo.sh", "show"]
+
+[[panes]]
+id = "list"
+title = "TODO"
+placement = "popup"
+width = "80%"
+height = 15
+command = ["sh", "todo.sh", "live"]
+
+[[events]]
+on = "pane.focused"
+command = ["sh", "todo.sh", "report"]
+
+[[startup]]
+command = ["sh", "todo.sh", "report"]
+
+[[link_handlers]]
+id = "todo-link"
+title = "Show the TODO list"
+pattern = "^https://todo\\.example/.*$"
+action = "show"

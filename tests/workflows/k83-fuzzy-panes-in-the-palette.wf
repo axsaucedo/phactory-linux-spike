@@ -1,0 +1,50 @@
+# C-a f finds a pane by the same letters as the overview does (o38), and the best hit is first there too: letters in order with gaps, several
+# words in any order, one of them in its project, and capitals or not. Letters in the wrong order find nothing.
+ref: the host user's yes of 29 December 2026 to the search of the overview in the other lists
+term T 160 40
+newtab M /bin/sh
+write make.sh "mkdir -p water/.git kompass/.git garden/.git; for n in ladybin island lamp lantern-app lan; do $PH_BIN new -n $n -c water $PH_FAKE agent; done >new.txt; $PH_BIN new -n checks -c kompass $PH_FAKE agent >>new.txt; $PH_BIN new -n roses -c garden $PH_FAKE agent >>new.txt; $PH_BIN about lamp 'one lan of lights'; $PH_BIN about roses 'late train, next evening, red noon'; echo ma''de"
+say M sh make.sh
+expect@15 M.text~="made" tabs=9 roses.state=idle
+say M clear
+tab 1
+termkeys T C-a f l n t n
+expect@20 T.screen~="find> lntn" T.row.10~="lantern-app" T.screen!~="island" T.screen!~="roses"
+termkeys T C-u L N T N
+expect@20 T.screen~="find> LNTN" T.row.10~="lantern-app" T.screen!~="island"
+termkeys T C-u l n a p p
+expect@20 T.screen~="find> lnapp" T.row.10~="lantern-app"
+# One word in the project and one in the name, in either order.
+termkeys T C-u k m p Space c h k
+expect@20 T.screen~="find> kmp chk" T.row.10~="checks" T.screen!~="lantern"
+termkeys T C-u c h k Space k m p
+expect@20 T.screen~="find> chk kmp" T.row.10~="checks" T.screen!~="lantern"
+# The best first, though they were opened the other way round.
+termkeys T C-u l a n
+expect@20 T.screen~="find> lan " T.row.10~=" lan  " T.row.11~="lantern-app" T.row.12~="lamp" T.row.13~="island" T.row.14~="ladybin"
+# The words about the roses have all of these letters, over five words.
+termkeys T C-u l t n e r n
+expect@20 T.screen~="find> ltnern" T.screen!~="roses" T.screen!~="lantern-app"
+termkeys T C-u c h k e s
+expect@20 T.screen~="find> chkes" T.screen!~="checks"
+# Enter goes to the first.
+termkeys T C-u l n t n Enter
+expect@20 popup= focus=lantern-app
+# A number is first of all the tab that has it, and there the pane in front.
+split lan h X /bin/sh
+focus lan
+tab 1
+termkeys T C-a f 7
+expect@20 T.screen~="find> 7" T.row.10~=" lan  " T.row.11~="X "
+termkeys T Escape
+expect@20 popup=
+focus X
+tab 1
+termkeys T C-a f 7
+expect@20 T.screen~="find> 7" T.row.10~="X " T.row.11~=" lan  "
+termkeys T Escape
+expect@20 popup=
+# The hidden ones by that word, and with gaps.
+phrun H hide roses
+termkeys T C-a f h i d n Space r s s
+expect@20 T.screen~="find> hidn rss" T.row.10~="roses" unhandled=0

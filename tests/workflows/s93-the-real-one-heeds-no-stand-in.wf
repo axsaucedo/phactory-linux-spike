@@ -1,0 +1,10 @@
+# The ph of the host user, known by its socket or its layout in ~/.ph, heeds none of the variables with which a test puts its own program in the place
+# of a terminal app, of codesign or of a plugin that comes with ph, however it was started. Nor a folder
+# shipped in its own folder: only the staging copy and the tests have one. The home folder is one of the test's own.
+ref: own
+newtab S /bin/sh
+write env.sh "env | grep -c '^PH_TERMINAL=\\|^PH_TERMINAL_LIKE=\\|^PH_CODESIGN=\\|^PH_SHIPPED=' > $OLD/env-$1; sleep 30"
+write own.sh "H=$PH_RUN_DIR/h$$; mkdir -p $H/.ph $H/x\nexport OLD HOME=$H PH_NO_PHANTOM=1 PH_DEFAULT_CMD=/bin/sh PH_TERMINAL=/a PH_TERMINAL_LIKE=/b PH_CODESIGN=/c PH_SHIPPED=/d; unset PH_PANE\nfor d in a:.ph:.ph b:x:.ph c:.ph:x d:x:x; do n=${d%%:*}; d=${d#*:}; s=${d%:*}; d=${d#*:}; export PH_SOCK=$H/$s/ph.sock PH_DIR=$H/$d; mkdir -p $PH_DIR/shipped/floor; echo 'view = /bin/cat' > $PH_DIR/shipped/floor/plugin.conf; $PH_BIN daemon $PH_SOCK $H/$d/layout.json $H/$d/log.jsonl > /dev/null 2>&1 &\nuntil $PH_BIN ls > /dev/null 2>&1; do sleep 0.1; done; $PH_BIN new -n E /bin/sh $OLD/env.sh $n > /dev/null; until [ -s $OLD/env-$n ]; do sleep 0.1; done; echo \"$n: $(cat $OLD/env-$n)\"; $PH_BIN set panel=floor > floor-$n 2>&1 && echo \"$n: taken\" || { grep -q 'did not come with this ph' floor-$n && echo \"$n: not taken\"; }; $PH_BIN kill-server --force; done; rm -r \"$H\"; echo all-$((1+1))"
+say S clear; OLD=$PWD sh own.sh
+expect@40 S.text~="all-2"
+expect S.text~="a: 0\na: not taken\nb: 0\nb: not taken\nc: 0\nc: not taken\nd: 4\nd: taken"

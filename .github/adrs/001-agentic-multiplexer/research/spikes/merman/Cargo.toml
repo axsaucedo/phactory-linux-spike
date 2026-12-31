@@ -1,0 +1,33 @@
+[package]
+name = "merman-spike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "Apache-2.0"
+description = "A trial: can merman's shapes be drawn with ph-view's own drawing code? Not part of ph."
+
+[features]
+default = ["merman", "more-kinds"]
+merman = ["dep:merman", "dep:serde_json"]
+more-kinds = ["merman?/diagram-state", "merman?/diagram-class", "merman?/diagram-er", "merman?/diagram-gantt"]
+
+[dependencies]
+merman = { version = "=0.14.0", optional = true, default-features = false, features = ["diagram-flowchart", "diagram-sequence", "layout-shoal", "draw-list"] }
+# Already one of the crates merman brings; merman takes its settings as a value of it.
+serde_json = { version = "1", optional = true, default-features = false }
+# What ph-view has today, at the same versions and features, since its source is
+# compiled into the spike.
+pulldown-cmark = { version = "0.13", default-features = false }
+libc = "0.2"
+base64 = "0.22"
+unicode-segmentation = "1"
+unicode-width = "0.2"
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFArray", "CFAttributedString", "CFBase", "CFCGTypes", "CFData", "CFDictionary", "CFNumber", "CFString"] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGAffineTransform", "CGBitmapContext", "CGColor", "CGColorSpace", "CGContext", "CGGeometry", "CGGradient", "CGImage", "CGPath"] }
+objc2-core-text = { version = "0.3", default-features = false, features = ["std", "objc2-core-graphics", "CTFont", "CTFontDescriptor", "CTFontTraits", "CTLine", "CTStringAttributes", "CTTypesetter"] }
+objc2-image-io = { version = "0.3", default-features = false, features = ["std", "objc2-core-graphics", "CGImageSource", "CGImageDestination"] }
+
+[profile.release]
+strip = true
+
+[workspace]

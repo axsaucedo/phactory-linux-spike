@@ -1,0 +1,71 @@
+# What waited and is gone from the list is still to be found: when it came, when it left and how. `ph waiting --history`
+# prints it, the last first, with a word only what has that, and the palette (C-a f) has it after a `!`.
+ref: the owner, 2026-12-26: "i'd also like to have an easy access history of actions. [...] the notification is gone, but at least it will still be there in history. I also want it to be searchable. And perhaps it could also be accessible in the popup."
+size 140 40
+# Off until it is needed below, so that its tab has a number as the others.
+phrun K set phantom=off
+newtab phantom /bin/sh
+newtab S /bin/sh
+newtab A fake:claude agent --session-id s-a
+newtab B fake:claude agent --session-id s-b
+newtab C fake:claude agent --session-id s-c
+newtab D fake:claude agent --paste --session-id s-d
+phrun R rename-tab 3 engine
+term T 140 40
+phrun L set sidebar=on
+focus S
+write cue.sh "PH_PANE=B $PH_BIN send A \"$*\" --enter"
+phrun H waiting --history
+expect H.code=0 H.out="nothing left the list"
+say A needs May round 2 start?
+expect@5 A.kind=needs
+say B work
+say B report state=done,msg=the guide is ready
+expect B.state=done
+say C fail
+expect C.state=error
+advance 3780000
+# Answered, opened, dismissed.
+say A yes
+expect A.kind=
+advance 60000
+focus B
+focus S
+advance 60000
+termkeys T C-a m x
+expect T.row.8~="Nothing waits"
+termkeys T Escape
+# By a yes under the mandate, and by the session itself.
+write mandate.md "**Who:** phantom\n\n1. A plan that spends nothing.\n"
+phrun K set phantom=/usr/bin/true
+expect K.code=0
+say D needs a yes for the plan
+expect@5 D.kind=needs
+advance 60000
+say phantom $PH_BIN tell D --yes 1 go
+expect@10 D.kind=
+advance 60000
+say S sh cue.sh needs a second look
+expect@5 A.kind=needs
+advance 60000
+say S sh cue.sh needs --done
+expect@5 A.kind=
+phrun H waiting --history
+expect H.out~="settled after 1m" H.out~="settled by a yes after 1m" H.out~="dismissed after 1h05" H.out~="opened after 1h04" H.out~="answered after 1h03" H.out~="engine                May round 2 start?"
+phrun H waiting --history round engine
+expect H.out!~="settled" H.out~="May round 2 start?"
+phrun H waiting --history GUIDE
+expect H.out!~="settled" H.out~="the guide is ready"
+phrun J waiting --history --json guide
+expect J.out~="\"how\":\"opened\"" J.out~="\"left\":" J.out~="\"since\":" J.out~="\"group\":\"read\""
+# In the palette, where Enter goes to its session.
+termkeys T C-a f
+expect@10 T.screen~="find>"
+termkeys T ! g u i d e
+expect@10 T.screen~="opened after 1h04" T.screen~="the guide is ready" T.screen!~="round 2"
+termkeys T Enter
+expect@10 focus=B popup=
+# It is there after a crash too.
+crash
+phrun H waiting --history
+expect H.out~="settled after 1m" H.out~="answered after 1h03"

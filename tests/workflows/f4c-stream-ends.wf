@@ -1,0 +1,20 @@
+# A stream on one pane ends when that pane closes, however it closes, and
+# not before the client has had all of its output, also a slow client. The
+# stream on another pane goes on.
+ref: own
+size 120 40
+newtab A
+newtab B
+stream N A 0
+stream S A 1000
+stream M B 0
+expect N.first=R M.first=R subs=3
+say A flood 3000
+expect@10 N.end=true
+say A exit
+expect tabs=1 subs=1 N.closed=true N.gaps=0 N.last=2999
+expect@5 S.closed=true S.end=true S.gaps=0 S.last=2999
+say B echo still here
+expect M.closed=false M.out~="still here"
+kill B
+expect M.closed=true subs=0

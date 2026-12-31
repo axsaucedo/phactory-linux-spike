@@ -1,0 +1,31 @@
+# Closing a temporary pane while another one works in its folder: a worker that its session started there, or a shell. The
+# folder stays where that one has it, with what it writes, and nothing is held that would be deleted a day later. It is
+# then one that was left behind: ph tmp list says which pane is in it, and ph tmp clean takes it once nobody is.
+ref: finding 4 of the bug hunt of 2026-12-27: "Closing a temporary pane takes its folder from other panes in it"
+size 160 40
+term T 160 40
+newtab S /bin/sh
+phrun A quick "the basket id=tmp-1"
+expect@10 A.code=0 A.out=p3 p3.session=tmp-1 p3.temporary~="-the-basket-id"
+write w.sh "$PH_BIN new --hidden -n worker -c \"$(echo tmp/*-the-basket-id*/)\" /bin/sh"
+say S sh w.sh
+expect worker.cwd~="-the-basket-id"
+kill p3
+expect T.row.39~="not discarded, worker works in its folder"
+gone p3
+say worker echo hours > work.md; cd "$PWD" && ls
+expect worker.text~="\nwork.md\n" worker.cwd~="/tmp/"
+say S clear; ls tmp/*-the-basket-id*/ held 2>&1
+expect S.text~="work.md" S.text!~="files"
+phrun L tmp list
+expect L.out~="worker" L.out~="the-basket-id" L.out!~="held"
+phrun C tmp clean --older-than 0d
+expect C.out="discarded 0 folders, held for a day"
+phrun F find basket
+expect F.out~="tmp-1"
+kill worker
+gone worker
+phrun C tmp clean --older-than 0d
+expect C.out="discarded 1 folder, held for a day"
+say S clear; cat held/*/files/work.md
+expect S.text~="hours"

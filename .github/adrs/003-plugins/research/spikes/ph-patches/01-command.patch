@@ -1,0 +1,183 @@
+From 58bea9391cd54731336893ef279b26a439072663 Mon Sep 17 00:00:00 2001
+From: Alejandro Saucedo <1447507+axsaucedo@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 21:00:24 +0000
+Subject: [PATCH] feat: a folder in ~/.ph/plugins is a command of ph
+
+ph todo runs what the line run in plugins/todo/plugin.conf says, by exec, so arguments, output and exit status are the program's own. ph help lists plugins from their files and runs none of them. ph's own commands are looked up first, so no folder can take one. A name is a word, so ph ../x is no plugin.
+
+Verified: pl01 and j07, clippy.
+
+Run: 2026-12-25-ph-plugins
+---
+ adrs/README.md                   |  3 +-
+ src/main.rs                      | 11 ++++--
+ src/plug.rs                      | 59 ++++++++++++++++++++++++++++++++
+ tests/workflows/pl01-commands.wf | 30 ++++++++++++++++
+ 4 files changed, 100 insertions(+), 3 deletions(-)
+ create mode 100644 src/plug.rs
+ create mode 100644 tests/workflows/pl01-commands.wf
+
+diff --git a/adrs/README.md b/adrs/README.md
+index 308f4146..2764ca18 100644
+--- a/adrs/README.md
++++ b/adrs/README.md
+@@ -65,7 +65,7 @@ The block is written by `make modgraph` from the paths in `src/`, and `make lint
+ <!-- modgraph: written by `make modgraph`, do not edit by hand -->
+ ```mermaid
+ flowchart TD
+-  main --> auto & client & find & input & notify & quick & rows & screen & server & setup & view
++  main --> auto & client & find & input & notify & plug & quick & rows & screen & server & setup & view
+   agents --> proc
+   auto --> agents & client & quick & rows
+   client --> fx & proc & proto
+@@ -82,6 +82,7 @@ flowchart TD
+   notes
+   notify --> client & layout
+   pictures --> draw & marks & vt
++  plug --> client
+   proc
+   proto
+   pty
+diff --git a/src/main.rs b/src/main.rs
+index fe992d21..02e47618 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -16,6 +16,7 @@ mod marks;
+ mod notes;
+ mod notify;
+ mod pictures;
++mod plug;
+ mod proc;
+ mod proto;
+ mod pty;
+@@ -121,6 +122,9 @@ fn main() {
+     let name = arg(0).trim_start_matches('-').to_string();
+     let documented = rows::COMMANDS.iter().any(|c| c.name() == name);
+     if !name.is_empty() && !documented && !rows::HIDDEN.contains(&name.as_str()) && name != "h" {
++        if let Some(p) = plug::find(&client::dir(), &arg(0)) {
++            fail_exit(&p.run(&a[1..]));
++        }
+         eprintln!("ph: unknown command {:?}; ph help lists them", arg(0));
+         std::process::exit(2);
+     }
+@@ -328,14 +332,17 @@ fn main() {
+             0
+         }
+         "-h" | "--help" | "help" if a.len() > 1 => match rows::help(&arg(1)) {
+-            t if t.is_empty() => fail(&format!("unknown command {:?}; ph help lists them", arg(1))),
++            t if t.is_empty() => match plug::find(&client::dir(), &arg(1)) {
++                Some(p) => say(Ok(p.get("about").into())),
++                None => fail(&format!("unknown command {:?}; ph help lists them", arg(1))),
++            },
+             t => {
+                 print!("{}", rows::keyed(&t, client::leader()));
+                 0
+             }
+         },
+         "-h" | "--help" | "help" => {
+-            println!("{}", rows::keyed(&format!("{}\n\n{}\n{}", HELP[0], rows::help(""), HELP[1]), client::leader()));
++            println!("{}{}", rows::keyed(&format!("{}\n\n{}\n{}", HELP[0], rows::help(""), HELP[1]), client::leader()), plug::help());
+             0
+         }
+         // In the table, but without the arguments it needs.
+diff --git a/src/plug.rs b/src/plug.rs
+new file mode 100644
+index 00000000..c8fdd993
+--- /dev/null
++++ b/src/plug.rs
+@@ -0,0 +1,59 @@
++// Plugins: a folder in <PH_DIR>/plugins with a plugin.conf, lines of key = value, that says what
++// `ph NAME` runs. To list them the files are only read: nothing of a plugin runs until he asks.
++use crate::client;
++use std::path::PathBuf;
++
++pub struct Plugin {
++    pub name: String,
++    dir: PathBuf,
++    all: Vec<(String, String)>,
++}
++
++/// The plugins there are, by name. A folder with another name than a word is none.
++pub fn all(ph_dir: &str) -> Vec<Plugin> {
++    let dir = format!("{ph_dir}/plugins");
++    let mut names: Vec<String> = std::fs::read_dir(&dir).into_iter().flatten().flatten().filter_map(|e| e.file_name().into_string().ok()).collect();
++    names.sort();
++    names.iter().filter_map(|n| find(ph_dir, n)).collect()
++}
++
++pub fn find(ph_dir: &str, name: &str) -> Option<Plugin> {
++    if name.starts_with('-') || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b)) {
++        return None;
++    }
++    let dir = PathBuf::from(format!("{ph_dir}/plugins/{name}"));
++    let text = std::fs::read_to_string(dir.join("plugin.conf")).ok()?;
++    // A key that this ph does not know may be a later one's.
++    let all = text.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split_once('=')).map(|(k, v)| (k.trim().into(), v.trim().into())).collect();
++    Some(Plugin { name: name.into(), dir, all })
++}
++
++impl Plugin {
++    pub fn get(&self, key: &str) -> &str {
++        self.all.iter().find(|a| a.0 == key).map_or("", |a| &a.1)
++    }
++
++    /// The words of a command, where `./` is the plugin's folder. No shell reads them.
++    pub fn argv(&self, key: &str) -> Vec<String> {
++        self.get(key).split_whitespace().map(|w| w.strip_prefix("./").map_or(w.into(), |f| self.dir.join(f).to_string_lossy().into_owned())).collect()
++    }
++
++    /// `ph NAME ARGS`: its program takes the place of this one. Only comes back with why not.
++    pub fn run(&self, args: &[String]) -> String {
++        use std::os::unix::process::CommandExt;
++        let argv = self.argv("run");
++        let conf = self.dir.join("plugin.conf");
++        let Some(program) = argv.first() else { return format!("{} has no line run = COMMAND", conf.display()) };
++        // What he approved would be compared with the folder here.
++        let bin = std::env::current_exe().unwrap_or_default();
++        let e = std::process::Command::new(program).args(&argv[1..]).args(args).env("PH_PLUGIN", &self.name).env("PH_BIN", bin).env("PH_DIR", client::dir()).env("PH_SOCK", client::sock()).exec();
++        format!("{}: cannot run {program}: {e}", conf.display())
++    }
++}
++
++/// What `ph help` says of them, or nothing without any.
++pub fn help() -> String {
++    let dir = client::dir();
++    let lines: String = all(&dir).iter().map(|p| format!("\n  ph {:<26} {}", p.name, p.get("about"))).collect();
++    if lines.is_empty() { lines } else { format!("\n\nPlugins, from {dir}/plugins:{lines}") }
++}
+diff --git a/tests/workflows/pl01-commands.wf b/tests/workflows/pl01-commands.wf
+new file mode 100644
+index 00000000..295ba071
+--- /dev/null
++++ b/tests/workflows/pl01-commands.wf
+@@ -0,0 +1,30 @@
++# A folder in <PH_DIR>/plugins with a plugin.conf is a command: ph todo runs what its line run
++# says, in the folder he is in and with his words. ph help lists it without running it. ph's own
++# commands win, and what cannot run says which file is wrong.
++ref: own
++newtab S /bin/sh
++say S mkdir -p plugins/todo plugins/ls plugins/bad plugins/empty && echo ma''de
++expect S.text~="made"
++write plugins/todo/plugin.conf "# mine\nabout = the TODO lines\nlater = something\nrun = /bin/sh ./todo"
++write plugins/todo/todo "echo ran >> ran.txt; echo \"todo:$PH_PLUGIN:$1:$2\"; exit 3"
++write plugins/ls/plugin.conf "about = not ph ls\nrun = /bin/echo mine"
++write plugins/bad/plugin.conf "about = no program\nrun = ./gone"
++write plugins/empty/plugin.conf "about = says nothing to run"
++phrun H help
++expect H.code=0 H.out~="ph todo                       the TODO lines"
++say S cat ran.txt
++expect S.text~="ran.txt: No such file"
++phrun T todo "a b" --json
++expect T.code=3 T.out="todo:todo:a b:--json"
++phrun T help todo
++expect T.code=0 T.out="the TODO lines"
++phrun L ls
++expect L.code=0 L.out~="session: 1 tab" L.out!~="mine"
++phrun B bad
++expect B.code=1 B.err~="plugins/bad/plugin.conf: cannot run" B.err~="gone"
++phrun B empty
++expect B.code=1 B.err~="has no line run = COMMAND"
++phrun U ../plugins/todo
++expect U.code=2 U.err~="unknown command"
++phrun U dev
++expect U.code=2 U.err~="unknown command"

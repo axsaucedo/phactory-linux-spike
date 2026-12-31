@@ -1,0 +1,57 @@
+# Copilot reports `idle` from its start on, also while it still draws and while it asks something in a frame. So a program types there
+# only while the line to type in is on its screen: a message, `ph send`, and ph's own word to go on after a stop. The keyboard of the
+# host user types there at any time.
+ref: the real Copilot CLI 1.0.130-6, in a home of its own, 28 December 2026
+size 160 40
+newtab L /bin/sh
+newtab C fake:copilot agent
+expect C.state=idle
+# Nothing is drawn yet.
+phrun A tell C "hello"
+expect A.code=1 A.err~="C did not get it: the line to type in is not on its screen, so it may be asking the host user something; nothing was typed" C.text!~="hello"
+# A question that it does not report.
+say C trust
+expect C.text~="Confirm folder trust" C.state=idle
+phrun B tell C "hello"
+expect B.code=1 B.err~="C did not get it: the line to type in is not on its screen" C.text!~="hello"
+phrun D send C --key Enter
+expect D.code=1 D.err~="C has no line to type in on its screen, so it may be asking the host user something, and only their keyboard types there"
+write send.sh "\"$PH_BIN\" send C 1 --enter; echo one=$?"
+say L clear; sh send.sh
+expect@5 L.text~="one=1" C.text!~="said:"
+# Its line is there: then as for any agent.
+say C box
+expect C.text~="❯"
+phrun E tell C "hello"
+expect@10 E.code=0 E.out="C taken" C.text~="not typed by the host user: hello"
+# An older mark higher up is not its line, nor is one in a frame, also with a row of help below that.
+say C finish
+expect C.state=done
+say C trust help
+expect C.text~="❯" C.text~="? help"
+advance 11000
+phrun F tell C "again"
+expect F.code=1 F.err~="C did not get it: it asks something (permission: trust this folder); nothing was typed" C.text!~="again"
+phrun H send C --key Enter
+expect H.code=1 H.err~="only their keyboard answers there"
+# In a window like Ghostty's its line stands in a box of heavy strokes, with no mark.
+say C heavy
+expect C.text~="┃"
+advance 11000
+phrun K tell C "once more"
+expect@10 K.code=0 K.out="C taken" C.text~="not typed by the host user: once more"
+# In a turn when ph stops: ph sends it on once its line is there, and not before.
+newtab G /bin/sh
+say G copilot --session-id=said-9
+expect@5 G.session=said-9 G.state=idle
+say G work
+expect G.state=working
+advance 1500
+crash
+expect@5 G.text~="resumed said-9" G.state=idle
+advance 40000
+sleep 500
+expect G.text!~="From ph"
+say G box
+advance 40000
+expect@10 G.text~="From ph: ph stopped at"

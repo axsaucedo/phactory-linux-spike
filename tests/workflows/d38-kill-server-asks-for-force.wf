@@ -1,0 +1,14 @@
+# ph kill-server ends nothing while an agent is open: it says how many and in which ph, and --force does it. A ph with only shells
+# ends as before, and so does the staging copy.
+ref: the host user, 28 December 2026: "on dev it doesnt seem necesary to me. I guess it could refuse and then we just pass --force to force."
+newtab S /bin/sh
+write own.sh "export PH_SOCK=$PH_RUN_DIR/force-$$.sock PH_DIR=$PWD/$1 PH_DEFAULT_CMD=/bin/sh; unset PH_PANE; mkdir -p $1; $PH_BIN daemon $PH_SOCK $1/layout.json $1/log.jsonl > /dev/null 2>&1 &\nuntil $PH_BIN ls > /dev/null 2>&1; do sleep 0.1; done; $PH_BIN new -n A /bin/sh > /dev/null\n[ $2 = shell ] || { $PH_BIN new -n B claude --session-id own-b > /dev/null; $PH_BIN wait B --text ready --timeout 9 > /dev/null; }\n$PH_BIN kill-server; echo \"code $?\"; $PH_BIN ls > /dev/null 2>&1 && { echo still there; $PH_BIN kill-server --force; echo \"force $?\"; $PH_BIN ls > /dev/null 2>&1 || echo ended; } || echo ended; echo $1-$2-$((1+1))"
+say S clear; sh own.sh real agent
+expect@30 S.text~="real-agent-2"
+expect S.text~="1 agent is open in the ph of" S.text~="ph kill-server --force does it\ncode 1\nstill there\nforce 0\nended"
+say S clear; sh own.sh real shell
+expect@30 S.text~="code 0\nended\nreal-shell-2"
+# the staging copy is a program ph-dev on the folder ~/.ph-dev, here of a home of its own
+write dev.sh "H=$PH_RUN_DIR/dk-$$; mkdir -p $H/.ph-dev $H/bin; cp $PH_BIN $H/bin/ph-dev; D=$H/bin/ph-dev; unset PH_PANE PH_SOCK PH_DIR; export HOME=$H PH_DEFAULT_CMD=/bin/sh\n$D daemon $H/.ph-dev/ph.sock $H/.ph-dev/layout.json $H/.ph-dev/log.jsonl > /dev/null 2>&1 &\nfor i in $(seq 100); do $D ls > /dev/null 2>&1 && break; sleep 0.1; done; $D new -n B claude --session-id dev-b > /dev/null; $D wait B --text ready --timeout 9 > /dev/null; $D ls --json | grep -c dev-b\n$D kill-server; echo \"code $?\"; $D ls > /dev/null 2>&1 || echo ended; rm -r $H; echo dev-$((1+1))"
+say S clear; sh dev.sh
+expect@30 S.text~="1\ncode 0\nended\ndev-2"

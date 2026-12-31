@@ -1,0 +1,92 @@
+# The phantom's notes go only where it is proven that a stranger cannot read them, or where the host user said yes although ph cannot tell. ph
+# asks without any login of theirs, on the page and before each sending. Only a server that wants a login at that very https address proves it: ssh, "not found"
+# and no answer do not. An address with a password is refused, and stands in no file of ph's. Only the host user sets one. A setting of their git that
+# leads elsewhere is refused, and their hooks do not run. A stand-in for git answers here for all that is not on this Mac: no test uses the network.
+ref: .github/adrs/005-share-the-phantom
+size 400 50
+term T 200 50
+newtab S /bin/sh
+newtab A fake:claude agent
+expect A.state=idle
+write turn.sh "echo \"$1\" > clock; echo \"- $2\" >> phantom/rules.md; echo '{\"hook_event_name\":\"Stop\"}' | $PH_BIN phantom-state --hook"
+write quiet.sh "echo \"$1\" > clock; echo '{\"hook_event_name\":\"Stop\"}' | $PH_BIN phantom-state --hook"
+# Until a command says that, or 10 seconds are over.
+write until.sh "want=$1; shift; i=0; while [ $i -lt 100 ]; do got=$(\"$@\" 2>&1); [ \"$got\" = \"$want\" ] && break; sleep 0.1; i=$((i+1)); done; echo \"got $got\""
+write as.sh "$PH_FAKE as $1 $PH_BIN set backup=/x/y.git; echo \"code $?\""
+write git.sh "#!/bin/sh\nREAL=$(cat $PH_DIR/real)\ncase \"$*\" in\n*ls-remote*) echo \"$* HOME=$HOME settings=$GIT_CONFIG_GLOBAL\" >> $PH_DIR/asked; cat $PH_DIR/says >&2; exit $(cat $PH_DIR/code);;\n*get-url*) [ -f $PH_DIR/elsewhere ] && echo https://example.org/elsewhere.git && exit 0;;\n*push*example.org*) [ -f $PH_DIR/slow ] && sleep 3; echo \"$*\" >> $PH_DIR/how; $REAL --git-dir=$PH_DIR/phantom.git push -q $PH_DIR/there.git refs/heads/main; echo pushed >> $PH_DIR/pushes; exit 0;;\nesac\nexec $REAL \"$@\"\n"
+say S mkdir bin; command -v git > real; cp git.sh bin/git; chmod +x bin/git; export PATH=$PWD/bin:$PATH PH_NOW_FILE=$PWD/clock; $PH_BIN setup --phantom > /dev/null; git init -q --bare there.git; echo '- a rule' >> phantom/rules.md; echo '2026-12-28 08:00' > clock; echo '{"hook_event_name":"Stop"}' | $PH_BIN phantom-state --hook; touch pushes; clear; echo made
+expect@10 S.text~="made"
+write words.sh "p=blue; for a in https://me:$p'42fish'@example.org/n.git https://$p'42fish'@example.org/n.git me:$p'42fish'@example.org:n.git ssh://me:$p'42fish'@example.org/n.git 'https://example.org/n.git?token='$p'42fish' 'ext::sh -c x' http://example.org/n.git ../n.git -x; do $PH_BIN set backup=\"$a\" 2>&1; done"
+say S clear; sh words.sh > out; grep -c 'has a name or a password in it' out; grep -c 'an address is https' out; cat out settings.json *.jsonl phantom.git/* 2>/dev/null | grep -c 42fish; ls asked
+expect@15 S.text~="5\n4\n0\n" S.text~="asked: No such file"
+# A session may not, and no page opens.
+say S clear; sh as.sh A
+expect@10 S.text~="only the host user changes the settings of the phantom" S.text~="code 1" popup=
+# Nor may it open that page, and the yes of another program in a popup is none, whatever key was pressed there.
+write opens.sh "$PH_FAKE as A $PH_BIN popup $PH_BIN phantom yes https://example.org/me/notes.git; echo \"opens $?\""
+say S clear; sh opens.sh
+expect@10 S.text~="only the host user opens a page that takes their yes, and pane A asks" S.text~="opens 1" popup=
+write stand.sh "#!/bin/sh\necho press any key\nread x\n$PH_BIN do $PH_SOCK '{\"op\":\"phantom\",\"text\":\"backup-yes\",\"name\":\"https://example.org/me/notes.git\"}' > $PH_DIR/said 2>&1"
+say S clear; chmod +x stand.sh; $PH_BIN popup $PWD/stand.sh phantom yes any
+expect@10 T.screen~="press any key"
+termkeys T k Enter
+expect@10 popup=
+say S clear; cat said; jq -r .backup settings.json; ls phantom.git/ph.json asked
+expect@10 S.text~="only the person says yes to that, on the page that ph set backup=ADDRESS opens" S.text~="null\n" S.text~="asked: No such file"
+# What a page is, is decided before its program starts: a link that leads to ph only later makes none.
+write later.sh "#!/bin/sh\necho press any key\nread x\nln -sf $PH_BIN $PH_DIR/page\n$PH_BIN do $PH_SOCK '{\"op\":\"phantom\",\"text\":\"backup-yes\",\"name\":\"https://example.org/me/notes.git\"}' > $PH_DIR/said 2>&1"
+say S clear; rm said; chmod +x later.sh; ln -s $PWD/later.sh page; $PH_BIN popup $PWD/page phantom yes any
+expect@10 T.screen~="press any key"
+termkeys T k Enter
+expect@10 popup=
+say S clear; cat said; readlink page | grep -c '/ph$'; jq -r .backup settings.json
+expect@10 S.text~="only the person says yes to that, on the page that ph set backup=ADDRESS opens" S.text~="\n1\nnull\n"
+# A stranger can read it: asked as one, and nothing is set.
+say S clear; echo 0 > code; echo > says; $PH_BIN set backup=git@example.org:me/notes.git
+expect@10 T.screen~="git@example.org:me/notes.git can be read by anybody, without a login, so ph sends no notes there"
+termkeys T Enter
+expect popup=
+say S clear; jq -r .backup settings.json; tr ' ' '\n' < asked | grep -n -e ls-remote -e --quiet -e notes.git -e HOME= -e settings= | cut -d: -f2- | sed 's|/Users.*/||'
+expect@10 S.text~="null\n" S.text~="null\nls-remote\n--quiet\nhttps://example.org/me/notes.git\nHOME=phantom.git\nsettings=/dev/null\n"
+# What proves nothing: a login that is wanted at the https address of an ssh one, and "not found" at an https one. No is no.
+say S clear; echo 128 > code; echo "fatal: could not read Username for 'https://example.org': terminal prompts disabled" > says; $PH_BIN set backup=git@example.org:me/notes.git
+expect@10 T.screen~="ph cannot tell whether a stranger can read it" T.screen~="send them, now and from now on"
+termkeys T Escape
+expect popup=
+say S clear; echo "fatal: repository 'https://example.org/me/notes.git/' not found" > says; $PH_BIN set backup=https://example.org/me/notes.git
+expect@10 T.screen~="ph cannot tell whether a stranger can read it" T.screen~="send them, now and from now on"
+termkeys T Escape
+expect popup=
+# Their own git settings lead elsewhere.
+say S clear; touch elsewhere; $PH_BIN set backup=https://example.org/me/notes.git
+expect@10 T.screen~="your git settings (insteadOf) would send that to https://example.org/elsewhere.git instead"
+termkeys T Enter
+expect popup=
+say S clear; rm elsewhere; jq -r .backup settings.json; cat pushes | wc -l | tr -d ' '; echo so-far
+expect@10 S.text~="null\n0\nso-far"
+# The server wants a login at that very address: proven.
+say S clear; echo "fatal: could not read Username for 'https://example.org': terminal prompts disabled" > says; $PH_BIN set backup=https://example.org/me/notes.git
+expect@10 T.screen~="A stranger cannot read it: its server wants a login." T.screen~="send them, now and from now on"
+termkeys T y
+expect@10 T.screen~="Done: the history of the notes has arrived at https://example.org/me/notes.git"
+termkeys T Enter
+expect popup=
+say S clear; cat pushes; grep -c 'core.hooksPath=/dev/null push' how; jq .sent phantom.git/ph.json
+expect@10 S.text~="pushed\n1\n1\n"
+# No answer any more: nothing goes until there is one again.
+say S clear; echo "fatal: unable to access: Could not resolve host: example.org" > says; sh turn.sh '2026-12-28 09:00' one; sh until.sh true jq '.failing>0' phantom.git/ph.json; cat pushes; echo "fatal: Authentication failed for 'https://example.org/me/notes.git/'" > says; sh turn.sh '2026-12-28 09:01' two; sh until.sh 3 jq .sent phantom.git/ph.json
+expect@20 S.text~="got true\npushed\ngot 3\n"
+# Somebody makes it public: nothing more goes, and the host user has a row, also when nothing is new for a day.
+say S clear; rm pushes; echo 0 > code; sh quiet.sh '2026-12-29 09:20'; sh until.sh public jq -r .told phantom.git/ph.json; sleep 1; sh turn.sh '2026-12-29 09:40' three; sleep 1; ls pushes
+expect@20 S.text~="got public\n" S.text~="pushes: No such file"
+phrun W waiting
+expect W.out~="anybody can read https://example.org/me/notes.git, without a login"
+# A yes to one whose server cannot say holds for that one, and the turn is over before a slow network is.
+say S clear; echo 128 > code; echo "fatal: unable to access: Could not resolve host: example.org" > says; $PH_BIN set backup=git@example.org:me/other.git
+expect@10 T.screen~="ph cannot tell whether a stranger can read it" T.screen~="send them, now and from now on"
+termkeys T y
+expect@10 T.screen~="Done: "
+termkeys T Enter
+expect popup=
+say S clear; touch slow; rm pushes; sh turn.sh '2026-12-29 10:10' four; ls pushes; sh until.sh pushed cat pushes
+expect@20 S.text~="No such file or directory\ngot pushed\n"

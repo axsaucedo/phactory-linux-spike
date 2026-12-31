@@ -1,0 +1,7 @@
+flowchart LR
+  REQ["Request<br/>+ signed token<br><br>(From User+Agent)"] --> GW["Gateway Mesh"]
+  GW --> C1{"1. valid identity?<br><br> (For User+Agent)"}
+  C1 -->|"no"| DENY["Denied"]
+  C1 -->|"yes"| C2{"2. Authz Service <br>says allowed?"}
+  C2 -->|"no / unreachable"| DENY
+  C2 -->|"yes"| DEST["Agent · Tool · Model"]

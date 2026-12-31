@@ -1,0 +1,40 @@
+flowchart TB
+  subgraph idp["Identity providers"]
+    direction LR
+    UA["User Auth<br/>(Keycloak)"]
+    AZ["KAOS Authz Service"]
+    AA["Agent Auth<br/>(ServiceAccount / Keycloak)"]
+  end
+  subgraph req["Request path"]
+    direction LR
+    U["Users"]
+    GW["Gateway Mesh"]
+    RES["KAOS Resources<br/>(Agents, MCP, Models)"]
+  end
+  subgraph oob["Part 5 + out-of-band"]
+    direction LR
+    TP["3rd-Party Service<br/>(GitHub, ...)"]
+    AIB["Agent Identity Broker<br/>(AIB)"]
+    OP["KAOS Operator<br/>(auth sync)"]
+  end
+
+  UA <--> AZ
+  AZ <--> AA
+  U --> GW
+  GW --> AZ
+  GW --> RES
+  OP -.->|"provisions users/groups at install"| UA
+  OP -.->|"registers each agent as a client (DCR)"| AA
+  OP -.->|"projects AccessGrant data"| AZ
+  OP -.->|"keeps agent logical names current (Part 5)"| AIB
+
+  classDef dim fill:#eeeeee,stroke:#bbbbbb,color:#999999
+  classDef part5 fill:#eeeeee,stroke:#bbbbbb,color:#999999,stroke-dasharray:4 3
+  class UA,AZ,AA,U,GW,RES dim
+  class TP,AIB part5
+  linkStyle 0 stroke:#dddddd
+  linkStyle 1 stroke:#dddddd
+  linkStyle 2 stroke:#dddddd
+  linkStyle 3 stroke:#dddddd
+  linkStyle 4 stroke:#dddddd
+  linkStyle 8 stroke:#bbbbbb,color:#999999,stroke-dasharray:4 3

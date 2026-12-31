@@ -1,0 +1,27 @@
+# A connected program hears what happens and none of the output: the panes that there are, then each that opens and closes,
+# the one in front, each state with its words, and the end of a run of ph auto. The names are those of ph ls --json.
+ref: own
+size 160 60
+newtab S /bin/sh
+newtab A fake agent
+expect A.state=idle
+newtab F /bin/sh -c "exec $PH_BIN feed < /dev/null > heard.jsonl"
+expect@10 feeds~="-"
+newtab R /bin/sh -c "stty -echo; exec $PH_BIN feed shop > /dev/null"
+expect@10 feeds~="shop"
+type R "{\"op\":\"row\",\"argv\":[\"/bin/sh\",\"-c\",\"echo opened $PH_PANE as $WHO; exec cat\"],\"cwd\":\"/\",\"env\":{\"WHO\":\"two\"},\"pane\":\"cart\",\"name\":\"fix the cart\",\"state\":\"blocked\",\"kind\":\"question\",\"text\":\"which shop?\",\"parent\":\"S\"}\r"
+say A ask
+expect A.state=blocked
+expect@10 unopened~="cart"
+focus cart
+kill A
+focus S
+say S cd /; echo a lot of output that nobody hears
+phrun Q auto add quick --when "daily 07:00" --cmd true
+phrun Q auto run quick
+write show.sh "until jq -r '[.event, .pane] | join(\",\")' heard.jsonl | grep -q '^closed,quick' && [ $(jq -r .folder heard.jsonl | grep -c '^/$') -ge 5 ]; do sleep 0.1; done; jq -r '[.event, .pane, .state, .kind, .message, .parent, .tab, .program, .name, .outcome] | map(tostring) | join(\",\")' heard.jsonl; jq -r .folder heard.jsonl | grep -c '^/$'; exec cat"
+newtab D /bin/sh show.sh
+expect@10 D.text~="opened,S,none,,,,1,bash,null,null\nopened,A,idle,,,,2,phfake,null,null\nopened,F,none,,,,3,ph," D.text~="\nfocus,R,none,"
+expect D.text~="\nstate,A,blocked,permission,edit main.go,,2,phfake,null,null\n" D.text~="\nopened,cart,blocked,question,which shop?,S,0,fix the cart,null,null\n"
+expect D.text~="\nfocus,cart,blocked,question,which shop?,S,5,fix the cart," D.text~="\nclosed,A,null,null,null,null,null,null,null,null\n" D.text~="\nstate,cart,blocked,question,which shop?,S,4,fix the cart," D.text~="\nfocus,S," D.text!~="nobody hears"
+expect D.text~="\nopened,quick,none," D.text~="\nrun,quick,null,null,null,null,null,null,quick,ok\nclosed,quick," D.text~="\n5"

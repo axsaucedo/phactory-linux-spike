@@ -1,0 +1,50 @@
+# On the card n turns the phantom off, also in a ph that has just begun, and it stays off until ph set phantom=claude. Without Claude Code or a login the card says
+# so in a sentence, and Enter looks again. Who has used the phantom sees no card: it is known by the talk that its hook noted, or
+# by a line in a note.
+ref: .github/adrs/005-share-the-phantom, step 6
+size 130 40
+write phantom-starts "yes"
+# A new ph, as they start it.
+term O 169 51 +shader @own
+expect@20 O.screen~="This is the phantom" O.screen~="Enter  start it" O.row.0~="1 "
+termkeys O n
+expect@10 O.screen!~="This is the phantom" O.row.0~="1 " O.alive=true
+# The other one, with a restart.
+newtab S /bin/sh
+term T 130 40
+termkeys T C-a g
+expect@15 phantom.text~="Enter  start it" tabs=2
+termkeys T n
+expect@10 tabs=1 focus=S
+restart
+sleep 1500
+expect tabs=1
+phrun P phantom
+expect P.code=1 P.err~="is off"
+phrun P set phantom=claude
+expect P.code=0
+expect@15 tabs=2 phantom.text~="Enter  start it"
+# Without Claude Code, then without a login, then with both.
+write run.sh "clear; mkdir -p b; PATH=$PWD/b:/usr/bin:/bin PH_DIR=$PWD/$1 PH_STORES=$PWD/$1 $PH_BIN phantom-run; echo over"
+write out.sh "printf '#!/bin/sh\\necho \"{\\\\\"loggedIn\\\\\": false}\"; exit 1\\n' > b/claude; chmod +x b/claude"
+write in.sh "printf '#!/bin/sh\\n[ $1 = auth ] && exit\\necho \"it runs: $1 $2\"; for a; do :; done; echo \"$a\"\\n' > b/claude"
+newtab R /bin/sh
+say S sh run.sh new
+expect@10 S.text~="It needs Claude Code, which is not installed here. The rest of ph works without it." S.text!~="your own plan" S.text~="Enter  look again"
+type S "\r"
+expect S.text~="which is not installed here"
+say R sh out.sh; echo out''side
+expect R.text~="\noutside"
+type S "\r"
+expect@10 S.text~="Claude Code is not logged in: run `claude auth login` in another tab first." S.text~="Enter  look again"
+say R sh in.sh; echo in''side
+expect R.text~="\ninside"
+type S "\r"
+expect@30 S.text~="it runs: --model claude-opus-5-6" S.text~="We have not met" S.text~="over"
+# Used before: a talk that was noted, also when its record is gone, and a line of theirs in the log.
+write used-1/phantom/.transcript "/an-older-talk"
+say S sh run.sh used-1
+expect@10 S.text~="it runs: --model" S.text~="How do things stand?" S.text~="over"
+write used-2/phantom/log.md "# Log\n\n- 2026-12-01 10:00 UTC, the host user said: hello"
+say S sh run.sh used-2; echo logged-$((1+1))
+expect@10 S.text~="logged-2" S.text~="it runs: --model" S.text~="How do things stand?" S.text~="over"

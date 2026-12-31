@@ -1,0 +1,58 @@
+# The questions of Copilot are on their cards also when it draws the status line of the host user, one row below the frame, and so is
+# whether an extension may start. Yes there is the plain one, for this start only. A no leaves the extension out, and the session goes on.
+# A frame with more below it is not at the end of the screen: that is something the session has shown, and no question.
+ref: the real Copilot CLI 1.0.130-6 with a status line of its own, 29 December 2026
+size 200 45
+newtab S /bin/sh
+newtab C fake:copilot agent
+write floor.sh "exec $PH_FAKE floor"
+write asks.sh "jq -r '.[] | .kind + \" \" + .pane + \" lasting=\" + (.lasting|tostring) + \" ends=\" + (.ends|tostring) + \" yes=\" + .yes + \" no=\" + .no + \": \" + .text' phantom/asks.json; echo listed-$((1+1))"
+write run "╭──────────────────────────────────────────────────────────────────────────╮\n│ A test                                                                   │\n│ ──────────────────────────────────────────────────────────────────────   │\n│ ╭────────────────────────────────────────────────────────────────────╮   │\n│ │ touch made.txt                                                     │   │\n│ ╰────────────────────────────────────────────────────────────────────╯   │\n│                                                                          │\n│ Do you want to run this command?                                         │\n│                                                                          │\n│ ❯ 1. Yes                                                                 │\n│   2. Yes, and don't ask again for `touch` in this repo (/work/shop)      │\n│   3. No, and tell Copilot what to do differently (Esc to stop)           │\n│                                                                          │\n│ ↑/↓ to navigate · enter to select · esc to cancel                        │\n╰──────────────────────────────────────────────────────────────────────────╯\n  claude-opus-5.6 · medium  ctx:0% 0/200K  last:-      shop\n"
+write launch "╭──────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Launch extension \"user:lamp\"?                                                                │\n│ ──────────────────────────────────────────────────────────────────────────────────────────   │\n│ This extension will run arbitrary code on your machine.                                      │\n│ It can access this session and influence session permissions.                                │\n│                                                                                              │\n│ ❯ 1. Yes                                                                                     │\n│   2. Yes, and always allow \"user:lamp\" in this repo (/work/shop)                             │\n│   3. No (Esc)                                                                                │\n│   4. Yes, and always allow \"user:lamp\" in any folder under /work                             │\n│   5. Yes, and always allow \"user:lamp\" in any repository or folder                           │\n│                                                                                              │\n│ ↑/↓ to navigate · enter to select · esc to cancel                                            │\n╰──────────────────────────────────────────────────────────────────────────────────────────────╯\n  claude-opus-5.6 · medium  ctx:0% 0/200K  last:-      shop\n"
+# The same in a narrow pane, where Copilot breaks its rows.
+write thin "╭───────────────────────────────────────────────────╮\n│ Launch extension \"user:lamp\"?                     │\n│ ──────────────────────────────────────────────    │\n│ This extension will run arbitrary code on your    │\n│ machine.                                          │\n│ It can access this session and influence session  │\n│ permissions.                                      │\n│                                                   │\n│ ❯ 1. Yes                                          │\n│   2. Yes, and always allow \"user:lamp\" in this    │\n│      repo (/work/shop)                            │\n│   3. No (Esc)                                     │\n│                                                   │\n│ ↑/↓ to navigate · enter to select · esc to cancel │\n╰───────────────────────────────────────────────────╯"
+write shown "╭──────────────────────────────────────────────────────────────────────────╮\n│ A test                                                                   │\n│ ──────────────────────────────────────────────────────────────────────   │\n│ ╭────────────────────────────────────────────────────────────────────╮   │\n│ │ touch made.txt                                                     │   │\n│ ╰────────────────────────────────────────────────────────────────────╯   │\n│                                                                          │\n│ Do you want to run this command?                                         │\n│                                                                          │\n│ ❯ 1. Yes                                                                 │\n│   2. Yes, and don't ask again for `touch` in this repo (/work/shop)      │\n│   3. No, and tell Copilot what to do differently (Esc to stop)           │\n│                                                                          │\n│ ↑/↓ to navigate · enter to select · esc to cancel                        │\n╰──────────────────────────────────────────────────────────────────────────╯\n  claude-opus-5.6 · medium  ctx:0% 0/200K  last:-      shop\n\n  something else\n"
+term T 200 45 +shader
+expect clients=1 C.state=idle
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+say C trust help
+advance 1500
+expect@5 C.state=blocked C.kind=permission C.msg="trust this folder"
+expect@10 asks~="C dialog"
+type p4 "yes\r"
+expect@5 C.state=idle mandate-ledger.md.lines=1
+say C dialog run
+expect@5 C.state=blocked
+advance 1500
+expect@10 asks~="C dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="dialog C lasting=false ends=true yes=Enter no=Escape: " S.text~="touch made.txt" S.text!~="ctx:0%" S.text~="listed-2"
+type p4 "no\r"
+expect@5 C.text~="pressed \"\\x1b\"" mandate-ledger.md.lines=2
+say C finish
+say C dialog launch
+expect@5 C.state=blocked
+advance 1500
+expect@10 asks~="C dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="dialog C lasting=false ends=false yes=Enter no=Escape: " S.text~="Launch extension \"user:lamp\"?" S.text~="listed-2"
+type p4 "yes\r"
+expect@5 C.text~="pressed \"\\r\"" mandate-ledger.md.lines=3
+say C finish
+say C dialog thin
+expect@5 C.state=blocked
+advance 1500
+expect@10 asks~="C dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="dialog C lasting=false ends=false yes=Enter no=Escape: " S.text~="influence session\n permissions." S.text~="listed-2"
+type p4 "yes\r"
+expect@5 C.text~="pressed \"\\r\"" mandate-ledger.md.lines=4
+say C finish
+say C dialog shown
+expect@5 C.state=blocked
+advance 1500
+advance 1500
+say S clear; sh asks.sh
+expect@5 S.text~="listed-2" S.text!~="dialog C"

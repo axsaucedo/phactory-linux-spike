@@ -1,0 +1,20 @@
+# The daemon that `ph` starts does not take the variables of the shell it was
+# started from: an agent that runs ph first must not have its own in every
+# later pane. Who he is, his PATH and what is meant for ph stay. It can have
+# more files open than macOS allows by default, and the programs in its panes
+# get the limit they would have had.
+# (Its shell is told to keep no history: this daemon drops the HISTFILE of the runner.)
+ref: own
+newtab S /bin/sh
+write own.sh "export PH_SOCK=$PH_RUN_DIR/clean-$$.sock PH_DIR=$PWD/own PH_DEFAULT_CMD='/usr/bin/env HISTFILE=/dev/null /bin/sh' PH_PANE=other AGENT_TOKEN=leaked LC_TIME=C\nulimit -Sn 60\nset -m; (trap '' HUP; sleep 25; $PH_BIN kill-server; rm -f $PH_SOCK*) > cleanup.txt 2>&1 &\nset +m\nenv -u LANG $PH_BIN new -n first /bin/sh -c 'exec cat' 2> none.txt; $PH_BIN\necho left"
+term T 100 30
+expect clients=1
+say S sh own.sh
+expect@10 S.text~="╰──"
+say S echo token=[$AGENT_TOKEN] pane=[$PH_PANE] time=[$LC_TIME] home=[${HOME:+set}] user=[${USER:+set}] files=[$(ulimit -Sn)]
+expect S.text~="token=[] pane=[p1] time=[C] home=[set] user=[set] files=[60]"
+# 30 more panes need about 90 files.
+say S for i in $(seq 30); do $PH_BIN new cat; done > out.txt 2>&1; $PH_BIN ls | head -1
+expect@20 S.text~="31 tabs, 31 panes"
+say S $PH_BIN kill-server
+expect@10 S.text~="left"

@@ -1,0 +1,68 @@
+# ^o drops down a list of folders under the prompt: a temporary one, which is the
+# default, then the folder he came from, then those of the sessions that are open,
+# each once, then all projects, and typing searches them all. In a real folder the
+# session is not temporary: closing it ends the agent, and it can be found again.
+ref: own
+term T 120 40
+expect clients=1 tabs=1
+newtab S /bin/sh
+write fix.sh "mkdir -p shop/.git notes/.git garden/.git; $PH_FAKE transcript claude aaa-1 shop cli 3d 'round the prices'; $PH_FAKE transcript claude bbb-2 garden cli 2d 'plant the beans'\necho wr''itten"
+say S sh fix.sh
+expect S.text~="written"
+newtab N /bin/sh
+say N cd notes
+say N claude --session-id open-1
+expect@5 N.session=open-1
+newtab M /bin/sh
+say M cd notes
+say M claude --session-id open-2
+expect@5 M.session=open-2
+focus S
+say S cd shop
+expect S.cwd~="/shop"
+termkeys T C-a Space w h y
+expect popup=p5
+termkeys T C-o
+expect@10 p5.text~="› why" p5.text~="folder>" T.row.15~="▌             temporary          a new folder" T.row.16~="here   shop " T.row.17~="open   notes " T.row.18~="now folder" T.row.19~="2d folder garden " T.row.20!~="notes"
+termkeys T Escape
+expect p5.text~="claude  in temporary" p5.text!~="folder>"
+termkeys T C-o
+expect@10 p5.text~="folder>"
+termkeys T g a r d
+expect p5.text~="folder> gard" p5.text!~="here "
+termkeys T Enter
+expect p5.text~="› why" p5.text~="claude  in " p5.text~="/garden" p5.text!~="temporary"
+termkeys T Enter
+expect@5 popup=p6 p6.cwd~="/garden" p6.temporary= p6.text~="prompt \" why\"" T.screen!~="^o folder" T.screen~="C-a s i c takes it out"
+# Closing it takes nothing away: its transcript and the folder stay.
+termkeys T C-a x
+expect popup= focus=S T.row.39!~="discarded"
+gone p6
+say S clear; ls ..; grep -l why ../claude/projects/*/*.jsonl | wc -l
+expect S.text~="garden" S.text~="       1\n"
+phrun F find why
+expect F.out~="why" F.out~="garden"
+# Back to a temporary one: it is the first.
+termkeys T C-a Space C-o
+expect@10 p7.text~="folder>"
+termkeys T Down Enter
+expect p7.text~="/shop"
+termkeys T C-o
+expect@10 p7.text~="folder>"
+termkeys T Enter
+expect p7.text~="in temporary"
+# Words and ^o in one breath: they are there, above the list.
+termkeys T h o w C-o
+expect@10 p7.text~="› how" p7.text~="folder>"
+# Escape typed before the box is up leaves it too.
+termkeys T Escape
+expect p7.text!~="folder>"
+termkeys T Escape
+expect popup=
+# It is open for a tenth of a second, which a look can miss: that it was there, and that
+# Escape ended it and nothing else, is in ph's log.
+write p8.sh "i=0; until grep -o '\"exit\":.*\"pane\":\"p8\"' ../ph.log; do i=$((i+1)); [ $i -lt 100 ] || break; sleep 0.1; done"
+termkeys T C-a Space Escape
+say S clear; sh ../p8.sh
+expect@15 S.text~="\"exit\":\"0\",\"pane\":\"p8\""
+expect popup=

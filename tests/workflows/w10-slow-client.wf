@@ -1,0 +1,12 @@
+# One client stops reading and another vanishes. A flood of output must not
+# stall the daemon: both are dropped and the panes keep working.
+ref: own
+size 120 40
+attach
+newtab A
+client slow
+client gone
+say A flood 20000
+expect A.text~="END" subs=0
+say A echo still alive
+expect A.text~="still alive"

@@ -1,0 +1,57 @@
+# `ph awake` keeps the Mac awake and its screen unlocked, as a script did before it: caffeinate for as
+# long as ph runs, and once a minute the word that somebody is there, without which the screen locked all the same.
+# The runner has a fake in caffeinate's place (PH_CAFFEINATE), which writes how it was called to `awake`.
+ref: the design record, the features page of the global session, G2
+write power mains
+term T 100 30
+write up.sh "kill -0 $(cat awake.pid) 2>/dev/null && echo held || echo gone"
+# A script and not typed: sh gives each command that is typed a process group, and once in some thousand macOS refuses it. sh
+# then says "child setpgid ...: Operation not permitted" between two words that are looked for together here, and goes on.
+# What a killed daemon held ends by itself (-w), so a moment later: it gets 5 s.
+write pids.sh "mv awake.pid new.pid\nn=0; while kill -0 $(cat killed.pid) 2>/dev/null && [ $n -lt 50 ]; do sleep 0.1; n=$((n+1)); done\nfor f in old.pid killed.pid new.pid; do cp $f awake.pid; echo $f; sh up.sh; done"
+newtab S /bin/sh
+newtab A fake agent
+expect clients=1 A.state=idle
+phrun L awake
+expect L.out=off T.row.29!~="awake"
+phrun L awake on
+expect L.code=0 L.out=on T.row.29~=" awake ϟ" awake~="caffeinate -dimsu -w " awake~="caffeinate -u -t 10\n" awake.lines=2
+say S sh up.sh
+expect S.text~="\nheld"
+phrun L ls
+expect L.out~=", ph keeps the Mac awake\n"
+# Every minute again, but caffeinate itself is started once.
+advance 61000
+expect awake.lines=3 awake.last="caffeinate -u -t 10"
+# Unless somebody has ended it.
+say S clear; kill -9 $(cat awake.pid); sleep 0.3; sh up.sh
+expect S.text~="gone\n"
+advance 61000
+expect awake.lines=5
+say S clear; sh up.sh
+expect S.text~="held\n"
+# It is on again after a restart of ph and after a crash, and the old one is gone.
+say S clear; cp awake.pid old.pid; w=copied; echo $w-it
+expect S.text~="copied-it"
+restart
+expect@8 awake.lines=7
+term U 100 30
+expect U.row.29~=" awake ϟ"
+say S clear; cp awake.pid killed.pid; w=noted; echo $w-it
+expect S.text~="noted-it"
+crash
+expect@8 awake.lines=9
+phrun L awake
+expect L.out=on
+say S clear; sh pids.sh
+expect@8 S.text~="old.pid\ngone\nkilled.pid\ngone\nnew.pid\nheld"
+phrun L awake off
+expect L.out=off
+term V 100 30
+expect V.row.29~="ϟ" V.row.29!~="awake"
+say S clear; sh up.sh; echo off-$((1+1))
+expect S.text~="off-2" S.text~="gone\n"
+advance 61000
+expect awake.lines=9
+phrun L awake maybe
+expect L.code=1 L.err~="\"maybe\" is not on, off or working"

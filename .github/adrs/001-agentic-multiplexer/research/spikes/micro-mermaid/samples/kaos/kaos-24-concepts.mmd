@@ -1,0 +1,17 @@
+flowchart TB
+    subgraph cluster["Kubernetes Cluster"]
+        subgraph system["kaos-system namespace"]
+            operator["Agentic Operator Controller<br/>• AgentReconciler<br/>• ModelAPIReconciler<br/>• MCPServerReconciler"]
+        end
+        
+        subgraph user["User Namespace"]
+            agent["Agent Pod"]
+            modelapi["ModelAPI<br/>(LiteLLM)"]
+            llm["LLM<br/>(Ollama)"]
+            mcp["MCPServer<br/>(Tools)"]
+            
+            agent --> modelapi
+            modelapi --> llm
+            agent --> mcp
+        end
+    end

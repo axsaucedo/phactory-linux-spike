@@ -1,0 +1,47 @@
+# A plugin's program may take his focus or open a popup once for each time that he typed in its pane, and never from
+# behind. So one that opens its popup again whenever he closes it is stopped after the first, and he can always leave.
+# What it opens beside takes no focus. It is known by PH_PLUGIN, which ph sets.
+# (The plugin was called p until 26 December 2026, when the owner wanted "ph p" for ph phantom.)
+ref: own
+term T 120 40
+newtab S /bin/sh
+say S mkdir -p plugins/pg; echo ma''de
+expect S.text~="made"
+write plugins/pg/plugin.conf "key = t\nview = /bin/sh p.sh\nrun = /bin/sh again.sh\n"
+write p.sh "$PH_BIN focus S; echo first $?; $PH_BIN focus p1 2>&1; echo second $?; read x; $PH_BIN focus p1; echo third $?; read x"
+write again.sh "while :; do $PH_BIN popup /bin/sh -c 'echo caught; read x' > again.out 2>&1 || break; sleep 0.2; done; echo gave up; cat again.out"
+# His key opened it, which is worth one.
+focus S
+termkeys T C-a t
+expect T.screen~="first 0" T.screen~="second 1" T.screen~="only from its own pane"
+termkeys T Enter
+expect T.screen~="third 0"
+termkeys T Escape
+expect popup= focus=p1
+# Its command, which he typed: the popup comes once.
+focus S
+termraw T "clear; $PH_BIN pg\r"
+expect@5 T.screen~="caught"
+termkeys T Escape
+expect@5 S.text~="gave up" S.text~="once each time" popup=
+# From a pane that is not in front, whatever it asks, and what it opens leaves him where he is.
+phrun N new -n Q --no-focus --env PH_PLUGIN=pg /bin/sh
+write ask.sh "while read -r c; do $PH_BIN $c < /dev/null > /dev/null 2>&1; echo \"$c $?\"; done < asks"
+write asks "new -n R /bin/cat\nnew --right S -n U /bin/cat\npopup /bin/cat\nquick --shell true\nfocus p1\nfocus --tab 1\nfocus --waiting\npress C-a_1\nzoom S\nphantom\nmove left S\nview again.sh\nview --tab again.sh\nview --split again.sh\nmove-pane S\nmove-tab 1 2\nlayout 2 rows\nsend R x\n"
+say Q sh ask.sh
+expect@5 Q.text~="R /bin/cat 0" Q.text~="U /bin/cat 0" Q.text~="popup /bin/cat 1" Q.text~="focus p1 1" Q.text~="--tab 1 1" Q.text~="--waiting 1" Q.text~="press C-a_1 1" Q.text~="zoom S 1" Q.text~="phantom 1" Q.text~="move left S 1" Q.text~="view again.sh 1"
+# `ph view` beside or in a tab is refused before its pane is there. To type into a pane is not refused.
+expect@5 Q.text~="view --tab again.sh 1" Q.text~="view --split again.sh 1" Q.text~="move-pane S 1" Q.text~="move-tab 1 2 1" Q.text~="layout 2 rows 1" Q.text~="send R x 0"
+expect focus=S popup= tab.2.panes=S,U tab.3.panes=Q tabs=5
+# His own typing and other programs are free as before.
+phrun N focus p1
+expect N.code=0 focus=p1
+phrun N popup /bin/cat
+expect N.code=0
+termkeys T Escape
+expect popup=
+# What was refused for another reason has not used it: here a popup, since its own is open.
+focus S
+write p.sh "$PH_BIN popup /bin/cat 2>&1; $PH_BIN focus S; echo went $?; $PH_BIN focus S; echo again $?; read x"
+termkeys T C-a t
+expect T.screen~="one at a time" T.screen~="went 0" T.screen~="again 1"

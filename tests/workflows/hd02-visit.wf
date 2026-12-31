@@ -1,0 +1,99 @@
+# Going to a hidden session is a visit: it stands at the end of the row, with a dot and no number, for as long as it is in
+# front. Whatever leads him away hides it again, and the status line says so. The owner, 26 December 2026: "ok. Can be tab can be popup etc."
+# In the overview the hidden ones are under one heading, by project and each worker under the session that opened it:
+# "ok but may be beneficial to still have some structure, maybe."
+# 26 December 2026: C-a w opens with the cursor in the search now, so an arrow comes first here, which leads into the list, where
+# letters are keys. The owner, after his first trial: "when i press c-a w, itshould autmoatically be on the search, unlike the sidebar".
+# 26 December 2026: C-a b in a hidden session that he visits gives it its tab again. Before, it only led away from it, and C-a ! gave the tab. The owner, after his first trial: "what is this c-a !; these two do not make sense at all".
+ref: own, after the walk-through of hidden sessions that the owner agreed to on 26 December 2026
+size 140 44
+term T 140 44
+newtab S /bin/sh
+write dirs.sh "for d in shop engine; do mkdir -p $d/.git; done; echo ma''de"
+say S clear; sh dirs.sh
+expect S.text~="made"
+# These two he starts himself, from outside, so no session started them.
+phrun R new --hidden -n water -c engine claude agent --session-id s-water
+phrun R new --hidden -n shopper -c shop claude agent --session-id s-shopper
+write set.sh "n() { $PH_FAKE as $3 $PH_BIN new --hidden -n $1 -c $2 claude agent --session-id s-$1 >/dev/null; }\n$PH_BIN new -n main -c engine claude agent --session-id s-main; n mixer engine main; n helper shop mixer; n strings engine main; $PH_BIN hide main; $PH_BIN new -n loose -c / --hidden /bin/sh; echo re''ady"
+say S clear; sh set.sh
+expect@20 S.text~="ready" strings.state=idle main.state=idle helper.state=idle
+say water rename water
+say shopper rename shopper
+say main rename main
+say mixer rename mixer
+say helper rename helper
+say strings rename strings
+advance 1500
+newtab A fake:claude agent --session-id s-a
+phrun R rename-tab 3 apples
+focus A
+# 1. The overview, by project and by tab: one heading after all others, the projects by name, misc last.
+termkeys T C-a w
+expect T.screen~="│ hidden  " T.screen~="│  engine  " T.screen~="│  shop  " T.screen~="│  misc  " T.screen~="│   ✻ water  " T.screen~="│   ✻ main ← " T.screen~="│     ✻ mixer  " T.screen~="│       ✻ helper · shop " T.screen~="│     ✻ strings  " T.screen~="│   ✻ shopper  "
+termkeys T Tab
+expect T.screen~="│ 3 apples" T.screen~="│ hidden  " T.screen!~=" 0 engine"
+# The heading closes to one line with how many there are, and is found by its word.
+termkeys T / h i d d e n
+expect T.screen~="│  engine  " T.screen!~="apples  "
+termkeys T Escape Escape
+# 2. Enter on a row visits it.
+termkeys T C-a w / w a t e r
+termkeys T Enter
+expect focus=water T.row.0~="3 apples" T.row.0~="· water" T.row.0!~="4 "
+# The shader has it as the last tab, in front, and draws no number over its dot. Under the phantom's φ or any tab it knows of none.
+term G 140 44 +shader
+expect G.fx.tabs=4 G.fx.front=4 G.fx.tab.4.hidden=1 G.fx.tab.3.hidden=0 G.fx.tab.4.state=idle
+tab 3
+expect G.fx.tabs=3 G.fx.front=3
+focus water
+expect G.fx.front=4
+termclose G
+# The number keys and C-Tab pass it over. He leaves by any way, and it is not there any more.
+termkeys T C-a 3
+expect focus=A T.row.0!~="water" T.row.43~="water is hidden again · C-a o goes back to it"
+termkeys T C-a o
+expect focus=water T.row.0~="· water"
+termkeys T C-a o
+expect focus=S T.row.0!~="water" T.row.43~="water is hidden again · C-a O goes back to it"
+termkeys T C-a O
+expect focus=water
+termkeys T C-Tab
+expect focus=p1 T.row.0!~="water"
+# 3. By command, by ph focus --waiting (hd03) and in the palette. Going to another tab leaves it.
+phrun F focus water
+expect F.code=0 focus=water T.row.0~="· water"
+tab 1
+expect focus=p1 T.row.0!~="water" T.row.43~="water is hidden again"
+termkeys T C-a f
+expect@10 T.screen~="find>"
+termkeys T m i x e r
+expect@10 T.screen~=" · hidden"
+termkeys T Escape Escape
+expect popup=
+# The overview over it is no leaving.
+focus water
+termkeys T C-a w
+expect T.row.0~="· water"
+termkeys T Escape
+expect focus=water T.row.0~="· water"
+# 4. What he opens beside it is hidden with it, and comes with it.
+termkeys T C-a s
+expect water.size=68x40
+tab 2
+expect T.row.0!~="water"
+phrun F focus water
+expect water.size=68x40 T.row.0~="· water"
+termkeys T C-l
+termkeys T C-a x
+expect focus=water water.size=138x40 T.row.0~="· water"
+# 5. To keep it: C-a b while he is there, m in the overview, ph show or ph move-pane. It has a number then, and stays.
+termkeys T C-a b
+expect focus=water T.row.0~="4 engine" T.row.0!~="·" T.row.43~="water has a tab again · C-a b hides it"
+tab 1
+expect T.row.0~="4 engine"
+phrun M move-pane mixer
+expect M.code=0 M.out=5 focus=mixer T.row.0~="5 engine"
+phrun M move-pane strings 5
+expect M.code=0 tab.5.panes=mixer,strings
+expect unhandled=0

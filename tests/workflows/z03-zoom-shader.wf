@@ -1,0 +1,24 @@
+# To the shader a zoomed pane that floats is what a popup is, and it lifts and
+# settles in the same way; under a popup it is a pane that covers the others.
+ref: own
+term G 120 40 +shader
+expect clients=1 tabs=1 G.fx=on
+split p1 h B
+expect G.fx.panes=2 G.fx.active=2 G.fx.moving=0
+termkeys G C-a z
+expect tab.1.zoom=B G.fx.popup="open rest 4,3,112,34" G.fx.panes=1 G.fx.active=none G.fx.moving=0
+phrun P popup --title over fake sh
+expect popup=p3 G.fx.popup="open rest 12,5,96,30" G.fx.panes=2 G.fx.pane.1=4,3,112,34
+termkeys G Escape
+expect popup= G.fx.popup="open rest 4,3,112,34" G.fx.panes=1
+termkeys G C-a z
+expect tab.1.zoom= G.fx.popup=none G.fx.panes=2 G.fx.active=2 G.fx.moving=0
+# The agent in it is at work: the light that says so runs round its line too.
+newtab A fake agent
+split A h N fake agent
+termkeys G C-a z
+expect tab.2.zoom=N G.fx.popup~="open rest" G.fx.popup.works=0
+say N work
+expect G.fx.popup.works=1
+say N finish
+expect G.fx.popup.works=0

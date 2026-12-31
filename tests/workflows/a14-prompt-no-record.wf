@@ -1,0 +1,36 @@
+# Claude Code's sandbox asks "Allow HOST in the sandbox?" with no word of it in the
+# agent's own record, which said `done`. Its hook Notification says that a prompt waits,
+# so the pane waits. Of a prompt that the record has told of the hook says nothing new.
+# Any key in the pane can answer it, and the next word of the agent ends it.
+ref: seen with Claude Code 2.1.358, 2026-12-25
+size 120 40
+newtab S /bin/sh
+newtab A fake:claude agent
+term T 120 40
+focus S
+phrun N set mode=on wait=1
+say A work
+say A finish
+advance 3000
+expect@5 A.state=done banners.lines=1
+say A prompts Claude needs your permission to use WebFetch
+expect@5 A.state=blocked A.kind=permission A.msg="Claude needs your permission to use WebFetch"
+advance 2000
+expect@5 banners.lines=2 banners.last~="	sound	" banners.last~="asks for permission: Claude needs your permission to use WebFetch"
+focus A
+expect A.state=blocked
+termkeys T 1
+expect A.state=idle A.kind=
+termkeys T Backspace
+focus S
+# The usual one: its record is there first, and has the better words.
+say A ask
+say A prompts Claude needs your permission to use Edit
+expect@5 A.state=blocked A.msg="edit main.go"
+say A y
+expect A.state=working
+# The hook comes late, when he has answered: the next word of the agent corrects it.
+say A prompts Claude needs your permission to use Edit
+expect@5 A.state=blocked
+say A y
+expect A.state=working A.kind=

@@ -1,0 +1,21 @@
+# A pane whose name is empty is an error in every command that takes one, and nothing
+# happens. P=$(ph new) leaves P empty when it fails, and ph close "$P" then closed the pane
+# in front, the one the person looks at. A script of the owner's (no PH_PANE) and an agent in a
+# pane get the same answer. Each call is made with V in front, and what ph ls says of all
+# panes must be the same after it.
+#
+#   num   a bare number is the pane of that number, here one that is not there
+#   none  ph needs and ph phantom take no pane, and an empty word is not their default
+ref: own
+size 160 50
+newtab S /bin/sh
+newtab V /bin/sh
+split V v W /bin/sh
+focus V
+write t.sh "ph=$PH_BIN; mkdir -p dir\nnow() { $ph ls --json | jq -c '[.[] | [.tab, .pane, .focused, .zoomed, .exit, .about, .needs]]'; }\nis() { was=$(now); \"$@\" > out 2> err < /dev/null; r=$?; shift; [ $r = 1 ] && [ ! -s out ] && [ \"$(cat err)\" = 'ph: the name of the pane is empty; ph ls shows the names' ] && [ \"$(now)\" = \"$was\" ] || { echo \"BAD: $* ($r)\"; cat out err; }; }\nall() { is $ph close ''; is $ph close S '' ; is $ph send '' oops --enter; is $ph send '' --key C-c; is $ph read ''; is $ph read '' --history; is $ph wait '' --state none --timeout 1; is $ph wait S '' --state none --timeout 1; is $ph focus ''; is $ph move left ''; is $ph zoom ''; is $ph resize '' up; is $ph swap-pane ''; is $ph move-pane ''; is $ph move-pane '' 1; is $ph keep ''; is $ph attach ''; is $ph new --right ''; is $ph new --below '' cat; is $ph open $PWD/dir --right ''; is $ph quick --right '' cat; is $ph about '' oops; is $ph about '' ''; is $ph tell '' oops; is $ph tell S '' oops; is $ph tell '' --yes 1 oops; is $ph wait '' --any --timeout 1; is $ph wait S '' --any --state none --timeout 1; }\nnum() { for c in 'about 99 x' 'tell 99 x' 'wait 99 --any --timeout 1'; do $ph $c > out 2> err; [ $? = 1 ] && [ ! -s out ] && grep -q 'no such pane p99' err || { echo \"BAD: $c\"; cat out err; }; done; }\nnone() { for c in needs phantom; do was=$(now); $ph $c '' > out 2> err; [ $? = 1 ] && [ ! -s out ] && grep -q \"usage: ph $c\" err && [ \"$(now)\" = \"$was\" ] || { echo \"BAD: $c\"; cat out err; }; done; }\nall; num; none; echo inside; unset PH_PANE; all; num; echo end"
+say S clear; sh t.sh
+expect@30 S.text~="\nend"
+expect S.text!~="BAD" V.text!~="oops" tabs=2 tab.2.panes=V,W focus=V
+# without a name, what has a default keeps it
+phrun R move down
+expect R.code=0 focus=W

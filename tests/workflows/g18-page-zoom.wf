@@ -1,0 +1,89 @@
+# C-a z on a page over a pane gives it the whole window, and again its pane's place. That is the
+# zoom of its pane, so the pane under it has the size too, but all of the window and not the 94 by
+# 92 percent of any other pane, and it lies over the sidebar. It works for a page over the only
+# pane of a tab as well. The zoom ends with the page. The owner, 2026-12-26: "if I want I can hit
+# c-a z to make it the full screen", and "i should also be able to run c-a z to full screen the
+# pane (which includes the popup".
+# Rewritten on 26 December 2026: with no pane in the sidebar, C-a m is on the first row that waits, or on the search when none does. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+# Restated 2026-12-27 for md-editor, which took the place of ph's own reader. The host user: "yes", to replacing ph view "as
+# soon as it can do all that ph view does".
+# Restated 28 December 2026: C-a z leaves the sidebar where it is, and C-a Z is the full screen. The host user, 27 December 2026: "yes", to "the
+# sidebar always stays, for panes and pages alike, and full screen gets a key of its own".
+ref: own
+newtab S /bin/sh
+newtab T /bin/sh
+tab 1
+write doc.md "# Plan\n\nFirst we build it.\n\nThen we sell it."
+term G 160 40 +shader
+expect clients=1 tabs=2 active=1
+split S h B /bin/sh
+focus S
+phrun V view doc.md
+expect focus=p4 p4.over=S p4.size=78x36 G.screen~="q closes"
+type p4 "\rin the"
+expect G.screen~="COMMENT"
+termkeys G C-a z
+expect tab.1.zoom=S p4.box=0,1,160,38 p4.size=158x36 S.size=158x36 B.size=78x36 focus=p4 G.screen~="COMMENT" G.row.1~="╭─ doc.md ─" G.fx.popup~="0,1,160,38"
+termkeys G C-a z
+expect tab.1.zoom= p4.size=78x36 S.size=78x36 focus=p4 G.screen~="COMMENT" G.fx.popup=none G.fx.panes=2
+termkeys G Space m i d d l e Enter
+expect G.screen~="kept in"
+# By the command, and to another pane, which ends it as any zoom.
+phrun Z zoom p4
+expect Z.code=0 tab.1.zoom=S p4.size=158x36
+termkeys G C-l
+expect focus=B tab.1.zoom= p4.size=78x36 p4.over=S
+phrun Z zoom p4
+expect Z.code=0 focus=p4 tab.1.zoom=S
+phrun Z zoom p4 --off
+expect Z.code=0 focus=p4 tab.1.zoom=
+# It closes while it is large: the zoom ends too.
+termkeys G C-a z
+expect tab.1.zoom=S
+termkeys G q
+expect focus=S tab.1.zoom= S.size=78x36 tab.1.panes=S,B
+# One that was zoomed before is again after it, at its own size.
+termkeys G C-a z
+expect tab.1.zoom=S S.size=148x32
+say S $PH_BIN view doc.md
+expect focus=p5 p5.size=158x36 tab.1.zoom=S G.screen~="q closes"
+termkeys G q
+expect focus=S tab.1.zoom=S S.size=148x32
+termkeys G C-a z
+expect tab.1.zoom= S.size=78x36
+# With the sidebar: full screen lies over that, also when its pane is alone in the tab, and a click there is the page's.
+phrun R set group=tabs sidebar=on width=30
+expect side=30
+kill B
+focus S
+expect S.box=30,1,130,38
+phrun V view doc.md
+expect focus=p6 p6.box=30,1,130,38
+termkeys G C-a z
+expect tab.1.zoom=S p6.box=30,1,130,38 G.screen~="Automations"
+termkeys G C-a Z
+expect p6.box=0,1,160,38 S.size=158x36 tab.1.zoom=S G.screen!~="Automations"
+termraw G "\x1b[<0;120;412M\x1b[<0;120;412m\x1b[<0;236;412M\x1b[<0;236;412m"
+expect focus=p6 side_at= active=1 p6.box=0,1,160,38 side=30
+# To the sidebar the page goes back to its place, and Escape leads to the page again.
+termkeys G C-h
+expect side_at=search p6.box=30,1,130,38 tab.1.zoom= G.screen~="Automations"
+termkeys G Escape
+expect side_at= focus=p6
+# C-a s from the whole window: a split in the pane's place, with the size of any.
+termkeys G C-a z
+expect tab.1.zoom=S
+termkeys G C-a s
+expect tab.1.panes=S,p6 tab.1.zoom= S.box=30,1,65,38 p6.box=95,1,65,38 p6.over=
+kill p6
+# A pane alone in its tab without a page has nothing to gain, as before.
+phrun Z zoom S
+expect Z.code=1 Z.err~="it is alone in its tab"
+# After a restart the page is gone, and its zoom too.
+phrun V view doc.md
+expect focus=p7 p7.over=S
+termkeys G C-a z
+expect tab.1.zoom=S
+restart
+expect tab.1.zoom= tab.1.panes=S S.box=30,1,130,38

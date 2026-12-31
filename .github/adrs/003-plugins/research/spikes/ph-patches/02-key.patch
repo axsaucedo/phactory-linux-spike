@@ -1,0 +1,304 @@
+From 92e55a97f5744546a8c42803dc668547ab23fbc2 Mon Sep 17 00:00:00 2001
+From: Alejandro Saucedo <1447507+axsaucedo@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 21:02:42 +0000
+Subject: [PATCH] feat: a plugin declares one key, which opens its view
+
+key = t in plugin.conf, after the prefix only. The view opens where place says (popup, right, below, tab), about the folder of the pane in front, and the key again closes a popup. A key that ph has is ph's: it never gets as far as the plugins. Of two plugins the first by name has it. ph help says beside a plugin which key it has, or why it has none. The files are read at each press of a key that ph has not, so nothing is kept and nothing has to be loaded again.
+
+Verified: pl02, k0*, p0*, clippy.
+
+Run: 2026-12-25-ph-plugins
+---
+ adrs/README.md              |  4 ++--
+ src/core/keys.rs            |  9 ++++++++-
+ src/core/popup.rs           | 40 +++++++++++++++++++++++++++++--------
+ src/core/views.rs           |  2 +-
+ src/plug.rs                 | 24 +++++++++++++++++++++-
+ src/rows.rs                 |  6 ++++++
+ tests/workflows/pl02-key.wf | 36 +++++++++++++++++++++++++++++++++
+ 7 files changed, 108 insertions(+), 13 deletions(-)
+ create mode 100644 tests/workflows/pl02-key.wf
+
+diff --git a/adrs/README.md b/adrs/README.md
+index 2764ca18..b058df1d 100644
+--- a/adrs/README.md
++++ b/adrs/README.md
+@@ -70,7 +70,7 @@ flowchart TD
+   auto --> agents & client & quick & rows
+   client --> fx & proc & proto
+   copy --> input & screen & vt
+-  core --> agents & auto & copy & draw & find & fx & index & input & layout & look & marks & notes & notify & pictures & proc & proto & pty & rows & screen & stream & temp & view & vt
++  core --> agents & auto & copy & draw & find & fx & index & input & layout & look & marks & notes & notify & pictures & plug & proc & proto & pty & rows & screen & stream & temp & view & vt
+   draw --> fx & layout & look & marks & pictures & pty & rows & screen & vt
+   find --> agents & client & draw & index & look & proc & rows & temp
+   fx --> auto & draw & layout & look
+@@ -82,7 +82,7 @@ flowchart TD
+   notes
+   notify --> client & layout
+   pictures --> draw & marks & vt
+-  plug --> client
++  plug --> client & rows
+   proc
+   proto
+   pty
+diff --git a/src/core/keys.rs b/src/core/keys.rs
+index 46bbb291..30000426 100644
+--- a/src/core/keys.rs
++++ b/src/core/keys.rs
+@@ -9,6 +9,7 @@ use crate::copy::{Copy, Outcome};
+ use crate::input::{self, Ev, KeyEv};
+ use crate::layout::{self, Dir, PaneId};
+ use crate::look;
++use crate::plug;
+ use crate::rows;
+ use crate::vt::{self, Key, Mode, Mods};
+ use std::time::{Duration, Instant};
+@@ -360,7 +361,7 @@ impl Core {
+     }
+ 
+     /// The folder the focused pane's program is in now (not where it started).
+-    fn here(&self) -> String {
++    pub(super) fn here(&self) -> String {
+         self.focus().and_then(|id| self.panes.get(&id)).map(|p| self.fg_info(p).cwd).unwrap_or_default()
+     }
+ 
+@@ -382,6 +383,12 @@ impl Core {
+         self.back = None; // a key goes where it says
+         let none = Mods::empty();
+         let k: &KeyEv = k;
++        // Read at each press of a key that ph has not, so that a new plugin needs no restart.
++        if (k.mods == none || k.mods == Mods::SHIFT) && !k.text.is_empty() && rows::taken(&k.text).is_none()
++            && let Some(p) = plug::all(&self.dir().unwrap_or_default()).iter().find(|p| p.get("key") == k.text)
++        {
++            return self.open_plugin(p);
++        }
+         // A quick prompt's agent in the popup goes where a new pane would.
+         if self.running().is_some() {
+             match k.text.as_str() {
+diff --git a/src/core/popup.rs b/src/core/popup.rs
+index 386bce54..69e6375c 100644
+--- a/src/core/popup.rs
++++ b/src/core/popup.rs
+@@ -5,6 +5,7 @@
+ use super::list::List;
+ use super::{Core, Tab, size};
+ use crate::layout::{self, Dir, Node, PaneId, Rect};
++use crate::plug::Plugin;
+ use crate::proto::Req;
+ 
+ pub(super) struct Popup {
+@@ -47,7 +48,7 @@ const ZOOMED: Shape = Shape { size: (94, 92), at: (50, 50) };
+ const LEAST: (i32, i32) = (20, 5);
+ 
+ impl Shape {
+-    fn read(r: &Req) -> Result<Shape, String> {
++    fn read(size: &str, at: &str) -> Result<Shape, String> {
+         let pair = |s: &str, or: (i32, i32), least: i32| match s.replace('%', "").split_once(['x', ',']) {
+             _ if s.is_empty() => Ok(or),
+             Some((a, b)) => match (a.trim().parse(), b.trim().parse()) {
+@@ -56,7 +57,7 @@ impl Shape {
+             },
+             None => Err(format!("{s:?} is not two shares of the window in percent, like 80x60")),
+         };
+-        Ok(Shape { size: pair(&r.size, CENTRED.size, 1)?, at: pair(&r.at, CENTRED.at, 0)? })
++        Ok(Shape { size: pair(size, CENTRED.size, 1)?, at: pair(at, CENTRED.at, 0)? })
+     }
+ 
+     pub(super) fn rect(&self, a: Rect) -> Rect {
+@@ -97,24 +98,24 @@ impl Core {
+     /// `ph popup`. One at a time: a second is refused, since whoever asks for
+     /// it cannot know what the owner is doing in the first.
+     pub(super) fn request_popup(&mut self, r: &Req) -> Result<PaneId, String> {
+-        let shape = Shape::read(r)?;
++        let shape = Shape::read(&r.size, &r.at)?;
+         if let Some(p) = &self.popup {
+             return Err(format!("a popup is open ({}); one at a time", self.panes.get(&p.id).map_or("", |p| &p.name)));
+         }
+         if self.list.is_some() {
+             return Err("one of ph's own lists is open; one popup at a time".into());
+         }
+-        self.open_popup(r.argv.clone(), &r.cwd, &r.title, shape)
++        self.open_popup(r.argv.clone(), &r.cwd, &r.title, shape, &[])
+     }
+ 
+-    pub(super) fn open_popup(&mut self, argv: Vec<String>, cwd: &str, title: &str, shape: Shape) -> Result<PaneId, String> {
++    pub(super) fn open_popup(&mut self, argv: Vec<String>, cwd: &str, title: &str, shape: Shape, env: &[(&str, String)]) -> Result<PaneId, String> {
+         let Some(front) = self.front() else { return Err("there is no tab to open a popup over".into()) };
+         let cwd = if cwd.is_empty() { self.panes.get(&front).map(|p| self.fg_info(p).cwd).unwrap_or_default() } else { cwd.into() };
+         let explicit = !argv.is_empty();
+         let argv = if explicit { argv } else { self.cfg.default_argv.clone() };
+         let (id, name) = self.fresh("");
+         let r = layout::inner(shape.rect(self.area_all()), self.pad());
+-        self.start_pane(id, name, argv.clone(), argv, (cwd, &[]), size(r))?;
++        self.start_pane(id, name, argv.clone(), argv, (cwd, env), size(r))?;
+         if let Some(p) = self.panes.get_mut(&id) {
+             p.explicit = explicit;
+         }
+@@ -122,6 +123,29 @@ impl Core {
+         Ok(id)
+     }
+ 
++    /// A plugin's key: its view in the place it names, or away with it. It opens about the
++    /// folder of the pane in front.
++    pub(super) fn open_plugin(&mut self, p: &Plugin) {
++        let again = self.popup.as_ref().is_some_and(|q| q.kind == Kind::Asked && q.title == p.name);
++        self.close_popup();
++        if again {
++            return;
++        }
++        let (argv, front, here) = (p.argv("view"), self.front(), self.here());
++        let env = [("PH_PLUGIN", p.name.clone()), ("PH_BIN", ph())];
++        let opened = match p.get("place") {
++            _ if argv.is_empty() => Err("its plugin.conf has no line view = COMMAND".into()),
++            "" | "popup" => Shape::read(p.get("size"), "").and_then(|s| self.open_popup(argv, "", &p.name, s, &env)),
++            "right" => self.open(front, Dir::H, "", argv, &here, &env),
++            "below" => self.open(front, Dir::V, "", argv, &here, &env),
++            "tab" => self.open(None, Dir::H, "", argv, &here, &env),
++            other => Err(format!("place = {other} is not popup, right, below or tab")),
++        };
++        if let Err(e) = opened {
++            self.say(&p.name, e);
++        }
++    }
++
+     /// `C-a f`: a command of ph's own in a popup, or away with it. It is told
+     /// the pane it is about: the quick prompt's agent it opens over and then the
+     /// one in front, or only that.
+@@ -141,7 +165,7 @@ impl Core {
+         argv.extend(command.split(' ').chain(["--pane"]).map(String::from));
+         // About the agent in the popup, and seen from the pane under that.
+         argv.extend(name(under.as_ref().map(|u| u.id)).into_iter().chain(front));
+-        let opened = self.open_popup(argv, "", title, shape);
++        let opened = self.open_popup(argv, "", title, shape, &[]);
+         match (&mut self.popup, opened) {
+             (Some(p), Ok(_)) => (p.kind, p.under) = (Kind::Own(key), under),
+             (p, Ok(_)) => *p = under.map(|u| *u),
+@@ -228,7 +252,7 @@ impl Core {
+     pub(super) fn shader_note(&mut self) {
+         if self.popup.is_none()
+             && self.list.is_none()
+-            && self.open_popup(vec![ph(), "shader-note".into()], "", "shader", self.cells(56, 12)).is_ok()
++            && self.open_popup(vec![ph(), "shader-note".into()], "", "shader", self.cells(56, 12), &[]).is_ok()
+             && let Some(p) = &mut self.popup
+         {
+             p.kind = Kind::Note;
+diff --git a/src/core/views.rs b/src/core/views.rs
+index 38f4a485..0423a1ce 100644
+--- a/src/core/views.rs
++++ b/src/core/views.rs
+@@ -379,7 +379,7 @@ impl Core {
+                 } else if std::path::Path::new(&r.log).is_file() {
+                     self.close_popup();
+                     let title = format!("{n} {} {}", if self.ui.iter().any(|c| c.ascii) { "-" } else { "·" }, at(time(&r)));
+-                    if let Err(e) = view::reading(&r.log).and_then(|argv| self.open_popup(argv, "", &title, Shape { size: (90, 92), at: (50, 50) })) {
++                    if let Err(e) = view::reading(&r.log).and_then(|argv| self.open_popup(argv, "", &title, Shape { size: (90, 92), at: (50, 50) }, &[])) {
+                         self.say("ph view", e);
+                     }
+                 }
+diff --git a/src/plug.rs b/src/plug.rs
+index c8fdd993..16eebf15 100644
+--- a/src/plug.rs
++++ b/src/plug.rs
+@@ -1,6 +1,7 @@
+ // Plugins: a folder in <PH_DIR>/plugins with a plugin.conf, lines of key = value, that says what
+ // `ph NAME` runs. To list them the files are only read: nothing of a plugin runs until he asks.
+ use crate::client;
++use crate::rows;
+ use std::path::PathBuf;
+ 
+ pub struct Plugin {
+@@ -38,6 +39,21 @@ impl Plugin {
+         self.get(key).split_whitespace().map(|w| w.strip_prefix("./").map_or(w.into(), |f| self.dir.join(f).to_string_lossy().into_owned())).collect()
+     }
+ 
++    /// The key after ph's prefix that opens its view, or why it gets none.
++    pub fn key(&self, all: &[Plugin]) -> Result<&str, String> {
++        let key = self.get("key");
++        if key.chars().count() > 1 {
++            return Err(format!("key = {key} is not one character"));
++        }
++        if let Some(does) = rows::taken(key) {
++            return Err(format!("no key: C-a {key} is ph's ({does})"));
++        }
++        match all.iter().find(|p| p.get("key") == key) {
++            Some(p) if p.name != self.name && !key.is_empty() => Err(format!("no key: C-a {key} is the plugin {}'s", p.name)),
++            _ => Ok(key),
++        }
++    }
++
+     /// `ph NAME ARGS`: its program takes the place of this one. Only comes back with why not.
+     pub fn run(&self, args: &[String]) -> String {
+         use std::os::unix::process::CommandExt;
+@@ -54,6 +70,12 @@ impl Plugin {
+ /// What `ph help` says of them, or nothing without any.
+ pub fn help() -> String {
+     let dir = client::dir();
+-    let lines: String = all(&dir).iter().map(|p| format!("\n  ph {:<26} {}", p.name, p.get("about"))).collect();
++    let all = all(&dir);
++    let key = |p: &Plugin| match p.key(&all) {
++        Ok("") => String::new(),
++        Ok(k) => rows::keyed(&format!(" (C-a {k})"), client::leader()),
++        Err(e) => rows::keyed(&format!(" ({e})"), client::leader()),
++    };
++    let lines: String = all.iter().map(|p| format!("\n  ph {:<26} {}{}", p.name, p.get("about"), key(p))).collect();
+     if lines.is_empty() { lines } else { format!("\n\nPlugins, from {dir}/plugins:{lines}") }
+ }
+diff --git a/src/rows.rs b/src/rows.rs
+index 70e01ff6..cf8c3039 100644
+--- a/src/rows.rs
++++ b/src/rows.rs
+@@ -207,6 +207,12 @@ pub fn after_prefix(key: &str, ascii: bool) -> Option<char> {
+     if k == "Space" { Some(if ascii { '_' } else { '␣' }) } else { k.chars().next().filter(|_| k.len() == 1) }
+ }
+ 
++/// What ph does itself with this key after the prefix, if anything.
++pub fn taken(key: &str) -> Option<&'static str> {
++    let of = |k: &KeyRow| k.key.strip_prefix("C-a ").is_some_and(|all| all.split(' ').any(|w| w == key) || all.starts_with('1') && key.parse::<u8>().is_ok_and(|n| n > 0));
++    KEYS.iter().find(|k| of(k)).map(|k| k.does)
++}
++
+ /// A command of ph's. One list again: `ph help` and the skill for agents
+ /// (`ph skill`) are made from it, and main.rs runs no command that is not in it.
+ pub struct Command {
+diff --git a/tests/workflows/pl02-key.wf b/tests/workflows/pl02-key.wf
+new file mode 100644
+index 00000000..aa0e32f7
+--- /dev/null
++++ b/tests/workflows/pl02-key.wf
+@@ -0,0 +1,36 @@
++# A plugin declares one key after the prefix, key = t. It opens the plugin's view in the place it
++# names, over the folder of the pane in front, and again closes a popup. ph's own keys win, also
++# the digits; of two plugins with one key the first by name has it. ph help says who got none and why.
++ref: own
++term T 160 40
++newtab S /bin/sh
++say S mkdir -p plugins/alpha plugins/beta plugins/own plugins/nine plugins/side plugins/none && echo ma''de
++expect S.text~="made"
++write plugins/alpha/plugin.conf "about = first\nkey = t\nview = /bin/sh -c ./alpha\nsize = 50x50"
++write plugins/alpha/alpha "x"
++write plugins/beta/plugin.conf "about = second\nkey = t\nview = /bin/cat"
++write plugins/own/plugin.conf "about = wants split\nkey = s\nview = /bin/cat"
++write plugins/nine/plugin.conf "about = wants a digit\nkey = 9\nview = /bin/cat"
++write plugins/side/plugin.conf "about = a pane\nkey = y\nplace = below\nview = /bin/cat"
++write plugins/none/plugin.conf "about = no view\nkey = v"
++phrun H help
++expect H.out~="first (C-a t)" H.out~="no key: C-a t is the plugin alpha's" H.out~="no key: C-a s is ph's (split right)" H.out~="no key: C-a 9 is ph's (go to a tab by its number)" H.out~="a pane (C-a y)"
++write plugins/alpha/plugin.conf "about = first\nkey = t\nview = /bin/cat\nsize = 50x50"
++termkeys T C-a t
++expect popup=p3 focus=p3 T.screen~="alpha" p3.box=40,10,80,19
++termkeys T C-a t
++expect popup= focus=S
++termkeys T t C-t
++expect popup= focus=S
++phrun P press "C-a t"
++expect P.code=0 popup=p4
++termkeys T Escape
++expect popup=
++termkeys T C-a s
++expect tab.2.panes=S,p5 popup=
++termkeys T C-a y
++expect tab.2.panes=S,p5,p6 focus=p6 p6.text=
++termkeys T C-a v
++expect T.row.39~="no line view = COMMAND"
++termkeys T C-a B
++expect unhandled=1

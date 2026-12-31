@@ -1,0 +1,71 @@
+# ph tell is a message for an agent that arrives and says who sent it: one step, where
+# ph send and Enter were two and the second was forgotten. It answers taken, queued or why
+# not, and types nothing where that would answer a question or land in what he types.
+ref: own
+size 160 40
+newtab L /bin/sh
+newtab A fake agent --paste
+newtab B fake agent
+expect A.state=idle B.state=idle
+# To one that is idle: once, with its sender, and submitted. In a pane that knows no
+# bracketed paste it is one line, or each line would be a message.
+write two.sh "$PH_BIN tell A B 'small commits\nfrom now on'"
+say L sh two.sh
+expect@10 L.text~="\nA taken\nB taken"
+expect A.state=working A.text~="took 3 lines: From sh (pane L), not typed by the host user: | > from now on"
+expect B.text~="took 1 lines: From sh (pane L), not typed by the host user: small commits > from now on"
+# To a busy one: it is there when its turn ends.
+phrun Q tell A "and one more" --json
+expect Q.code=0 Q.out="[{\"answer\":\"queued\",\"pane\":\"A\",\"why\":\"\"}]" A.text!~="| and one more"
+say A finish
+expect A.text~="took 2 lines: From a program outside of ph, not typed by the host user: | and one more" A.state=working
+# At a question nothing is typed.
+say B ask
+expect B.state=blocked
+phrun R tell B "yes"
+expect R.code=1 R.out= R.err~="ph: B did not get it: it asks something (permission: edit main.go); nothing was typed" B.text!~="outside of ph"
+say B y
+say B finish
+expect B.state=done
+# Several, one of them closed: the others get it, and that one is named.
+say A finish
+expect A.state=done
+phrun S tell A gone B "carry on"
+expect@10 S.code=1 S.out="A taken\nB taken" S.err~="ph: gone did not get it: no such pane gone"
+# Two hundred lines are one message.
+say A finish
+expect A.state=done
+write long.sh "$PH_BIN tell A \"$(seq 1 200)\""
+say L clear; sh long.sh
+expect@10 L.text~="A taken" A.text~="took 201 lines: From sh (pane L), not typed by the host user: | 200"
+# Where he has just typed: not until 10 seconds after. What he has not sent holds it and does not refuse it: a
+# draft left standing would block every message to the master session. With his line sent it is refused as before.
+say B finish
+expect B.state=done
+attach
+focus B
+keys h i
+expect B.text~="> hi"
+phrun T tell B "me too"
+expect T.code=0 T.out="B held" B.text!~="me too"
+keys Backspace Backspace
+advance 11000
+expect@10 B.text~="not typed by the host user: me too" B.state=working
+say B finish
+expect B.state=done
+keys h i Enter
+expect B.text~="said: hi"
+phrun T tell B "me three"
+expect T.code=1 T.err~="B did not get it: the host user typed there 0 seconds ago; nothing was typed" B.text!~="me three"
+advance 11000
+phrun T tell B "me three"
+expect@10 T.code=0 T.out="B taken" B.text~="not typed by the host user: me three"
+# A shell is no agent, and one that says nothing back has not taken it.
+phrun U tell L "rm -rf x"
+expect U.code=1 U.err~="L did not get it: no agent runs there (ph send types into any program); nothing was typed" L.text!~="rm -rf"
+newtab D /bin/sh -c "printf '\\033]7501;state=idle\\033\\\\'; exec cat"
+expect D.state=idle
+phbg V tell D "are you there"
+expect D.text~="are you there"
+advance 4000
+expect V.code=1 V.err~="D did not get it: the text was typed and submitted, but its agent has not begun a turn"

@@ -1,0 +1,29 @@
+# A trackpad, as Ghostty reports it: one wheel report for every row the
+# fingers moved, and sideways reports (66 and 67) mixed in, because a swipe
+# is never quite straight. Each report moves the view one row, so the text
+# follows the fingers, and a sideways report moves nothing: taken as "down"
+# it made the view jump back in the middle of a swipe up. A full-screen
+# program with no mouse support gets one arrow key a report. A program that
+# asked for the mouse gets every report, the sideways ones too.
+ref: own
+term T 120 24
+expect clients=1 tabs=1
+say p1 flood 100
+expect p1.text~="END" p1.scroll=
+termraw T "\x1b[<66;10;10M\x1b[<67;10;10M"
+termraw T "\x1b[<64;10;10M\x1b[<64;10;10M\x1b[<67;10;10M\x1b[<64;10;10M\x1b[<66;10;10M\x1b[<67;10;10M\x1b[<64;10;10M"
+expect p1.scroll="4/83" T.screen~="4/83 back"
+termraw T "\x1b[<65;10;10M\x1b[<66;10;10M"
+expect p1.scroll="3/83"
+termraw T "\x1b[<65;10;10M\x1b[<65;10;10M\x1b[<65;10;10M\x1b[<65;10;10M\x1b[<67;10;10M\x1b[<66;10;10M"
+expect p1.scroll= T.screen!~="83 back"
+newtab F /bin/sh -c "printf '\\033[?1049h\\033[?1007hfull screen '; cat"
+expect F.text~="full screen"
+termraw T "\x1b[<66;10;10M\x1b[<64;10;10M\x1b[<67;10;10M"
+expect F.text="full screen ^[[A"
+termraw T "\x1b[<65;10;10M"
+expect F.text="full screen ^[[A^[[B"
+newtab M fake mouse
+expect M.text~="mouse ready"
+termraw T "\x1b[<67;10;10M"
+expect M.text~="\\x1b[<67;9;8M"

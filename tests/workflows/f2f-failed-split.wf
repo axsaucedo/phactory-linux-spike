@@ -1,0 +1,37 @@
+# A split that fails changes nothing, also in a tab that is not in front. The program of the new pane does not exist, so
+# there is no new pane, and the tab of the pane that was named has the same pane in front as before, with its zoom, its
+# arrangement and its sizes: the keys go there, and C-a x closes that one, not the pane he was in when the command failed.
+ref: own
+term T 120 40
+expect clients=1 tabs=1 focus=p1
+newtab A /bin/sh
+split A h B fake keys
+expect B.text~="keys ready"
+newtab C fake keys
+expect tabs=3 active=3 focus=C C.text~="keys ready" A.size=58x36 B.size=58x36
+phrun N new --right A -- /no/such/program
+expect N.code=1 N.err~="/no/such/program" tabs=3 active=3 focus=C tab.2.panes=A,B tab.3.panes=C A.size=58x36 B.size=58x36
+termkeys T M-2
+expect active=2 focus=B
+termkeys T k
+expect B.text~="got k" C.text!~="got k"
+# Zoomed, it stays so.
+termkeys T C-a z
+expect B.size=110x32
+termkeys T M-3
+expect focus=C
+phrun N new --below A -- /no/such/program
+expect N.code=1 focus=C
+termkeys T M-2
+expect focus=B B.size=110x32
+termkeys T C-a z
+expect B.size=58x36
+termkeys T M-3
+phrun N new --right A -- /no/such/program
+expect N.code=1 focus=C
+termkeys T M-2 C-a x
+gone B
+expect tabs=3 active=2 focus=A tab.2.panes=A tab.3.panes=C
+# In the tab in front too.
+phrun N new --below A -- /no/such/program
+expect N.code=1 tabs=3 active=2 focus=A tab.2.panes=A A.size=118x36

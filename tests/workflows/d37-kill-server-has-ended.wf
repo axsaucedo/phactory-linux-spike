@@ -1,0 +1,9 @@
+# When ph kill-server is over, that ph is: what is typed next meets no ph that is about to end. A window that opened just then
+# closed again with the old one, and ph ls still answered. Here a program needs a second to end, which keeps the old ph so long.
+ref: own, u09, d10 and d17 failed on it now and then in suites of 27 December 2026
+newtab S /bin/sh
+write slow.sh "trap 'sleep 1; exit' HUP; echo slow; while :; do sleep 0.1; done"
+write own.sh "export PH_SOCK=$PH_RUN_DIR/ended-$$.sock PH_DIR=$PWD/own PH_DEFAULT_CMD=/bin/sh; unset PH_PANE; mkdir -p own\nfor i in 1 2 3; do $PH_BIN daemon $PH_SOCK own/layout.json own/log.jsonl > /dev/null 2>&1 &\nuntil $PH_BIN ls > /dev/null 2>&1; do sleep 0.1; done; $PH_BIN new -n A /bin/sh $PWD/slow.sh > /dev/null; $PH_BIN wait A --text slow --timeout 9 > /dev/null; $PH_BIN kill-server; echo \"code $?\"; $PH_BIN ls > /dev/null 2>&1 && echo still there || echo ended; done; echo all-$((1+1))"
+say S clear; sh own.sh
+expect@60 S.text~="all-2"
+expect S.text~="code 0\nended\ncode 0\nended\ncode 0\nended\nall-2" S.text!~="still there"

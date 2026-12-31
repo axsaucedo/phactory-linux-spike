@@ -1,0 +1,44 @@
+=== a run that waits for him: who hears
+$ g wait --any --since 1798282483505 --timeout 4
+ph: timed out: nothing happened; go on with --since 1798282483505
+{"event":"run","name":"ask","outcome":"blocked-on-owner","pane":"ask","run_id":"ask-20261226-1054"}
+$ g waiting
+docs-main docs                  blocked   now  needs you: 3 decisions wait: see plan.md
+NAME   WHEN                LAST                               NEXT
+ask    every day at 07:00  2026-12-26 10:54 blocked-on-owner  2026-12-27 07:00
+sweep  every day at 07:00  2026-12-26 10:52 ok                2026-12-27 07:00
+=== the same with an agent as the automation
+$ g auto add agentjob --when daily 08:00 -c tmp/sbx/docs look round
+agentjob: every day at 08:00, next 2026-12-27 08:00
+agentjob-20261226-1054
+["agentjob",7,"auto","working"]
+$ g wait --any --since 1798282483505 --timeout 6
+agentjob blocked: permission: edit main.go
+since 1798282483506
+=== feed: a listener hears
+["opened","agentjob","blocked",7]
+["focus","infra-main","idle",1]
+["state","infra-main","blocked",1]
+=== rows without a pane
+the feed of detached is started
+["bg-cart",0,"not open","working","tmp/sbx/shop"]
+$ g find cart
+$ g move-pane bg-cart
+ph: bg-cart is not open; ph focus bg-cart opens it
+["bg-cart",0,"not open","working","tmp/sbx/shop"]
+- opened
+$ ph focus bg-cart
+bg-cart
+["bg-cart",8,"fix the cart","working","tmp/sbx/shop"]
+- closed: is the row back?
+$ g close bg-cart
+["bg-cart",0,"not open","working","tmp/sbx/shop"]
+=== heavy, awake
+$ g heavy echo built
+built
+$ g awake
+off
+$ g awake working
+working: an agent works, so the Mac stays awake
+$ g awake off
+off

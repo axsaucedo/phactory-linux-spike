@@ -1,0 +1,18 @@
+# The shader is told where the popup is, how wide its title is, and since when it
+# is open or closed. The line in front is the popup's own meanwhile. For it the
+# cells under the popup are sent as they are, since it dims them itself.
+ref: own
+term G 100 30 +shader
+expect clients=1 tabs=1 G.fx=on G.fx.version=17 G.fx.popup=none G.fx.active=1
+split p1 h B
+expect G.fx.moving=0 G.fx.ring~="rest"
+phrun P popup --title hi fake sh
+expect G.fx.popup="open rest 10,4,80,22" G.fx.active=none G.fx.name=13,15 G.fx.panes=2 G.fx.moving=0
+expect G.sgr.0.1~="38;2;88;88;92"
+termkeys G Escape
+expect popup= G.fx.popup=none G.fx.active=2 G.fx.ring~="rest"
+phrun K set motion=off
+phrun P popup --title hi fake sh
+expect G.fx.popup="open rest 10,4,80,22"
+termkeys G Escape
+expect G.fx.popup=none

@@ -1,0 +1,57 @@
+# Enter leaves a comment on every page of `ph view`, whoever opened it and with no flag. The
+# file it names is the signal: it is not there while the page is open, and it is there
+# when it closes, with where each note is, what it is about and what he wrote, also if a
+# click beside the popup closes it. With nothing said, that is said.
+# Restated 2026-12-25. This was `ph view --wait`, which waited and printed the notes, and
+# without it `c` did nothing. The owner: "Why it's not enabled for comments? does ph need
+# an extra parm to be passed?", then "yes that is a flaw. fix it, remove --wait" and "it
+# should check for signal for the creation of <file-id> [...] and if no notes, then it
+# could create an empty file which basically states no notes and can ignore".
+# Restated 2026-12-27, when md-editor took the place of ph's own reader: Enter in place of `c`. 27 December 2026, the host user: "yes", to replacing ph view "as soon as it can do all that ph view does".
+ref: own
+newtab S /bin/sh
+write doc.md "# Plan\n\nFirst we build it.\n\n- one thing\n- another thing\n\n| What | When |\n|---|---|\n| test | soon |"
+term G 120 40 +shader
+expect clients=1 tabs=1
+phrun V view --full doc.md
+expect V.code=0 popup=p2 G.screen~="q closes" V.out~="p2\n/" V.out~="/notes/doc-1.txt\nThat file appears when this is closed, with the comments left on it" V.out~="ph wait p2 --state closed"
+type p2 "/another\r"
+expect G.screen~="6/10"
+type p2 "\r"
+expect G.screen~="COMMENT"
+type p2 "why this?"
+expect G.screen~="COMMENT"
+# As soon as the editor has the last letter, which it writes down with each key.
+say S clear; until grep -q 'why this?' notes/open/doc-1.txt; do sleep 0.1; done; cat notes/open/doc-1.txt; echo looked-$((1+0))
+expect S.text~="doc.md:6: (unfinished) why this?\n    > another thing\nlooked-1"
+type p2 "\r"
+expect G.screen~="kept in doc-1.txt"
+type p2 "/soon\r\rwhen exactly\r"
+expect G.screen~="kept in"
+say S clear; cat notes/doc-1.txt; echo looked-$((1+1))
+expect S.text~="No such file" S.text~="looked-2" S.text!~="why this"
+phbg W wait p2 --state closed
+expect W.code=
+type p2 "q"
+expect W.code=0 popup=
+say S clear; cat notes/doc-1.txt; echo looked-$((1+2))
+expect S.text~="doc.md:6: why this?\n    > another thing\ndoc.md:10: when exactly\n    > test soon\nlooked-3"
+# A click beside it closes it too, and that is him: nothing is said about how it ended.
+phrun W view --full doc.md
+expect popup=p3 G.screen~="q closes" W.out~="/notes/doc-2.txt"
+type p3 "/build\r\rkeep it\r"
+expect G.screen~="kept in"
+termraw G "\x1b[<0;32;1000M\x1b[<0;32;1000m"
+expect popup=
+say S clear; cat notes/doc-2.txt; echo looked-$((2+2))
+expect S.text~="doc.md:3: keep it\n    > First we build it.\nlooked-4"
+phrun X view --full doc.md --json
+expect popup=p4 G.screen~="q closes" X.out~="\"pane\":\"p4\"" X.out~="/notes/doc-3.txt\"" X.out!~="appears"
+type p4 "q"
+expect popup=
+# In brackets, or sh can say something between the two (n05).
+say S clear; (cat notes/doc-3.txt; cat notes/doc-1.txt | wc -l); echo looked-$((2+3))
+expect S.text~="no notes\n       4\nlooked-5"
+# A flag that is not known opens nothing.
+phrun Y view doc.md --wait
+expect Y.code=1 Y.out= Y.err~="no option --wait; usage: ph view" popup=

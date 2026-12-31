@@ -1,0 +1,87 @@
+# C-a a opens the automations in the overview's popup: each with its schedule in words,
+# how its last run went and when the next is, and beside the list all that is known of
+# the selected one. That there was nothing to do looks different from a failure. The
+# first that is late is selected.
+ref: own
+write now "2026-12-24 14:58"
+term T 140 40
+expect clients=1 tabs=1
+termkeys T C-a a
+expect view=automations list_at= T.row.4~="╭─ automations ─" T.row.5~="› / to filter" T.screen~="no automations yet; n makes one" T.row.34~="n new"
+termkeys T Escape
+expect view= T.screen!~="─ automations ─"
+write none.sh "echo nothing-to-do no pull request is new > $PH_RUN_DIR/outcome"
+phrun A auto add deps --when "daily 07:00" --cmd "sh none.sh"
+phrun A auto add flaky --when hourly --cmd "echo 19 passed, 1 failed; exit 1" --skip-if false
+phrun A auto add notes --when "daily 18:00" --agent copilot "Sort the inbox"
+phrun A auto add digest --when "daily 09:00" "Read the pull requests"
+phrun A auto add scan --when "daily 15:00" "Scan it all"
+phrun R auto pause notes
+phrun R auto run deps
+expect auto/runs.jsonl.last~="nothing-to-do"
+phrun R auto run flaky
+expect flaky.exit=1
+phrun R auto run digest
+expect digest.state=working focus=p1
+write now "2026-12-24 16:12"
+# scan was missed, so it runs now; flaky has a missed line and a run that failed again.
+expect scan.state=working auto/runs.jsonl.lines=8
+expect flaky.exit=1
+# That exit may still be the one before, and a run that ended is written down 0.2 s later: no command's run is open.
+expect auto/runs.jsonl!~="\"exit\":null,\"outcome\":\"\",\"reason\":\"\",\"agent\":\"\""
+termkeys T C-a a
+expect view=automations list_at=flaky focus=p1
+expect T.screen~="deps" T.screen~="○ nothing-to-do" T.screen~="tomorrow" T.screen~="✕ failed" T.screen~="overdue 12m · 17:00" T.screen~="◐ running" T.screen~="paused" T.screen~="has not run"
+expect T.screen~="every hour, on the hour" T.screen~="last     ✕ failed  today 16:12, exit 1" T.screen~="next     today 17:00" T.screen~="command  echo 19 passed" T.screen~="skip-if  false" T.screen~="runs     2, kept in" T.screen~="ph auto run flaky" T.screen~="the end of the last run" T.screen~="19 passed, 1 failed"
+# Letters are keys. Of what there was nothing to do in, the word is grey and no red.
+termkeys T k
+expect list_at=digest T.screen~="now      ◐ running" T.screen~="what it shows now"
+termkeys T k k
+expect list_at=deps T.screen~="nothing-to-do  today 14:58, no pull request is new"
+termkeys T p
+expect T.screen~="ph auto resume deps" T.screen~="go on with it"
+phrun J auto --json
+expect J.out~="\"name\":\"deps\",\"next\":null"
+termkeys T p
+expect T.screen~="ph auto pause deps"
+termkeys T r
+expect auto/runs.jsonl.lines=9 auto/runs.jsonl.last~="\"name\":\"deps\"" T.screen~="runs     2, kept in" view=automations
+# / filters, by the name, the schedule and how it stands. Enter keeps what is left, and
+# then letters are keys again; Escape shows all.
+termkeys T / o v e r d
+expect list_at=flaky T.screen~="› overd" T.screen!~="digest "
+termkeys T Enter
+termkeys T Escape
+expect view=automations T.screen~="/ to filter" T.screen~="digest"
+termkeys T / z z
+expect T.screen~="nothing matches"
+termkeys T Escape
+# Removed only after a yes.
+termkeys T / n o t e s Enter d
+expect list_at=notes T.screen~="remove notes? y yes"
+termkeys T n
+expect T.screen!~="remove notes?" view=automations T.screen~="notes"
+termkeys T x y
+expect T.screen~="nothing matches" view=automations
+phrun L auto
+expect L.out!~="notes"
+termkeys T Escape
+expect T.screen!~="notes"
+# Its key again closes it, that of the overview changes to that, and nothing typed
+# reaches a program.
+termkeys T C-a a
+expect view= p1.text!~="p" focus=p1
+termkeys T C-a a C-a w
+expect view=overview
+termkeys T C-a a
+expect view=automations
+phrun P popup fake sh
+expect P.code=1 P.err~="one popup at a time"
+termsize T 70 20
+expect T.screen~="flaky" T.screen!~="skip-if"
+termsize T 24 8
+termkeys T j k
+termsize T 140 40
+termkeys T Escape
+expect view= T.screen!~="─ automations"
+expect unhandled=0

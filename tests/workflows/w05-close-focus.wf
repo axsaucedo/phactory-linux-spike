@@ -1,0 +1,19 @@
+# Closing the focused pane gives its space to its neighbour, and focus goes
+# to the pane that took its place, not somewhere else in the tab.
+# NAME.prog is the size the program itself was told. Waiting for it also waits
+# until the program runs: before that its size is not checked at all.
+ref: tmux
+size 120 40
+attach
+newtab A
+expect A.prog=118x36
+split A h B
+expect A.prog=58x36 B.prog=58x36
+split B v C
+expect A.prog=58x36 B.prog=58x17 C.prog=58x17
+focus B
+expect focus=B
+kill B
+expect focus=C C.size=58x36 C.prog=58x36 tab.1.panes=A,C
+keys C-a x
+expect focus=A A.size=118x36 A.prog=118x36 tab.1.panes=A

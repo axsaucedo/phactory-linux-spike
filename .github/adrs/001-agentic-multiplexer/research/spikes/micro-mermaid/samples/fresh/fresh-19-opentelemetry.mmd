@@ -1,0 +1,4 @@
+flowchart LR
+    app["python main.py"] -->  logfile["exgru.log"]
+    logfile["exgru.log"] -->  otelcol["OTel collector"]
+    otelcol["OTel collector"] -->  stdout["stdout"]

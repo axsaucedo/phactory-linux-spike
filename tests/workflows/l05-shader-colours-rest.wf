@@ -1,0 +1,34 @@
+# The colours turn while the owner is active and come to rest 5 s after his
+# last key, mouse or focus move. A program that prints does not wake them; a
+# key, a click, coming back to the window and a moved focus do.
+ref: own
+term G 100 30 +shader
+expect clients=1 tabs=1
+newtab B fake agent
+expect G.fx=on G.fx.level=255
+advance 6000
+expect@12 G.fx.level=0 G.quiet>=600
+say p1 echo still asleep
+say B print
+expect p1.text~="still asleep"
+advance 600
+expect G.fx.level=0
+termkeys G x
+expect G.fx.level=255
+advance 6000
+expect@12 G.fx.level=0
+termraw G "\x1b[<0;40;10M\x1b[<0;40;10m"
+expect G.fx.level=255
+advance 6000
+expect@12 G.fx.level=0
+# Leaving the window is not an act in it; coming back is.
+termraw G "\x1b[O"
+expect looking=false G.fx.focus=0
+advance 400
+expect G.fx.level=0
+termraw G "\x1b[I"
+expect looking=true G.fx.level=255
+advance 6000
+expect@12 G.fx.level=0
+split B h C fake agent
+expect G.fx.level=255

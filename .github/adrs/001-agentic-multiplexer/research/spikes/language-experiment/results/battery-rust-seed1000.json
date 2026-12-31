@@ -1,0 +1,1100 @@
+{
+  "passed": 7,
+  "failed": 0,
+  "parts": [
+    {
+      "name": "soak",
+      "pass": true,
+      "rule": "alive; state \u003c 1 s; from 25% to end: RSS growth \u003c max(20 MB, 20%), fds +2, threads +4",
+      "numbers": {
+        "fds_quarter_end": [
+          73,
+          73
+        ],
+        "mean_cpu_pct": 0.4677966101694915,
+        "panes": 22,
+        "rss_mb_quarter_end": [
+          82.375,
+          63.171875
+        ],
+        "samples": [
+          {
+            "t": 5.00416525,
+            "rss_mb": 21.90625,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.8,
+            "state_ms": 3.948
+          },
+          {
+            "t": 10.070266958,
+            "rss_mb": 24.4375,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.1,
+            "state_ms": 4.557
+          },
+          {
+            "t": 15.151719,
+            "rss_mb": 20.84375,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 1.2,
+            "state_ms": 5.916
+          },
+          {
+            "t": 20.233373167,
+            "rss_mb": 29.1875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.1,
+            "state_ms": 1.666
+          },
+          {
+            "t": 25.30081825,
+            "rss_mb": 41.453125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.8,
+            "state_ms": 3.753
+          },
+          {
+            "t": 30.380989417,
+            "rss_mb": 37.171875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.4,
+            "state_ms": 2.974
+          },
+          {
+            "t": 35.451771458,
+            "rss_mb": 37.359375,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.2,
+            "state_ms": 1.402
+          },
+          {
+            "t": 40.518743458,
+            "rss_mb": 34.546875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.7,
+            "state_ms": 4.851
+          },
+          {
+            "t": 45.601356333,
+            "rss_mb": 41.625,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 4.048
+          },
+          {
+            "t": 50.669682583,
+            "rss_mb": 45.421875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 1.412
+          },
+          {
+            "t": 55.740143333,
+            "rss_mb": 53.203125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 5.659
+          },
+          {
+            "t": 60.82097775,
+            "rss_mb": 49.6875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.6,
+            "state_ms": 2.072
+          },
+          {
+            "t": 65.90841225,
+            "rss_mb": 59.34375,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.9,
+            "state_ms": 5.079
+          },
+          {
+            "t": 70.992416958,
+            "rss_mb": 66.21875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.1,
+            "state_ms": 4.548
+          },
+          {
+            "t": 76.058025625,
+            "rss_mb": 60.484375,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.4,
+            "state_ms": 1.243
+          },
+          {
+            "t": 81.1264145,
+            "rss_mb": 63.28125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.7,
+            "state_ms": 3.691
+          },
+          {
+            "t": 86.227775208,
+            "rss_mb": 68.203125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.1,
+            "state_ms": 4.428
+          },
+          {
+            "t": 91.306997083,
+            "rss_mb": 68.734375,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 1.592
+          },
+          {
+            "t": 96.374760833,
+            "rss_mb": 67.3125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.7,
+            "state_ms": 4.173
+          },
+          {
+            "t": 101.473548167,
+            "rss_mb": 64.84375,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.1,
+            "state_ms": 1.357
+          },
+          {
+            "t": 106.551480375,
+            "rss_mb": 64.046875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 1.349
+          },
+          {
+            "t": 111.620375792,
+            "rss_mb": 57.078125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.2,
+            "state_ms": 1.196
+          },
+          {
+            "t": 116.696461958,
+            "rss_mb": 46.953125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.9,
+            "state_ms": 13.082
+          },
+          {
+            "t": 121.79504825,
+            "rss_mb": 51.96875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 1.1,
+            "state_ms": 5.265
+          },
+          {
+            "t": 126.887049958,
+            "rss_mb": 58.3125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 4.262
+          },
+          {
+            "t": 131.982086333,
+            "rss_mb": 68.765625,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 4.251
+          },
+          {
+            "t": 137.088483667,
+            "rss_mb": 76.328125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 1.134
+          },
+          {
+            "t": 142.152494875,
+            "rss_mb": 79.078125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.6,
+            "state_ms": 4.16
+          },
+          {
+            "t": 147.243401833,
+            "rss_mb": 79.328125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.1,
+            "state_ms": 1.721
+          },
+          {
+            "t": 152.327718792,
+            "rss_mb": 82.375,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.5,
+            "state_ms": 2.089
+          },
+          {
+            "t": 157.394666917,
+            "rss_mb": 79.609375,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 1.224
+          },
+          {
+            "t": 162.461456417,
+            "rss_mb": 79.875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.4,
+            "state_ms": 2.452
+          },
+          {
+            "t": 167.543551125,
+            "rss_mb": 77.875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 2.099
+          },
+          {
+            "t": 172.6223245,
+            "rss_mb": 78.375,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.2,
+            "state_ms": 5.878
+          },
+          {
+            "t": 177.696248083,
+            "rss_mb": 81.28125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.7,
+            "state_ms": 5.401
+          },
+          {
+            "t": 182.781606167,
+            "rss_mb": 81.90625,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.6,
+            "state_ms": 5.273
+          },
+          {
+            "t": 187.88010725,
+            "rss_mb": 81.953125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.4,
+            "state_ms": 1.288
+          },
+          {
+            "t": 192.951310583,
+            "rss_mb": 80.078125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.9,
+            "state_ms": 4.612
+          },
+          {
+            "t": 198.043366667,
+            "rss_mb": 65.78125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.6,
+            "state_ms": 4.789
+          },
+          {
+            "t": 203.134027,
+            "rss_mb": 62.796875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 4.804
+          },
+          {
+            "t": 208.214704292,
+            "rss_mb": 67.828125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.9,
+            "state_ms": 7.643
+          },
+          {
+            "t": 213.312870292,
+            "rss_mb": 72.921875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.6,
+            "state_ms": 6.04
+          },
+          {
+            "t": 218.4197705,
+            "rss_mb": 76.140625,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.1,
+            "state_ms": 1.187
+          },
+          {
+            "t": 223.483033625,
+            "rss_mb": 64.359375,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.2,
+            "state_ms": 1.238
+          },
+          {
+            "t": 228.552866833,
+            "rss_mb": 66.921875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.1,
+            "state_ms": 4.405
+          },
+          {
+            "t": 233.614400333,
+            "rss_mb": 71.25,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.8,
+            "state_ms": 2.263
+          },
+          {
+            "t": 238.699104333,
+            "rss_mb": 71.328125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.8,
+            "state_ms": 3.339
+          },
+          {
+            "t": 243.801524458,
+            "rss_mb": 63.421875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 1.2,
+            "state_ms": 8.482
+          },
+          {
+            "t": 248.919576083,
+            "rss_mb": 68.390625,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.1,
+            "state_ms": 1.212
+          },
+          {
+            "t": 253.980565667,
+            "rss_mb": 57.78125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 1.555
+          },
+          {
+            "t": 259.043953958,
+            "rss_mb": 48.09375,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0,
+            "state_ms": 1.401
+          },
+          {
+            "t": 264.103942708,
+            "rss_mb": 56.828125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.4,
+            "state_ms": 1.575
+          },
+          {
+            "t": 269.194298083,
+            "rss_mb": 58.953125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.7,
+            "state_ms": 2.938
+          },
+          {
+            "t": 274.323896958,
+            "rss_mb": 66.109375,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.6,
+            "state_ms": 12.846
+          },
+          {
+            "t": 279.413909583,
+            "rss_mb": 69.140625,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 1.219
+          },
+          {
+            "t": 284.480582833,
+            "rss_mb": 56.671875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.6,
+            "state_ms": 6.143
+          },
+          {
+            "t": 289.574808875,
+            "rss_mb": 59.828125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 1.942
+          },
+          {
+            "t": 294.652646125,
+            "rss_mb": 64.40625,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.4,
+            "state_ms": 2.591
+          },
+          {
+            "t": 299.725328958,
+            "rss_mb": 69.28125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 2.399
+          },
+          {
+            "t": 304.813211167,
+            "rss_mb": 75.71875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 11.036
+          },
+          {
+            "t": 309.910685125,
+            "rss_mb": 70.75,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.6,
+            "state_ms": 9.186
+          },
+          {
+            "t": 314.988411542,
+            "rss_mb": 62.6875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.6,
+            "state_ms": 2.158
+          },
+          {
+            "t": 320.067095708,
+            "rss_mb": 59.09375,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.1,
+            "state_ms": 1.286
+          },
+          {
+            "t": 325.138810042,
+            "rss_mb": 54.515625,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.4,
+            "state_ms": 1.396
+          },
+          {
+            "t": 330.205863042,
+            "rss_mb": 56.234375,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 2.527
+          },
+          {
+            "t": 335.301951042,
+            "rss_mb": 60.328125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.8,
+            "state_ms": 13.061
+          },
+          {
+            "t": 340.413940542,
+            "rss_mb": 65.59375,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.6,
+            "state_ms": 2.431
+          },
+          {
+            "t": 345.495993375,
+            "rss_mb": 66.75,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.6,
+            "state_ms": 8.584
+          },
+          {
+            "t": 350.585569958,
+            "rss_mb": 68.78125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.1,
+            "state_ms": 1.178
+          },
+          {
+            "t": 355.652460333,
+            "rss_mb": 65.203125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 1.189
+          },
+          {
+            "t": 360.720836,
+            "rss_mb": 69.078125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.6,
+            "state_ms": 1.406
+          },
+          {
+            "t": 365.826733583,
+            "rss_mb": 72.375,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.7,
+            "state_ms": 4.237
+          },
+          {
+            "t": 370.949345292,
+            "rss_mb": 76.234375,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.8,
+            "state_ms": 9.111
+          },
+          {
+            "t": 376.039453042,
+            "rss_mb": 74.65625,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 1.158
+          },
+          {
+            "t": 381.106476708,
+            "rss_mb": 69.171875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.9,
+            "state_ms": 7.397
+          },
+          {
+            "t": 386.228600083,
+            "rss_mb": 68.890625,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.6,
+            "state_ms": 3.584
+          },
+          {
+            "t": 391.3338545,
+            "rss_mb": 59.390625,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.6,
+            "state_ms": 3.52
+          },
+          {
+            "t": 396.4559575,
+            "rss_mb": 64.15625,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.7,
+            "state_ms": 7.852
+          },
+          {
+            "t": 401.564042375,
+            "rss_mb": 62.828125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 2.931
+          },
+          {
+            "t": 406.696328667,
+            "rss_mb": 56.25,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.9,
+            "state_ms": 7.6
+          },
+          {
+            "t": 411.768862667,
+            "rss_mb": 56.5,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.1,
+            "state_ms": 1.131
+          },
+          {
+            "t": 416.830214417,
+            "rss_mb": 56.484375,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 1.531
+          },
+          {
+            "t": 421.916521625,
+            "rss_mb": 55.265625,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.6,
+            "state_ms": 1.944
+          },
+          {
+            "t": 427.006699583,
+            "rss_mb": 60.578125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.6,
+            "state_ms": 5.374
+          },
+          {
+            "t": 432.111055542,
+            "rss_mb": 66.25,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.1,
+            "state_ms": 1.212
+          },
+          {
+            "t": 437.183797583,
+            "rss_mb": 71.671875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.6,
+            "state_ms": 5.082
+          },
+          {
+            "t": 442.283698875,
+            "rss_mb": 75.46875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.7,
+            "state_ms": 7.38
+          },
+          {
+            "t": 447.388712625,
+            "rss_mb": 64.515625,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.6,
+            "state_ms": 2.596
+          },
+          {
+            "t": 452.51014325,
+            "rss_mb": 62.1875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.4,
+            "state_ms": 1.206
+          },
+          {
+            "t": 457.575610042,
+            "rss_mb": 60.09375,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.6,
+            "state_ms": 3.88
+          },
+          {
+            "t": 462.675755875,
+            "rss_mb": 53.578125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.9,
+            "state_ms": 6.83
+          },
+          {
+            "t": 467.844241583,
+            "rss_mb": 51.046875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 1.462
+          },
+          {
+            "t": 472.926087958,
+            "rss_mb": 45.09375,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.4,
+            "state_ms": 1.932
+          },
+          {
+            "t": 478.070228458,
+            "rss_mb": 51.078125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.4,
+            "state_ms": 1.668
+          },
+          {
+            "t": 483.150603333,
+            "rss_mb": 60.71875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.1,
+            "state_ms": 2.52
+          },
+          {
+            "t": 488.236136083,
+            "rss_mb": 64.421875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.6,
+            "state_ms": 3.083
+          },
+          {
+            "t": 493.334348375,
+            "rss_mb": 65.4375,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 1,
+            "state_ms": 6.275
+          },
+          {
+            "t": 498.425608167,
+            "rss_mb": 67.921875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.1,
+            "state_ms": 1.354
+          },
+          {
+            "t": 503.498680042,
+            "rss_mb": 63.15625,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 1.453
+          },
+          {
+            "t": 508.587660458,
+            "rss_mb": 59.3125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 1.493
+          },
+          {
+            "t": 513.661798417,
+            "rss_mb": 62.015625,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.2,
+            "state_ms": 1.712
+          },
+          {
+            "t": 518.7519805,
+            "rss_mb": 62.125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.6,
+            "state_ms": 5.665
+          },
+          {
+            "t": 523.876805333,
+            "rss_mb": 66.15625,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 1.477
+          },
+          {
+            "t": 528.951913875,
+            "rss_mb": 68.8125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 1.781
+          },
+          {
+            "t": 534.069929625,
+            "rss_mb": 72.640625,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.4,
+            "state_ms": 3.483
+          },
+          {
+            "t": 539.169050958,
+            "rss_mb": 72.375,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.9,
+            "state_ms": 5.706
+          },
+          {
+            "t": 544.26493575,
+            "rss_mb": 68.359375,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 1.33
+          },
+          {
+            "t": 549.344950167,
+            "rss_mb": 68.078125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.1,
+            "state_ms": 1.865
+          },
+          {
+            "t": 554.428536458,
+            "rss_mb": 71.296875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.6,
+            "state_ms": 3.51
+          },
+          {
+            "t": 559.529887125,
+            "rss_mb": 67.5,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.6,
+            "state_ms": 4.688
+          },
+          {
+            "t": 564.624037667,
+            "rss_mb": 71.65625,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.9,
+            "state_ms": 11.941
+          },
+          {
+            "t": 569.739547375,
+            "rss_mb": 67.265625,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.2,
+            "state_ms": 1.482
+          },
+          {
+            "t": 574.813442708,
+            "rss_mb": 61.78125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.8,
+            "state_ms": 2.847
+          },
+          {
+            "t": 579.936733958,
+            "rss_mb": 58,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 1.48
+          },
+          {
+            "t": 585.013255917,
+            "rss_mb": 60.953125,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 1.623
+          },
+          {
+            "t": 590.092033292,
+            "rss_mb": 60.140625,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.1,
+            "state_ms": 1.821
+          },
+          {
+            "t": 595.174928417,
+            "rss_mb": 57.34375,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.3,
+            "state_ms": 1.547
+          },
+          {
+            "t": 600.253610458,
+            "rss_mb": 63.171875,
+            "fds": 73,
+            "threads": 69,
+            "cpu": 0.8,
+            "state_ms": 4.73
+          }
+        ],
+        "threads_quarter_end": [
+          69,
+          69
+        ],
+        "worst_state_ms": 13.082
+      },
+      "findings": null,
+      "seconds": 601.178078167
+    },
+    {
+      "name": "churn",
+      "pass": true,
+      "rule": "alive; after each phase fds within +2, 0 zombies, no leftover children; RSS growth \u003c 30 MB",
+      "numbers": {
+        "attach_detach_children": [
+          1,
+          1
+        ],
+        "attach_detach_cycles": 1000,
+        "attach_detach_fds": [
+          10,
+          10
+        ],
+        "attach_detach_zombies": 0,
+        "create_close_children": [
+          1,
+          1
+        ],
+        "create_close_cycles": 1000,
+        "create_close_fds": [
+          10,
+          10
+        ],
+        "create_close_zombies": 0,
+        "requests_without_reply": 0,
+        "rss_mb_start_end": [
+          3.0625,
+          7.265625
+        ],
+        "split_resize_storms": 200,
+        "storms_children": [
+          1,
+          1
+        ],
+        "storms_fds": [
+          10,
+          10
+        ],
+        "storms_zombies": 0
+      },
+      "findings": null,
+      "seconds": 14.28375825
+    },
+    {
+      "name": "faults",
+      "pass": true,
+      "rule": "alive and answering after every fault; killed programs reaped; stalled and half-open clients cut off; unwritable state survives; a live socket is not taken over",
+      "numbers": {
+        "after_kill_children_zombies": [
+          0,
+          0
+        ],
+        "fds_before_after_client_faults": [
+          30,
+          30
+        ],
+        "half_request_state_ms": 0,
+        "half_requests_cut_after_10s": 50,
+        "killed_programs": 10,
+        "second_daemon_took_live_socket": false,
+        "stalled_client_cut_off": true,
+        "stalled_client_worst_state_ms": 22,
+        "unwritable_state_survived": true
+      },
+      "findings": null,
+      "seconds": 22.802556
+    },
+    {
+      "name": "protofuzz",
+      "pass": true,
+      "rule": "every request: reply or close within 2 s; no crash, no hang; works afterwards; RSS \u003c 500 MB",
+      "numbers": {
+        "closed_without_reply": 2050,
+        "daemon_deaths_by_kind": {},
+        "no_answer_in_2s_by_kind": {},
+        "replies": 17950,
+        "requests": 20000,
+        "rss_mb_end": 40.484375,
+        "works_after": true
+      },
+      "findings": null,
+      "seconds": 12.460150834
+    },
+    {
+      "name": "termfuzz",
+      "pass": true,
+      "rule": "alive; after hostile output and a reset each pane shows exactly the known screen; RSS \u003c 500 MB",
+      "numbers": {
+        "panes_exact_after_reset": 4,
+        "panes_finished": 4,
+        "peak_rss_mb": 22.3125,
+        "state_ms_after": 0
+      },
+      "findings": null,
+      "seconds": 3.397345541
+    },
+    {
+      "name": "inputfuzz",
+      "pass": true,
+      "rule": "alive and answering; afterwards plain typing reaches the pane within 2 s",
+      "numbers": {
+        "chunks": 5000,
+        "tabs_after": 1,
+        "typing_after": true
+      },
+      "findings": null,
+      "seconds": 2.1176677919999998
+    },
+    {
+      "name": "restart",
+      "pass": true,
+      "rule": "every restart: same layout, agents resumed; programs from killed daemons do not pile up",
+      "numbers": {
+        "fake_programs_running_start_end": [
+          5,
+          5
+        ],
+        "restarts": 50,
+        "restarts_ok": 50
+      },
+      "findings": null,
+      "seconds": 5.089421125
+    }
+  ]
+}

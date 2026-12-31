@@ -1,0 +1,53 @@
+Two stacks from macOS's own hang report of 2026-12-24 (30 samples over 3 s), kernel 27.3.0 xnu-13432.61.2.
+
+Process:          phfake [77986] [unique pid 12061169] (zombie)
+Shared Cache:     None
+Architecture:     arm64
+Parent:           launchd [1]
+Num samples:      30 (1-30)
+Note:             Terminated (zombie) for 30 samples
+Num threads:      1
+
+  Thread 0x3a0d44c    30 samples (1-30)    priority 26 (base 26)    last ran 23802.905s ago
+  <thread QoS unspecified (requested user interactive), process unclamped, IO tier 0>
+  30  <truncated backtrace> 1-30
+   *30  ??? (kernel.release.t6000 + 16836) [0xfffffe000bc2c1c4] 1-30
+     *30  ??? (kernel.release.t6000 + 15072) [0xfffffe000bc2bae0] 1-30
+       *30  ??? (kernel.release.t6000 + 15836) [0xfffffe000bc2bddc] 1-30
+         *30  ??? (kernel.release.t6000 + 311964) [0xfffffe000bc7429c] 1-30
+           *30  ??? (kernel.release.t6000 + 804888) [0xfffffe000bcec818] 1-30
+             *30  ??? (kernel.release.t6000 + 785932) [0xfffffe000bce7e0c] 1-30
+               *30  ??? (kernel.release.t6000 + 6441732) [0xfffffe000c24cb04] 1-30
+                 *30  vn_revoke + 292 (kernel.release.t6000 + 2805576) [0xfffffe000bed4f48] 1-30
+                   *30  ??? (kernel.release.t6000 + 2760444) [0xfffffe000bec9efc] 1-30
+                     *30  ??? (kernel.release.t6000 + 2763896) [0xfffffe000becac78] 1-30
+                       *30  ??? (kernel.release.t6000 + 6616356) [0xfffffe000c277524] 1-30
+                         *30  lck_mtx_sleep + 212 (kernel.release.t6000 + 495724) [0xfffffe000bca106c] 1-30
+                           *30  ??? (kernel.release.t6000 + 613128) [0xfffffe000bcbdb08] 1-30
+                             *30  ??? (kernel.release.t6000 + 618432) [0xfffffe000bcbefc0] (suspended) 1-30
+
+
+Process:          ls [23423], waiting ever since
+
+  Thread 0x4e34f3c    30 samples (1-30)    priority 31 (base 31)    last ran 19951.233s ago
+  <thread QoS default (requested user interactive), process unclamped, jetsam priority 180 (requested 180, assertion 0), process memory limit 0MB, IO tier 0>
+  30  start + 6652 (dyld + 204688) [0x190218f90] 1-30
+    30  ??? (ls + 5388) [0x10426550c] 1-30
+      30  ??? (ls + 5940) [0x104265734] 1-30
+        30  __fts_open + 336 (libsystem_c.dylib + 73180) [0x190317ddc] 1-30
+          30  <patched truncated backtrace> 1-30
+            30  fstatat + 8 (libsystem_kernel.dylib + 62612) [0x1902b7494] 1-30
+             *30  ??? (kernel.release.t6000 + 13432) [0xfffffe000bc2b478] 1-30
+               *30  ??? (kernel.release.t6000 + 2021452) [0xfffffe000be1584c] 1-30
+                 *30  ??? (kernel.release.t6000 + 8096816) [0xfffffe000c3e0c30] 1-30
+                   *30  ??? (kernel.release.t6000 + 2914040) [0xfffffe000beef6f8] 1-30
+                     *30  ??? (kernel.release.t6000 + 2728128) [0xfffffe000bec20c0] 1-30
+                       *30  ??? (kernel.release.t6000 + 2731712) [0xfffffe000bec2ec0] 1-30
+                         *30  ??? (kernel.release.t6000 + 2738168) [0xfffffe000bec47f8] 1-30
+                           *30  ??? (kernel.release.t6000 + 3148280) [0xfffffe000bf289f8] 1-30
+                             *30  ??? (kernel.release.t6000 + 3135556) [0xfffffe000bf25844] 1-30
+                               *30  ??? (kernel.release.t6000 + 2819472) [0xfffffe000bed8590] 1-30
+                                 *30  ??? (kernel.release.t6000 + 2774484) [0xfffffe000becd5d4] 1-30
+                                   *30  ??? (kernel.release.t6000 + 6616356) [0xfffffe000c277524] 1-30
+                                     *30  lck_mtx_sleep + 212 (kernel.release.t6000 + 495724) [0xfffffe000bca106c] 1-30
+                                       *30  ??? (kernel.release.t6000 + 613128) [0xfffffe000bcbdb08] 1-30

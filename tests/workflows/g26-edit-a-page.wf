@@ -1,0 +1,66 @@
+# `ph edit FILE` opens a page to be edited, in the places that `ph view` has and with a file for comments too. What he
+# types is in the file once he saves it, and a name that is not there yet is a new file. A page that he reads
+# is never changed. What cannot be edited is an error, with
+# nothing opened. The program that shows and edits pages took the place of a reader of ph's own.
+ref: the host user, 27 December 2026: "yes", to replacing ph view "as soon as it can do all that ph view does"
+newtab S /bin/sh
+write doc.md "# Plan\n\nFirst we build it."
+write code.rs "fn main() {}"
+term G 160 40 +shader
+expect clients=1 tabs=1
+phrun V edit --split doc.md
+expect V.code=0 tab.1.panes=S,p2 focus=p2 G.screen~="NORMAL  doc.md" V.out~="p2\n/" V.out~="/notes/doc-1.txt"
+type p2 "GoThen we sell it."
+termkeys G Escape
+expect G.screen~="doc.md [+]"
+say S clear; cat doc.md; echo looked-$((1+1))
+expect S.text~="First we build it.\nlooked-2"
+type p2 ":w\r"
+expect G.screen~="written" G.screen!~="[+]"
+say S clear; cat doc.md; echo looked-$((1+2))
+expect S.text~="First we build it.\nThen we sell it.\nlooked-3"
+type p2 ":q\r"
+expect tab.1.panes=S
+say S clear; cat notes/doc-1.txt; echo looked-$((2+2))
+expect S.text~="no notes\nlooked-4"
+# A new file.
+phrun W edit --split new.md --json
+expect W.code=0 focus=p3 G.screen~="NORMAL  new.md" W.out~="\"pane\":\"p3\""
+type p3 "ihello"
+termkeys G Escape
+type p3 ":wq\r"
+expect tab.1.panes=S
+say S clear; cat new.md; echo looked-$((2+3))
+expect S.text~="hello\nlooked-5"
+# Reading never changes the page. The host user, after the trial of 27 December 2026: "It seems that i ended up being abel to
+# edit a file on read only. is this expected?"
+phrun X view --split new.md
+expect focus=p4 G.screen~="READING  new.md"
+type p4 "iOh, xddcw"
+termkeys G Escape
+type p4 "q"
+expect tab.1.panes=S
+say S clear; cat new.md; echo looked-$((3+3))
+expect S.text~="hello\nlooked-6"
+# Escape is a key of the page also before that has been drawn, for one who types on at once: ph took it for the end of the page,
+# as for a program with no use for it, and the words were gone.
+write slow.sh "#!/bin/sh\nsleep 1; exec $PH_EDITOR_BIN \"$@\""
+say S clear; chmod +x slow.sh; PH_EDITOR_BIN=$PWD/slow.sh $PH_BIN edit fast.md
+expect focus=p5 p5.over=S
+termkeys G i a t Space o n c e Escape : w q Enter
+expect@5 focus=S tab.1.panes=S
+say S clear; cat fast.md; echo looked-$((4+4))
+expect S.text~="at once\nlooked-8"
+# What opens nothing.
+phrun A edit code.rs
+expect A.code=1 A.err~="code.rs is no Markdown, and only that is edited here; ph view shows it"
+phrun B edit none/page.md
+expect B.code=1 B.err~="no file none/page.md, and none can be made there"
+phrun C edit
+expect C.code=1 C.err~="usage: ph edit"
+termclose G
+expect clients=0
+phrun D edit doc.md
+expect D.code=1 D.err~="ph edit needs a window that shows pictures" tab.1.panes=S
+say S clear; ls notes/open | wc -l; echo looked-$((3+4))
+expect S.text~="       0\nlooked-7"

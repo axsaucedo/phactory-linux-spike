@@ -1,0 +1,85 @@
+# Where the numbers end, cells go on. The shader is told of 16 tabs and of 20
+# panes in a tab; what is past them is drawn in cells for this client too, the
+# focused pane is always told, and nothing slides then. Two windows of
+# different sizes each show their own part of the one layout, with nothing
+# old beside it. A new font size arrives with the next size of the window.
+ref: own
+term G 240 60 +shader
+expect clients=1 tabs=1 G.fx=on
+phrun R rename-tab 1 t1
+newtab T2 fake agent
+phrun R rename-tab 2 t2
+newtab T3 fake agent
+phrun R rename-tab 3 t3
+newtab T4 fake agent
+phrun R rename-tab 4 t4
+newtab T5 fake agent
+phrun R rename-tab 5 t5
+newtab T6 fake agent
+phrun R rename-tab 6 t6
+newtab T7 fake agent
+phrun R rename-tab 7 t7
+newtab T8 fake agent
+phrun R rename-tab 8 t8
+newtab T9 fake agent
+phrun R rename-tab 9 t9
+newtab T10 fake agent
+phrun R rename-tab 10 t10
+newtab T11 fake agent
+phrun R rename-tab 11 t11
+newtab T12 fake agent
+phrun R rename-tab 12 t12
+newtab T13 fake agent
+phrun R rename-tab 13 t13
+newtab T14 fake agent
+phrun R rename-tab 14 t14
+newtab T15 fake agent
+phrun R rename-tab 15 t15
+newtab T16 fake agent
+phrun R rename-tab 16 t16
+newtab T17 fake agent
+phrun R rename-tab 17 t17
+newtab T18 fake agent
+phrun R rename-tab 18 t18
+expect G.fx.tabs=16 G.fx.front=none G.fx.tab.16.state=idle G.row.0~=" 17 t17 " G.row.0~=" 18 t18 " G.logos.0~="other idle, other idle"
+# Tab 18 is in front: a tile in cells. Tab 16 has none, the shader draws it.
+expect G.sgr.197.0~="48;2;" G.sgr.173.0!~="48;2;"
+say T17 ask
+expect G.fx.tabs=16 G.row.0~=" 17 t17 " G.logos.0~="other blocked, other idle"
+tab 1
+expect G.fx.front=1 G.fx.tabs=16 G.sgr.197.0!~="48;2;"
+split p1 h q1 fake agent
+split p1 v q2 fake agent
+split q1 v q3 fake agent
+split p1 h q4 fake agent
+split q2 h q5 fake agent
+split q1 h q6 fake agent
+split q3 h q7 fake agent
+split p1 v q8 fake agent
+split q4 v q9 fake agent
+split q2 v q10 fake agent
+split q5 v q11 fake agent
+split q1 v q12 fake agent
+split q6 v q13 fake agent
+split q3 v q14 fake agent
+split q7 v q15 fake agent
+split p1 h q16 fake agent
+split q8 h q17 fake agent
+split q4 h q18 fake agent
+split q9 h q19 fake agent
+expect G.fx.panes=20 G.fx.moving=0
+split q2 h q20 fake agent
+split q10 h q21 fake agent
+expect G.fx.panes=20 G.fx.active=1 G.fx.moving=0 G.fx.pane.1.state=idle
+focus p1
+expect G.fx.panes=20 G.fx.active=1 G.fx.pane.1=0,1,30,15 G.fx.moving=0
+expect G.fx.pane.1.box=rest G.fx.pane.20.box=rest
+# A smaller window: the larger one keeps nothing old, and each is told its own size.
+term S 100 30 +shader
+expect clients=2 cols=100 S.fx.window=100,30 S.fx.grid=100,30 G.fx.window=240,60 G.fx.grid=100,30
+expect G.row.40= G.row.59= G.sgr.150.1="\x1b[0m" S.fx.set=240
+termsize G 240 60 20 41
+expect cols=240 G.fx.cell=20x41 G.fx.grid=240,60 S.fx.window=100,30 S.fx.grid=240,60
+expect G.row.58~="╯" S.row.29~="╰──"
+termsize S 100 29
+expect rows=29 cols=100 S.fx.grid=100,29 G.row.40=

@@ -1,0 +1,41 @@
+# An agent has stalled when it works for longer than the limit with no turn ended and no
+# worker of its own started or finished. Its screen is no measure: Claude Code shows a clock
+# that runs on, also over a command that hangs. It is told once, until it goes on.
+ref: own
+size 120 40
+# The folder of the test is in ph's own repository, where a commit of this minute would count as a step (j19).
+write .git "none"
+newtab A fake agent
+expect A.state=idle
+say A work
+expect A.state=working
+phbg W wait --any --stall 100
+# Its screen goes on changing.
+advance 60000
+say A 1m 0s
+advance 30000
+say A 1m 30s
+expect W.code= A.text~="1m 30s"
+# A worker comes, and one goes: each is a step forward.
+say A report state=working,id=a1,title=docs
+expect A.children~="docs"
+advance 60000
+say A report state=clear,id=a1
+expect A.children!~="docs"
+advance 90000
+expect W.code=
+say A 3m 0s
+advance 15000
+expect W.code=0 W.out~="A stalled: works for 100 seconds with no turn ended and no worker started or finished\nsince "
+# Once: the next wait does not end on the same. (One without a number says that it still stands, j25.)
+phbg X wait --any --stall 100 --since W.since
+advance 200000
+expect X.code=
+# It goes on, and stalls again.
+say A finish
+expect X.code=0 X.out~="A done"
+say A work
+expect A.state=working
+phbg Y wait --any --stall 2
+advance 3000
+expect Y.code=0 Y.out~="A stalled: works for "

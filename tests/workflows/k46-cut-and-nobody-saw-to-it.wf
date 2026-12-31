@@ -1,0 +1,50 @@
+# ph could not tell a session to go on, since its conversation cannot be resumed, and the phantom does not start after the
+# restart, or does nothing: 10 minutes later each of those is a row in his list, with what it worked on. Before that there is none,
+# since the phantom may be at it.
+ref: the owner, 26 December 2026, of what a restart cut, that checking it and resuming it is the phantom's job, and their ok to "what a restart cut goes on again" on 27 December 2026 (briefs of the phantom)
+ref: the owner, 27 December 2026, in the phantom's brief six-rpis.md: "each one that was cut is told to go on", and their "yes." to the plan in .github/adrs/005-crash/README.md, with "4 at a time and the phantom first". Until then the phantom sent them all on ("what a restart cut goes on again", 27 December 2026)
+write phantom/.transcript "/an-older-talk"
+size 200 40
+newtab A /bin/sh
+say A claude --session-id lost-a
+expect@10 A.state=idle
+newtab B /bin/sh
+say B claude --session-id lost-b
+expect@10 B.state=idle
+newtab C /bin/sh
+say C claude --session-id lost-c
+expect@10 C.state=idle
+newtab D fake:claude agent --session-id s-d
+newtab S /bin/sh
+phrun R rename-tab 1 apples
+phrun R rename-tab 2 berries
+phrun R rename-tab 3 cherries
+phrun P phantom
+expect@15 phantom.state=working
+say phantom finish
+expect phantom.state=done
+phrun O about A round 3, ends at the tag
+phrun O about B the bench
+say A work
+say B work
+say C work
+expect A.state=working B.state=working C.state=working D.state=idle
+restart
+expect@15 A.text~="No conversation found" B.text~="No conversation found" C.text~="No conversation found" D.state=idle
+phrun W waiting
+expect W.out!~="work was running" W.out!~="cut by"
+advance 590000
+phrun W waiting
+expect W.out!~="work was running" W.out!~="cut by"
+advance 11000
+phrun W waiting
+expect W.out~="cut by a restart of ph at " W.out~=", was: round 3, ends at the tag" W.out~=", was: the bench" W.out~="ph stopped or was killed, work was running" W.out!~="\nD "
+phrun J waiting --json
+expect J.out~="\"group\":\"broke\""
+# It goes on: its row is read.
+say A claude --session-id s-a
+expect@10 A.state=idle
+say A work
+expect A.state=working
+phrun W waiting
+expect W.out!~="round 3" W.out~="the bench" unhandled=0

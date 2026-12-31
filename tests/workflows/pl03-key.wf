@@ -1,0 +1,110 @@
+# A plugin has one key after the prefix, which opens its view about the folder of the pane in front, in the place that
+# it names. In a popup the key again closes it. ph's own keys win, the digits too, and of two plugins with one key the
+# first by name has it. A view that cannot open says why in the status line. C-a ? lists the keys of plugins.
+# The plugin that is too big had the key b until 26 December 2026, when that became ph's own: C-a b hides a tab. The owner of the page that proposed it: "ok lets try this."
+ref: own
+term T 160 40
+newtab S /bin/sh
+write make.sh "mkdir -p plugins/alpha plugins/beta plugins/own plugins/nine plugins/side plugins/right plugins/none plugins/gone plugins/where plugins/big; printf '#!/bin/sh\\necho \"$PH_PLUGIN in $PWD\"; [ -x \"$PH_BIN\" ] && echo has-ph; read x\\n' > plugins/alpha/view; chmod +x plugins/alpha/view; echo ma''de"
+say S /bin/sh make.sh
+expect S.text~="made"
+write plugins/alpha/plugin.conf "about = the first\nkey = t\nview = ./view\nsize = 50x50"
+write plugins/beta/plugin.conf "about = the second\nkey = t\nview = /bin/cat"
+write plugins/own/plugin.conf "about = wants split\nkey = s\nview = /bin/cat"
+write plugins/nine/plugin.conf "about = wants a digit\nkey = 9\nview = /bin/cat"
+write plugins/side/plugin.conf "about = below\nkey = y\nplace = below\nview = /bin/cat"
+write plugins/right/plugin.conf "about = right\nkey = Y\nplace = right\nview = /bin/cat"
+write plugins/none/plugin.conf "about = no view\nkey = v"
+write plugins/gone/plugin.conf "about = not installed\nkey = G\nview = no-such-program"
+write plugins/where/plugin.conf "about = nowhere\nkey = u\nview = /bin/cat\nplace = moon"
+write plugins/big/plugin.conf "about = too big\nkey = r\nview = /bin/cat\nsize = 200x10"
+say S cd /usr/lib
+expect S.cwd=/usr/lib
+termkeys T C-a t
+expect popup=p3 focus=p3 T.screen~="╭─ alpha ─" p3.text~="alpha in /usr/lib\nhas-ph" p3.box=40,10,80,19
+termkeys T C-a t
+expect popup= focus=S
+gone p3
+# Only after the prefix, and only as it is.
+termkeys T t C-t C-a C-t
+expect popup= focus=S unhandled=1
+phrun P press "C-a t"
+expect P.code=0 popup=p4
+termkeys T Escape
+expect popup=
+# Over another popup it takes its place, and ph's own takes its.
+phrun P popup /bin/cat
+expect popup=p5
+termkeys T C-a t
+expect popup=p6 T.screen~="╭─ alpha ─"
+gone p5
+termkeys T C-a ?
+expect@20 popup=p7 T.screen~="╭─ keys ─"
+gone p6
+termkeys T a l p h a
+expect@20 p7.text~="C-a t         alpha: the first" p7.text!~="split right"
+termkeys T Enter
+expect@20 popup=p8 p8.text~="alpha in"
+termkeys T Escape
+# ph's own.
+termkeys T C-a s
+expect tab.2.panes=S,p9 popup=
+kill p9
+# Beside the pane in front.
+termkeys T C-a y
+expect tab.2.panes=S,p10 focus=p10 p10.pos=1,21
+kill p10
+termkeys T C-a Y
+expect tab.2.panes=S,p11 focus=p11 p11.pos=81,2 p11.cwd=/usr/lib
+kill p11
+termkeys T C-a v
+expect T.row.39~="no line view = COMMAND in /" popup=
+termkeys T C-a G
+expect T.row.39~=" gone no program no-such-program on the PATH (/" T.row.39~="…" popup=
+termkeys T C-a u
+expect T.row.39~="place = moon is not popup, right, below or tab" popup=
+termkeys T C-a r
+expect T.row.39~="\"200x10\" is not two shares of the window" popup=
+termkeys T C-a B
+expect unhandled=2
+# Over a quick prompt's agent, which waits under it.
+termkeys T C-a Space o n e Enter
+expect@20 popup=p13 p13.text~="prompt \" one\""
+termkeys T C-a t
+expect popup=p14 p14.text~="alpha in"
+termkeys T C-a t
+expect popup=p13
+phrun K keys --json
+expect K.out~="{\"command\":\"ph press C-a t\",\"does\":\"alpha: the first\",\"key\":\"C-a t\"}" K.out!~="the second" K.out!~="wants"
+phrun K set prefix=C-b
+phrun H help
+expect H.out~="  ph alpha                      the first (C-b t)" H.out!~="the second ("
+# A plugin that goes while its view is open leaves the view alone, and its key is free.
+write plugins/alpha/plugin.conf "about = no key now"
+phrun H help
+expect H.out~="the second (C-b t)"
+kill p13
+expect popup=
+# ph press takes any one character, as typing does, and says why a view cannot open.
+type S "\x03"
+say S mkdir $PH_DIR/plugins/accent $PH_DIR/plugins/aa; echo ma''de2
+expect S.text~="made2"
+write plugins/accent/plugin.conf "key = é\nview = /bin/cat"
+phrun P press "C-a é"
+expect P.code=0 T.screen~="╭─ accent ─"
+termkeys T Escape
+expect popup=
+phrun P press "C-a G"
+expect P.code=1 P.err~="ph: gone: no program no-such-program on the PATH (/" popup=
+phrun P press "C-a u"
+expect P.code=1 P.err~="ph: where: place = moon is not popup, right, below or tab"
+phrun P press "C-a B"
+expect P.code=1 P.err~="no key of ph's: \"C-a B\""
+# One with no view does not keep a key from one that has.
+write plugins/aa/plugin.conf "about = no view here\nkey = t\nrun = /bin/echo"
+phrun P press "C-a t"
+expect P.code=0 T.screen~="╭─ beta ─"
+termkeys T Escape
+expect popup=
+phrun H help
+expect H.out~="no view here" H.out!~="no view here (" H.out~="the second (C-b t)"

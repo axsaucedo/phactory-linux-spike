@@ -1,0 +1,19 @@
+# Tabs and panes from the keyboard, as in the tmux prefix table.
+ref: tmux
+size 120 40
+attach
+newtab A
+newtab B
+newtab C
+keys C-a 1
+expect active=1 focus=A
+keys C-a n
+expect active=2 focus=B
+keys C-a p C-a p
+expect active=3 focus=C
+keys C-a c
+expect tabs=4 active=4
+keys C-a s
+expect tab.4.panes~=","
+keys C-a x
+expect tab.4.panes!~=","

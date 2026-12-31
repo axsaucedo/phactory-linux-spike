@@ -1,0 +1,15 @@
+# Feature 4. A stream carries only its own pane's output, and each stream
+# starts with that pane's redraw.
+ref: own
+size 120 40
+attach
+newtab A
+newtab B
+say B echo before
+expect B.text~="before"
+stream sa A 0
+stream sb B 0
+say A flood 1000
+say B echo only-b
+expect@10 sa.last=999 sa.gaps=0 sb.out~="only-b" sa.out!~="only-b" sb.lines=0
+expect sa.first=R sb.first=R sb.redraw~="before"

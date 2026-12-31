@@ -1,0 +1,21 @@
+# A session whose agent is the program of its pane, and not started in a shell, ends with an error after the restart: it is missing too.
+ref: a critic's trial of the look after a restart
+size 160 45
+newtab S /bin/sh
+newtab C /bin/sh
+say C claude --session-id lost-c
+newtab D fake:claude agent --session-id lost-d
+expect@10 C.state=idle D.state=idle
+restart
+expect@20 C.text~="No conversation found" D.state=error
+# The line waits in the terminal until claude has ended and the shell reads again.
+say C echo shell-$((1+1))
+expect C.text~="shell-2"
+# The shell of C still runs, so ph looks once more a minute later.
+advance 76000
+advance 61000
+write looked.sh "until [ $(grep -c '\"op\":\"back\"' ph.log) -ge $1 ]; do sleep 0.1; done; echo looked-$1"
+say S sh looked.sh 1
+expect S.text~="looked-1"
+readlog
+expect log~="the session C: its agent is not there" log~="the session D: its program ended with 1"

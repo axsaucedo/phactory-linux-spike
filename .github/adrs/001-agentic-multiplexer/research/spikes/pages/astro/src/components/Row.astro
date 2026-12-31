@@ -1,0 +1,5 @@
+---
+interface Props { id: string; n: string; title: string; round?: number }
+const { id, n, title, round } = Astro.props;
+---
+<review-row id={id} round={round}><h3>{n}. {title}</h3><slot /></review-row>

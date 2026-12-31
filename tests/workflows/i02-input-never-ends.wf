@@ -1,0 +1,23 @@
+# A paste whose end marker got lost is closed after 5 s with nothing typed,
+# and typing works again. A sequence that never completes is dropped after
+# the same time and never typed. A lone ESC from a terminal that has no
+# kitty keys is the Escape key at once.
+ref: tmux
+term T 120 40
+expect clients=1 tabs=1
+newtab K fake keylog
+expect K.text~="keys ready"
+termraw T "\x1b[200~lost"
+advance 1000
+expect K.text!~="all="
+advance 5000
+expect@8 K.text~="all=\\x1b[200~lost\\x1b[201~"
+termkeys T a
+expect K.text~="201~a"
+termraw T "\x1b[<0;10;"
+advance 6000
+termkeys T b
+expect K.text~="201~ab"
+# The raw request is a terminal without kitty keys.
+outer "\x1b"
+expect K.text~="201~ab\\x1b[27u"

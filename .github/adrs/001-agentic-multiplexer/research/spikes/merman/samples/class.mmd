@@ -1,0 +1,13 @@
+classDiagram
+    class Pane {
+        +id: number
+        +title: text
+        +close()
+    }
+    class Tab {
+        +panes: list
+        +split()
+    }
+    class Terminal
+    Tab "1" *-- "many" Pane : holds
+    Pane <|-- Terminal

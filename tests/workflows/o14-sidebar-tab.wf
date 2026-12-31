@@ -1,0 +1,27 @@
+# Tab changes between projects and tabs in the overview, from wherever he is in the list, and he stays there. In the
+# sidebar it did so too until 26 December 2026, when the lists left it: there it is nothing now, and in a pane what it was.
+# 26 December 2026: C-a w opens with the cursor in the search now, so an arrow comes first here, which leads into the list, where
+# letters are keys. The owner, after his first trial: "when i press c-a w, itshould autmoatically be on the search, unlike the sidebar".
+# 26 December 2026: Tab in the sidebar goes to its other list, the tabs (sv01). The owner, after his first trial: "that's what the tab can do for toggling".
+ref: the owner, 2026-12-25: "I want to be able to toggle with tab on the side menu between project and tabs"; and on 2026-12-26, "projets view is completly uselessso we can probably drop that"
+term T 140 40
+expect clients=1 tabs=1
+newtab A fake agent
+newtab K fake keys
+expect K.text~="keys ready"
+termkeys T C-a w Up
+expect list_at=A T.screen!~="│ 2 "
+termkeys T Tab
+expect list_at=A T.screen~="│ 2 "
+termkeys T Tab
+expect list_at=A T.screen!~="│ 2 "
+termkeys T Escape
+expect view=
+termkeys T Tab
+expect K.text~="got \\t"
+termkeys T C-a m Tab
+expect side_at=K view= T.row.1~="╭─ tabs ─"
+termkeys T Tab
+expect view= T.row.8~="Nothing waits for you."
+phrun L set
+expect L.out~="group    projects" unhandled=0

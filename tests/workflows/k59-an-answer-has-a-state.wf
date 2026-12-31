@@ -1,0 +1,140 @@
+# Each answer on the Phactory Floor has a state that the Floor can show: ph has it, the phantom has read it, a session has it or why not.
+# The Floor names each by an id and may send it again when it heard nothing: nothing arrives twice, also not when ph was killed in
+# between. An answer that ph was typing into a session as it stopped is said to be not known, and is not typed again.
+# The Floor is a stand-in here (phfake floor), and ph's own hook is run as Claude Code runs it.
+ref: the principle for every screen (adrs/agents.md, "An answer on the Floor has a state"): each answer has a state that can be seen, and none arrives twice
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent
+write floor.sh "exec $PH_FAKE floor"
+write see.sh "jq -r '.answers[] | [.id, .state, (.before | tostring), .why] | join(\" \") | rtrimstr(\" \")' phantom/answers.json; jq -r '\"it does \" + .phantom.does' phantom/answers.json; echo seen-$((1+1))"
+write count.sh "grep -c \"$1\" phantom/page-comments.txt; echo counted-$((1+1))"
+write quick.sh "while read -r id at; do jq --arg i $id --argjson t $at '.answers[] | select(.id == $i) | .arrived - $t' phantom/answers.json; done < phantom/sent | sort -n | head -1 | awk '{ print ($1 >= 0 && $1 < 100) ? \"in time\" : \"late: \" $1 }'"
+term T 200 45 +shader
+expect clients=1 A.state=idle
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR" phantom.state=working
+# 1. ph has it at once, and the file says so before ph answers. The phantom is at work, and the second stands behind the first.
+type p4 "send@a1 Publish the shop: yes\r"
+expect@5 p4.text~="sent a1: typed, in the file: arrived"
+type p4 "send@a2 Delete it all: no\r"
+expect@5 p4.text~="sent a2: typed, in the file: arrived"
+say S clear; sh see.sh; sh quick.sh
+expect@5 S.text~="a1 arrived 0\na2 arrived 1\nit does work\nseen-2\nin time"
+# The same id again adds nothing, and another text under it is refused.
+type p4 "send@a1 Publish the shop: yes\r"
+expect@5 p4.text~="sent a1: arrived, in the file: arrived"
+type p4 "send@a1 Publish the shop: no\r"
+expect@5 p4.text~="the id a1 stands for another answer already; nothing was sent"
+say S clear; sh count.sh Publish
+expect@5 S.text~="1\ncounted-2"
+# Five minutes later the phantom still works, and has not read them.
+advance 300000
+say S clear; sh see.sh
+expect@5 S.text~="a1 arrived 0\na2 arrived 1\nit does work\nseen-2"
+# Its hook hands them over.
+phbg W phantom-wait
+expect@15 W.code=2 W.err~="Publish the shop: yes\nDelete it all: no"
+say phantom finish
+expect@5 phantom.state=done
+say S clear; sh see.sh
+expect@5 S.text~="a1 read 0\na2 read 0\nit does rest\nseen-2"
+type p4 "send@a2 Delete it all: no\r"
+expect@5 p4.text~="sent a2: read, in the file: read"
+# 2. ph is killed before the phantom has read it, and the Floor sends it again: one arrives, and is read. That they typed it is not
+# known any more, and the state says so.
+type p4 "send@b1 Merge it: yes\r"
+expect@5 p4.text~="sent b1: typed, in the file: arrived"
+crash
+term U 200 45 +shader
+expect@20 U.screen~="FLOOR" p4.text~="FLOOR"
+type p4 "send@b1 Merge it: yes\r"
+expect@5 p4.text~="sent b1: arrived, in the file: arrived"
+say S clear; sh count.sh Merge
+expect@5 S.text~="1\ncounted-2"
+phbg X phantom-wait
+expect@15 X.code=2 X.err~="ph saw no key of the host user for it" X.err~="Merge it: yes" X.err!~="typed this" X.err!~="Publish"
+say S clear; sh see.sh
+expect@5 S.text~="b1 read 0 without proof that you typed it\n"
+# 3. A file that cannot be written: one sentence, nothing is sent, and the same id goes once it can be.
+say S clear; mkdir phantom/answers.json.tmp; echo made-$((1+1))
+expect S.text~="made-2"
+type p4 "send@c1 Spend it: yes\r"
+expect@5 p4.text~="sent c1: cannot write"
+say S clear; rmdir phantom/answers.json.tmp; chmod 400 phantom/page-comments.txt; sh count.sh Spend
+expect@5 S.text~="0\ncounted-2"
+type p4 "send@c2 Install it: yes\r"
+expect@5 p4.text~="sent c2: cannot write"
+say S clear; chmod 600 phantom/page-comments.txt; sh count.sh Install; sh see.sh
+expect@5 S.text~="0\ncounted-2" S.text~="b1 read 0 without proof that you typed it\nit does" S.text~="seen-2"
+type p4 "send@c1 Spend it: yes\r"
+expect@5 p4.text~="sent c1: typed, in the file: arrived"
+type p4 "send@c2 Install it: yes\r"
+expect@5 p4.text~="sent c2: typed, in the file: arrived"
+# 4. Into a session: once, whatever became of it.
+write said.sh "$PH_BIN read A --history | grep -c 'yes, go on' > said$1; [ -n \"$2\" ] && cmp said$1 said$2 && echo the-same; grep -c 'yes, go on' mandate-ledger.md; echo counted-$((1+1))"
+type p4 "enter@e1 A j7w yes yes, go on\r"
+expect@10 p4.text~="entered: taken" A.text~="yes, go on"
+say S clear; sh said.sh 1
+expect@5 S.text~="1\ncounted-2"
+type p4 "enter@e1 A j7w yes yes, go on\r"
+expect@5 p4.text~="entered: entered"
+say S clear; sh said.sh 2 1
+expect@5 S.text~="the-same\n1\ncounted-2"
+type p4 "enter@e1 A j7w no yes, go on\r"
+expect@5 p4.text~="the id e1 stands for another answer already; nothing was typed"
+say A finish
+expect@5 A.state=done
+type A "half a li"
+type p4 "enter@e2 A j7w yes yes, more\r"
+expect@5 p4.text~="may have a line there that they have not sent"
+type A "ne\r"
+expect@5 A.text~="said: half a line"
+advance 11000
+type p4 "enter@e2 A j7w yes yes, more\r"
+expect@5 p4.text~="entered: not entered: "
+expect A.text!~="yes, more"
+say S clear; sh see.sh
+expect@5 S.text~="e1 entered 0\ne2 not entered 0 " S.text~="c1 arrived 0\nc2 arrived 1\n"
+# 5. ph stopped in the middle of it: as the file stands then. One into a session is not known and never typed, one that had not reached the phantom is sent.
+phrun O set panel=off
+expect O.code=0
+write stands.sh "s() { printf %s \"$1\" | shasum -a 256 | cut -c1-64; }; echo \"{\\\"answers\\\":[{\\\"id\\\":\\\"f1\\\",\\\"pane\\\":\\\"A\\\",\\\"sum\\\":\\\"$(s 'yes j7w yes, push')\\\",\\\"state\\\":\\\"arrived\\\"},{\\\"id\\\":\\\"f2\\\",\\\"sum\\\":\\\"$(s 'Tag it: yes')\\\",\\\"state\\\":\\\"sending\\\"},{\\\"id\\\":\\\"f3\\\",\\\"sum\\\":\\\"$(s 'Spend it: yes')\\\",\\\"state\\\":\\\"sending\\\"}]}\" > phantom/answers.json; echo stands-$((1+1))"
+say S clear; grep -c 'Publish\|Merge\|go on' phantom/answers.json; sh stands.sh
+expect@5 S.text~="0\nstands-2"
+restart
+term V 200 45 +shader
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+expect@20 V.screen~="FLOOR" focus=phantom
+say S clear; sh see.sh
+expect@5 S.text~="f1 not known 0 ph stopped while it was typed\nf3 arrived 0\nit does"
+type p5 "enter@f1 A j7w yes yes, push\r"
+expect@5 p5.text~="entered: not known: ph stopped while it was typed"
+expect A.text!~="yes, push"
+type p5 "send@f2 Tag it: yes\r"
+expect@5 p5.text~="sent f2: typed, in the file: arrived"
+# 6. The command, for a program that has no socket of its own.
+type p5 "run@g1 Try it: yes\r"
+expect@10 p5.text~="ran g1: typed"
+type p5 "run@g1 Try it: yes\r"
+expect@10 p5.text~="ran g1: arrived"
+phrun E floor --is x
+expect E.code=1 E.err~="it is ph floor [--id ID]"
+phrun F floor --id x
+expect F.code=1 F.err~="only the program beside the phantom sends an answer"
+# 7. A card of a session goes to no other one that has its pane's name by now.
+newtab B fake:claude agent --session-id one-1
+expect@10 B.state=idle B.session=one-1
+type p5 "enter@h1@one-1 B j7w yes yes, delete\r"
+expect@10 p5.text~="entered: taken" B.text~="yes, delete"
+kill B
+gone B
+newtab B fake:claude agent --session-id two-2
+expect@10 B.state=idle B.session=two-2
+type p5 "enter@h2@one-1 B j7w yes yes, delete\r"
+expect@5 p5.text~="another session than the one that asked is in pane B now"
+expect B.text!~="yes, delete" B.state=idle
+type p5 "enter@h3@two-2 B j7w yes yes, delete\r"
+expect@10 B.text~="yes, delete" B.state=working

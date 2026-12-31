@@ -1,0 +1,104 @@
+# ph setup in a terminal goes through the pieces and asks: what it is for, how
+# it stands, what exactly would change, and a question. Enter means yes for
+# files in ph's own folder and no for the owner's configs. At the end it says
+# what was done and which flag does the rest later. Ctrl-C at a question ends
+# it with everything before it done and nothing half-written. Signing is asked
+# for after the identity is named; security and codesign are stand-ins.
+#
+# HOME is a folder of the test, as in s02: S is a shell that has it.
+ref: own
+size 140 190
+newtab S /bin/sh
+write rc "source ~/.aliases\n[[ -z $TMUX ]] && { tmux attach || tmux new; }\n"
+write fresh.sh "rm -rf home; mkdir -p home/.config/ghostty home/.config/nvim bin; cp rc home/.zshrc; echo 'font-size = 14' > home/.config/ghostty/config\necho 'alias cdp=\"cd ~/code\"' > home/.aliases; echo '{}' > home/.claude.json\nprintf '#!/bin/sh\\npwd > %s/ran\\necho \"{\\\\\"projects\\\\\":{\\\\\"$(pwd -P)\\\\\":{\\\\\"hasTrustDialogAccepted\\\\\":true}}}\" > ~/.claude.json\\n' $PWD > bin/claude; printf '#!/bin/sh\\necho \"  1) ABC \\\\\"Apple Development: Ada Example (T1)\\\\\"\"\\n' > bin/security; printf '#!/bin/sh\\nfor a; do :; done; [ $1 = -dv ] && [ ! -e \"$a/signed\" ] && echo Signature=adhoc >&2; [ $1 = --force ] && touch \"$a/signed\"; true\\n' > bin/codesign; chmod +x bin/*\nb=target/helper/φactory.app/Contents/MacOS; mkdir -p $b; cp $PH_NOTIFY_HELPER $b/phactory-notify; cp -Rp home/ was"
+write env.sh "sh fresh.sh; export HOME=$PWD/home SHELL=/bin/zsh PATH=$PWD/bin:$PATH; unset XDG_CONFIG_HOME ZDOTDIR PH_DIR CLAUDE_CONFIG_DIR\nlines() { grep -c '' home/.zshrc home/.config/ghostty/config | cut -d: -f2 | tr '\\n' ' '; }\nset -- done; clear"
+write n.sh "#!/bin/sh\n# mine\nterminal-notifier\n"
+write hooks "{\"hooks\":{\"Notification\":[{\"hooks\":[{\"command\":\"~/n.sh\"}]}]}}"
+say S . ./env.sh
+expect@5 S.text="sh-3.2$"
+# Only Enter: ph's own files are written and nothing of the owner's changes.
+say S $PH_BIN setup
+expect@5 S.text~="shader: lines, tabs" S.text~="now: no ~/.ph/ghostty.conf" S.text~="would write ~/.ph/phactory-" S.text~="do it? [Y/n]"
+type S "\r"
+expect@5 S.text~="wrote ~/.ph/ghostty.conf" S.text~="ghostty: has Ghostty" S.text~="would add to the end of ~/.config/ghostty/config:" S.text~="    config-file = ?~/.ph/ghostty.conf" S.text~="do it? [y/N]"
+type S "\r"
+expect@5 S.text~="would write ~/.ph/prompt.zsh"
+type S "\r"
+expect@5 S.text~="zshrc prompt: " S.text~="    [[ -z $PH_PANE ]] || source ${PH_DIR:-$HOME/.ph}/prompt.zsh"
+type S "\r"
+expect@5 S.text~="now: you have a cdp of your own in ~/.aliases"
+type S "\r"
+# The line that starts tmux is told and not asked: only he can change it.
+expect@5 S.text~="line 2 of ~/.zshrc starts tmux in a pane of ph too" S.text~="if [[ -z $PH_PANE ]]; then" S.text~="to do it: by hand" S.text~="would write ~/.config/nvim/after/plugin/ph.lua"
+type S "\r"
+expect@5 S.text~="would copy it to ~/.ph/φactory.app"
+type S "\r"
+expect@5 S.text~="would start claude once in ~/.ph"
+type S "\r"
+expect@5 S.text~="done now: shader, prompt\n" S.text~="skipped: ghostty        later: ph setup --ghostty" S.text~="skipped: neovim         later: ph setup --neovim" S.text~="skipped: trust          later: ph setup --trust"
+# At the end it shows what he has chosen as flags, and offers to remember that.
+expect@5 S.text~="  --shader --prompt\n" S.text~="remember it, so that ph setup --again does the same after an upgrade, without asking? [Y/n]"
+type S "n\r"
+# Two of the files are the mandate and its ledger, since 26 December 2026: "let's integrate this in to the setup for ph" (k34).
+say S clear; echo "$(ls home/.ph | grep -c '')"; echo "$(diff -r home was)"
+expect@5 S.text~="6\nOnly in home: .ph\n"
+# Yes to all, also to a cdp in place of his own; what is not y or n is asked
+# again. What is done already is said and not asked.
+say S clear; $PH_BIN setup
+expect@5 S.text~="shader: lines, tabs and states drawn as light in Ghostty\n  done: " S.text~="ghostty: has Ghostty"
+type S "what\r"
+expect@5 S.text~="  y or n\n"
+type S "y\r"
+expect@5 S.text~="added to the end of ~/.config/ghostty/config" S.text~="zshrc prompt: "
+type S "YES\r"
+expect@5 S.text~="zshrc cdp: "
+type S "y\r"
+expect@5 S.text~="zshrc tmux: " S.text~="neovim: "
+type S "y\r"
+expect@5 S.text~="notify: "
+type S "y\r"
+expect@5 S.text~="  Apple Development: Ada Example (T1)" S.text~="codesign wants to sign" S.text~="sign it with that? [y/N]"
+type S "y\r"
+expect@5 S.text~="signed as Apple Development: Ada Example (T1)" S.text~="turn notifications on now?"
+type S "y\r"
+expect@5 S.text~="notifications are on (ph set mode=on)" S.text~="hook: one notification, not two" S.text~="trust: "
+type S "y\r"
+expect@5 S.text~="~/.ph is trusted now" S.text~="done now: ghostty, zshrc prompt, zshrc cdp, neovim, notify, trust\n" S.text~="skipped: zshrc tmux" S.text~="--zshrc-cdp --neovim --notify --sign --notifications --trust" S.text~="remember it"
+type S "\r"
+expect@5 S.text~="remembered in ~/.ph/setup.conf"
+say S clear; echo "$(lines)$(basename $(cat ran))"; $PH_BIN setup
+expect@5 S.text~="7 3 .ph\n" S.text~="done now: nothing" S.text!~="do it?" S.text!~="remember it"
+# A hook of his own that shows notifications too: ph leaves those two to it, by his yes.
+say S clear; mkdir -p home/.claude; cp n.sh home; cp hooks home/.claude/settings.json; $PH_BIN setup
+expect@5 S.text~="agents: Claude Code, Codex and Copilot know" S.text~="would add to the end of ~/.claude/CLAUDE.md:" S.text~="do it? [y/N]"
+type S "y\r"
+expect@5 S.text~="in ~/.claude/settings.json, so ph cannot tell" S.text~="do it? [y/N]"
+type S "y\r"
+expect@5 S.text~="now: ~/n.sh shows a notification too" S.text~="would run ph set hook=skip" S.text~="do it? [y/N]"
+type S "y\r"
+expect@5 S.text~="  ran ph set hook=skip" S.text~="--hook" S.text~="remember it"
+type S "\r"
+expect@5 S.text~="remembered in"
+# In brackets, or sh can say something between the two (n05).
+say S clear; (grep -c '' home/n.sh; $PH_BIN setup --check)
+expect@5 S.text~="4\nshader " S.text~="1 of 11 to do" S.text~="ph setup --again does what you chose before: --shader"
+# Mixed, and Ctrl-C at the fourth question.
+say S clear; sh fresh.sh; $PH_BIN setup
+expect@5 S.text~="shader: "
+type S "n\r"
+expect@5 S.text~="ghostty: "
+type S "y\r"
+expect@5 S.text~="wrote ~/.ph/ghostty.conf" S.text~="prompt: ph's colours"
+type S "n\r"
+expect@5 S.text~="zshrc prompt: "
+type S "\x03"
+expect@5 S.text~="stopped. What was done is whole" S.text~="done now: ghostty\n" S.text~="skipped: prompt "
+# In $(...) they are no jobs of the shell, which now and then says "child setpgid:
+# Operation not permitted" of one, between the numbers.
+say S echo "code $?"; echo "$(lines)$(cmp home/.zshrc rc && ls -A home/.ph | grep -c '')"
+expect@5 S.text~="code 130\n3 3 3\n"
+# The end of the input is no answer either.
+say S clear; $PH_BIN setup
+expect@5 S.text~="do it?"
+type S "\x04"
+expect@5 S.text~="stopped. " S.text~="done now: nothing"

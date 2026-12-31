@@ -1,0 +1,9 @@
+# On a Mac where Claude Code is gone the pane of a phantom that was used before says that it is not installed and that all else works, and how to go on or to switch the
+# phantom off. A new phantom says it on its card (k64). The ph is one of its own, whose PATH has no claude.
+ref: a stranger's install, 28 December 2026: "No such file or directory" says nothing to somebody who has just installed ph
+size 160 45
+newtab S /bin/sh
+write own.sh "H=$PH_RUN_DIR/c$$; mkdir -p $H/phantom; echo /an-older-talk > $H/phantom/.transcript; export HOME=$H PH_DIR=$H PH_SOCK=$H/s PATH=/usr/bin:/bin:/usr/sbin:/sbin; unset PH_PANE PH_NO_PHANTOM\n$PH_BIN daemon $PH_SOCK $H/layout.json $H/log.jsonl > /dev/null 2>&1 &\nuntil $PH_BIN ls > /dev/null 2>&1; do sleep 0.1; done; $PH_BIN new -n E /bin/sh > /dev/null; until $PH_BIN read phantom 2> /dev/null | grep -q '3 times'; do sleep 0.2; done; $PH_BIN read phantom; $PH_BIN kill-server --force; wait; rm -r $H; echo over-$((1+1))"
+say S clear; sh own.sh
+expect@30 S.text~="over-2"
+expect S.text~="Claude Code is not installed, or `claude` is not on the PATH." S.text~="Only the phantom needs it, and all else works" S.text~="ph set phantom=off turns it off" S.text!~="No such file"

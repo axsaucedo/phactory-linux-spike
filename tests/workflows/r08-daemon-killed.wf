@@ -1,0 +1,23 @@
+# A window whose daemon has died says so and exits with 1. "[detached]" means that everything
+# goes on without the window, and here the programs in the panes are gone. After C-a d and after
+# a stop on purpose it is still that. The tabs come back with the next ph, as it says.
+ref: own
+size 200 40
+newtab S /bin/sh
+newtab G /bin/sh
+write own.sh "export HOME=$PWD/home PH_SOCK=$PH_RUN_DIR/dies-$$.sock PH_DIR=$PWD/home/.ph PH_DEFAULT_CMD=/bin/sh SHELL=/bin/sh; unset PH_PANE\nmkdir -p home; echo $PH_SOCK > sock; clear"
+write end.sh "p=$(sed -n 's/^ph: daemon pid \\([0-9]*\\) on .*/\\1/p' home/.ph/daemon.log | tail -1)\n[ -n \"$p\" ] && kill -$1 $p; echo sent $1"
+say S . ./own.sh; $PH_BIN; echo "code $?"
+expect@8 S.text~="φactory"
+type S "\x01d"
+expect@5 S.text~="[detached]\ncode 0"
+say S clear; $PH_BIN; echo "code $?"
+expect@8 S.text~="φactory"
+say G clear; sh end.sh KILL
+expect@5 S.text~="ph: the daemon has died, and with it the programs in its panes; type ph to have the tabs and folders back" S.text~="daemon.log may say why)" S.text~="\ncode 1" S.text!~="[detached]"
+say S clear; $PH_BIN; echo "code $?"
+expect@8 S.text~="φactory" S.text~=" 1 "
+say G clear; sh end.sh TERM
+expect@5 S.text~="[detached]\ncode 0"
+say S clear; rm -f $PH_SOCK*; echo go''ne
+expect S.text~="gone"

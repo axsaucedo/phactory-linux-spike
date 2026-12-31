@@ -1,0 +1,48 @@
+# `ph view` shows Markdown as a page in a popup: pictures, so what can be checked
+# here is the line at its foot, what it sends, and what comes back. He scrolls,
+# searches, follows a link to another file and goes back, selects with the mouse
+# and has the text. The page changes its size with the window and stays where it was.
+# Restated 2026-12-25 with `--wait` gone ("Why it's not enabled for comments? does ph
+# need an extra parm to be passed?"): the foot offers `c note` on every page, and the
+# pane's name is the first line of what comes back.
+# Restated 2026-12-27 for md-editor, which took the place of ph's own reader. The host user: "yes", to replacing ph view "as
+# soon as it can do all that ph view does".
+ref: own
+newtab S /bin/sh
+write other.md "# The other page\n\nNothing much."
+write doc.md "# A page\n\nThe first words are here, and more of them.\n\n[the other page](other.md)\n\n```rust\nfn main() {}\n```"
+say S i=0; while [ $i -lt 60 ]; do i=$((i+1)); printf '\n## Part %s\n\nWords of part %s.\n' $i $i; done >> doc.md; echo done-$((1+1))
+expect S.text~="done-2"
+term G 120 40 +shader
+expect clients=1 tabs=1
+phrun V view --full doc.md
+expect V.code=0 V.out~="p2\n" popup=p2 G.row.3~="doc.md" G.screen~="READING  doc.md" G.screen~=" 1/249" G.programs~="," G.screen~="q closes"
+termkeys G C-d
+expect G.screen!~=" 1/249"
+type p2 "G"
+expect G.screen~="249/249"
+type p2 "/Words of part 7"
+expect G.screen~="/Words of part 7"
+termkeys G Enter
+expect G.screen~=" 37/249"
+type p2 "/of part\r"
+expect G.screen~=" 37/249"
+type p2 "nnN"
+expect G.screen~=" 41/249"
+# A click on the link, in pixels of a cell of 16 by 33: under the title and a line.
+type p2 "gg"
+expect G.screen~=" 1/249" G.modes~="pixels=1"
+termraw G "\x1b[<0;260;406M\x1b[<0;260;406m"
+expect G.screen~="READING  other.md" G.screen~="Backspace goes back"
+termkeys G Backspace
+expect G.screen~="READING  doc.md" G.screen~=" 5/249"
+# A drag over the first words.
+termraw G "\x1b[<0;176;322M\x1b[<32;300;322M\x1b[<32;1800;322M\x1b[<0;1800;322m"
+expect G.screen~="copied" G.clip="The first words are here, and more of them."
+type p2 "G"
+termkeys G Escape
+expect G.screen~="249/249"
+termsize G 100 30
+expect p2.size~="88x" G.screen~="249/249"
+type p2 "q"
+expect popup= G.programs= G.modes!~="pixels"

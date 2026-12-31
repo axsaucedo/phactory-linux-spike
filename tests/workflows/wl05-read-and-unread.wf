@@ -1,0 +1,57 @@
+# A row is not taken away when he has dealt with it: it is marked read, goes dim and stays in its place. Enter, which opens
+# its session, and Backspace mark it read, a question too; D makes it unread; X marks all. What is read is in no count, and
+# ph focus --waiting does not go there. It is in the history at once.
+# 27 December 2026: one group, "needs you", the newest at the top. The owner, of a second one: "later sounds uselss tho. no? Either it needs me or i've dismissed it."
+ref: the owner, 2026-12-27: "instead of just disappearing into hsitory, thi is more of a rolling menu, where as soon as i press enter or dismiss in one of those, then it gets marked as red, so it goes dim for example, and then i can do shift+d to undismiss", and of the key: "what about backspace, that's more intuitive no?"
+size 140 40
+newtab S /bin/sh
+newtab A fake:claude agent --session-id s-a
+newtab B fake:claude agent --session-id s-b
+newtab C fake:claude agent --session-id s-c
+term T 140 40
+focus S
+say A needs a login
+expect@5 A.kind=needs
+advance 60000
+say B needs a name
+expect@5 B.kind=needs
+say C work
+say C finish
+expect@5 C.state=done
+# The newest is at the top.
+termkeys T C-a m
+expect side_at=C T.row.7~="NEEDS YOU                    3" T.row.11~="a name" T.row.13~="a login" T.row.39~="▲ 2 blocked" T.row.39~="● 1 done"
+# Backspace on a question: dim, in its place, and counted no more. The next unread one is selected.
+termkeys T j Backspace
+expect side_at=A T.row.7~="NEEDS YOU                    2" T.row.11~="a name" T.row.13~="a login" T.sgr.4.10~="38;2;150;150;150" T.row.39~="▲ 1 blocked"
+phrun W waiting
+expect W.out!~="a name" W.out~="a login"
+phrun H waiting --history
+expect H.out~="dismissed" H.out~="a name"
+# D, and it is unread again, with its age.
+termkeys T k D
+expect side_at=B T.row.7~="NEEDS YOU                    3" T.row.39~="▲ 2 blocked"
+phrun H waiting --history
+expect H.out="nothing left the list"
+# X marks all of them. They are there after a crash as well.
+termkeys T X
+expect T.row.8~="Nothing waits for you." T.screen~="a name" T.screen~="a login" T.screen~="finished" T.screen!~="NEEDS YOU" T.row.39!~="blocked" T.row.39!~="done"
+phrun N focus --waiting
+expect N.code=1
+crash
+term U 140 40
+expect U.row.8~="Nothing waits for you." U.screen~="a name" U.screen~="a login" U.screen~="finished"
+# Enter opens the session, and the row is read. That he is in that pane does not make read what he makes unread there.
+focus S
+say C work
+say C finish
+expect@5 C.state=done U.screen~="NEEDS YOU                    1"
+termkeys U C-a m
+expect side_at=C
+termkeys U Enter
+expect focus=C side_at= U.screen!~="NEEDS YOU" U.screen~="finished"
+termkeys U C-a m C-j k k k k D Escape
+expect side_at= U.screen~="NEEDS YOU                    1"
+focus S
+focus C
+expect U.screen~="NEEDS YOU                    1" unhandled=0

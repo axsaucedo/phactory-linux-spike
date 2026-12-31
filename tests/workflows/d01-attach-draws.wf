@@ -1,0 +1,13 @@
+# The real client, attached in a terminal, shows what the owner sees: the
+# tab bar on row 0, a box on all four sides of the pane with its label in
+# the active key colour, the status line on the last row, empty while there is nothing to say, and the cursor
+# where the pane's program left it. The terminal is in raw mode on the
+# alternate screen with kitty keys, paste, mouse and focus reporting on.
+ref: own
+term T 100 30
+expect clients=1 tabs=1 focus=p1 p1.size=98x26 p1.pos=1,2
+expect T.row.0~=" 1 d01-attach-draws" T.row.0!~="·" T.row.1~="╭─ phfake · d01-attach-draws" T.row.28~="╰────" T.row.29=
+expect T.sgr.0.1~="38;2;43;183;253" T.sgr.99.1~="38;2;43;183;253" T.sgr.0.28~="38;2;43;183;253" T.sgr.99.28~="38;2;43;183;253"
+expect T.row.2~="│$" T.cursor=3,2 T.cursor_visible=true T.tty=raw T.modes="alt=1 mouse=1 paste=1 focus=1 kitty=1"
+termkeys T e c h o Space h e l l o Enter
+expect p1.text~="hello" T.row.3="│hello                                                                                             │"

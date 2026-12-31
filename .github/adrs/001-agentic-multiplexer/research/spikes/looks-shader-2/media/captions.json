@@ -1,0 +1,572 @@
+[
+ {
+  "file": "iterm-today.mp4",
+  "title": "iTerm2: ph as it is today",
+  "look": "Real iTerm2, the same scene. No shaders there, so this is cells only.",
+  "group": "cells"
+ },
+ {
+  "file": "iterm-best.mp4",
+  "title": "iTerm2: the best cells can do",
+  "look": "Real iTerm2: tiles for tabs, the name and the line in your colours standing still, a working mark that turns in 4 steps, blocked and done on the pane's line.",
+  "group": "cells"
+ },
+ {
+  "file": "tabs-line.mp4",
+  "title": "Tabs: line",
+  "look": "A thin turning line under the tab in front. It stretches to the next tab. From the first mockup.",
+  "group": "tabs"
+ },
+ {
+  "file": "tabs-pill.mp4",
+  "title": "Tabs: pill",
+  "look": "The turning line goes all round the tab as a capsule. From the first mockup.",
+  "group": "tabs"
+ },
+ {
+  "file": "tabs-slant.mp4",
+  "title": "Tabs: slant",
+  "look": "Leaning blocks. From the first mockup.",
+  "group": "tabs"
+ },
+ {
+  "file": "tabs-wave.mp4",
+  "title": "Tabs: wave",
+  "look": "One line runs under every tab and rises over the one in front. Switching sends the hill along.",
+  "group": "tabs"
+ },
+ {
+  "file": "tabs-liquid.mp4",
+  "title": "Tabs: liquid",
+  "look": "A filled drop with dark letters. It thins while it flows and wobbles when it lands.",
+  "group": "tabs"
+ },
+ {
+  "file": "tabs-aurora.mp4",
+  "title": "Tabs: aurora",
+  "look": "No shape at all: light stands up from the line behind the name and sways.",
+  "group": "tabs"
+ },
+ {
+  "file": "tabs-glass.mp4",
+  "title": "Tabs: glass",
+  "look": "Tiles with a lit upper edge. A glint crosses the tile you arrive on.",
+  "group": "tabs"
+ },
+ {
+  "file": "tabs-lamp.mp4",
+  "title": "Tabs: lamp",
+  "look": "A small bar above the tab throws light down on its name.",
+  "group": "tabs"
+ },
+ {
+  "file": "tabs-neon.mp4",
+  "title": "Tabs: neon",
+  "look": "The letters themselves are the light. They catch like a tube when you arrive.",
+  "group": "tabs"
+ },
+ {
+  "file": "tabs-pixels.mp4",
+  "title": "Tabs: pixels",
+  "look": "Round pixels that twinkle, bright at the foot. They scatter and gather when you switch.",
+  "group": "tabs"
+ },
+ {
+  "file": "tabs-island.mp4",
+  "title": "Tabs: island",
+  "look": "All tabs in one dark capsule, the one in front a lit key. Needs 2 rows, so it costs you one row of screen.",
+  "group": "tabs"
+ },
+ {
+  "file": "border-line.mp4",
+  "title": "Pane line: full line",
+  "look": "A thin line with a soft glow. It ends before the title and starts again after it.",
+  "group": "border"
+ },
+ {
+  "file": "border-corners.mp4",
+  "title": "Pane line: corners",
+  "look": "Only the 4 corners are drawn.",
+  "group": "border"
+ },
+ {
+  "file": "border-top.mp4",
+  "title": "Pane line: top edge",
+  "look": "Only the edge with the title is drawn. States have less room to show.",
+  "group": "border"
+ },
+ {
+  "file": "border-tab.mp4",
+  "title": "Pane line: title tab",
+  "look": "The line climbs over the title, so the title sits in a tab of its own.",
+  "group": "border"
+ },
+ {
+  "file": "border-hidden.mp4",
+  "title": "Pane line: hidden until needed",
+  "look": "No line on a pane unless it has the focus or has news.",
+  "group": "border"
+ },
+ {
+  "file": "marks-orbit.mp4",
+  "title": "Marks: a light round the pane",
+  "look": "3 panes work: a light runs round each. Watch 20 s and ask whether it pulls at you.",
+  "group": "marks"
+ },
+ {
+  "file": "marks-breathe.mp4",
+  "title": "Marks: dots that breathe",
+  "look": "One dot for every state. The dot and the line of a working pane swell every few seconds.",
+  "group": "marks"
+ },
+ {
+  "file": "marks-spinner.mp4",
+  "title": "Marks: small turning ring",
+  "look": "A ring turns next to the word working, on panes and tabs. The lines stand still.",
+  "group": "marks"
+ },
+ {
+  "file": "marks-badge.mp4",
+  "title": "Marks: badges",
+  "look": "The state sits in a soft badge in the title. A sheen crosses the badge while it works.",
+  "group": "marks"
+ },
+ {
+  "file": "marks-tab.mp4",
+  "title": "Marks: tab only",
+  "look": "Nothing moves in the panes. Only the name of a working tab in the bar shimmers (tab 4).",
+  "group": "marks"
+ },
+ {
+  "file": "status-plain.mp4",
+  "title": "Status line: plain",
+  "look": "As today, with your usage numbers on the right (invented here). Halfway C-a is pressed.",
+  "group": "status"
+ },
+ {
+  "file": "status-segments.mp4",
+  "title": "Status line: segments",
+  "look": "Keys as key caps, states and usage as capsules. The usage capsule fills up.",
+  "group": "status"
+ },
+ {
+  "file": "status-hidden.mp4",
+  "title": "Status line: almost hidden",
+  "look": "Only usage, dim, and who needs you. The keys come when you press C-a.",
+  "group": "status"
+ },
+ {
+  "file": "popup-lift.mp4",
+  "title": "Popup: lift",
+  "look": "It rises over a dimmed screen that goes out of focus.",
+  "group": "popup"
+ },
+ {
+  "file": "popup-sheet.mp4",
+  "title": "Popup: sheet",
+  "look": "No backdrop. It unrolls from one bright edge.",
+  "group": "popup"
+ },
+ {
+  "file": "popup-spot.mp4",
+  "title": "Popup: spot",
+  "look": "The screen goes dark and a point of light opens into the popup. No line, only its light.",
+  "group": "popup"
+ },
+ {
+  "file": "glow-off.mp4",
+  "title": "Glow: off",
+  "look": "Lines and colours only, no light round them.",
+  "group": "glow"
+ },
+ {
+  "file": "glow-low.mp4",
+  "title": "Glow: low",
+  "look": "Half the light, close to the line.",
+  "group": "glow"
+ },
+ {
+  "file": "glow-medium.mp4",
+  "title": "Glow: medium",
+  "look": "The level of all other clips.",
+  "group": "glow"
+ },
+ {
+  "file": "glow-high.mp4",
+  "title": "Glow: high",
+  "look": "Nearly twice the light, and it reaches further in.",
+  "group": "glow"
+ },
+ {
+  "file": "title-three.mp4",
+  "title": "Name in front: your three colours",
+  "look": "The name turns through your blue, pink and purple, like the line. The state before it keeps its own colour.",
+  "group": "title"
+ },
+ {
+  "file": "title-rainbow.mp4",
+  "title": "Name in front: full rainbow",
+  "look": "The name turns through every hue. It passes amber and green too, which elsewhere mean blocked and done.",
+  "group": "title"
+ },
+ {
+  "file": "drift-3.mp4",
+  "title": "Colours rest after 3 s",
+  "look": "Typing for 3 s, then hands off. The colours roll to a stop 3 s after the last key and go on from there at the next one, about 15 s in.",
+  "group": "drift"
+ },
+ {
+  "file": "drift-5.mp4",
+  "title": "Colours rest after 5 s",
+  "look": "The same with 5 s. Proposed.",
+  "group": "drift"
+ },
+ {
+  "file": "drift-8.mp4",
+  "title": "Colours rest after 8 s",
+  "look": "The same with 8 s.",
+  "group": "drift"
+ },
+ {
+  "file": "drift-always.mp4",
+  "title": "Colours always turn",
+  "look": "They never stop, and Ghostty never rests.",
+  "group": "drift"
+ },
+ {
+  "file": "drift-off.mp4",
+  "title": "Colours stand still",
+  "look": "The battery mode. Light still flies when something changes.",
+  "group": "drift"
+ },
+ {
+  "file": "split.mp4",
+  "title": "Panes open and close",
+  "look": "As in round 1, with the new titles: letters and light travel with the pane.",
+  "group": "motion"
+ },
+ {
+  "file": "zoom.mp4",
+  "title": "Zoom and moving a divider",
+  "look": "A pane fills the tab and goes back over the others.",
+  "group": "motion"
+ },
+ {
+  "file": "cells-plain.mp4",
+  "title": "No shader: ph as it is today",
+  "look": "The same scene in cells only.",
+  "group": "cells"
+ },
+ {
+  "file": "cells-best.mp4",
+  "title": "No shader: the best cells can do",
+  "look": "Colours stand still, the working mark turns in 4 steps, blocked and done colour the pane's line.",
+  "group": "cells"
+ },
+ {
+  "file": "still-iterm-today.jpg",
+  "title": "iTerm2: ph as it is today",
+  "look": "Real iTerm2, the same scene. No shaders there, so this is cells only.",
+  "group": "cells"
+ },
+ {
+  "file": "still-iterm-best.jpg",
+  "title": "iTerm2: the best cells can do",
+  "look": "Real iTerm2: tiles for tabs, the name and the line in your colours standing still, a working mark that turns in 4 steps, blocked and done on the pane's line.",
+  "group": "cells"
+ },
+ {
+  "file": "still-tabs-line.jpg",
+  "title": "Tabs: line",
+  "look": "A thin turning line under the tab in front. It stretches to the next tab. From the first mockup.",
+  "group": "tabs"
+ },
+ {
+  "file": "still-tabs-pill.jpg",
+  "title": "Tabs: pill",
+  "look": "The turning line goes all round the tab as a capsule. From the first mockup.",
+  "group": "tabs"
+ },
+ {
+  "file": "still-tabs-slant.jpg",
+  "title": "Tabs: slant",
+  "look": "Leaning blocks. From the first mockup.",
+  "group": "tabs"
+ },
+ {
+  "file": "still-tabs-wave.jpg",
+  "title": "Tabs: wave",
+  "look": "One line runs under every tab and rises over the one in front. Switching sends the hill along.",
+  "group": "tabs"
+ },
+ {
+  "file": "still-tabs-liquid.jpg",
+  "title": "Tabs: liquid",
+  "look": "A filled drop with dark letters. It thins while it flows and wobbles when it lands.",
+  "group": "tabs"
+ },
+ {
+  "file": "still-tabs-aurora.jpg",
+  "title": "Tabs: aurora",
+  "look": "No shape at all: light stands up from the line behind the name and sways.",
+  "group": "tabs"
+ },
+ {
+  "file": "still-tabs-glass.jpg",
+  "title": "Tabs: glass",
+  "look": "Tiles with a lit upper edge. A glint crosses the tile you arrive on.",
+  "group": "tabs"
+ },
+ {
+  "file": "still-tabs-lamp.jpg",
+  "title": "Tabs: lamp",
+  "look": "A small bar above the tab throws light down on its name.",
+  "group": "tabs"
+ },
+ {
+  "file": "still-tabs-neon.jpg",
+  "title": "Tabs: neon",
+  "look": "The letters themselves are the light. They catch like a tube when you arrive.",
+  "group": "tabs"
+ },
+ {
+  "file": "still-tabs-pixels.jpg",
+  "title": "Tabs: pixels",
+  "look": "Round pixels that twinkle, bright at the foot. They scatter and gather when you switch.",
+  "group": "tabs"
+ },
+ {
+  "file": "still-tabs-island.jpg",
+  "title": "Tabs: island",
+  "look": "All tabs in one dark capsule, the one in front a lit key. Needs 2 rows, so it costs you one row of screen.",
+  "group": "tabs"
+ },
+ {
+  "file": "still-border-line.jpg",
+  "title": "Pane line: full line",
+  "look": "A thin line with a soft glow. It ends before the title and starts again after it.",
+  "group": "border"
+ },
+ {
+  "file": "still-border-corners.jpg",
+  "title": "Pane line: corners",
+  "look": "Only the 4 corners are drawn.",
+  "group": "border"
+ },
+ {
+  "file": "still-border-top.jpg",
+  "title": "Pane line: top edge",
+  "look": "Only the edge with the title is drawn. States have less room to show.",
+  "group": "border"
+ },
+ {
+  "file": "still-border-tab.jpg",
+  "title": "Pane line: title tab",
+  "look": "The line climbs over the title, so the title sits in a tab of its own.",
+  "group": "border"
+ },
+ {
+  "file": "still-border-hidden.jpg",
+  "title": "Pane line: hidden until needed",
+  "look": "No line on a pane unless it has the focus or has news.",
+  "group": "border"
+ },
+ {
+  "file": "still-marks-orbit.jpg",
+  "title": "Marks: a light round the pane",
+  "look": "3 panes work: a light runs round each. Watch 20 s and ask whether it pulls at you.",
+  "group": "marks"
+ },
+ {
+  "file": "still-marks-breathe.jpg",
+  "title": "Marks: dots that breathe",
+  "look": "One dot for every state. The dot and the line of a working pane swell every few seconds.",
+  "group": "marks"
+ },
+ {
+  "file": "still-marks-spinner.jpg",
+  "title": "Marks: small turning ring",
+  "look": "A ring turns next to the word working, on panes and tabs. The lines stand still.",
+  "group": "marks"
+ },
+ {
+  "file": "still-marks-badge.jpg",
+  "title": "Marks: badges",
+  "look": "The state sits in a soft badge in the title. A sheen crosses the badge while it works.",
+  "group": "marks"
+ },
+ {
+  "file": "still-marks-tab.jpg",
+  "title": "Marks: tab only",
+  "look": "Nothing moves in the panes. Only the name of a working tab in the bar shimmers (tab 4).",
+  "group": "marks"
+ },
+ {
+  "file": "still-status-plain.jpg",
+  "title": "Status line: plain",
+  "look": "As today, with your usage numbers on the right (invented here). Halfway C-a is pressed.",
+  "group": "status"
+ },
+ {
+  "file": "still-status-segments.jpg",
+  "title": "Status line: segments",
+  "look": "Keys as key caps, states and usage as capsules. The usage capsule fills up.",
+  "group": "status"
+ },
+ {
+  "file": "still-status-hidden.jpg",
+  "title": "Status line: almost hidden",
+  "look": "Only usage, dim, and who needs you. The keys come when you press C-a.",
+  "group": "status"
+ },
+ {
+  "file": "still-popup-lift.jpg",
+  "title": "Popup: lift",
+  "look": "It rises over a dimmed screen that goes out of focus.",
+  "group": "popup"
+ },
+ {
+  "file": "still-popup-sheet.jpg",
+  "title": "Popup: sheet",
+  "look": "No backdrop. It unrolls from one bright edge.",
+  "group": "popup"
+ },
+ {
+  "file": "still-popup-spot.jpg",
+  "title": "Popup: spot",
+  "look": "The screen goes dark and a point of light opens into the popup. No line, only its light.",
+  "group": "popup"
+ },
+ {
+  "file": "still-glow-off.jpg",
+  "title": "Glow: off",
+  "look": "Lines and colours only, no light round them.",
+  "group": "glow"
+ },
+ {
+  "file": "still-glow-low.jpg",
+  "title": "Glow: low",
+  "look": "Half the light, close to the line.",
+  "group": "glow"
+ },
+ {
+  "file": "still-glow-medium.jpg",
+  "title": "Glow: medium",
+  "look": "The level of all other clips.",
+  "group": "glow"
+ },
+ {
+  "file": "still-glow-high.jpg",
+  "title": "Glow: high",
+  "look": "Nearly twice the light, and it reaches further in.",
+  "group": "glow"
+ },
+ {
+  "file": "still-title-three.jpg",
+  "title": "Name in front: your three colours",
+  "look": "The name turns through your blue, pink and purple, like the line. The state before it keeps its own colour.",
+  "group": "title"
+ },
+ {
+  "file": "still-title-rainbow.jpg",
+  "title": "Name in front: full rainbow",
+  "look": "The name turns through every hue. It passes amber and green too, which elsewhere mean blocked and done.",
+  "group": "title"
+ },
+ {
+  "file": "still-drift-3.jpg",
+  "title": "Colours rest after 3 s",
+  "look": "Typing for 3 s, then hands off. The colours roll to a stop 3 s after the last key and go on from there at the next one, about 15 s in.",
+  "group": "drift"
+ },
+ {
+  "file": "still-drift-5.jpg",
+  "title": "Colours rest after 5 s",
+  "look": "The same with 5 s. Proposed.",
+  "group": "drift"
+ },
+ {
+  "file": "still-drift-8.jpg",
+  "title": "Colours rest after 8 s",
+  "look": "The same with 8 s.",
+  "group": "drift"
+ },
+ {
+  "file": "still-drift-always.jpg",
+  "title": "Colours always turn",
+  "look": "They never stop, and Ghostty never rests.",
+  "group": "drift"
+ },
+ {
+  "file": "still-drift-off.jpg",
+  "title": "Colours stand still",
+  "look": "The battery mode. Light still flies when something changes.",
+  "group": "drift"
+ },
+ {
+  "file": "still-split.jpg",
+  "title": "Panes open and close",
+  "look": "As in round 1, with the new titles: letters and light travel with the pane.",
+  "group": "motion"
+ },
+ {
+  "file": "still-zoom.jpg",
+  "title": "Zoom and moving a divider",
+  "look": "A pane fills the tab and goes back over the others.",
+  "group": "motion"
+ },
+ {
+  "file": "still-cells-plain.jpg",
+  "title": "No shader: ph as it is today",
+  "look": "The same scene in cells only.",
+  "group": "cells"
+ },
+ {
+  "file": "still-cells-best.jpg",
+  "title": "No shader: the best cells can do",
+  "look": "Colours stand still, the working mark turns in 4 steps, blocked and done colour the pane's line.",
+  "group": "cells"
+ },
+ {
+  "file": "still-all-tabs.jpg",
+  "title": "All side by side: tabs",
+  "look": "The same moment in every style.",
+  "group": "tabs"
+ },
+ {
+  "file": "still-all-border.jpg",
+  "title": "All side by side: border",
+  "look": "The same moment in every style.",
+  "group": "border"
+ },
+ {
+  "file": "still-all-marks.jpg",
+  "title": "All side by side: marks",
+  "look": "The same moment in every style.",
+  "group": "marks"
+ },
+ {
+  "file": "still-all-status.jpg",
+  "title": "All side by side: status",
+  "look": "The same moment in every style.",
+  "group": "status"
+ },
+ {
+  "file": "still-all-popup.jpg",
+  "title": "All side by side: popup",
+  "look": "The same moment in every style.",
+  "group": "popup"
+ },
+ {
+  "file": "still-all-glow.jpg",
+  "title": "All side by side: glow",
+  "look": "The same moment in every style.",
+  "group": "glow"
+ },
+ {
+  "file": "still-all-title.jpg",
+  "title": "All side by side: title",
+  "look": "The same moment in every style.",
+  "group": "title"
+ }
+]

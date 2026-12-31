@@ -1,0 +1,21 @@
+# A program that asks where the mouse is in pixels (mode 1016) gets that, counted
+# from the corner of its own pane. The terminal is asked for pixels only while
+# such a program is in front, and one that is not Ghostty never is: there the
+# program gets the middle of the cell.
+ref: own
+term G 160 40 +shader
+expect clients=1 tabs=1 G.modes!~="pixels"
+phrun X popup --title over /bin/sh
+expect popup=p2
+say p2 stty raw -echo; printf '\033[?1002h\033[?1006h\033[?1016h'; printf ready; cat -v
+expect p2.text~="ready" p2.pos=17,6 G.modes~="pixels=1"
+# The box starts at column 17 and row 6, and a cell here is 16 by 33 pixels.
+termraw G "\x1b[<0;280;205M\x1b[<0;281;207m"
+expect p2.text~="[<0;8;7M" p2.text~="[<0;9;9m"
+kill p2
+expect popup= G.modes!~="pixels"
+# Cells again: a click on the tab bar and one in the pane are where they were.
+newtab N
+expect tabs=2 active=2
+termraw G "\x1b[<0;14;1M\x1b[<0;14;1m"
+expect active=1

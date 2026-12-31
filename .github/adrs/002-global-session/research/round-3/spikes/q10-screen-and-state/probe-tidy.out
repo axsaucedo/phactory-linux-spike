@@ -1,0 +1,90 @@
+lead
+
+real	0m0.482s
+user	0m0.173s
+sys	0m0.199s
+requests: 73
+[0,"sbx",["lead:idle"]]
+[1,"shop",["shop-main:working"]]
+[2,"search",["search-main:blocked"]]
+[3,"docs",["docs-main:blocked"]]
+[4,"infra",["infra-main:working"]]
+[5,"background",["shop-tests:working","infra-cost:done","infra-dns:done","docs-pics:done","docs-links:working","search-idea:done","search-bench:working","shop-old:done"]]
+--- run again: is it still, or does it move things
+[0,"sbx",["lead"]]
+[1,"shop",["shop-main"]]
+[2,"search",["search-main"]]
+[3,"docs",["docs-main"]]
+[4,"infra",["infra-main"]]
+[5,"background",["shop-tests","infra-cost","infra-dns","docs-pics","docs-links","search-idea","search-bench","shop-old"]]
+in front: lead
+--- headings closed
+shop-main
+ φactory   1 shop ✻    2 search ✻    3 docs ✻            ✻                 ✻ ✻ ✻ ✻ ✻ ✻
+╭─ overview ─────────────────────╮╭─ (•ᴗ•) ✻ working · claude · shop ────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ /  search                      ││agent s-shop-main ready                                                                                                               │
+│ +  New                         ││> work                                                                                                                                │
+│ @  Automations                 ││working...                                                                                                                            │
+│ #  Projects                    ││                                                                                                                                      │
+│ ────────────────────────────── ││                                                                                                                                      │
+│  ✻ lead · sbx                  ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│ search                   ▲ 3 ▸ ││                                                                                                                                      │
+│ docs                     ▲ 3 ▸ ││                                                                                                                                      │
+│ shop                     ● 3 ▸ ││                                                                                                                                      │
+│ infra                    ● 3 ▸ ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│                                ││                                                                                                                                      │
+│ ────────────────────────────── ││                                                                                                                                      │
+│ ~  projects                    ││                                                                                                                                      │
+│ =  Settings                    ││                                                                                                                                      │
+│ ?  Keys                        ││                                                                                                                                      │
+╰────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+                                                                                                                                               ▲ 2 blocked   ● 5 done   ϟ
+--- he says: show me the cost thing
+s-infra-cost	  1h claude infra              [infra-cost done] please do: cost of last month
+6
+["infra-cost",6,"infra","done","s-infra-cost","cost of last month"]
+infra-cost
+in front: infra-cost
+--- stop one and bring it back with its name
+["shop-old",5,"background","done","s-shop-old","an old try at prices"]
+s-shop-old	  1h claude shop               please do: an old try at prices
+shop-old
+["shop-old",7,"shop","idle","s-shop-old","an old try at prices"]
+--- close one that works: any word?
+exit 0
+--- restart
+[0,"sbx",["lead:idle:s-lead"]]
+[1,"shop",["shop-main:idle:s-shop-main"]]
+[2,"search",["search-main:idle:s-search-main"]]
+[3,"docs",["docs-main:blocked:s-docs-main"]]
+[4,"infra",["infra-main:idle:s-infra-main"]]
+[5,"background",["infra-dns:idle:s-infra-dns","docs-pics:idle:s-docs-pics","docs-links:idle:s-docs-links","search-idea:idle:s-search-idea","search-bench:idle:s-search-bench"]]
+[6,"infra",["infra-cost:idle:s-infra-cost"]]
+[7,"shop",["shop-old:idle:s-shop-old"]]

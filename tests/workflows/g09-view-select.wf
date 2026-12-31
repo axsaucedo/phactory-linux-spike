@@ -1,0 +1,25 @@
+# What he selects in a page of `ph view` stands in its picture on the colour that the
+# shader knows for a selection, rgb 50,34,77. The cells of the picture say in which
+# rows, by being bold, which nobody sees: only there does the shader look. The text he gets is by letter, as before, and
+# other terminals are told the same.
+# Restated 2026-12-27 for md-editor, which took the place of ph's own reader. The host user: "yes", to replacing ph view "as
+# soon as it can do all that ph view does".
+# Restated 2026-12-27: until then the ground of those cells said it, which would show now that a page paints no ground. The host
+# user, of the board and then of ph view and ph edit: "it seems all the backgrounds re solid, but i expect also to have he same
+# opacity", "i'd say yes". That the sign is bold is md-editor's choice, for him to review; that a selection glows is as before.
+ref: own
+newtab S /bin/sh
+write doc.md "# A page\n\nThe first words are here, and more of them.\n\nAnother line of words."
+term G 120 40 +shader
+expect clients=1 tabs=1
+phrun V view --full doc.md
+expect V.code=0 popup=p2 G.row.3~="doc.md" G.screen~="q closes" G.fx.chosen=0 G.fx.neon=none
+termraw G "\x1b[<0;176;322M\x1b[<32;300;322M\x1b[<32;1800;322M"
+expect G.fx.chosen=1 G.fx.neon!~="none" G.sgr.30.9~="1;" G.sgr.30.9!~="48;2" G.sgr.30.12!~="1;" G.sgr.30.12!~="48;2"
+termraw G "\x1b[<0;1800;322m"
+expect G.screen~="copied" G.clip="The first words are here, and more of them." G.fx.chosen=1
+# Escape lets go of it, and the page is as it was.
+termkeys G Escape
+expect popup=p2 G.fx.chosen=0 G.fx.neon=none G.sgr.30.9!~="1;" G.sgr.30.9!~="48;2"
+type p2 "q"
+expect popup=

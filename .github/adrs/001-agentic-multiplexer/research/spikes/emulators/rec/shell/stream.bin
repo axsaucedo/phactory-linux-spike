@@ -1,0 +1,150 @@
+CLICOLOR_FORCE=1 ls -G /usr/bin | head -40
+for i in $(seq 0 15); do printf '\e[48;5;%dm %3d ' $i $i; done; printf '\e[0m\n'
+[0m[27m[24m[J% [K[?2004hCCLICOLOR_FORCE=1 ls -G /usr/bin | head -40[?2004l
+[31maa[39;49m[0m
+[31mactool[39;49m[0m
+[31maea[39;49m[0m
+[31mafclip[39;49m[0m
+[31mafconvert[39;49m[0m
+[31mafhash[39;49m[0m
+for i in $(seq 0 15); do printf '\e[48;5;%dm %3d ' $i $i; done; printf '\e[0m\n'
+[31mafida[39;49m[0m
+[31mafinfo[39;49m[0m
+[31mafktool[39;49m[0m
+[31mafplay[39;49m[0m
+[31mafscexpand[39;49m[0m
+[31magentxtrap[39;49m[0m
+[31magvtool[39;49m[0m
+[31malias[39;49m[0m
+[31mapp-sso[39;49m[0m
+[31mapplesingle[39;49m[0m
+[31mapply[39;49m[0m
+[31mapropos[39;49m[0m
+[31mar[39;49m[0m
+[31march[39;49m[0m
+[31marchiveutil[39;49m[0m
+[31mas[39;49m[0m
+[31masa[39;49m[0m
+[31mAssetCacheLocatorUtil[39;49m[0m
+[31mAssetCacheManagerUtil[39;49m[0m
+[31mAssetCacheTetheratorUtil[39;49m[0m
+[31massetutil[39;49m[0m
+[30m[41mat[39;49m[0m
+[31matos[39;49m[0m
+[30m[41matq[39;49m[0m
+[30m[41matrm[39;49m[0m
+[31matsutil[39;49m[0m
+[31mautomationmodetool[39;49m[0m
+[31mautomator[39;49m[0m
+[35mauval[39;49m[0m
+[31mauvaltool[39;49m[0m
+[31mavbanalyse[39;49m[0m
+[31mavbcapture[39;49m[0m
+[31mavbdiagnose[39;49m[0m
+[31mavbutil[39;49m[0m
+[0m[27m[24m[J% [K[?2004hffor i in $(seq 0 15); do printf '\e[48;5;%dm %3d ' $i $i; done; printf '\e[0m\n'[?2004l
+[48;5;0m   0 [48;5;1m   1 [48;5;2m   2 [48;5;3m   3 [48;5;4m   4 [48;5;5m   5 [48;5;6m   6 [48;5;7m   7 [48;5;8m   8 [48;5;9m   9 [48;5;10m  10 [48;5;11m  11 [48;5;12m  12 [48;5;13m  13 [48;5;14m  14 [48;5;15m  15 [0m
+[0m[27m[24m[J% [K[?2004hpprintf '\e[1mbold\e[0m \e[2mfaint\e[0m \e[3mitalic\e[0m \e[4munder\e[0m \e[7minverse\e[0m \e[38;2;255;100;0mtruecolor\ [Kee[0m\n'[?2004l
+[1mbold[0m [2mfaint[0m [3mitalic[0m [4munder[0m [7minverse[0m [38;2;255;100;0mtruecolor[0m
+[0m[27m[24m[J% [K[?2004hppython3 -c "print('long-line-' * 40)"[?2004l
+echo 'wide: 日本語のテキスト 中文 한국어 | end'
+long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-
+[0m[27m[24m[J% [K[?2004heecho 'wide: 日本語のテキスト 中文 한국어 | end'[?2004l
+wide: 日本語のテキスト 中文 한국어 | end
+[0m[27m[24m[J% [K[?2004heecho 'emoji: 😀 🚀 ✅ ❤[7m<fe0f>[27m 👍🏽 👨[7m<200d>[27m👩[7m<200d>[27m👧 🇩🇪 | end'[?2004l
+emoji: 😀 🚀 ✅ ❤️ 👍🏽 👨‍👩‍👧 🇩🇪 | end
+[0m[27m[24m[J% [K[?2004heecho 'combining: e[7m<0301>[27m a[7m<0308>[27m n[7m<0303>[27m | end'[?2004l
+combining: é ä ñ | end
+[0m[27m[24m[J% [K[?2004hggit -C ghostty log --graph --oneline --color=always -25 | cat[?2004l
+* [33m58deb5fb[m fix typos in libghostty-vt 1.1 release notes
+* [33md515910e[m libghostty-vt v1.1.0
+* [33m983d5961[m terminal: fix crash when cloneRow is used without managed mem space
+* [33meab9d18b[m input: add optional key event field for Win32 event metadata
+* [33mba53121d[m input: fixes for win32 key records on non-US layouts
+*   [33md7af3385[m libghostty-vt: Fix CMake module for when static library is not present (#15579)
+[32m|[m[33m\[m  
+[32m|[m * [33m61e61e0c[m libghostty-vt: Fix CMake module for when static library is not present
+[32m|[m[32m/[m  
+* [33m498244d9[m Update VOUCHED list (#15577)
+* [33mf042126a[m terminal: only unwrap above a prompt on 133;A
+* [33m89b48beb[m terminal: test a prompt ending a soft wrap without redraw
+* [33mee952501[m terminal: clear every row of a wrapped line for redraw=last
+* [33m2f1c682b[m command: don't let the child inherit fds above stderr
+* [33mcc975a40[m terminal: fix resize crash when a row doesn't fit in its new page
+* [33mda95e03b[m libghostty: restored snapshot keeps long graphemes on a full page
+* [33m50930a4f[m Revert "ci: run libghostty-vt tests on macOS 14"
+* [33m96631854[m terminal: fix out-of-bounds read in large bitmap allocations
+* [33m6127d17b[m terminal: resize without reflow no longer loops when a row fails to copy
+* [33m23d4f275[m build(deps): bump cachix/cachix-action from 17 to 18
+* [33m45b9942a[m libghostty-vt: add terminal data for modifyOtherKeys state 2
+* [33med86457e[m libghostty-vt: expose the XTSHIFTESCAPE state
+* [33m83a98fa8[m terminal: grow bitmap memory when increaseCapacity's clone runs out
+* [33m9702d0f8[m terminal: answer DECDSR printer, UDK, keyboard, locator, macro and session status
+* [33m5b21dd02[m terminal: report modifyOtherKeys state via XTQMODKEYS
+* [33mf4686582[m core: reset the mouse shape when a mouse event changes the mods
+*   [33mb485449e[m libghostty: add trailing slash for Rust docs base rewrite (#15550)
+[34m|[m[35m\[m  
+[0m[27m[24m[J% [K[?2004h[0m[27m[24m[J% eecho 'wide after resize: 日本語 😀 | end'[?2004l
+wide after resize: 日本語 😀 | end
+[0m[27m[24m[J% [K[?2004h[0m[27m[24m[J% sseq 1 60[?2004l
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+26
+27
+28
+29
+30
+31
+32
+33
+34
+35
+36
+37
+38
+39
+40
+41
+42
+43
+44
+45
+46
+47
+48
+49
+50
+51
+52
+53
+54
+55
+56
+57
+58
+59
+60
+[0m[27m[24m[J% [K[?2004h

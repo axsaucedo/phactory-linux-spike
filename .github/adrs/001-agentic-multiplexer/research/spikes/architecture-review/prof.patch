@@ -1,0 +1,133 @@
+diff --color -ruN a/core.rs b/core.rs
+--- a/core.rs	2026-12-22 07:53:39
++++ b/core.rs	2026-12-22 07:53:39
+@@ -699,7 +699,7 @@
+         for (id, (b, chunks)) in std::mem::take(out) {
+             let Some(p) = self.panes.get_mut(&id) else { continue };
+             p.credit.give(chunks);
+-            p.term.vt_write(&b);
++            { let _t = crate::prof::T::new(6); p.term.vt_write(&b); }
+             p.keep_view();
+             p.cache = None;
+             p.learn_due.get_or_insert(Instant::now() + LEARN_AFTER);
+@@ -981,6 +981,7 @@
+                 Err(e) => e,
+             },
+             "version" => Reply::ok(),
++            "prof" => Reply::text(crate::prof::take()),
+             "get-buffer" => Reply { ok: true, text: self.buffer.clone(), ..Default::default() },
+             "kill-server" => {
+                 // Stop on purpose: forget the layout so the next start is empty.
+@@ -2049,6 +2050,7 @@
+             }
+         }
+         self.dirty = false;
++        let _tr = crate::prof::T::new(1);
+         let ready: Vec<usize> = (0..self.ui.len()).filter(|&i| self.ui[i].pane.is_none()).collect();
+         if ready.iter().any(|&i| self.ui[i].sub.queued() > CLIENT_BEHIND) {
+             self.dirty = true;
+@@ -2064,7 +2066,7 @@
+                 if let Some(p) = self.panes.get_mut(&id)
+                     && p.cache.is_none()
+                 {
+-                    p.cache = Some(draw::read_pane(&p.term));
++                    let _t = crate::prof::T::new(2); p.cache = Some(draw::read_pane(&p.term));
+                 }
+             }
+         }
+@@ -2073,11 +2075,11 @@
+         for i in ready {
+             let ascii = self.ui[i].ascii;
+             if frames[ascii as usize].is_none() {
+-                frames[ascii as usize] = Some(self.compose(ascii));
++                let a = crate::prof::NS[0].load(Ordering::Relaxed); { let _t = crate::prof::T::new(3); frames[ascii as usize] = Some(self.compose(ascii)); } crate::prof::INC.fetch_add(crate::prof::NS[0].load(Ordering::Relaxed) - a, Ordering::Relaxed);
+             }
+             let Some((g, c)) = &frames[ascii as usize] else { continue };
+             let title = format!("ph · {}", self.tab_title);
+-            let cl = &mut self.ui[i];
++            let _t = crate::prof::T::new(4); let cl = &mut self.ui[i];
+             let mut bytes = draw::diff(&cl.prev, g, cl.cursor.as_ref(), c);
+             // The window title names the tab in front; ST, not BEL, ends it.
+             if cl.title != title {
+@@ -2191,6 +2193,7 @@
+     // ---- snapshot ----
+ 
+     fn snapshot(&self, check_redraw: bool) -> serde_json::Value {
++        let _t = crate::prof::T::new(7);
+         use serde_json::json;
+         let rank_old = |m: &str| match m {
+             "working" => 1,
+@@ -2287,6 +2290,7 @@
+         if self.cfg.state_path.is_empty() || self.shutting.is_some() {
+             return;
+         }
++        let _t = crate::prof::T::new(5);
+         let Ok(b) = serde_json::to_vec(&self.saved()) else { return };
+         if b == self.last_saved && self.save_err.is_empty() {
+             return;
+diff --color -ruN a/main.rs b/main.rs
+--- a/main.rs	2026-12-22 07:53:39
++++ b/main.rs	2026-12-22 07:53:39
+@@ -7,6 +7,7 @@
+ mod draw;
+ mod input;
+ mod layout;
++mod prof;
+ mod proto;
+ mod pty;
+ mod screen;
+diff --color -ruN a/prof.rs b/prof.rs
+--- a/prof.rs	1970-01-01 01:00:00
++++ b/prof.rs	2026-12-22 07:53:39
+@@ -0,0 +1,16 @@
++use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
++// 0 process lookups, 1 render(whole), 2 read_pane, 3 compose, 4 diff+push, 5 save, 6 vt_write, 7 snapshot
++pub static NS: [AtomicU64; 8] = [const { AtomicU64::new(0) }; 8];
++pub static N: [AtomicU64; 8] = [const { AtomicU64::new(0) }; 8];
++/// lookups made inside compose only
++pub static INC: AtomicU64 = AtomicU64::new(0);
++pub struct T(usize, std::time::Instant);
++impl T { pub fn new(i: usize) -> T { T(i, std::time::Instant::now()) } }
++impl Drop for T { fn drop(&mut self) { NS[self.0].fetch_add(self.1.elapsed().as_nanos() as u64, Relaxed); N[self.0].fetch_add(1, Relaxed); } }
++pub fn take() -> String {
++    let names = ["lookup", "render", "read_pane", "compose", "diff", "save", "vt_write", "snapshot"];
++    let mut v = serde_json::json!({});
++    for i in 0..8 { v[names[i]] = serde_json::json!({"n": N[i].swap(0, Relaxed), "us": NS[i].swap(0, Relaxed) as f64 / 1000.0}); }
++    v["lookup_in_compose_us"] = serde_json::json!(INC.swap(0, Relaxed) as f64 / 1000.0);
++    v.to_string()
++}
+diff --color -ruN a/pty.rs b/pty.rs
+--- a/pty.rs	2026-12-22 07:53:39
++++ b/pty.rs	2026-12-22 07:53:39
+@@ -129,6 +129,7 @@
+ /// The process group in front on a pane's pty (the program the owner is
+ /// talking to: a shell, or what the shell started), or None.
+ pub fn foreground(master: RawFd) -> Option<i32> {
++    let _t = crate::prof::T::new(0);
+     // SAFETY: tcgetpgrp on a pty master we own.
+     let pg = unsafe { libc::tcgetpgrp(master) };
+     (pg > 0).then_some(pg)
+@@ -136,6 +137,7 @@
+ 
+ /// A process's short name ("zsh", "claude", "nvim").
+ pub fn name(pid: i32) -> String {
++    let _t = crate::prof::T::new(0);
+     let mut buf = [0u8; 256];
+     // SAFETY: proc_name writes at most the given size into buf.
+     let n = unsafe { libc::proc_name(pid, buf.as_mut_ptr().cast(), buf.len() as u32) };
+@@ -146,6 +148,7 @@
+ /// leader, so Neovim started by a notes app or an agent behind a wrapper
+ /// still counts.
+ pub fn group(pgid: i32) -> Vec<i32> {
++    let _t = crate::prof::T::new(0);
+     const PROC_PGRP_ONLY: u32 = 2; // sys/proc_info.h; not in the libc crate
+     let mut buf = vec![0i32; 256];
+     // SAFETY: proc_listpids writes at most buffersize bytes of pids into buf.
+@@ -173,6 +176,7 @@
+ 
+ /// The folder a process is in now.
+ pub fn cwd(pid: i32) -> Option<String> {
++    let _t = crate::prof::T::new(0);
+     // SAFETY: proc_vnodepathinfo is plain data; proc_pidinfo fills at most `size` bytes.
+     let mut info: libc::proc_vnodepathinfo = unsafe { std::mem::zeroed() };
+     let size = std::mem::size_of::<libc::proc_vnodepathinfo>() as i32;

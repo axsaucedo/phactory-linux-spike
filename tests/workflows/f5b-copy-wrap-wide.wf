@@ -1,0 +1,21 @@
+# Feature 5. A selection across a line the terminal wrapped copies the
+# original line with no newline at the wrap. A wide character is one
+# character: the cursor steps over it with one l, and it copies without a
+# padding space.
+ref: own
+size 20 10
+attach
+newtab A
+say A echo abcdefghijklmnopqrstuvwxyz0123
+expect A.text~="uvwxyz0123\n$"
+keys C-a [ k k 0 v j $ y
+buffer
+expect buffer="abcdefghijklmnopqrstuvwxyz0123"
+say A echo ab漢字cd
+expect A.text~="\nab漢字cd\n$"
+keys C-a [ k 0 l l v l y
+buffer
+expect buffer="漢字"
+keys C-a [ k 0 v $ y
+buffer
+expect buffer="ab漢字cd"

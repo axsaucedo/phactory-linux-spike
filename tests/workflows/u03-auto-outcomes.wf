@@ -1,0 +1,71 @@
+# How a run ended: what it wrote as the first word of $PH_RUN_DIR/outcome, and
+# without that file its exit code. The rest of the file is free: the path of a report,
+# numbers as JSON, words. Nothing to do is not a failure, and is not shown as one.
+# A run is three programs that macOS starts one after the other, and one start alone has taken
+# two seconds on a busy Mac, so what comes of a run is given 20 s.
+ref: own
+write now "2026-12-24 15:00"
+newtab S
+write report.md "# Found 3"
+phrun A auto add job --when "daily 07:00" --cmd "echo hello"
+phrun R auto run job
+expect R.out=job-20261224-1500
+expect@20 auto/runs.jsonl.last~="\"outcome\":\"ok\"" auto/runs.jsonl.last~="\"exit\":0" tabs=1
+phrun G auto log job job-20261224-1500
+expect G.out~="exit\nhello"
+phrun E auto edit job --cmd "exit 3"
+phrun R auto run job
+expect@20 R.out=job-20261224-1500-2 auto/runs.jsonl.last~="\"outcome\":\"failed\"" auto/runs.jsonl.last~="\"exit\":3" auto/runs.jsonl.last~="\"reason\":\"exit 3\""
+# One that failed stays, with its last screen, until the next.
+expect job.exit=3 job.shown=error
+phrun L auto
+expect L.out~="2026-12-24 15:00 failed" L.out~="overdue: exit 3"
+phrun J auto --json
+expect J.out~="\"overdue\":true"
+write a.sh "echo 'ok report.md {\"new\":3,\"seen\":40}' > $PH_RUN_DIR/outcome"
+phrun E auto edit job --cmd "sh a.sh"
+phrun R auto run job
+expect@20 auto/runs.jsonl.last~="\"outcome\":\"ok\"" auto/runs.jsonl.last~="/report.md\"" auto/runs.jsonl.last~="\"counters\":{\"new\":3,\"seen\":40}"
+phrun L auto
+expect L.out!~="overdue"
+write b.sh "echo nothing-to-do > $PH_RUN_DIR/outcome; exit 1"
+phrun E auto edit job --cmd "sh b.sh"
+phrun R auto run job
+expect@20 auto/runs.jsonl.last~="\"outcome\":\"nothing-to-do\""
+phrun L auto
+expect L.out~="nothing-to-do" L.out!~="overdue"
+write c.sh "echo blocked-on-owner which of the two > $PH_RUN_DIR/outcome"
+phrun E auto edit job --cmd "sh c.sh"
+phrun R auto run job
+expect@20 auto/runs.jsonl.last~="\"outcome\":\"blocked-on-owner\"" auto/runs.jsonl.last~="\"reason\":\"which of the two\""
+write d.sh "echo failed no network > $PH_RUN_DIR/outcome"
+phrun E auto edit job --cmd "sh d.sh"
+phrun R auto run job
+expect@20 auto/runs.jsonl.last~="\"outcome\":\"failed\"" auto/runs.jsonl.last~="\"reason\":\"no network\"" auto/runs.jsonl.last~="\"exit\":0"
+# Any other first word says nothing.
+write e.sh "echo fine > $PH_RUN_DIR/outcome"
+phrun E auto edit job --cmd "sh e.sh"
+phrun R auto run job
+expect@20 auto/runs.jsonl.last~="\"outcome\":\"ok\"" auto/runs.jsonl.lines=7
+# Over its time limit it is ended, and its pane goes.
+phrun E auto edit job --cmd "sleep 1000" --timeout 30s
+phrun R auto run job
+expect job.text~="sleep 1000"
+advance 30000
+expect@20 auto/runs.jsonl.last~="\"outcome\":\"failed\"" auto/runs.jsonl.last~="over its time limit of 30 s" tabs=1
+gone job
+# An agent that fails, and one that never says its state (Copilot) and so ends its run
+# with what it wrote. The daemon looks for that once a minute.
+phrun A auto add agent --when "daily 07:00" "Do it id=a-1"
+phrun R auto run agent
+expect agent.state=working
+say agent fail
+expect agent.state=error
+advance 2000
+expect@20 auto/runs.jsonl.last~="\"outcome\":\"failed\"" auto/runs.jsonl.last~="its agent failed"
+phrun A auto add quiet --when "daily 07:00" --agent copilot "Do it id=a-2"
+phrun R auto run quiet
+expect quiet.text~="copilot -i \"$(/bin/cat" auto/runs.jsonl.last~="\"session\":\"a-2\""
+write auto/runs/quiet-20261224-1500/outcome "ok"
+say quiet quit
+expect@20 auto/runs.jsonl.last~="\"outcome\":\"ok\"" auto/runs.jsonl.last~="\"agent\":\"copilot\""

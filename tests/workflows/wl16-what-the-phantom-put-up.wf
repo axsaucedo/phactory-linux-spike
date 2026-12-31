@@ -1,0 +1,58 @@
+# What the phantom has put up stays until it takes it out by its number: not gone with a message that the host user types to it, and not with
+# what the session of that pane said itself. And what a killed session had asked can be taken out, which nobody could answer.
+ref: found by the round on tasks and by the phantom, 28 December 2026: a question for the phantom's own pane ended with any Enter there, a question of a killed session stayed for ever, and ph waiting --drop PANE took out what the phantom had put up
+size 140 40
+newtab S /bin/sh
+newtab A fake:claude agent --session-id s-a
+newtab B fake:claude agent --session-id s-b
+phrun L set "phantom=ph new -n phantom --no-focus -- claude --session-id phantom-1"
+term T 140 40
+phrun L set sidebar=on
+phrun K phantom
+expect@10 phantom.state=idle
+focus S
+write ph.sh "clear; $PH_FAKE as phantom $PH_BIN waiting \"$@\"; echo \"$1 code $?\""
+# In the phantom's own pane: a message to it is no answer.
+say S sh ph.sh --add phantom "Which harbour comes first?"
+expect@5 S.text~="1\n--add code 0" T.row.7~="NEEDS YOU                    1"
+focus phantom
+termkeys T h e l l o Enter
+expect@5 phantom.text~="said: hello"
+sleep 500
+expect T.row.7~="NEEDS YOU                    1" T.screen~="Which harbour comes first?"
+focus S
+say S sh ph.sh --drop 1 "the north one"
+expect@5 S.text~="--drop code 0" T.row.8~="Nothing waits for you."
+# In another pane an Enter answers it, as before.
+say S sh ph.sh --add B "Round 2 now?"
+expect@5 T.row.7~="NEEDS YOU                    1"
+say B yes
+expect@5 T.row.8~="Nothing waits for you."
+# By the pane only what its session said goes. It says so without a key of the host user, as an Enter of theirs there is an answer.
+write cue.sh "to=$1; shift; $PH_BIN send $to \"$*\" --enter"
+say A needs a colour
+expect@5 A.kind=needs
+say S sh ph.sh --look B "The map is done"
+say S sh ph.sh --add B "Is the map right?"
+expect@5 T.screen~="Is the map right?"
+say S sh cue.sh B needs a name
+expect@5 B.kind=needs
+say S sh ph.sh --drop B "it has one"
+expect@5 S.text~="what you put up for B stays: ph waiting --drop " S.text~="takes it out\n--drop code 0" T.screen~="Is the map right?"
+say S sh ph.sh --drop B "again"
+expect@5 S.text~="what you put up for B stays" S.text~="--drop code 1" T.screen~="Is the map right?"
+# The session of A stands at a dialog and is killed: nobody can answer that any more, and the phantom takes it out.
+say A yes
+say A ask
+expect@5 A.kind=permission T.screen~="edit main.go"
+say S sh ph.sh --drop A "too early"; echo refused-$((1+1))
+expect@5 S.text~="refused-2" S.text~="--drop code 1"
+write kill.sh "p=$($PH_BIN do $PH_SOCK '{\"op\":\"state\"}' | jq '.text | fromjson | .tabs[].panes[] | select(.name == \"A\") | .pid'); [ $p -gt 1 ] && kill -9 $p; echo kil''led"
+say S clear; sh kill.sh
+expect@5 S.text~="killed"
+expect@5 T.screen~="edit main.go"
+write last.sh "n=$($PH_FAKE as phantom $PH_BIN waiting --json | jq '.[] | select(.kind == \"permission\") | .n'); clear; $PH_FAKE as phantom $PH_BIN waiting --drop $n \"its session was killed\"; echo \"dead one code $?\""
+say S sh last.sh
+expect@5 S.text~="dead one code 0"
+phrun H waiting --history killed
+expect H.out~="its session was killed" H.out~="edit main.go" unhandled=0

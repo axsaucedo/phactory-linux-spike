@@ -1,0 +1,54 @@
+# ph apply: one document with the tabs and panes that there are to be, done once. It opens
+# what is missing, moves what is in another tab, names and orders the tabs, and closes
+# nothing. The same document again does nothing, also while the agents still start, and
+# --dry says the same and does nothing. Nobody's focus moves.
+ref: own, research/driving-ph-from-a-program.md
+size 200 50
+newtab S /bin/sh
+write fix.sh "mkdir -p shop infra; $PH_FAKE transcript claude aaa-1 shop cli 3d 'the basket'; $PH_FAKE transcript claude bbb-2 infra cli 2h 'the cluster'; echo made"
+say S clear; sh fix.sh
+expect S.text~="made"
+write doc.json "{\"tabs\": [{\"name\": \"shop\", \"panes\": [{\"name\": \"shop-main\", \"session\": \"aaa-1\", \"about\": \"ends at the ADRs\"}, {\"name\": \"shop-tests\", \"folder\": \"shop\", \"command\": \"echo tested\", \"place\": \"below\"}]}, {\"name\": \"infra\", \"panes\": [{\"name\": \"infra-main\", \"folder\": \"infra\", \"session\": \"bbb-2\"}]}]}"
+phrun D apply --dry doc.json
+expect D.code=0 D.out="[{\"did\":\"opened\",\"pane\":\"shop-main\",\"tab\":\"shop\"},{\"did\":\"opened\",\"pane\":\"shop-tests\",\"tab\":\"shop\"},{\"did\":\"opened\",\"pane\":\"infra-main\",\"tab\":\"infra\"}]" tabs=1
+say S clear; $PH_BIN apply doc.json > one; $PH_BIN apply - < doc.json
+expect S.text~="[]\n" tabs=3 focus=S active=1
+expect tab.2.name=shop tab.2.panes=shop-main,shop-tests tab.3.name=infra tab.3.panes=infra-main
+expect shop-main.session=aaa-1 shop-main.cwd~="/shop" shop-tests.text~="\ntested" infra-main.session=bbb-2 infra-main.cwd~="/infra"
+say S clear; $PH_BIN ls --json | jq -r '.[1].about'; cat one
+expect S.text~="ends at the ADRs" S.text~="{\"did\":\"opened\",\"pane\":\"infra-main\",\"tab\":\"infra\"}]"
+# He closed one, renamed a tab, turned the order round and has a tab of his own between them. The document
+# puts back what it names, once, and his own tab stays where it is.
+newtab MINE /bin/sh
+focus S
+kill shop-tests
+phrun M rename-tab 2 other
+phrun M move-tab 2 4
+expect M.code=0 tab.2.panes=infra-main tab.3.panes=MINE tab.4.panes=shop-main tab.4.name=other
+focus S
+phrun A apply doc.json
+expect A.code=0 A.out="[{\"did\":\"opened\",\"pane\":\"shop-tests\",\"tab\":\"shop\"},{\"did\":\"renamed\",\"tab\":\"shop\",\"was\":\"other\"},{\"did\":\"placed\",\"tab\":\"shop\",\"to\":2},{\"did\":\"placed\",\"tab\":\"infra\",\"to\":4}]"
+expect tabs=4 tab.2.panes=shop-main,shop-tests tab.2.name=shop tab.3.panes=MINE tab.4.panes=infra-main focus=S
+# Two that he put together come apart: the pane goes to a tab of its own if there is none with its name.
+phrun M move-pane infra-main 2
+expect M.code=0 tabs=3
+focus S
+phrun A apply doc.json
+expect A.out="[{\"did\":\"moved\",\"pane\":\"infra-main\",\"tab\":\"infra\"}]" tab.4.panes=infra-main tab.4.name=infra tab.2.panes=shop-main,shop-tests focus=S
+# And back beside what else is in a tab with that name: a tab is known by its name, and what the document
+# does not name stays in it.
+write more.json "{\"tabs\": [{\"name\": \"infra\", \"panes\": [{\"name\": \"shop-tests\"}, {\"name\": \"new\", \"place\": \"below\"}]}]}"
+phrun A apply more.json
+expect A.code=0 A.out="[{\"did\":\"moved\",\"pane\":\"shop-tests\",\"tab\":\"infra\"},{\"did\":\"opened\",\"pane\":\"new\",\"tab\":\"infra\"}]"
+expect tab.4.panes=infra-main,shop-tests,new tab.2.panes=shop-main tabs=4
+phrun A apply more.json
+expect A.out=[]
+# Two tabs can have one name, as those named after a folder do.
+write twice.json "{\"tabs\": [{\"name\": \"same\", \"panes\": [{\"name\": \"x1\"}]}, {\"name\": \"same\", \"panes\": [{\"name\": \"x2\"}]}]}"
+phrun A apply twice.json
+expect tab.5.panes=x1 tab.6.panes=x2
+kill x1
+phrun A apply twice.json
+expect tab.5.panes=x1 tab.6.panes=x2 tabs=6 A.out~="placed"
+phrun A apply twice.json
+expect A.out=[]

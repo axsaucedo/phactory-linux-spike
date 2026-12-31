@@ -1,0 +1,42 @@
+# The phantom opened a page and the host user closes it. The hook
+# that waits behind each turn hands it over at once, with comments and without, whether the hook waits already or comes later. Another
+# session's page is told as before (g28). Here ph's own command is run as Claude Code runs it (k58).
+ref: own
+write phantom/.transcript "/an-older-talk"
+write doc.md "# Plan\n\nFirst we build it."
+write wait.sh "echo '{\"hook_event_name\":\"Stop\"}' | $PH_BIN phantom-wait 2> woke$1; echo \"code $?\"; cat woke$1; echo end"
+write view.sh "$PH_FAKE as phantom $PH_BIN view doc.md"
+newtab S /bin/sh
+newtab U /bin/sh
+phrun O set panel=off
+phrun P phantom
+expect@15 phantom.state=working
+say phantom finish
+expect phantom.state=done
+term G 500 40 +shader
+expect clients=1
+tab 1
+expect focus=S
+# 1. One comment, and the hook waits already.
+say S clear; sh view.sh
+expect phantom.msg="read doc.md" p4.over=phantom
+phrun GO focus --waiting
+expect focus=p4 G.screen~="q closes"
+type p4 "\rone\r"
+expect G.screen~="kept in doc-1.txt"
+say U clear; $PH_FAKE as phantom sh wait.sh 0
+expect@10 waits>=1
+type p4 "q"
+expect@10 G.screen~="1 comment sent to the phantom"
+expect@10 U.text~="code 2\nph woke you: Messages for you" U.text~="From ph: the host user has closed doc.md, which you opened for them. They left 1 comment, in " U.text~="\nend"
+expect phantom.text!~="From ph" phantom.state=done
+# 2. No comments, and the hook comes only after that.
+say S clear; sh view.sh
+expect p5.over=phantom
+phrun GO focus --waiting
+expect focus=p5 G.screen~="q closes"
+type p5 "q"
+expect@10 G.screen~="no comments"
+say U clear; $PH_FAKE as phantom sh wait.sh 1
+expect@10 U.text~="code 2\nph woke you: Messages for you" U.text~="They left no comments, which does not say that they agree." U.text!~="1 comment" U.text~="\nend"
+expect phantom.text!~="From ph" phantom.state=done

@@ -1,0 +1,45 @@
+# ph restart puts the installed ph in the place of the one that runs: the daemon
+# saves its layout and goes, and each window's client becomes the new ph in the
+# same process, so .alive is about the process it was from the start. One window,
+# then two and a third on a single pane. The daemon lives in a folder of its own
+# (PH_DIR), and only there: its layout is found again, and the pane's folder.
+ref: own
+# with nothing running there is nothing to restart, and nothing is started
+phrun N @none restart
+expect N.code=0 N.out~="no ph runs"
+phrun N2 @none ls
+expect N2.code=1
+term T 100 30 @own
+termkeys T c d Space / u s r / l i b Enter
+expect T.screen~="/usr/lib" T.row.1~=" · lib "
+termkeys T C-a s
+termkeys T e c h o Space o l d Enter
+expect T.screen~="echo old"
+phrun R @own restart
+expect R.code=0 R.out~="ph restarts, and its windows come back by themselves"
+expect@15 T.screen!~="old" T.row.0~=" 1 "
+phrun L @own ls --json
+expect T.alive=true T.tty=raw L.out~="\"pane\":\"p1\"" L.out~="\"pane\":\"p2\"" L.out~="\"folder\":\"/usr/lib\""
+phrun S @own ls
+expect S.out~="1 tab, 2 panes (attached)"
+# it is a whole client: what is typed arrives
+termkeys T e c h o Space n e w Enter
+expect T.screen~="new"
+term U 100 30 @own
+term V 80 20 @own attach p1
+termkeys T e c h o Space o l d e r Enter
+expect T.screen~="older" U.screen~="older"
+expect V.starts=1
+phrun R2 @own restart
+expect@15 T.screen!~="older" U.screen!~="older" T.row.0~=" 1 " U.row.0~=" 1 "
+expect T.alive=true U.alive=true V.alive=true
+# V is there when it has set up its terminal again: what is typed before that is dropped.
+expect@15 V.starts=2
+samescreen T U
+termkeys V e c h o Space o n e Enter
+expect V.screen~="one" T.screen~="one"
+# and leaves the terminal as it was, like any other
+termkeys T C-a d
+expect T.alive=false T.code=0 T.tty=cooked T.modes="alt=0 mouse=0 paste=0 focus=0 kitty=0" U.alive=true
+phrun K @own kill-server
+expect U.alive=false V.alive=false U.code=0

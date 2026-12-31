@@ -1,0 +1,41 @@
+# Two answers that counted, though it looks otherwise: the session has gone on and asks its next question in the same moment, and a session
+# that ends for the no that it was given.
+ref: something has to come of a yes (adrs/agents.md)
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent
+write floor.sh "exec $PH_FAKE floor"
+write see.sh "jq -r '.answers[] | [.id, .state, .why] | join(\" \") | rtrimstr(\" \")' phantom/answers.json; echo seen-$((1+1))"
+write put.sh "cp $1 now; echo put-$1-$((1+1))"
+newtab B fake:claude agent
+write trust "────────────────────────────────────────────────────────────\n Trust this folder?\n\n /work/shop\n\n Files here can run code without asking.\n\n ❯ No, exit\n   Yes, I trust this folder\n\n enter to confirm · esc to cancel\n"
+term T 200 45 +shader
+expect clients=1 A.state=idle B.state=idle
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+write asks-next ""
+say A "permit Bash {\"command\":\"gh repo delete me/lamp --yes\"}"
+expect@5 A.state=blocked
+expect@10 asks~="A held"
+type p5 "yes@h1\r"
+expect@5 p5.text~="A has the yes" A.state=blocked A.text~="hook: "
+advance 2500
+advance 41000
+say S clear; sh see.sh
+expect@5 S.text~="h1 done Claude Code has taken it\nseen-2"
+# Its first answer is no, and it ends.
+say S clear; sh put.sh trust
+expect@5 S.text~="put-trust-2"
+write stays ""
+say B dialog now
+expect@5 B.state=blocked
+advance 1500
+expect@10 asks~="B dialog"
+type p5 "no@t1 B\r"
+expect@5 p5.text~="B has the no"
+kill B
+gone B
+advance 1500
+say S clear; sh see.sh
+expect@5 S.text~="t1 done its session has ended for the no\nseen-2"

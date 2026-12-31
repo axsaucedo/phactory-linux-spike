@@ -1,0 +1,62 @@
+# Sparks fly from an icon he presses, by a click or with Enter, as they do from the cursor. The owner, 2026-12-25: "we
+# can also use similar animation to the sparks cursor when people click". ph says once which icon and when, the shader
+# moves them from the time alone, and 0.45 s later that is taken back and all is still. What has no icon has none.
+# G.fx.since.pressed is each time that was sent since the last key or click, as the first cell of the icon.
+# Rewritten on 26 December 2026: the switch between projects and tabs and the folders of the headings are gone from the sidebar. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+# 26 December 2026: History is a row over that of the sessions, so the list has one row less and C-j comes to it first. The owner, after his first trial: "we should also have the hidden available somehow or history in the sidebar".
+# 27 December 2026: no entry History any more, so the list has one row more and C-j comes to the sessions first. The owner, after his trial: "the notification list should no longer have a history. [...] The history is just going down."
+ref: own
+term G 140 40 +shader
+expect clients=1 tabs=1 G.fx=on
+newtab M /bin/sh
+say M mkdir -p shop/.git; cd shop; $PH_BIN new -n S /bin/sh; exit
+expect@5 tab.2.panes=S tabs=2
+phrun R rename-tab 2 desk
+say S $PH_BIN new -n A $PH_FAKE agent; $PH_BIN set colours=off sidebar=on; echo rea''dy
+expect@5 S.text~="ready" tabs=3 A.state=idle side=34 G.fx.since.pressed=none
+# An entry, by a click. It opens the quick prompt over the sidebar, and the sparks are there all the same.
+termraw G "\x1b[<0;8;4M\x1b[<0;8;4m"
+expect G.fx.since.pressed~="2,3" G.fx.popup~="open"
+# Once, and then it is over and nothing is drawn any more.
+expect@3 G.fx.since.pressed="2,3" G.quiet>=300
+termkeys G Escape
+expect@3 popup= side_at=new G.fx.since.pressed=none
+# By Enter: an entry at the top and one at the bottom. The line of the sessions has no icon, and so no sparks.
+termkeys G j Enter
+expect view=automations G.fx.since.pressed~="2,4"
+termkeys G Escape
+termkeys G C-j j Enter
+expect view=settings G.fx.since.pressed~="2,36"
+termkeys G Escape
+expect side_at=settings
+termkeys G k Enter
+expect view=overview G.fx.since.pressed=none
+termkeys G Escape
+termkeys G Escape
+# A tab in the tab bar, also the one in front.
+expect G.fx.tab.2=35,8
+termraw G "\x1b[<0;38;1M\x1b[<0;38;1m"
+expect active=2 G.fx.since.pressed~="36,0"
+termraw G "\x1b[<0;38;1M\x1b[<0;38;1m"
+expect active=2 G.fx.since.pressed~="36,0"
+expect@3 G.fx.since.pressed="36,0" G.quiet>=300
+# Not a key that goes to a tab, nor a pane in the sidebar.
+termkeys G M-1
+expect active=1 G.fx.since.pressed=none
+# While text is selected the shader has the numbers for that, and there are no sparks.
+termkeys G C-a [ v h
+expect G.fx.pick~="selecting"
+termraw G "\x1b[<0;38;1M\x1b[<0;38;1m"
+expect active=2 G.fx.since.pressed=none
+tab 1
+termkeys G q
+expect G.fx.pick=none
+# motion=off ends them.
+phrun L set motion=off
+termraw G "\x1b[<0;38;1M\x1b[<0;38;1m"
+expect active=2 G.fx.since.pressed=none
+phrun L set motion=on
+termraw G "\x1b[<0;8;37M\x1b[<0;8;37m"
+expect view=settings G.fx.since.pressed~="2,36"
+expect unhandled=0

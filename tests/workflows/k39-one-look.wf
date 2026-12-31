@@ -1,0 +1,27 @@
+# "What is running" is one call: ph ls --screens has every session by what it wants of him, with its subagents, the last
+# commit where it works and the end of its screen, and the automations. The phantom had to ask ph for the list, for the
+# screens and for the automations. The owner, 26 December 2026: "On the asking what is running let's make sure things are
+# fast. it seems every single step does ask for multiple steps so let's make sure things are fast."
+ref: own
+size 120 40
+newtab S /bin/sh
+newtab A fake:claude agent
+newtab B fake:claude agent
+say S clear; mkdir repo; git -C repo init -q; git -C repo -c user.name=a -c user.email=a@b commit -q --allow-empty -m 'the cart adds up'; $PH_BIN new -n C -c repo /bin/sh; $PH_BIN about A "the cart, ends at tests green"; echo rea''dy
+expect@8 S.text~="ready"
+say A report state=working,app=claude-code
+say A echo run 23: connection refused
+say B report state=blocked,app=claude-code,kind=permission,msg=approve Bash: make
+expect A.state=working B.state=blocked
+phrun L ls --screens
+expect L.code=0 L.out~="## Needs the host user\n- B " L.out~="approve Bash: make" L.out~="## At work (working)\n- A " L.out~="the cart, ends at tests green" L.out~="run 23: connection refused" L.out~="## Automations"
+expect L.out~="## A shell or another program" L.out~="last commit there: " L.out~="the cart adds up"
+say B finish
+say B y
+say A finish
+expect@5 A.shown=done
+phrun L ls --screens
+expect L.out~="## Stopped, and the host user may not have seen it (done)\n- A " L.out~="    in its folder: "
+# One command, with nothing else to know first.
+phrun L ls --screens extra
+expect L.code=1 L.out=

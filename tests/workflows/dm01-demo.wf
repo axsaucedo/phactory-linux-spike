@@ -1,0 +1,20 @@
+# The demo that the owner tries things with in the staging copy, tools/demo: what it says will come does come. In his first trial it
+# did not, and it was the demo: the stand-in found no ph to run `ph needs` with, ph did not know it as an agent, and the one that died
+# took its row along.
+# 27 December 2026: one group, "needs you", the newest at the top. The owner, of a second one: "later sounds uselss tho. no? Either it needs me or i've dismissed it."
+ref: the owner, 2026-12-26, after his first trial: "on the sidebar i can only see wha hold up, but didnt add more things" and "i ran water and got two, none whihc ewer sound"
+size 110 40
+term T 110 40
+write demo.sh "export PH_DEMO=$PH_BIN PH_DEMO_DIR=$PWD/d PH_DEMO_PAUSE=0; sh ${PH_BIN%/target/*}/tools/demo/$1.sh > $1.out 2>&1; echo $1 en''ded"
+newtab S /bin/sh
+say S clear; sh demo.sh setup
+expect@30 S.text~="setup ended"
+phrun L set width=20
+expect@5 water.state=working harness.state=working engine.kind=needs T.screen~="│ NEEDS YOU      2 │" T.screen~="✻ engine     now │" T.row.39~="● 1 done" T.screen~="seed-gard… now │" T.screen~="│ 2 hidden"
+say S clear; sh demo.sh later
+expect@10 S.text~="later ended" T.screen~="│ NEEDS YOU      5 │" T.screen~="✻ water      now │" T.row.39~="✕ 1 error" T.screen~="✻ harness    now │" T.row.39~="● 2 done" T.screen~="✻ sound      now │" T.screen!~="claude "
+advance 4000
+expect@5 banners~="post	water	water	" banners~="	water · claude	"
+# Run again it begins anew.
+say S clear; sh demo.sh setup
+expect@30 S.text~="setup ended" T.screen~="│ NEEDS YOU      2 │" T.row.39!~="error" unhandled=0

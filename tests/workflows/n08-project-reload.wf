@@ -1,0 +1,31 @@
+# ph project shows the saved index at once, reads what is new beside it and then
+# puts the new list in place of the old one, in the same picker: a project that
+# is new since the last time is there without opening it again. What he typed
+# stays, and the first line is still the folder the projects are in. Somebody
+# else holds the index for a while, so that the old list is seen first.
+ref: own
+size 120 40
+attach
+newtab S /bin/sh
+write fix.sh "t() { $PH_FAKE transcript \"$@\"; }\nh=$PWD/home; for d in Code/shop Code/notes Code/web; do mkdir -p $h/$d/.git; done\nt claude aaa-1 $h/Code/shop cli 3d 'make the basket round prices up'\nt claude bbb-2 $h/Code/notes cli 2h 'the login page is slow'\nt claude bbb-3 $h/Code/web cli 5h 'the logo is too big'\necho made\n"
+write fn.sh "cdp() { local d; d=$($PH_BIN project) && cd \"$d\"; }\nexport HOME=$PWD/home PH_DIR=$PWD/own"
+# A project that the saved index does not have, and the index held for 4 s.
+write new.sh "$PH_FAKE transcript claude ccc-4 $PWD/home/Code/zebra cli 1m 'a new one'\nmkdir -p home/Code/zebra/.git\n/usr/bin/perl -e 'use Fcntl qw(:flock); open(F, \">>\", \"own/index/lock\"); flock(F, LOCK_EX); $|=1; print \"held\\n\"; sleep 4' &\n"
+say S sh fix.sh; . ./fn.sh; clear
+say S $PH_BIN index
+expect@10 S.text~="3 sessions"
+say S clear; sh new.sh
+expect@5 S.text~="held"
+say S cdp
+within@2 S.text~="projects>" S.text~="▌      folder Code" S.text~="~/Code/notes"
+expect S.text!~="zebra"
+type S "e"
+within@2 S.text~="projects> e"
+# The same picker, when the index is free again.
+expect@15 S.text~="~/Code/zebra" S.text~="projects> e"
+type S "\x7f"
+expect@5 S.text~="▌      folder Code" S.text~="~/Code/zebra"
+type S "zeb"
+expect@5 S.text~="projects> zeb" S.text!~="Code/shop"
+type S "\r"
+expect@5 S.cwd~="/home/Code/zebra"

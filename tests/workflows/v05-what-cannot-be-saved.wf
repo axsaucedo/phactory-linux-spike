@@ -1,0 +1,43 @@
+# What is set, and the layout, cannot be written: one sentence on the status line says so and what that means, once for a
+# cause and not at each change. When it can be written again nothing is lost, and the next time it is said again.
+ref: own
+newtab S /bin/sh
+write glow.sh "jq -r .look.glow settings.json; echo looked-$((1+1))"
+term G 300 40 +shader
+expect clients=1 tabs=1
+say S chmod 500 .; echo shut-$((1+1))
+expect S.text~="shut-2"
+phrun L set glow=high
+expect L.code=0 G.row.39~="not saved" G.row.39~="settings.json: Permission denied" G.row.39~="what you set is gone after a restart"
+advance 9000
+expect G.row.39!~="not saved"
+# Another setting and a new tab, which changes the layout: the same cause, and nothing more is said.
+phrun M set glow=low
+newtab T /bin/sh
+expect M.code=0 tabs=2
+sleep 300
+expect G.row.39!~="not saved"
+say S chmod 700 .; echo open-$((1+1))
+expect S.text~="open-2"
+phrun N set width=40
+newtab U /bin/sh
+expect N.code=0 tabs=3
+say S clear; sh glow.sh
+expect S.text~="low\nlooked-2"
+# A row of what waits that cannot be written: the list has it, and the next ph would not.
+newtab A fake:claude agent
+expect A.state=idle
+say S touch waiting.jsonl; chmod 400 waiting.jsonl; echo shut-$((2+2))
+expect S.text~="shut-4"
+focus S
+say A ask
+expect A.state=blocked G.row.39~="not saved" G.row.39~="waiting.jsonl: Permission denied" G.row.39~="what is new or marked in the list of what waits"
+say S chmod 600 waiting.jsonl; echo open-$((2+2))
+expect S.text~="open-4"
+# A new time, and only the layout.
+say S chmod 500 .; echo shut-$((1+2))
+expect S.text~="shut-3"
+newtab V /bin/sh
+expect tabs=5 G.row.39~="not saved" G.row.39~="Permission denied" G.row.39~="the tabs and panes that are new since then"
+say S chmod 700 .; echo open-$((1+2))
+expect S.text~="open-3"

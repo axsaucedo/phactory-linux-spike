@@ -1,0 +1,53 @@
+# / in the settings with the plugins, in the automations and in their runs finds as the overview does (o38): letters with gaps, words in any
+# order, the best first and selected, and what hit lit. In sentences the gaps stay in one word. Escape goes back to the row from before.
+ref: the host user's yes of 29 December 2026 to the search of the overview in the other lists
+write now "2026-12-24 14:58"
+term T 160 49
+expect clients=1 tabs=1
+termkeys T C-a S j
+expect view=settings list_at=glow
+termkeys T / w d t h
+expect list_at=width T.screen~="› wdth" T.screen!~="glow "
+termkeys T C-u W D T H
+expect list_at=width T.screen~="› WDTH"
+termkeys T C-u w d h t
+expect list_at= T.screen~="› wdht" T.screen!~="width "
+termkeys T Escape
+expect list_at=glow T.screen~="shader "
+termkeys T Escape
+# What hit is lit, and only that.
+termkeys T C-a S / w d t h
+expect list_at=width T.row.8~="width "
+expect T.sgr.12.8~="38;2;0;176;255" T.sgr.13.8!~="38;2;0;176;255" T.sgr.14.8~="38;2;0;176;255" T.sgr.15.8~="38;2;0;176;255" T.sgr.16.8~="38;2;0;176;255"
+# A plugin that comes with ph, by its name, and by how it stands together with that.
+termkeys T C-u e d t r
+expect list_at=editor T.row.8~="editor "
+termkeys T C-u c m s Space e d t r
+expect list_at=editor
+termkeys T Escape Escape
+expect view=
+# The automations.
+phrun A auto add deps --when "daily 07:00" --cmd "echo fine"
+phrun A auto add flaky --when hourly --cmd "echo 1 failed; exit 1"
+phrun A auto add notes --when "weekly mon 18:00" --cmd "echo flaky"
+phrun A auto add sky --when "daily 09:00" --cmd "echo sky"
+phrun R auto run flaky
+expect auto/runs.jsonl.last~="failed"
+termkeys T C-a a / f l k y
+expect view=automations list_at=flaky T.screen~="› flky" T.row.7~="flaky" T.screen!~="deps"
+expect T.sgr.13.7~="38;2;0;176;255" T.sgr.14.7~="38;2;0;176;255" T.sgr.15.7!~="38;2;0;176;255" T.sgr.16.7~="38;2;0;176;255" T.sgr.17.7~="38;2;0;176;255"
+# The whole name is before a name that has the letters with gaps, and that one is made first.
+phrun A auto add dps --when "daily 10:00" --cmd "echo dps"
+termkeys T C-u d p s
+expect list_at=dps T.row.7~="dps"
+termkeys T Down
+expect list_at=deps
+termkeys T C-u f l y k
+expect list_at= T.screen~="› flyk" T.screen~="nothing matches"
+termkeys T Escape
+# Its runs, by how they went.
+termkeys T / f l k y Enter Enter
+termkeys T / f l d
+expect T.screen~="› fld" T.row.7~="failed"
+termkeys T C-u f d l
+expect T.screen~="› fdl" T.screen~="nothing matches" unhandled=0

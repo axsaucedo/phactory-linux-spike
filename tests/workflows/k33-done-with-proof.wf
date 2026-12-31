@@ -1,0 +1,66 @@
+# A session says how its work ended. `ph done` with what shows it: that stands on its row once the turn is over, a wait hears it,
+# the phantom is told of it, and one that ended without a word is told as that. The next turn takes it away. A need can say what
+# a yes and a no would change. The owner, 26 December 2026, of a call beside a cheap reader: "ok lets try both, but let's take it
+# as a trial, and let's actually revisit in a day or two". And `ph files` shows whether what was called done is there.
+ref: part c of the second ADR page of round 3; decision 3 of the first
+size 150 45
+newtab S /bin/sh
+newtab A fake:claude agent
+newtab B fake:claude agent
+say A work
+say B work
+expect A.state=working B.state=working
+phbg W wait --any
+write as.sh "p=$1; shift; PH_PANE=$p $PH_BIN \"$@\"; echo \"code $?\""
+say S sh as.sh A done '41 tests pass, committed abc123'
+expect@5 S.text~="code 0" A.state=working
+say A finish
+expect@5 A.state=done A.msg="41 tests pass, committed abc123" W.out~="A done: 41 tests pass, committed abc123\nsince "
+say B finish
+phrun J ls --json
+expect J.out~="\"why_done\":\"41 tests pass, committed abc123\""
+phrun P phantom-state
+expect P.out~="41 tests pass, committed abc123\n" P.out~="it did not say how it ended" P.out!~="ph wait --any"
+# Its row stands in the list with those words, and the row, which is in a file, outlives a restart of ph.
+phrun R waiting --json
+expect R.out~="\"group\":\"read\"" R.out~="\"message\":\"41 tests pass, committed abc123\""
+# A new turn, and it is gone.
+say A work
+expect A.state=working
+say A finish
+expect@5 A.state=done A.msg!~="abc123"
+# Nothing to say is an error, and nothing changes. What it needed him for is over with it.
+say S clear; sh as.sh A done
+expect S.text~="usage: ph done PROOF"
+say S clear; sh as.sh A needs may round 2 start? --yes round 2 starts now --no it waits
+expect S.text~="code 0"
+say S clear; sh as.sh A needs 'may round 2 start?' --yes 'round 2 starts now' --no 'it stops and waits'
+expect S.text~="code 0" A.kind=needs A.msg="may round 2 start?"
+phrun J ls --json
+expect J.out~="\"yes\":\"round 2 starts now\"" J.out~="\"no\":\"it stops and waits\""
+phrun P phantom-state
+expect P.out~="may round 2 start? | yes: round 2 starts now, no: it stops and waits"
+say S clear; sh as.sh A done 'round 2 is in results.md'
+expect S.text~="code 0" A.kind= A.msg="round 2 is in results.md"
+phrun J ls --json
+expect J.out!~="round 2 starts now"
+# The folder of a session, and nothing outside of it.
+say S clear; mkdir -p x/sub; echo 1 > x/results.md; cd x; git init -q; git add results.md; git -c user.name=a -c user.email=a@b commit -qm 'feat: the numbers'; echo 2 > new.txt; clear; echo rea''dy
+expect@5 S.text~="ready\n"
+phrun F files S
+expect F.code=0 F.out~="results.md" F.out~="sub/" F.out~="?? new.txt" F.out~=": feat: the numbers"
+phrun F files S ..
+expect F.code=1 F.err~=".. is not in "
+phrun F files nobody
+expect F.code=1 F.err~="no such pane nobody"
+# Over a restart: what is to read is still there with its proof. (Last, since the agents start anew.)
+say A work
+expect A.state=working
+focus S
+say S cd ..; clear; sh as.sh A done '7 pages are in guide'; echo proof-$((1+1))
+expect S.text~="proof-2" S.text~="code 0"
+say A finish
+expect@5 A.state=done
+restart
+phrun R waiting --json
+expect R.out~="\"group\":\"read\"" R.out~="\"message\":\"7 pages are in guide\""

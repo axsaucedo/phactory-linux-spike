@@ -1,0 +1,17 @@
+== contestants/go/bin/ph
+battery inputfuzz pass=false map[chunks:500 tabs_after:1 typing_after:false]
+  finding: after the fuzz, typing did not reach the pane until a paste-end sequence was sent: an unterminated paste start swallows all later keys
+battery inputfuzz pass=true map[chunks:500 tabs_after:1 typing_after:true]
+== contestants/go/bin/ph-race
+battery inputfuzz pass=false map[chunks:500 tabs_after:1 typing_after:false]
+  finding: after the fuzz, typing did not reach the pane until a paste-end sequence was sent: an unterminated paste start swallows all later keys
+battery inputfuzz pass=true map[chunks:500 tabs_after:1 typing_after:true]
+== contestants/rust/target/release/ph
+battery inputfuzz pass=true map[chunks:500 tabs_after:1 typing_after:true]
+battery inputfuzz pass=true map[chunks:500 tabs_after:1 typing_after:true]
+== tmp/target-asan/aarch64-apple-darwin/debug/ph
+battery inputfuzz pass=true map[chunks:500 tabs_after:1 typing_after:true]
+battery inputfuzz pass=true map[chunks:500 tabs_after:1 typing_after:true]
+== tmp/target-tsan/aarch64-apple-darwin/debug/ph
+battery inputfuzz pass=true map[chunks:500 tabs_after:1 typing_after:true]
+battery inputfuzz pass=true map[chunks:500 tabs_after:1 typing_after:true]

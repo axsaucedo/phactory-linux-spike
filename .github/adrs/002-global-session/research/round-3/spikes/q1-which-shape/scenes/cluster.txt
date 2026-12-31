@@ -1,0 +1,6 @@
+state=done|msg=Everything runs on the new cluster
+
+* All 9 services run on the new cluster since {-130}, no errors since then.
+* The old cluster still costs 40 dollars a day.
+* May I delete the old cluster now? It cannot be brought back, and 3 volumes on
+  it have no copy. I wait since {-118}.

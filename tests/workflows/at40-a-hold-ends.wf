@@ -1,0 +1,80 @@
+# ph holds five kinds of act for a card. A session that nobody sits at waits 5 minutes for it: then the act is refused for now, with the reason and
+# what to do in its place, and the session goes on. The ledger has it. Such a session shows no menu, so a look at its pane and a key there answer
+# nothing, and the card stays. Nothing is refused while the host user is where they can answer: in the pane or on the Floor, with a key there in the
+# last minute. A session that they sit at has its own menu all the while, and its card stays for as long as they need.
+ref: own, 30 December 2026
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab B fake:claude agent
+write floor.sh "exec $PH_FAKE floor"
+write new.sh "$PH_FAKE as B $PH_BIN new --no-focus -n A claude --session-id kid-1; echo made-$((1+1))"
+term T 200 45 +shader
+expect clients=1 B.state=idle
+say S sh new.sh
+expect@10 S.text~="made-2" A.session=kid-1
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+say A "permit Bash {\"command\":\"gh release create v1\"}"
+say B "permit Bash {\"command\":\"gh release create v2\"}"
+expect@10 asks~="A held" asks~="B held"
+# A key in its pane.
+termkeys T C-a 3
+expect@5 focus=A
+termkeys T Down
+sleep 300
+expect asks~="A held"
+# They are at it when the time is over.
+advance 290000
+termkeys T Down
+advance 20000
+sleep 300
+expect asks~="A held" A.text!~="refused for now" mandate-ledger.md.lines=0
+# And on the Floor.
+focus p5
+expect@5 focus=p5
+termkeys T x
+advance 50000
+sleep 300
+expect asks~="A held" A.text!~="refused for now"
+advance 20000
+expect@10 A.text~="\"behavior\":\"deny\"" A.text~="refused for now" A.text~="ph needs" asks!~="A held"
+expect mandate-ledger.md.lines=1 mandate-ledger.md.last~="A asked for a permission (" mandate-ledger.md.last~="nobody answered within 5 minutes, so ph refused it for now" mandate-ledger.md.last~="gh release create v1"
+# The card is gone with it: a yes that comes now is told so.
+write asks.sh "jq -r '.[].pane' phantom/asks.json; echo listed-$((1+1))"
+say S clear; sh asks.sh
+expect@5 S.text~="listed-2" S.text!~="A\n"
+# Theirs waits on.
+advance 3600000
+sleep 300
+expect asks~="B held" B.text!~="hook:"
+focus p5
+termkeys T C-u
+type p5 "yes B\r"
+expect@10 B.text~="\"behavior\":\"allow\""
+# So does the hold of a run of an automation end.
+write now "2026-12-24 15:00"
+phrun U auto add scan --when "daily 07:00" "Scan it all id=s-1"
+phrun U auto run scan
+expect@8 scan.state=working
+say scan "permit Bash {\"command\":\"gh release create v3\"}"
+expect@10 asks~="scan held"
+advance 310000
+expect@10 asks!~="scan held" mandate-ledger.md.last~="scan asked for a permission (" mandate-ledger.md.last~="ph refused it for now"
+# A word of the setting in a prompt is no setting: that one has its menus, and a key there lets go.
+write new2.sh "$PH_FAKE as B $PH_BIN new --no-focus -n D claude --settings mine --session-id kid-8 'what does \"denyInsteadOfPrompting\":true do?'; echo made-$((1+2))"
+say S clear; sh new2.sh
+expect@10 S.text~="made-3" D.session=kid-8
+say D "permit Bash {\"command\":\"gh release create v4\"}"
+expect@10 asks~="D held"
+focus D
+expect@10 asks!~="D held"
+# The turn is over while its card waits: then nothing waits any more, and nobody is told that ph is gone.
+write new3.sh "$PH_FAKE as B $PH_BIN new --no-focus -n F claude --session-id kid-9; echo made-$((2+2))"
+say S clear; sh new3.sh
+expect@10 S.text~="made-4" F.session=kid-9
+say F "permit Bash {\"command\":\"gh release create v5\"}"
+expect@10 asks~="F held"
+say F finish
+expect@10 asks!~="F held" F.text!~="ph does not answer"

@@ -1,0 +1,14 @@
+sequenceDiagram
+    actor A as A person
+    participant B
+    participant C as The other one
+    A->>C: a message that passes a column and is long
+    loop every minute
+        B->B: checks
+        opt if it is late
+            B-->>A: a word
+            Note right of C: waits
+        end
+        Note over A,C: all three
+    end
+    C-->B: a line with no head

@@ -1,0 +1,49 @@
+# A question at the start of a session, whose answers are neither a yes nor a no: Claude Code asks how to resume an old conversation. The
+# Phactory Floor gets it whole with its options, and one key there answers it, for that session and no other.
+ref: after a restart two sessions stood at this question, and the Floor had nothing that could answer it
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent --session-id aged-a
+newtab B fake:claude agent --session-id aged-b
+write floor.sh "exec $PH_FAKE floor"
+write see.sh "jq -r '.answers[] | [.id, .state, .why] | join(\" \") | rtrimstr(\" \")' phantom/answers.json; echo seen-$((1+1))"
+write try.sh "$PH_BIN do $PH_SOCK '{\"op\":\"answer\",\"name\":\"a2\",\"text\":\"2\"}'"
+write asks.sh "jq -r '.[] | \"card \" + .pane + \" same=\" + .same + \" age=\" + .age + \" size=\" + .size + \" yes=\" + .yes + \" no=\" + .no, (.options[] | \"option \" + (.n|tostring) + \" \" + .words + \" marked=\" + (.marked|tostring) + \" recommended=\" + (.recommended|tostring) + \" lasting=\" + (.lasting|tostring))' phantom/asks.json; echo listed-$((1+1))"
+term T 200 45 +shader
+expect clients=1 A.state=idle B.state=idle
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+restart
+term U 200 45 +shader
+expect@20 A.text~="Resume full session as-is" B.text~="Resume full session as-is" U.screen~="FLOOR"
+advance 31000
+expect@10 A.state=blocked B.state=blocked
+advance 1500
+say S clear; sh asks.sh
+expect@5 S.text~="listed-2"
+expect S.text~="card A same=resume age=11h size=692.4k tokens yes= no=" S.text~="card B same=resume age=11h size=692.4k tokens yes= no="
+expect S.text~="option 1 Resume from summary (instant, recommended) marked=true recommended=true lasting=false"
+expect S.text~="option 2 Resume full session as-is marked=false recommended=false lasting=false"
+expect S.text~="option 3 Don't ask again marked=false recommended=false lasting=true"
+# A number that is none of its answers, and a yes: refused, with the reason. Neither session has heard a key.
+type p5 "4@n4 A\r"
+expect@5 p5.text~="this question has the answers 1 to 3, and no 4; nothing was answered"
+type p5 "yes@y1 A\r"
+expect@5 p5.text~="and no yes; nothing was answered"
+# No session answers in their place.
+say S clear; sh try.sh; echo tried-$((1+1))
+expect@5 S.text~="only the program of the Phactory Floor itself answers a question" S.text~="tried-2"
+expect A.text~="Resume full session as-is" A.text!~="chose"
+# Each answer goes to its own session.
+type p5 "2@r2 A\r"
+expect@5 p5.text~="A has the answer 2" A.text~="chose: Resume full session as-is"
+expect@10 A.state=idle B.state=blocked B.text!~="chose"
+type p5 "1@r1 B\r"
+expect@5 p5.text~="B has the answer 1" B.text~="chose: Resume from summary (instant, recommended)"
+expect@10 B.state=idle
+advance 6000
+say S clear; sh see.sh; sh asks.sh
+expect@5 S.text~="listed-2"
+expect S.text~="n4 not entered this question has the answers 1 to 3, and no 4" S.text~="r2 done the question has left its screen" S.text~="r1 done the question has left its screen" S.text!~="card"

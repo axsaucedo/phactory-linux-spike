@@ -1,0 +1,12 @@
+sequenceDiagram
+    participant RT as Runtime
+    participant SV as Supervisor
+    participant HP as Python sidecar
+    RT->>RT: task throws UpstreamError
+    RT->>RT: RetryRules: no rule matches, default
+    RT->>SV: EvaluateRetryPolicy(error, ref=LLMRetryPolicy, kwargs)
+    SV->>HP: SidecarEvaluateRetryPolicy(masked error, ref, max_tries, ti, dag_run)
+    HP->>HP: build the policy once per run, evaluate on LangSdkTaskError
+    HP-->>SV: RetryDecisionResult(fail, "schema mismatch, not transient")
+    SV-->>RT: RetryDecisionResult, with the reason masked
+    RT->>SV: TaskState(failed, retry_reason="LLMRetryPolicy: schema mismatch, not transient (after RetryRules: no decision)")

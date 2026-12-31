@@ -1,0 +1,33 @@
+sequenceDiagram
+    participant S as Scheduler
+    participant API as Execution API
+    participant Sup as Supervisor
+    participant Side as Python sidecar
+    participant RT as Lang SDK runtime
+
+    Note over S,RT: Upstream task
+    Sup->>API: ti_run
+    API-->>Sup: TIRunContext with needs_mapped_length
+    Sup->>RT: start task
+    RT->>Sup: return value
+    Sup->>Sup: measure map length
+    Sup->>API: push XCom and map length
+    S->>S: expand the mapped task into N task instances
+
+    Note over S,RT: Mapped task instance i
+    Sup->>API: ti_run
+    API-->>Sup: arg_bindings as stored, no arithmetic
+    Sup->>RT: start task
+    RT->>Sup: ResolveArgBindings with its serialized Dag
+    Sup->>Side: ResolveTaskArgs
+    Side->>Side: rebuild the task with placeholder upstreams
+    Side->>API: get upstream XComs (through Supervisor)
+    API-->>Side: stored rows
+    Side->>Side: deserialize through the XCom backend
+    Side->>Side: resolve the expand input at index i, leave the outermost .map() off
+    Side-->>Sup: literal and sequence bindings
+    Sup-->>RT: literal and sequence bindings
+    opt .map() callable
+        RT->>RT: apply its own callable
+    end
+    RT->>Sup: return value

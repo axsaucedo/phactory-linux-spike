@@ -1,0 +1,14 @@
+sequenceDiagram
+    participant M as Model
+    participant H as Host and client
+    participant S as MCP server
+    participant T as Target
+
+    M->>H: Call export_orders
+    H->>S: tools/call
+    S-->>H: Result with download target in _meta
+    opt Client wants the file and policy permits
+        H->>T: GET
+        T-->>H: 200 or 206 with bytes
+    end
+    H-->>M: Result, with no target

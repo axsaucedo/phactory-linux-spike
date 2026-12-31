@@ -1,0 +1,70 @@
+# The host user types in a session while ph is at its list of blocked actions. Their line goes in after it, and then nobody can tell whether
+# the session goes on for their yes or for that line. If the session hangs meanwhile, the list may still be open, and what they typed
+# never goes into it: an r there would let an action go that nobody has looked at.
+ref: something has to come of a yes (adrs/agents.md)
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent
+write floor.sh "exec $PH_FAKE floor"
+write ask "⏺ I stopped there.\n\n╭ Run anyway? Auto mode blocked it: Destructive or Unwanted Actions\n│ Claude says: Push the three lines\n│ │ const r = await tools.Bash({command: \"git push origin main\"});\n│ │ r\n╰ ctrl+x o once · ctrl+x d deny · https://code.claude.com/docs/en/permission-modes\n────────────────────────────────────────────────────────────\n❯ \n────────────────────────────────────────────────────────────\n"
+write went "# Went on.\n────────────────────────────────────────────────────────────\n❯ \n────────────────────────────────────────────────────────────\n"
+write recent "[[\"Push with force\",\"const r = await tools.Bash({command: \\\"git push origin main --force\\\"});\"],[\"Push the three lines\",\"const r = await tools.Bash({command: \\\"git push origin main\\\"});\\nr\"]]"
+write why.sh "jq -r '.[] | \"stays \" + .failed' phantom/asks.json"
+write put.sh "cp $1 now; echo put-$1-$((1+1))"
+term T 200 45 +shader
+expect clients=1 A.state=idle
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+say S clear; sh put.sh ask
+expect@5 S.text~="put-ask-2"
+say A dialog now
+expect@5 A.state=done
+advance 1500
+expect@10 asks~="A dialog"
+say S clear; sh put.sh went
+expect@5 S.text~="put-went-2" A.text~="Went on"
+advance 1500
+expect@10 asks~="A gone"
+type A "\r"
+expect@5 A.text~="pressed"
+say A finish
+expect@5 A.state=done
+write see.sh "jq -r '.answers[] | [.id, .state, .why] | join(\" \")' phantom/answers.json; echo seen-$((1+1))"
+# Nothing comes of the yes, and the session works for their line.
+write stays ""
+type A "on\r"
+expect@5 A.text~="said: on"
+advance 11000
+type p4 "yes@v1\r"
+expect@5 A.text~="Recently blocked"
+focus A
+termkeys T w o r k Enter
+expect@10 A.text~="let go: [" A.text~="working..."
+expect A.state=working
+advance 1500
+say S clear; sh see.sh
+expect@5 S.text~="seen-2" S.text~="v1 not known the keys were pressed, but something was entered in its tab too"
+say A finish
+expect@5 A.state=done
+termkeys T C-a g
+# The session hangs as soon as the list is there. ph leaves it after 5 seconds, and their keys have to come before: so the stand-in says that it hangs, by the file that is gone, and nobody asks ps.
+write stop.sh "$PH_BIN do $PH_SOCK '{\"op\":\"state\"}' > st.json; jq -r '.text | fromjson | .tabs[].panes[] | select(.name == \"A\") | .pid' st.json > a.pid; touch hangs; echo armed-$((1+1)); n=0; while [ -e hangs ]; do n=$((n+1)); [ $n -lt 1200 ] || exit 1; sleep 0.05; done; echo sent-$((1+1))"
+write go.sh "kill -CONT $(cat a.pid); echo goes-$((1+1))"
+type A "on\r"
+expect@5 A.text~="said: on"
+advance 11000
+say S clear; sh stop.sh
+expect@5 S.text~="armed-2"
+type p4 "yes@v2\r"
+expect@10 S.text~="sent-2"
+focus A
+termkeys T r Escape
+advance 5000
+expect@5 T.screen~="was left as it stands, so what you typed there just before was not typed"
+say S clear; until grep -q has.not.read.the.last.key phantom/answers.json; do sleep 0.1; done; sh see.sh
+expect@5 S.text~="seen-2" S.text~="v2 not entered its program has not read the last key"
+say S clear; sh go.sh
+expect@5 S.text~="goes-2"
+sleep 1000
+expect A.text~="Recently blocked" A.text!~="let go" A.text!~="odd key"

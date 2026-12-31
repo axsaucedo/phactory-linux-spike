@@ -1,0 +1,67 @@
+# `ph set check=1`: a session that asks its question only in words ends its turn like any other, and wakes nobody (k35). So
+# a minute after the first that ended without `ph done` or `ph needs`, ph wakes the phantom with those sessions and the end of
+# their screens, once for all of them. With none of them left there is no turn, and off, what a new ph has, means never.
+ref: the owner, 26 December 2026: "5 min check for phantom could make sense. this could be something configurable. perhaps for when running overnight works"
+size 130 50
+newtab S /bin/sh
+newtab A fake:claude agent
+newtab B fake:claude agent
+newtab C fake:claude agent
+phrun R rename-tab 2 shop
+expect A.state=idle B.state=idle C.state=idle
+write as.sh "p=$1; shift; PH_PANE=$p $PH_BIN \"$@\"; echo \"code $?\""
+say S $PH_BIN setup --phantom > made; echo made
+expect@10 S.text~="\nmade\n"
+write now "2026-12-27 01:00"
+# Off: nothing, however late it is.
+say A work
+expect A.state=working
+phbg W phantom-wait
+expect@10 waits>=1
+say A finish
+expect A.state=done
+sleep 1900
+write now "2026-12-27 03:00"
+sleep 1900
+expect W.code=
+# On, it counts at once. What ended before is no news.
+phrun G set check=soon
+expect G.code=1 G.err~="check is off, or the minutes"
+phrun G set check=1
+expect G.code=0 G.out~="check=1: 1 min after"
+# Nothing has ended: no turn.
+write now "2026-12-27 03:10"
+sleep 1900
+expect W.code=
+# One says how it ended, one asks in words, and one that ended is at work again.
+say A work
+say B work
+say C work
+expect A.state=working B.state=working C.state=working
+sleep 500
+say S clear; sh as.sh B done '41 tests pass'
+expect@5 S.text~="code 0"
+say A shall I drop the old table?
+say A finish
+say B finish
+say C finish
+expect A.state=done B.state=done C.state=done
+sleep 1900
+say C work
+expect C.state=working W.code=
+write now "2026-12-27 03:11"
+expect@15 W.code=2 W.out= W.err~="ph woke you: these ended a turn and did not say how. The end of each screen:\n- A \"shop\" (" W.err~="shall I drop the old table?" W.err~="See to each: is it a question for the host user, done, or stuck?"
+expect W.err!~="- B" W.err!~="- C" W.err!~="Ended meanwhile"
+# Once, and the one that said how it ended is not brought up later either.
+phbg W phantom-wait
+write now "2026-12-27 03:30"
+sleep 1900
+expect W.code=
+# Kept over a restart and in C-a S, and off again.
+restart
+term T 140 40
+termkeys T C-a S
+termkeys T / c h e c k
+expect T.screen~="check       ‹ 1 ›" T.screen~="ph set check=2"
+phrun G set check=off
+expect G.code=0 T.screen~="check       ‹ off ›" T.screen~="ph set check=5"

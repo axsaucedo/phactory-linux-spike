@@ -1,0 +1,10 @@
+#!/bin/sh
+# todo list|count|watch|hook: the TODO lines of the current folder.
+lines() { grep -rnI --exclude-dir=.git TODO . 2>/dev/null; }
+case "$1" in
+  list) lines ;;
+  count) lines | wc -l | tr -d ' ' ;;
+  watch) while :; do clear; lines; sleep 2; done ;;
+  hook) echo "$(lines | wc -l | tr -d ' ') TODO lines in $PWD" | tee -a "${TODO_LOG:-/dev/null}" ;;
+  *) echo "usage: todo list|count|watch|hook" >&2; exit 2 ;;
+esac

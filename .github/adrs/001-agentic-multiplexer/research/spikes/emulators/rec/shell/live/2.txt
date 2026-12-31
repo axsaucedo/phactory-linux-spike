@@ -1,0 +1,40 @@
+long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-
+long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-
+long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-
+long-line-long-line-long-line-long-line-
+% echo 'wide: 日本語のテキスト 中文 한국어 | end'
+wide: 日本語のテキスト 中文 한국어 | end
+% echo 'emoji: 😀 🚀 ✅ ❤[7m<fe0f>[0m 👍🏽 👨[7m<200d>[0m👩[7m<200d>[0m👧 🇩🇪 | end'
+emoji: 😀 🚀 ✅ ❤️  👍🏽 👨‍👩‍👧 🇩🇪 | end
+% echo 'combining: e[7m<0301>[0m a[7m<0308>[0m n[7m<0303>[0m | end'
+combining: é ä ñ | end
+% git -C ghostty log --graph --oneline --color=always -25 | cat
+* [33m58deb5fb[39m fix typos in libghostty-vt 1.1 release notes
+* [33md515910e[39m libghostty-vt v1.1.0
+* [33m983d5961[39m terminal: fix crash when cloneRow is used without managed mem space
+* [33meab9d18b[39m input: add optional key event field for Win32 event metadata
+* [33mba53121d[39m input: fixes for win32 key records on non-US layouts
+*   [33md7af3385[39m libghostty-vt: Fix CMake module for when static library is not present (#15579)
+[32m|[33m\[39m
+[32m|[39m * [33m61e61e0c[39m libghostty-vt: Fix CMake module for when static library is not present
+[32m|/[39m
+* [33m498244d9[39m Update VOUCHED list (#15577)
+* [33mf042126a[39m terminal: only unwrap above a prompt on 133;A
+* [33m89b48beb[39m terminal: test a prompt ending a soft wrap without redraw
+* [33mee952501[39m terminal: clear every row of a wrapped line for redraw=last
+* [33m2f1c682b[39m command: don't let the child inherit fds above stderr
+* [33mcc975a40[39m terminal: fix resize crash when a row doesn't fit in its new page
+* [33mda95e03b[39m libghostty: restored snapshot keeps long graphemes on a full page
+* [33m50930a4f[39m Revert "ci: run libghostty-vt tests on macOS 14"
+* [33m96631854[39m terminal: fix out-of-bounds read in large bitmap allocations
+* [33m6127d17b[39m terminal: resize without reflow no longer loops when a row fails to copy
+* [33m23d4f275[39m build(deps): bump cachix/cachix-action from 17 to 18
+* [33m45b9942a[39m libghostty-vt: add terminal data for modifyOtherKeys state 2
+* [33med86457e[39m libghostty-vt: expose the XTSHIFTESCAPE state
+* [33m83a98fa8[39m terminal: grow bitmap memory when increaseCapacity's clone runs out
+* [33m9702d0f8[39m terminal: answer DECDSR printer, UDK, keyboard, locator, macro and session status
+* [33m5b21dd02[39m terminal: report modifyOtherKeys state via XTQMODKEYS
+* [33mf4686582[39m core: reset the mouse shape when a mouse event changes the mods
+*   [33mb485449e[39m libghostty: add trailing slash for Rust docs base rewrite (#15550)
+[34m|[35m\[39m
+%

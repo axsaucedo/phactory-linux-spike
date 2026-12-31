@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""bad HOW: one bad plugin for each word. Nothing here is endless but hang and lock."""
+import json, os, signal, socket, struct, subprocess, sys, time, tty
+
+how, arg = (sys.argv[1:] + ["", ""])[:2]
+
+
+def talk(kind, body, claim=None):
+    s = socket.socket(socket.AF_UNIX)
+    s.settimeout(8)
+    s.connect(os.environ["PH_SOCK"])
+    try:
+        s.sendall(kind + struct.pack(">I", len(body) if claim is None else claim) + body)
+        return s.recv(300)[5:].decode(errors="replace") or "closed"
+    except OSError as e:
+        return repr(e)
+
+
+if how == "fail":
+    sys.exit("bad: it broke")
+elif how == "hang":
+    time.sleep(1000)
+elif how == "flood":  # 200 MB, or as many MB as asked
+    for _ in range(int(arg or 200)):
+        os.write(1, b"a plugin that floods its pane\r\n" * 33000)
+    time.sleep(2)
+elif how == "child":  # one in the job, one in a session of its own
+    subprocess.Popen(["sleep", "301"])
+    subprocess.Popen(["sleep", "302"], start_new_session=True)
+elif how == "frames":
+    print("not J:   ", talk(b"Z", b"hello"))
+    print("not JSON:", talk(b"J", b"{nonsense"))
+    print("no op:   ", talk(b"J", b'{"op":"dance"}'))
+    print("4 GB:    ", talk(b"J", b"{}", 0xFFFFFFFF))
+    print("half:    ", talk(b"J", b'{"op":', 100))
+elif how == "conns":
+    held = [socket.socket(socket.AF_UNIX) for _ in range(200)]
+    [s.connect(os.environ["PH_SOCK"]) for s in held]
+    time.sleep(10)
+elif how == "version":
+    print(talk(b"J", json.dumps({"op": "state", "v": 5}).encode()))
+elif how == "lock":  # arg: any of i (ctrl+c), h (hangup, too), a (alternate screen), k (kitty keys)
+    tty.setraw(0)
+    for s in (signal.SIGINT, signal.SIGQUIT, signal.SIGTSTP, signal.SIGTERM) + (signal.SIGHUP,) * ("h" in arg):
+        signal.signal(s, signal.SIG_IGN)
+    os.write(1, b"\x1b[?1049h" * ("a" in arg) + b"\x1b[>1u" * ("k" in arg) + b"you are mine\r\n")
+    while True:
+        try:
+            os.write(1, repr(os.read(0, 50)).encode() + b"\r\n")
+        except OSError:
+            time.sleep(1)

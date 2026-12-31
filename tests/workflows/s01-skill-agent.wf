@@ -1,0 +1,13 @@
+# An agent follows the skill (ph --skill) as written: it opens a pane, types
+# a command, waits for the end marker instead of sleeping, and reads the
+# result, then closes the pane. The pane it opens does not take the
+# owner's focus.
+ref: own
+phrun S --skill
+expect S.code=0 S.out~="# Do a job in ph" S.out~="ph wait" S.out~="PH_PANE"
+size 120 40
+attach
+write agent.sh "P=$(ph new /bin/sh)\nph send \"$P\" 'echo hello; echo \"__\"done__ $?' --enter\nph wait \"$P\" --text __done__ --timeout 10 && echo \"agent waited for $P\"\nph read \"$P\" | grep -c '^hello$' | sed 's/^/agent saw hello: /'\nph close \"$P\" && echo \"agent closed $P\"\nexec cat"
+newtab A /bin/sh agent.sh
+expect A.text~="agent waited for p2" A.text~="agent saw hello: 1" focus=A
+expect A.text~="agent closed p2" tabs=1

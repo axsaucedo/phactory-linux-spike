@@ -1,0 +1,39 @@
+# A program that prints a lot in view of a client is not held up by drawing
+# frames nobody can see: the client gets a frame every few milliseconds, and
+# the last one shows the end. What is copied while a client is behind still
+# reaches its clipboard once it has caught up.
+ref: own
+size 240 60
+newtab A
+term T 240 60
+expect T.row.0~=" 1 " A.size=238x56
+say A flood 300000
+# How long all of it takes says nothing here, and is 20 seconds and more on a full Mac.
+expect@60 A.text~="END"
+expect T.screen~="│END"
+# How long that takes is the machine's. So half as much is printed out of view, with another tab
+# in front, and then in view, which may take half as long again at most: it takes about as long, and without the
+# pause between two frames several times as long. Until 28 December 2026 it might not take longer at all. Output out of view was slower
+# then, since ph drew for it too (l60); that in view is not slower for it: 136 ms before and 124 since, the mean of 18. The first print of all does not count: it fills the
+# history, which is slower. What the machine did meanwhile can spoil one measurement, not three.
+newtab P /bin/sh
+write p.sh "ms() { perl -MTime::HiRes=time -e 'printf \"%d\", time * 1000'; }\nout() { $PH_BIN focus $1; from=$(ms); cat lines; took=$(($(ms) - from)); }\nawk 'BEGIN { for (i = 0; i < 150000; i++) printf \"line %06d xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\n\", i }' > lines\nout A; for n in 1 2 3; do out A; away=$took; out P; tries=\"$tries $away:$took\"; [ $((took * 2)) -le $((away * 3)) ] && how=fast && break; done; clear; echo $tries $how, over"
+say P sh p.sh
+expect@60 P.text~=", over"
+expect P.text~="fast, over" T.screen~="fast, over"
+kill P
+# Typing is drawn as it comes, also right after the flood.
+termkeys T h e l l o
+expect T.screen~="$ hello" A.text~="$ hello"
+termkeys T Enter
+# Stopped (signal 17), the client falls behind; then something is copied.
+termkill T 17
+say A flood 300000
+say A echo copied while behind
+expect@60 A.text~="copied while behind\n$"
+keys C-a [ k V y
+expect A.mode=
+buffer
+expect buffer="copied while behind"
+termkill T 19
+expect@5 T.clip="copied while behind" T.screen~="│copied while behind"

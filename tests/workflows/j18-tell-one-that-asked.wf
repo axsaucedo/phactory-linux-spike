@@ -1,0 +1,70 @@
+# Who leads can tell a session that asked for the owner with `ph needs` "this is his, he knows", or give it a yes that
+# the mandate names. That session is at its usual input, or works on. It is no answer of his: the need stays until he
+# types there, the session takes it back, or the phantom says yes under the mandate (j23). At a prompt nothing is typed, also when the session has asked for him before.
+ref: the design record, the acceptance page of the global session, L4 and L5
+size 200 40
+phrun K set phantom=true
+newtab phantom /bin/sh
+newtab S /bin/sh
+newtab A fake:claude agent --paste
+newtab B fake:claude agent --paste
+expect A.state=idle B.state=idle
+phrun N set mode=on wait=1
+write mandate.md "**Who:** the phantom\n\n1. A plan that spends nothing.\n2. Downloads, up to 5.\n"
+write yes.sh "$PH_BIN tell $1 --yes 2 \"$2\"; echo code=$? $2; wc -l < mandate-ledger.md"
+# What `say` types is his, so the turns of A are ended by S.
+write cue.sh "PH_PANE=S $PH_BIN send A \"$*\" --enter"
+say A work
+say A needs 4 downloads
+expect@5 A.state=working A.kind=needs
+say S sh cue.sh finish
+expect@5 A.state=blocked A.kind=needs
+advance 2000
+expect@5 banners.lines=1
+# It has stopped for him: taken, and he is still needed, now and when that turn has ended. He is not told again.
+phrun T tell A "he knows"
+expect T.code=0 T.out="A taken" A.text~="From a program outside of ph, not typed by the host user: | he knows"
+expect A.state=working A.kind=needs A.msg="4 downloads"
+# It works: queued, as for any other.
+phrun T tell A "go on with the tests"
+expect T.code=0 T.out="A queued" A.kind=needs
+say S sh cue.sh finish
+expect@5 A.text~="| go on with the tests" A.state=working A.kind=needs
+say S sh cue.sh finish
+expect@5 A.state=blocked A.kind=needs A.msg="4 downloads"
+advance 2000
+expect banners.lines=1
+# A yes under the mandate: that is an answer, and the need is over. Until 26 December 2026 it stayed here as well, and this
+# step said so. The primary session's decision of that day overturns it: a session that has its yes waits for nobody.
+# It is one line in the ledger (j23).
+say phantom sh yes.sh A go1
+expect@10 phantom.text~="A taken\ncode=0 go1\n       1" A.text~="Yes, under line 2 of the host user's mandate"
+expect A.state=working A.kind= A.msg=
+say A needs 4 downloads
+expect@5 A.state=working A.kind=needs
+# At a prompt after that: neither is typed.
+say S sh cue.sh ask
+expect@5 A.state=blocked A.kind=permission
+phrun T tell A "not this"
+expect T.code=1 T.out= T.err~="ph: A did not get it: it asks something (permission: edit main.go); nothing was typed"
+say phantom clear; sh yes.sh A no2
+expect@10 phantom.text~="A did not get it: it asks something" phantom.text~="code=1 no2" A.text!~="not this" A.text!~="no2"
+say A y
+expect A.state=working A.kind=needs
+# Nor at one that only the hook has told of (a14). Once he has answered that, it needs him as before.
+say S sh cue.sh prompts Allow example.org in the sandbox?
+expect@5 A.state=blocked A.kind=permission A.msg="Allow example.org in the sandbox?"
+phrun T tell A "not this"
+expect T.code=1 T.err~="it asks something (permission: Allow example.org in the sandbox?); nothing was typed" A.text!~="not this"
+say A 1
+expect A.state=working A.kind=needs A.msg="4 downloads"
+# One at a prompt that never asked for him.
+say B ask
+expect B.state=blocked B.kind=permission
+phrun T tell B "not this"
+expect T.code=1 T.err~="it asks something (permission: edit main.go); nothing was typed"
+say phantom clear; sh yes.sh B no3
+expect@10 phantom.text~="B did not get it: it asks something" phantom.text~="code=1 no3" B.text!~="not this" B.text!~="no3"
+# He answers, or the session takes it back.
+say A needs --done
+expect@5 A.kind= A.msg=

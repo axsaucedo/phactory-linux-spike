@@ -1,0 +1,44 @@
+# After a restart the phantom may take longer than a minute to come back, with all the others that do. What the restart cut is held for
+# it for the 10 minutes all the same: a phantom that ph has not heard of since the start is not one that has gone. Here it never
+# comes back, so its pane says nothing at all, and the rows come at 10 minutes and not before.
+# On 27 December 2026 they came after one minute, and k46 passed or failed by which was sooner, the phantom or the clock of the test.
+# The conversation of A cannot be resumed, or ph would have told it itself since 27 December 2026 (r17).
+ref: k46, "the phantom does not start after a restart, or does nothing: 10 minutes later", and the host user's restart that waited for it
+ref: the owner, 27 December 2026, in the phantom's brief six-rpis.md: "each one that was cut is told to go on", and their "yes." to the plan in .github/adrs/005-crash/README.md, with "4 at a time and the phantom first". Until then the phantom sent them all on ("what a restart cut goes on again", 27 December 2026)
+size 160 40
+write resume.conf "claude phantom-1 echo it does not come back"
+newtab A /bin/sh
+say A claude --session-id lost-a
+expect@10 A.state=idle
+newtab B fake:claude agent --session-id s-b
+newtab S /bin/sh
+newtab phantom /bin/sh
+say phantom claude --session-id phantom-1
+expect@15 phantom.state=idle phantom.session=phantom-1
+focus S
+phrun O about A round 3
+say A work
+expect A.state=working
+say B needs a login
+expect@5 B.kind=needs
+restart
+expect@15 A.text~="No conversation found" phantom.text~="\nit does not come back" phantom.state=none
+phrun W waiting
+expect W.out="no pane is waiting for you"
+advance 590000
+phrun W waiting
+expect W.out="no pane is waiting for you"
+advance 11000
+phrun W waiting
+expect W.out~="cut by a restart of ph at " W.out~=", was: round 3" W.out~="a login"
+# Once it has been there, a minute without it is enough: then it has gone.
+say phantom claude --session-id phantom-2
+expect@15 phantom.state=idle
+say A claude --session-id later-a
+expect@10 A.state=idle
+say A needs a name
+expect@5 A.kind=needs
+kill phantom
+advance 61000
+phrun W waiting
+expect W.out~="a name" unhandled=0

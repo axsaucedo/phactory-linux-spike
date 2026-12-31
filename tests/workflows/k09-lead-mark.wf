@@ -1,0 +1,31 @@
+# The φ says how the phantom is, in the colours that a tab has: the theme's own without one, white once it is open, and the
+# colour of its state while it waits for him behind it. In front it has the light that a tab in front has. The shader
+# draws the φ itself, so it is told (entry 229 less 16).
+ref: own
+term T 120 30
+term G 120 30 +shader
+expect clients=2 tabs=1 G.fx=on G.fx.lead=none G.fx.front=1
+phrun L set motion=off
+phrun L set "phantom=ph new -n phantom --no-focus -- $PH_FAKE agent"
+expect L.code=0 T.sgr.1.0!~="38;2;251;183;41"
+termkeys G M-0
+expect focus=phantom phantom.state=idle G.fx.lead="idle in front" G.fx.front=none G.fx.tabs=1 T.sgr.1.0~="48;2;"
+termkeys G M-0
+expect focus=p1 G.fx.lead=idle G.fx.front=1 T.sgr.1.0!~="48;2;"
+expect T.sgr.1.0!~="38;2;251;183;41"
+say phantom work
+expect G.fx.lead=working T.sgr.1.0!~="38;2;251;183;41"
+say phantom ask
+expect phantom.state=blocked G.fx.lead=blocked T.sgr.1.0~="38;2;251;183;41" T.row.29~="1 "
+# He is with it: nothing has to call him.
+termkeys G M-0
+expect G.fx.lead="blocked in front" T.sgr.1.0!~="38;2;251;183;41"
+say phantom y
+expect phantom.state=working
+termkeys G M-0
+say phantom finish
+expect G.fx.lead=done phantom.shown=done
+termkeys G M-0 M-0
+expect G.fx.lead=idle focus=p1
+kill phantom
+expect G.fx.lead=none tabs=1

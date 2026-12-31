@@ -1,0 +1,135 @@
+# The way in to the phantom, the one session that is always a key away: a click on the φ, C-a g and M-0 open the pane
+# `phantom` or go to it, and from it lead back. The owner, 2026-12-25, of "A click on φ, and C-a g, open or go to the pane
+# lead in a tab of its own; the same again takes you back": "ok", and "also alt-0". He said on 26 December 2026 never to call it the lead: he named it phantom ("it should be ph phantom, not ph global"), and then "no alias. just phantom". ph knows only the command that opens
+# the pane. The phantom's tab has no number and no place in the row, so M-1..9 are what they were.
+ref: own
+term T 140 40
+expect clients=1 tabs=1
+newtab A fake agent
+newtab B fake keys
+expect B.text~="keys ready" tabs=3 active=3
+# Turned off, each way in says how to have one, and does nothing else. (Until 26 December 2026 a new ph had none, and said how
+# to set a command. Now it has Claude Code there, k30: he wanted "more of a settings flag than something with a lead command".)
+phrun L set phantom=off
+termkeys T C-a g
+expect T.row.39~="the phantom is off: ph set phantom=claude turns it on" tabs=3 focus=B
+advance 3000
+expect T.row.39!~="ph phantom use"
+termkeys T M-0
+expect T.row.39~="ph set phantom=claude turns it on" tabs=3 focus=B
+advance 3000
+expect T.row.39!~="ph phantom use"
+termraw T "\x1b[<0;2;1M\x1b[<0;2;1m"
+expect T.row.39~="ph set phantom=claude turns it on" tabs=3 focus=B unhandled=0
+phrun L phantom
+expect L.code=1 L.err~="ph set phantom=claude turns it on"
+phrun L set phantom=start
+expect L.code=1 L.err~="phantom is claude or off"
+expect B.text!~="got"
+# The command opens the pane itself, as the program that is the phantom now does. It opens it behind him and then brings him
+# there, so that once he is there nothing of the command is still to come: with a pane that came to the front by itself the
+# second command could arrive after he had gone back (seen 3 times on a busy Mac; what ph did wrong there is in k38).
+write lead.sh "$PH_BIN new --no-focus -n phantom -- $PH_FAKE agent && $PH_BIN focus phantom"
+phrun L set "phantom=. $PH_DIR/lead.sh"
+expect L.code=0 L.out~="lead.sh" tabs=3
+# Each of the three opens it, goes to it, and leads back to where he was.
+termkeys T C-a g
+expect focus=phantom phantom.text~="ready" tabs=4 active=4 phantom.state=idle
+termkeys T C-a g
+expect focus=B active=3 tabs=4
+termkeys T M-1 M-0
+expect focus=phantom
+termkeys T M-0
+expect focus=p1 active=1
+termkeys T M-2
+termraw T "\x1b[<0;2;1M\x1b[<0;2;1m"
+expect focus=phantom tabs=4
+termraw T "\x1b[<0;2;1M\x1b[<0;2;1m"
+expect focus=A active=2
+phrun L phantom
+expect L.code=0 L.out=phantom focus=phantom
+phrun L phantom
+expect L.code=0 L.out=A focus=A
+# So does one that he came to in another way, and from what floats and from the sidebar.
+focus phantom
+termkeys T M-0
+expect focus=A
+termkeys T C-a w
+expect view=overview
+termkeys T C-a g
+expect view= focus=phantom
+termkeys T C-a S M-0
+expect view= focus=A
+termkeys T C-a m M-0
+expect side_at= focus=phantom
+phrun K set sidebar=off
+# It is not in the row, and no key for a numbered tab goes there: 3 tabs, so M-4 is nothing.
+expect T.row.0~=" 1 " T.row.0~=" 2 " T.row.0~=" 3 " T.row.0!~=" 4 "
+termkeys T M-3 M-4
+expect focus=B
+termkeys T C-Tab
+expect active=1
+termkeys T C-S-Tab
+expect active=3
+termkeys T M-0 C-Tab
+expect active=1
+termkeys T M-0 C-S-Tab
+expect active=3
+# A new tab has the next number, and the phantom's is still behind it.
+termkeys T C-a c
+expect tabs=5 active=4 phantom.tab=5 T.row.0~=" 4 "
+termkeys T M-3 M-4
+expect active=4
+termkeys T C-a x
+expect tabs=4 active=3 focus=B phantom.tab=4
+# No command takes its tab for a numbered one.
+phrun N focus --tab 4
+expect N.code=1 N.err~="tabs are numbered 1 to 3"
+phrun N move-tab 1 4
+expect N.code=1 N.err~="tabs are numbered 1 to 3"
+phrun N close-tab 4
+expect N.code=1 phantom.state=idle
+phrun N move-pane phantom 1
+expect N.code=1 N.err~="the phantom keeps a tab of its own"
+# For an agent it is a pane like any other, which says that it is the phantom.
+write one.sh "$PH_BIN ls --json | jq -c '[.[] | select(.phantom) | .pane, .tab]' > one; $PH_BIN ls --json | jq -c '[.[] | select(.phantom | not) | .tab]' >> one; cat one"
+newtab S /bin/sh
+say S sh $PH_DIR/one.sh
+expect@20 S.text~="[\"phantom\",0]" S.text~="[1,2,3,4]"
+kill S
+phrun N ls
+expect N.out~="\n 0 "
+# Closed, it leads him back, and the next time it is opened anew.
+termkeys T M-2 M-0
+expect focus=phantom
+termkeys T C-a x
+expect tabs=3 focus=A
+termkeys T M-0
+expect tabs=4 focus=phantom phantom.text~="ready"
+termkeys T M-0
+expect focus=A
+# What goes wrong with the command is said, in its last words.
+kill phantom
+phrun L set "phantom=echo no such folder; exit 3"
+termkeys T M-0
+expect T.row.39~="the phantom did not start: no such folder" tabs=3 focus=A
+phrun L set phantom=/usr/bin/true
+termkeys T M-0
+expect T.row.39~="opened no pane called phantom" tabs=3 focus=A
+# One that does not end is not started twice, and gives way to the next command.
+phrun L set "phantom=exec sleep 100"
+termkeys T M-0
+expect T.row.39~="starting the phantom"
+termkeys T M-0
+expect T.row.39~="the phantom is being started" tabs=3 focus=A
+phrun L set "phantom=. $PH_DIR/lead.sh"
+termkeys T M-0
+expect tabs=4 focus=phantom
+kill phantom
+# Without a command there is no phantom, and a pane of that name is one like any other.
+phrun L set phantom=
+newtab phantom fake agent
+newtab C
+expect tabs=5 phantom.tab=4 T.row.0~=" 5 "
+termkeys T M-4
+expect focus=phantom unhandled=0

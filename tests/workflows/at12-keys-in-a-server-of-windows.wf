@@ -1,0 +1,22 @@
+# iTerm2 keeps its windows in a server that any program can start and have open a terminal, so keys from below it answer no question, and
+# ph says why in one sentence. The server here has a name of its own (phfake-terminal-server). Never one with the real name.
+ref: own
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent
+# What is typed before the window is there is thrown away (client.rs), so the first key comes once ph has it in its log.
+write look.sh "rm -f codesign; printf '#!/bin/sh\\nexit 0\\n' > codesign; chmod +x codesign; mkdir -p own; rm -f own/phfake-terminal-server; cp $PH_FAKE own/phfake-terminal-server; n=$(grep -c '\"op\":\"ui\"' ph.log); (for i in $(seq 200); do [ $(grep -c '\"op\":\"ui\"' ph.log) -gt $n ] && break; sleep 0.1; done; printf '%s\\r' $1; sleep 1; printf '\\001d'; sleep 1) | env -u PH_PANE own/phfake-terminal-server ghostty $PH_BIN attach A > /dev/null 2>&1; echo over-$((1+1))"
+term T 200 45
+expect clients=1
+# At the first key there, with no question open: what he types goes in, and he hears that no answer does.
+say S clear; sh look.sh hello
+expect@20 T.screen~="keys in iTerm2 answer no question for now"
+expect@20 S.text~="over-2" A.text~="hello"
+advance 11000
+expect T.screen!~="keys in iTerm2 answer no question"
+say A ask
+expect@5 A.state=blocked
+say S clear; sh look.sh y; echo done-$((1+1))
+expect@20 T.screen~="keys in iTerm2 answer no question for now, since ph cannot tell who types there; answer it in Ghostty or in Terminal"
+expect@20 S.text~="done-2" S.text~="over-2"
+expect A.state=blocked A.text!~="approved"

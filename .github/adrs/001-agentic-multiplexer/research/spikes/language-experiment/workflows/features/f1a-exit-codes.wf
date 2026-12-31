@@ -1,0 +1,18 @@
+# Feature 1, how a pane's program ends. A clean exit closes the pane, as in
+# tmux. A non-zero exit keeps the pane in place, marked error with the code,
+# until the owner closes it. No process is left behind either way.
+ref: own
+size 120 40
+attach
+newtab A
+split A h B
+expect B.pid>=1
+say B exit 0
+expect tab.1.panes=A focus=A A.size=120x39
+gone B
+split A h C
+say C exit 3
+expect C.exit=3 C.state=error tab.1.panes=A,C C.size=59x38 A.size=60x38
+gone C
+kill C
+expect tab.1.panes=A focus=A A.size=120x39

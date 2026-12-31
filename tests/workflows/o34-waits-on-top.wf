@@ -1,0 +1,48 @@
+# A session that needs him stands on top of the overview, with its group: the longest wait first, then the groups where
+# nobody waits, in the order they had. Pinned projects do not give way (o08), and misc comes up like any other. What is
+# selected stays selected when groups change places, and when the wait is over the group goes back.
+# Rewritten on 26 December 2026: the list of all panes left the sidebar and is in the overview only (C-a w), so what is said here of it is checked there. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+# 26 December 2026: C-a w opens with the cursor in the search now, so an arrow comes first here, which leads into the list, where
+# letters are keys. The owner, after his first trial: "when i press c-a w, itshould autmoatically be on the search, unlike the sidebar".
+ref: own, "it is on top" of the page of features that the owner ordered
+term T 140 50
+expect clients=1 tabs=1
+newtab M /bin/sh
+say M mkdir -p one/.git two/.git three/.git; for d in one two three; do $PH_BIN new -n $d -c $d $PH_FAKE agent; done; $PH_BIN new -n loose -c /usr $PH_FAKE agent; clear; echo rea''dy
+expect@5 M.text~="ready" tabs=6 loose.state=idle three.state=idle
+kill p1
+focus two
+termkeys T C-a w
+# M is in the repository of this test, which is the first.
+expect T.row.10~="│ one " T.row.13~="│ two " T.row.16~="│ three " T.row.19~="│ misc "
+# Two begin to wait, the later one in misc. He is on two, which goes down with its group.
+expect list_at=two
+say three ask
+expect three.state=blocked T.row.7~="│ three " T.row.9~="permission: edit main.go" T.row.14~="│ one " T.row.17~="│ two " list_at=two
+advance 61000
+say loose ask
+expect loose.state=blocked T.row.7~="│ three " T.row.11~="│ misc " T.row.13~="permission: edit main.go" T.row.18~="│ one " T.row.21~="│ two " T.row.22~="▌" list_at=two
+# Opened again, that of who waited longest is selected.
+termkeys T Escape
+termkeys T C-a w
+expect list_at=three T.row.7~="│ three "
+# A pinned one where nobody waits stays over them.
+say M $PH_BIN set pin=two; clear
+expect@5 T.row.7~="│ two *" T.row.10~="│ three " T.row.14~="│ misc "
+# By tab as well.
+phrun K set group=tabs
+expect T.row.7~="│ 4 " T.row.11~="│ 5 " T.row.15~="│ 1 " T.row.18~="│ 2 "
+# While he moves a pane they stand by their numbers, which is how he picks one.
+termkeys T Down Up m
+expect T.row.7~="│ 1 " T.row.10~="│ 2 " T.row.13~="│ 3 " T.row.16~="4 three "
+termkeys T Escape
+expect T.row.7~="│ 4 "
+phrun K set group=projects
+say M $PH_BIN set unpin=two; clear
+expect@5 T.row.7~="│ three "
+# Over: back where it was.
+say three y
+expect three.state=working T.row.7~="│ misc " T.row.14~="│ one "
+say loose y
+expect loose.state=working T.row.10~="│ one " T.row.13~="│ two " T.row.16~="│ three " unhandled=0

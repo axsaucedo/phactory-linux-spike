@@ -1,0 +1,26 @@
+# What the phantom's own session has built: the phantom hears that somebody has tried it, as one more end, and before that it cannot put
+# it up as something to look at.
+ref: the phantom was told that nobody had tried it yet, and never that somebody had
+size 180 45
+newtab S /bin/sh
+newtab B fake:claude agent --paste --session-id s-b
+phrun L set "phantom=ph new -n phantom --no-focus -- claude --session-id phantom-1"
+phrun K phantom
+expect@10 phantom.state=idle B.state=idle
+focus S
+write as.sh "p=$1; shift; clear; $PH_FAKE as $p $PH_BIN \"$@\"; echo \"$p $1 code $?\""
+say S sh as.sh phantom new --hidden -n one claude agent --paste --session-id s-one
+expect@20 one.state=idle S.text~="phantom new code 0"
+say one work
+expect one.state=working
+say S sh as.sh one done 'the list opens' --try 'ph list'
+expect S.text~="one done code 0"
+say one finish
+expect@5 one.state=done
+say S sh as.sh phantom waiting --look one 'the new list'
+expect S.text~="nobody but one has tried it, so it is not ready for the host user: ph list" S.text~="phantom waiting code 1"
+write hears.sh "clear; $PH_FAKE as phantom $PH_BIN wait --any --timeout 20 > heard & sleep 1; $PH_FAKE as B $PH_BIN tried one 'it opens'; wait; cat heard; echo over"
+say S sh hears.sh
+expect@15 S.text~="one done: the list opens | tried by B, ph list" S.text~="it opens" S.text~="over"
+say S sh as.sh phantom waiting --look one 'the new list'
+expect S.text~="phantom waiting code 0"

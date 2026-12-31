@@ -1,0 +1,21 @@
+flowchart LR
+    subgraph plugin["~/.ph-dev/plugins/disk/plugin.conf"]
+        run["run = disk-usage"]
+        view["view = disk-usage"]
+        key["key = D"]
+        feed["feed = ./feed"]
+    end
+    subgraph other["another plugin's plugin.conf"]
+        opens["opens = glb"]
+    end
+    subgraph ph["ph"]
+        command["ph disk: runs in your pane"]
+        popup["C-a D: opens a popup"]
+        sidebar["sidebar: disk, 120Gi free"]
+        viewer["ph view a.glb: opens in the viewer"]
+    end
+    run --> command
+    view --> popup
+    key --> popup
+    feed --> sidebar
+    opens --> viewer

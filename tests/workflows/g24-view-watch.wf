@@ -1,0 +1,38 @@
+# The page of `ph view` follows its file, written over and replaced as an editor does it,
+# and a page behind a link too. The host user,
+# 27 December 2026: "Main thing to check is if ph view is dynamic and refreshse in real time, or
+# whether we need a --watch or such."
+# Restated 2026-12-27 for md-editor, which took the place of ph's own reader. The host user: "yes", to replacing ph view "as
+# soon as it can do all that ph view does". Until then it did so
+# only with --watch.
+ref: own
+newtab S /bin/sh
+write doc.md "# Plan\n\nThe first words.\n\n[the other](other.md)"
+write other.md "# Other\n\nOther words."
+write new.md "# Plan\n\nThe first words. More words, and words.\n\n[the other](other.md)"
+write code.rs "fn main() {}"
+term G 120 40 +shader
+expect clients=1 tabs=1
+phrun V view --full doc.md
+expect V.code=0 popup=p2 G.screen~="q closes"
+type p2 "/first\r"
+expect G.screen~=" 3/5"
+say S echo >> doc.md; echo 'and words' >> doc.md
+expect G.screen~="somebody else has written this page"
+type p2 "gg"
+expect G.screen~=" 1/7"
+say S mv new.md doc.md
+expect G.screen~="somebody else has written this page"
+type p2 "gg"
+expect G.screen~=" 1/5"
+termkeys G Tab Enter
+expect G.screen~="READING  other.md" G.screen~=" 1/3"
+say S echo >> other.md; echo 'and words' >> other.md
+expect G.screen~="somebody else has written this page"
+type p2 "gg"
+expect G.screen~=" 1/5"
+type p2 "q"
+expect popup=
+# An option that is not there opens nothing: a page always follows its file.
+phrun X view --watch doc.md
+expect X.code=1 X.err~="no option --watch" popup=

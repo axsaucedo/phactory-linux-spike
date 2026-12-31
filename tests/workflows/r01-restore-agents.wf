@@ -1,0 +1,18 @@
+# After a crash, every pane comes back as a shell in the folder it was in,
+# and where an agent session was running in that shell, its resume command
+# is typed into it, so each pane gets ITS OWN session back. Programs that
+# are not agents do not come back as themselves.
+ref: own
+size 120 40
+attach
+newtab A /bin/sh
+split A h B /bin/sh
+say A cd /usr
+say A claude --session-id S1
+say B claude --session-id S2
+expect A.text~="agent S1 ready" B.text~="agent S2 ready" A.shown=idle
+expect A.session=S1 B.session=S2 A.cwd=/usr
+crash
+expect tab.1.panes=A,B A.cwd=/usr
+expect A.text~="claude --resume S1" A.text~="resumed S1" B.text~="resumed S2" A.text!~="S2" B.text!~="S1"
+expect A.session=S1 B.session=S2 A.shown=idle

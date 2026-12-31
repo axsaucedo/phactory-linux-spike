@@ -1,0 +1,7 @@
+[package]
+name = "ptyspike"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+# std only on purpose: libc functions are declared by hand below

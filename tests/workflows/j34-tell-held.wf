@@ -1,0 +1,75 @@
+# While he may have a line that he has not sent, ph tell to that pane is held, and arrives after his next Enter: his line first and
+# whole, then each message as one of its own, in their order. It is not refused, since a draft that is left
+# standing would then keep out every report from the phantom. What is held says so, waits for 30 minutes at most, and then its
+# sender hears that it did not arrive. A yes in his name is never held: it would come late and out of its context.
+ref: own
+size 220 40
+newtab A fake agent --paste
+newtab B fake agent
+newtab L /bin/sh
+expect A.state=idle B.state=idle
+write b.sh "$PH_FAKE as B $PH_BIN tell A \"$1\"; echo \"$1\""
+attach
+focus A
+# Half a line: two messages are held, and nothing is typed, however long it stands.
+keys w o
+expect A.text~="> wo"
+phrun T tell A "first" --json
+expect@10 T.code=0 T.out="[{\"answer\":\"held\",\"pane\":\"A\",\"why\":\"\"}]"
+phrun U tell A "second"
+expect@10 U.code=0 U.out="A held" U.err=
+advance 60000
+expect A.text!~="first" A.text!~="second" A.text!~="queued" A.state=idle
+# He ends it: his line alone, then both, each its own, though he typed just now. The agent is in a turn, so they are in its box.
+keys r k Enter
+expect@10 A.text~="> work\nworking...\nFrom a program outside of ph, not typed by the host user:first\nqueued\nFrom a program outside of ph, not typed by the host user:second\nqueued"
+say A finish
+expect A.text~="outside of ph, not typed by the host user: | first\ntook 2 lines: From a program outside of ph, not typed by the host user: | second" A.state=working
+say A finish
+expect A.state=done
+# An Enter that begins no turn, as one that opens a menu, and ph cannot know: then as every message, 10 seconds after his last key.
+keys h m
+phrun T tell A "third"
+expect@10 T.out="A held"
+keys Enter
+expect A.text~="said: hm\n"
+advance 5000
+expect A.text!~="third"
+advance 6000
+expect@10 A.text~="| third" A.state=working
+say A finish
+expect A.state=done
+# If his line brings up a question it waits for that too, and the answer is not joined to it.
+keys a s
+phrun T tell A "fourth"
+expect@10 T.out="A held"
+keys k Enter
+expect A.state=blocked
+advance 60000
+expect A.state=blocked A.text!~="fourth"
+keys y Enter
+expect@10 A.text~="approved\nFrom a program outside of ph, not typed by the host user:fourth\nqueued"
+say A finish
+expect A.text~="| fourth" A.state=working
+say A finish
+expect A.state=done
+# After 30 minutes it is given up, and its sender is told, once. His line is as it was.
+keys h a l f
+say L sh b.sh 'the bench is through'
+expect@10 L.text~="A held"
+advance 1700000
+expect B.state=idle A.text!~="bench"
+advance 200000
+expect@10 B.state=working B.text~="> From ph: your message to pane A did not arrive, and is given up: the host user may have a line there that they have not sent; nothing was typed. It began: the bench is through"
+keys Enter
+expect A.text~="said: half\n"
+advance 60000
+expect A.text!~="bench" B.text!~="queued"
+say B finish
+expect B.state=done
+# So too if the pane is closed first.
+keys x
+say L clear; sh b.sh 'one more'
+expect@10 L.text~="A held\none more"
+phrun C close A
+expect@10 B.state=working B.text~="did not arrive, and is given up: it was closed. It began: one more"

@@ -1,0 +1,20 @@
+# Feature 2. Move a pane into another tab, then out into a tab of its own.
+# Its program keeps running with its screen, is told its new size, and focus
+# follows it. C-a ! (tmux's break-pane) moves the focused pane to a new tab.
+ref: own
+size 120 40
+attach
+newtab A
+split A h B fake keys
+newtab C
+expect B.text~="keys ready"
+move B 2
+expect tabs=2 active=2 focus=B tab.1.panes=A tab.2.panes=C,B A.size=120x39 B.size=59x38 C.size=60x38
+keys x
+expect B.text~="keys ready" B.text~="got x"
+move B 0
+expect tabs=3 tab.3.panes=B active=3 focus=B B.size=120x39 tab.2.panes=C C.size=120x39
+focus A
+split A v D
+keys C-a !
+expect tabs=4 tab.4.panes=D active=4 focus=D tab.1.panes=A D.size=120x39

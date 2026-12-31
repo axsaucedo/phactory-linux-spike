@@ -1,0 +1,15 @@
+flowchart TD
+  O["`PR opened non-draft, or ready_for_review`"] --> TR["`claude-triage.yml: domain labels, skip labels, Haiku and Vale prose check, request the routed team`"]
+  TR -->|workflow_run| C1
+  subgraph MAIN["`claude-code-review.yml`"]
+    direction TB
+    C1["`Resolve PR context: skip drafts, trivial PRs, most bot authors`"]
+    C2["`Deterministic pre-steps: Vale, URL prefetch, frontmatter, Hugo build, added internal links`"]
+    C3["`Claim extraction and verification, readthrough pass`"]
+    C4["`Compose draft; the model edits it`"]
+    C5["`Validate and normalize`"]
+    C1 --> C2 --> C3 --> C4 --> C5
+  end
+  C5 --> PUB["`publish job, no model: evidence to S3, author card and reviewer brief`"]
+  PUB --> SEN["`Re-evaluate the Sentinel`"]
+  PUB --> RED["`redispatch job: if the head moved, review again`"]

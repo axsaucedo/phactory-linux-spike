@@ -1,0 +1,24 @@
+#!/bin/sh
+# Stands in for ph: reads NAME/plugin.conf beside it and starts what that names.
+#   run NAME [ARGS]                   the command, in this terminal, by exec
+#   run NAME --view [--in PLACE] ...  the view: popup, right, below or tab
+# PH_BIN is the ph to ask. The bare name is never used, since that is the owner's.
+here=$(cd "$(dirname "$0")" && pwd)
+: "${PH_BIN:?PH_BIN must name the ph binary}"
+name=${1:?usage: run NAME [--view [--in PLACE]] [ARGS...]}; shift
+conf=$here/$name/plugin.conf
+[ -f "$conf" ] || { echo "no plugin $name: $conf is not there" >&2; exit 2; }
+get() { sed -n "s/^$1 *= *//p" "$conf"; }
+key=run
+[ "$1" = --view ] && { key=view; shift; place=$(get place); }
+[ "$1" = --in ] && { place=$2; shift 2; }
+cmd=$(get $key)
+[ -n "$cmd" ] || { echo "$name has no '$key' in $conf" >&2; exit 2; }
+case $cmd in ./*) cmd=$here/$name/${cmd#./} ;; esac
+[ $key = run ] && exec $cmd "$@"
+case $place in
+popup | '') size=$(get size); exec "$PH_BIN" popup --size "${size:-80x80}" --title "$name" -c "$PWD" $cmd "$@" ;;
+right | below) exec "$PH_BIN" new --"$place" -c "$PWD" -n "$name" $cmd "$@" ;;
+tab) exec "$PH_BIN" new -c "$PWD" -n "$name" $cmd "$@" ;;
+*) echo "$name: place = $place is not popup, right, below or tab" >&2; exit 2 ;;
+esac

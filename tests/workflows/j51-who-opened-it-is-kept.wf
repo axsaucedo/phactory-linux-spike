@@ -1,0 +1,35 @@
+# A session that opened a pane may close it, also when the pane was put under another one, and after a restart of ph as before.
+size 200 40
+newtab S /bin/sh
+newtab A fake:claude agent --paste --session-id s-a
+newtab B fake:claude agent --paste --session-id s-b
+newtab C fake:claude agent --paste --session-id s-c
+expect@10 A.state=idle B.state=idle C.state=idle
+write as.sh "p=$1; shift; clear; $PH_FAKE as $p $PH_BIN \"$@\"; echo \"$p $1 code $?\""
+focus S
+say S sh as.sh A new --hidden -n one claude agent --paste --session-id s-one
+expect@20 one.state=idle S.text~="A new code 0"
+say S sh as.sh A new --hidden -n two claude agent --paste --session-id s-two
+expect@20 two.state=idle S.text~="A new code 0"
+phrun K level one,two worker --under B
+expect K.code=0
+say S sh as.sh A close one
+expect@10 S.text~="A close code 0"
+gone one
+# One whose opener closes before the restart is nobody's afterwards.
+say S sh as.sh C new --hidden -n three claude agent --paste --session-id s-three
+expect@20 three.state=idle S.text~="C new code 0"
+kill C
+gone C
+newtab D fake:claude agent --paste --session-id s-d
+expect@10 D.state=idle
+restart
+expect@20 S.text~="$" A.state=idle B.state=idle D.state=idle two.state=idle three.state=idle
+# Who had nothing to do with it still may not.
+say S sh as.sh D close two
+expect@10 S.text~="pane D did not start two" S.text~="D close code 1" two.state=idle
+say S sh as.sh D close three
+expect@10 S.text~="pane D did not start three" S.text~="D close code 1" three.state=idle
+say S sh as.sh A close two
+expect@10 S.text~="A close code 0"
+gone two

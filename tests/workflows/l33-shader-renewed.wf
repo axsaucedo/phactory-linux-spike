@@ -1,0 +1,53 @@
+# After an upgrade a window still says it has the older shader (PH_SHADER), since
+# nothing can change that in an open one. When ph starts in it, ph has the Ghostty
+# of this very terminal read its config again, once, and then draws with the
+# shader. The terminal is a stand-in that is called ghostty and writes a line in
+# the file "reloads" for each SIGUSR2. HOME is a folder of the test.
+ref: own
+size 120 40
+newtab G fake:ghostty ghostty /bin/sh
+newtab S /bin/sh
+write own.sh "export HOME=$PWD/home PH_SOCK=$PH_RUN_DIR/renew-$$.sock PH_DIR=$PWD/home/.ph PH_DEFAULT_CMD=/bin/sh SHELL=/bin/sh TERM_PROGRAM=ghostty TERM_PROGRAM_VERSION=1.4.0 PH_SHADER=0badc0de; unset PH_PANE TMUX XDG_CONFIG_HOME\nmkdir -p home/.config/ghostty; echo $PH_SOCK > sock; /usr/bin/perl -e 'use POSIX; fork and exit; POSIX::setsid(); exec @ARGV' /bin/sh last.sh $PPID < /dev/null > /dev/null 2>&1; clear"
+# A red run never comes to the last line here, and that ph would be left behind: when this pane has ended, whoever runs with that socket still is ended.
+write last.sh "i=0; while [ $i -lt 400 ] && kill -0 $1 2> /dev/null; do i=$((i+1)); n=$(sed -n 's/^ph: daemon pid \\([0-9]*\\) on .*/\\1/p' home/.ph/daemon.log 2> /dev/null | tail -1); p=${n:-$p}; sleep 0.5; done; case $(ps -o command= -p ${p:-0}) in *$PH_SOCK*) kill $p;; esac"
+write see.sh "export HOME=$PWD/home PH_DIR=$PWD/home/.ph PH_SOCK=$(cat sock); unset PH_PANE\nclear; $PH_BIN look | tail -1; echo \"reloads $(cat reloads 2>/dev/null | wc -l | tr -d ' ')\""
+say G . ./own.sh
+# without our file in its config there is nothing to reload
+say G $PH_BIN setup --shader >/dev/null; $PH_BIN
+expect@8 G.text~="φactory" G.text~="shader of another ph"
+say S sh see.sh
+expect@5 S.text~="now: cells draw it: this window has the shader of another ph" S.text~="reloads 0"
+type G "q"
+type G "\x01d"
+expect@5 G.text~="[detached]"
+# a Ghostty from before 1.2 would end by that signal, so it gets none
+say G clear; $PH_BIN setup --ghostty >/dev/null; TERM_PROGRAM_VERSION=1.1.3 $PH_BIN
+expect@8 G.text~="φactory" G.text~="shader of another ph"
+say S sh see.sh; echo old-$((1+1))
+expect@5 S.text~="old-2" S.text~="this window has the shader of another ph" S.text~="reloads 0"
+type G "q"
+type G "\x01d"
+expect@5 G.text~="[detached]"
+say G clear; $PH_BIN
+expect@15 G.text~="φactory"
+write ahead.sh "$PH_BIN do $(cat sock) '{\"op\":\"advance\",\"a\":10000}'"
+say S sh ahead.sh
+# (what the status line said of the last window stays for 10 s)
+expect@15 G.text~="φactory" G.text!~="shader of another ph" G.text!~="an older one"
+say S sh see.sh
+expect@5 S.text~="now: Ghostty's shader draws it" S.text~="reloads 1"
+# once is enough for that Ghostty, although the shell's PH_SHADER is still the old one
+type G "\x01d"
+expect@5 G.text~="[detached]"
+say G clear; echo $PH_SHADER; $PH_BIN
+expect@8 G.text~="φactory" G.text!~="another ph"
+say S sh see.sh; echo twice-$((1+1))
+expect@5 S.text~="twice-2" S.text~="now: Ghostty's shader draws it" S.text~="reloads 1"
+# and a restart keeps the window and its shader
+say S clear; HOME=$PWD/home PH_DIR=$PWD/home/.ph PH_SOCK=$(cat sock) $PH_BIN restart
+expect S.text~="ph restarts"
+expect@8 G.text~="φactory"
+say S sh see.sh; echo kept-$((1+1))
+expect@8 S.text~="kept-2" S.text~="now: Ghostty's shader draws it" S.text~="reloads 1"
+say S clear; HOME=$PWD/home PH_DIR=$PWD/home/.ph PH_SOCK=$(cat sock) $PH_BIN kill-server; echo stop''ped
+expect@5 S.text~="stopped" G.text~="[detached]"

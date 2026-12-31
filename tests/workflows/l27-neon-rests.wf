@@ -1,0 +1,31 @@
+# In a pane that is not in front neon is dimmer, and the amber and red pieces of a
+# line with neon in it dim with it: a status line rests as one, on a ground, as
+# letters and in the arrow between two pieces. In cells ph dims all of it, for a
+# client with the shader only what the shader leaves alone. Colours on other lines
+# are the pane's text and stay. The owner: "Dim them like the rest."
+ref: own
+term G 100 30 +shader
+term T 100 30
+newtab N /bin/sh
+expect clients=2 active=2
+say N clear; printf '\033[38;2;184;44;255mneon\033[0m \033[38;2;13;2;20;48;2;255;176;32mctx\033[48;2;184;44;255;38;2;255;176;32m>\033[0m \033[38;2;255;64;64mred\033[0m \033[33msix\033[0m own \033[38;2;255;176;32;48;2;55;13;77mdeep\033[38;2;55;13;77;48;2;255;176;32m>\033[0m\n\033[38;2;255;176;32mplain\033[0m\n'
+expect G.row.2~="neon ctx> red six own deep>" G.sgr.6.2~="48;2;255;176;32" T.sgr.6.2~="48;2;255;176;32"
+expect G.sgr.11.2~="38;2;255;64;64" T.sgr.11.2~="38;2;255;64;64" T.sgr.1.2~="38;2;168;112;255"
+split N h B /bin/sh
+expect focus=B G.row.2~="neon ctx> red six own deep>"
+expect@2 T.sgr.1.2~="38;2;84;56;128" T.sgr.6.2~="48;2;128;88;16" T.sgr.9.2~="38;2;128;88;16" T.sgr.11.2~="38;2;128;32;32" T.sgr.23.2~="38;2;128;88;16"
+expect G.sgr.1.2~="38;2;184;44;255" G.sgr.6.2~="48;2;128;88;16" G.sgr.9.2~="38;2;128;88;16;48;2;184;44;255" G.sgr.11.2~="38;2;128;32;32" G.sgr.23.2~="38;2;255;176;32" G.sgr.27.2~="38;2;55;13;77;48;2;255;176;32" T.sgr.27.2~="48;2;128;88;16"
+# One of the 16 colours that only the terminal knows is faint; the rest stays.
+expect G.sgr.15.2~=";2" T.sgr.15.2~=";2" G.sgr.19.2="\x1b[0m" G.sgr.1.3~="38;2;255;176;32" T.sgr.1.3~="38;2;255;176;32"
+focus N
+expect@2 G.sgr.6.2~="48;2;255;176;32" T.sgr.6.2~="48;2;255;176;32" T.sgr.1.2~="38;2;168;112;255" G.sgr.11.2~="38;2;255;64;64"
+# The shader puts the pane in front to rest too while the window is not in front.
+termraw G "\x1b[O"
+expect looking=false G.sgr.6.2~="48;2;128;88;16" T.sgr.6.2~="48;2;255;176;32"
+termraw G "\x1b[I"
+expect looking=true G.sgr.6.2~="48;2;255;176;32"
+# A program may paint its own selection in the colour of ph's. That does not rest:
+# a selection is the same colour in every pane.
+say N clear; printf '\033[38;2;184;44;255mneon\033[0m \033[48;2;50;34;77mpick\033[0m\n'
+focus B
+expect@2 T.sgr.1.2~="38;2;84;56;128" G.row.2~="neon pick" G.sgr.6.2~="48;2;50;34;77" T.sgr.6.2~="48;2;50;34;77"

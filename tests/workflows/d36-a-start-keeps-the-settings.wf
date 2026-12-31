@@ -1,0 +1,17 @@
+# What the host user has set stays in settings.json through a start of ph. For some milliseconds the file had ph's own values,
+# since bringing the tabs back saves, and that came before the settings were in place: the phantom, which starts then, read
+# there that it had no board and which model to take, and a crash in that moment would have lost them all.
+ref: own, seen in the staging copy, 27 December 2026
+newtab S /bin/sh
+newtab A fake:claude agent
+write watch.py "import time\nend, seen = time.time() + 6, set()\nwhile time.time() < end:\n  try: seen.add('claude-sonnet-5-6' in open('settings.json').read())\n  except OSError: seen.add('gone')\n  time.sleep(.0002)\nopen('watched', 'w').write(' '.join(sorted(map(str, seen))))\n"
+phrun P set model=claude-sonnet-5-6
+expect P.code=0
+say S (trap '' HUP; python3 watch.py > /dev/null 2>&1 &) ; sleep 1; echo watch''ing
+expect@5 S.text~="watching"
+restart
+expect@10 A.state=idle
+term T 120 40
+newtab W /bin/sh
+say W while [ ! -s watched ]; do sleep 0.2; done; echo "saw: $(cat watched)."
+expect@15 W.text~="saw: True."

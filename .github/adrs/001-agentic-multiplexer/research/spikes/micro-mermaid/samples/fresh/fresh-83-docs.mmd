@@ -1,0 +1,5 @@
+flowchart LR
+  EV["`Push, label change, approval or dismissal, review lanes finishing, staging status`"] --> SE["`sentinel.py`"]
+  SE --> R["`review: review ran at head`"]
+  SE --> F["`findings: every finding answered`"]
+  SE --> S["`staging: staging deploy at head (infra PRs)`"]

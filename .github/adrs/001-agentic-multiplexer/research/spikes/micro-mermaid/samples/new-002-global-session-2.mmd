@@ -1,0 +1,20 @@
+sequenceDiagram
+    participant You
+    participant GS as Global session
+    participant PH as ph
+    participant S as A session
+    You->>GS: start a session on the parser
+    GS->>PH: ph new, with a brief
+    PH->>S: starts it
+    GS->>PH: ph wait --any
+    Note over GS: sleeps, costs nothing
+    S->>PH: ph needs "may I download X"
+    PH-->>GS: woken: parser needs you, and why
+    GS->>GS: reads the mandate
+    alt a line allows it
+        GS->>PH: ph tell parser --yes 2
+        PH->>S: the yes, typed into its pane
+        PH->>PH: one line in the ledger
+    else no line allows it
+        GS-->>You: the parser needs you: may I download X
+    end

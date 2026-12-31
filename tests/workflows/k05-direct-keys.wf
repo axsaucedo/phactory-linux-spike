@@ -1,0 +1,64 @@
+# None of ph's keys work without C-a but those that move: C-h, C-j, C-k, C-l, C-\, M-1..9, C-Tab and C-S-Tab.
+# For two days seven others did (ctrl+p, ctrl+Space, ctrl+n, ctrl+s, ctrl+i, ctrl+m, ctrl+enter), with a setting to give
+# them back. The owner, 2026-12-25: "going back to removing the direct shortcuts and keeping them under the leader ... So
+# we dont have any overlaps", and "completely remove the functionality". So each goes to the program in the pane, from a
+# terminal that tells it from Tab and Enter and from one that can't, and each does its work after C-a.
+# Rewritten on 26 December 2026: with no pane in the sidebar, C-a m is on the first row that waits, or on the search when none does. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+ref: own
+term T 160 40
+expect clients=1 tabs=1
+newtab A fake agent
+newtab K fake keys
+expect K.text~="keys ready"
+termkeys T C-s C-i C-m C-n C-p C-Space C-Enter
+expect K.text~="[115;5u" K.text~="[105;5u" K.text~="[109;5u" K.text~="[110;5u" K.text~="[112;5u" K.text~="[32;5u" K.text~="[13;5u"
+expect tab.3.panes=K tab.3.zoom= popup= side=0 focus=K
+termkeys T Tab
+expect K.text~="got \\t"
+termkeys T Enter
+expect K.text~="got \\r"
+term G 160 40 +ghostty
+termkeys G Tab
+expect K.text~="got \\r\ngot \\t"
+termkeys G C-a d
+expect clients=1
+# In the sidebar and the overview they are nothing.
+termkeys T C-a m C-p C-n C-s
+expect side_at=search popup= tab.3.panes=K
+termkeys T Escape
+phrun L set sidebar=off
+# After C-a each does what it did, and with ctrl held it is no key of ph's.
+termkeys T C-a s
+expect tab.3.panes=K,p4 focus=p4
+termkeys T C-h C-a i
+expect tab.3.panes=K,p5,p4 focus=p5
+termkeys T C-k C-a z
+expect tab.3.zoom=K focus=K
+termkeys T C-a z
+expect tab.3.zoom=
+say A ask
+expect A.state=blocked unhandled=0
+phrun GO focus --waiting
+expect focus=A
+tab 3
+focus K
+termkeys T C-a f
+expect@20 popup=p6 T.screen~="╭─ find ─"
+termkeys T Escape
+expect@10 popup=
+termkeys T C-a Space
+expect popup=p7 T.screen~="quick prompt"
+termkeys T C-t
+expect p7.text~="codex  in temporary"
+termkeys T Escape
+expect@10 popup=
+termkeys T C-a C-s
+expect popup= tab.3.panes=K,p5,p4 unhandled=1
+# There is no setting for them. One that is saved is ignored.
+phrun O keys --json
+expect O.code=0 O.out!~="direct" O.out~="{\"command\":\"ph new --right PANE\",\"does\":\"split right\",\"key\":\"C-a s\"}"
+phrun O set direct=off
+expect O.code=1 O.err~="no setting \"direct\""
+phrun O set
+expect O.out!~="direct"

@@ -1,0 +1,8 @@
+[package]
+name = "emu-avt"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+common = { path = "../common" }
+avt = "=0.21.0"

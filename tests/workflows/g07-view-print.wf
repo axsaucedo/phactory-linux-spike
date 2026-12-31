@@ -1,0 +1,33 @@
+# `ph view --print` puts the page into the output, as cat would: no pane, no keys.
+# It scrolls away with the rest and comes back, also for a window that comes later,
+# and what is copied from it is its text. A long one ends with how much is left.
+# Into a file goes the Markdown itself, and where no pictures show it is text.
+# Restated 2026-12-27 for md-editor, which took the place of ph's own reader. The host user: "yes", to replacing ph view "as
+# soon as it can do all that ph view does".
+ref: own
+newtab S /bin/sh
+write doc.md "# A page\n\nThe first words are here.\n\nAnd then others."
+say S i=0; while [ $i -lt 300 ]; do i=$((i+1)); printf '\n## Part %s\n\nWords of part %s.\n' $i $i; done > long.md; clear; $PH_BIN view --print doc.md | cksum; cksum < doc.md; $PH_BIN view --print doc.md; echo done-$((1+1))
+expect S.text~="# A page\n\nThe first words are here.\n\nAnd then others.\ndone-2"
+term G 120 40 +shader
+expect clients=1 G.programs=
+say S clear; $PH_BIN view --print doc.md; echo done-$((2+1))
+expect S.text~="A page\n\nThe first words are here.\n\nAnd then others.\ndone-3" G.screen~="􎻮" popup=
+# In a pane that becomes narrower than the page it is its words, and then it is back.
+split S h N /bin/sh
+expect S.size=58x36 G.screen!~="􎻮" G.screen~="│ The first words are here.  " S.text~="A page\n\nThe first words are here.\n\nAnd then others.\ndone-3"
+kill N
+expect S.size=118x36 G.screen~="􎻮" G.screen!~="The first words"
+say S clear; cat doc.md | $PH_BIN view --print; echo done-$((2+2))
+expect S.text~="And then others.\ndone-4" G.screen~="􎻮"
+say S clear; $PH_BIN view --print long.md; echo done-$((3+2))
+expect@10 S.text~="more rows, --print --all has them all\ndone-5"
+say S i=0; while [ $i -lt 60 ]; do i=$((i+1)); echo $i; done
+expect S.text~="\n60\n" G.screen!~="􎻮"
+term H 120 40 +shader
+expect clients=2 H.programs=
+termkeys G C-a [ PageUp PageUp PageUp
+expect S.mode=copy G.screen~="􎻮" H.screen~="􎻮" H.programs~="iVBOR"
+samescreen G H
+termkeys G q
+expect S.mode=

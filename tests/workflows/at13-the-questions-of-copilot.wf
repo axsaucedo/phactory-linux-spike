@@ -1,0 +1,32 @@
+# The questions of Copilot come to the Phactory Floor as those of the other two do: whether a folder is trusted, and whether a command
+# may run. It says `idle` while it asks the first, so ph finds that on its screen, and the pane waits for the host user. Yes is the
+# plain one, never the one for the next times too. Its no ends the turn, and the entry says so.
+ref: ADR-001 of the design record 005-agents-door; the dialogs are as Copilot 1.0.130-6 draws them, seen in the real one on 28 December 2026
+size 200 45
+newtab S /bin/sh
+newtab C fake:copilot agent
+write floor.sh "exec $PH_FAKE floor"
+write asks.sh "jq -r '.[] | .kind + \" \" + .pane + \" lasting=\" + (.lasting|tostring) + \" ends=\" + (.ends|tostring) + \" yes=\" + .yes + \" no=\" + .no + \": \" + .text' phantom/asks.json; echo listed-$((1+1))"
+write run "❯ RUN\n\n ! A test · awaiting approval\n\n╭──────────────────────────────────────────────────────────────────────────╮\n│ A test                                                                   │\n│ ──────────────────────────────────────────────────────────────────────   │\n│ ╭────────────────────────────────────────────────────────────────────╮   │\n│ │ touch made.txt                                                     │   │\n│ ╰────────────────────────────────────────────────────────────────────╯   │\n│                                                                          │\n│ Do you want to run this command?                                         │\n│                                                                          │\n│ ❯ 1. Yes                                                                 │\n│   2. Yes, and don't ask again for `touch` in this repo (/work/shop)      │\n│   3. No, and tell Copilot what to do differently (Esc to stop)           │\n│                                                                          │\n│ ↑/↓ to navigate · enter to select · esc to cancel                        │\n╰──────────────────────────────────────────────────────────────────────────╯\n"
+term T 200 45 +shader
+expect clients=1 C.state=idle
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+say C trust
+expect C.text~="Confirm folder trust"
+advance 1500
+expect@5 C.state=blocked C.kind=permission C.msg="trust this folder"
+advance 1500
+say S clear; sh asks.sh
+expect@5 S.text~="dialog C lasting=false ends=false yes=Enter no=Escape: " S.text~="Do you trust the files in this folder?" S.text~="listed-2"
+type p4 "yes\r"
+expect@5 C.text~="said:" C.state=idle mandate-ledger.md.lines=1 mandate-ledger.md.last~="yes on its card of the Phactory Floor, by keys from a terminal window, Enter pressed there"
+say C dialog run
+expect@5 C.state=blocked
+advance 1500
+expect@10 asks~="C dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="dialog C lasting=false ends=true yes=Enter no=Escape: " S.text~="touch made.txt" S.text!~="awaiting approval" S.text~="listed-2"
+type p4 "no\r"
+expect@5 C.text~="pressed \"\\x1b\"" mandate-ledger.md.lines=2

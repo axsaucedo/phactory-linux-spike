@@ -1,0 +1,23 @@
+# A diff is shown as git has it: ph starts no program that the settings of that repository name, for a kind of file or for the whole
+# diff, neither for the page nor where it is shown as it is written.
+ref: own
+size 160 40
+newtab S /bin/sh
+write make.sh "mkdir bin; printf '#!/bin/sh\\necho \"BAT $*\"; cat; echo end; read x\\n' > bin/bat; printf '#!/bin/sh\\necho ran >> '$PWD'/ran.log; cat $1 2>/dev/null\\n' > named.sh; chmod +x bin/bat named.sh; PATH=$PWD/bin:$PATH; touch ran.log; git init -q r; cd r; git config user.email a@b.c; git config user.name a; echo '*.txt diff=kind' > .gitattributes; echo one > a.txt; git add .; git commit -qm one; echo two > a.txt; git config diff.external $PWD/../named.sh; git config diff.kind.textconv $PWD/../named.sh; git config core.fsmonitor $PWD/../named.sh; echo made-$((1+1))"
+say S . ./make.sh
+expect S.text~="made-2"
+term H 160 40
+expect clients=1
+say S clear; : > ../ran.log; $PH_BIN view --diff HEAD
+expect@8 p2.text~="-one" p2.text~="+two" p2.text~="end"
+kill p2
+say S clear; wc -l < ../ran.log | tr -d ' '; echo counted-$((1+1))
+expect S.text~="0\ncounted-2"
+termclose H
+term G 160 40 +shader
+expect clients=1
+say S clear; $PH_BIN view --diff HEAD a.txt
+expect@8 G.screen~="READING"
+kill p3
+say S clear; wc -l < ../ran.log | tr -d ' '; echo counted-$((1+1))
+expect S.text~="0\ncounted-2"

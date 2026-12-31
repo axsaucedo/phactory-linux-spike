@@ -1,0 +1,1 @@
+{ "name": "pages-astro", "private": true, "type": "module", "scripts": { "build": "astro build" }, "dependencies": { "astro": "7.5.3", "@astrojs/mdx": "8.2.1" } }

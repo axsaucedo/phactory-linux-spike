@@ -1,0 +1,30 @@
+# Keys into the history, as in tmux: plain PageUp goes to the program,
+# C-a PageUp enters copy mode a page up,
+# C-a [ enters copy mode where the view is, q leaves it back to live. The
+# history survives a detach and a new client, and the wheel still goes to a
+# program that asked for the mouse.
+ref: tmux
+term T 120 24
+expect clients=1 tabs=1
+say p1 flood 100
+expect p1.text~="END"
+termkeys T PageUp
+expect p1.scroll= p1.mode= p1.text~="[5~"
+termkeys T C-a PageUp
+expect p1.mode=copy p1.scroll="18/83" T.screen~="COPY · 18/83 back · q leaves" T.row.23=
+termkeys T q
+expect p1.mode= p1.scroll= T.screen!~="COPY"
+termkeys T C-a [
+expect p1.mode=copy p1.scroll="0/83" T.screen~="COPY " T.screen!~="back"
+termkeys T q
+expect p1.mode= p1.scroll=
+termclose T
+expect clients=0
+term U 120 24
+expect clients=1
+termraw U "\x1b[<64;10;10M\x1b[<64;10;10M\x1b[<64;10;10M\x1b[<64;10;10M"
+expect p1.scroll="4/83" U.row.2~="line 000078"
+split p1 h M fake mouse
+expect M.text~="mouse ready" focus=M
+termraw U "\x1b[<64;70;10M"
+expect M.text~="\\x1b[<64;" M.scroll= p1.scroll~="/"

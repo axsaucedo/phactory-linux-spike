@@ -1,0 +1,85 @@
+# What the real Codex drew and got at its questions, recorded on 29 December 2026 with 0.180.0 and a scripted model (make record), and played
+# again: the program is a stand-in that draws the same, and goes on only when ph has sent the very keys that the real one got then.
+ref: the recordings in tests/recorded; make agents-real plays the same steps with the real program
+write phantom/.transcript "/an-older-talk"
+write floor.sh "exec $PH_FAKE floor"
+size 200 28
+newtab S /bin/sh
+term T 200 28 +shader
+expect clients=1
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+newtab codex1 fake:codex play ../../../tests/recorded/codex1.tape
+expect@10 codex1.state=blocked
+advance 1500
+type p3 "yes codex1\r"
+expect@10 p3.text~="codex1 has the yes"
+expect@10 codex1.state!~="blocked" codex1.state!~="working"
+advance 1500
+phrun M tell codex1 "RUN: touch yes.txt :END"
+expect@15 M.code=0 codex1.state=blocked codex1.text~="touch yes.txt"
+advance 1500
+phrun R tell codex1 hello
+expect R.code=1 R.err~="it asks something"
+type p3 "yes codex1\r"
+expect@10 p3.text~="codex1 has the yes"
+expect@10 codex1.state!~="blocked" codex1.state!~="working"
+advance 1500
+phrun M tell codex1 "RUN: touch no.txt :END"
+expect@15 M.code=0 codex1.state=blocked codex1.text~="touch no.txt"
+advance 1500
+type p3 "no codex1\r"
+expect@10 p3.text~="codex1 has the no"
+expect@10 codex1.state!~="blocked" codex1.state!~="working"
+advance 1500
+phrun M tell codex1 "RUN: touch first.txt :END"
+expect@15 M.code=0 codex1.state=blocked codex1.text~="touch first.txt"
+advance 1500
+focus codex1
+termkeys T Escape
+expect@10 codex1.state!~="blocked" codex1.state!~="working"
+advance 1500
+focus S
+advance 11000
+phrun M tell codex1 "RUN: touch second.txt :END"
+expect@15 M.code=0 codex1.state=blocked codex1.text~="touch second.txt"
+advance 1500
+type p3 "yes codex1\r"
+expect@10 p3.text~="codex1 has the yes"
+expect@10 codex1.state!~="blocked" codex1.state!~="working"
+advance 1500
+phrun M tell codex1 "RUN: touch file0-abcdefghijklmnopqrstuvwxyz.txt file1-abcdefghijklmnopqrstuvwxyz.txt file2-abcdefghijklmnopqrstuvwxyz.txt file3-abcdefghijklmnopqrstuvwxyz.txt file4-abcdefghijklmnopqrstuvwxyz.txt file5-abcdefghijklmnopqrstuvwxyz.txt file6-abcdefghijklmnopqrstuvwxyz.txt file7-abcdefghijklmnopqrstuvwxyz.txt file8-abcdefghijklmnopqrstuvwxyz.txt file9-abcdefghijklmnopqrstuvwxyz.txt file10-abcdefghijklmnopqrstuvwxyz.txt file11-abcdefghijklmnopqrstuvwxyz.txt file12-abcdefghijklmnopqrstuvwxyz.txt file13-abcdefghijklmnopqrstuvwxyz.txt file14-abcdefghijklmnopqrstuvwxyz.txt file15-abcdefghijklmnopqrstuvwxyz.txt file16-abcdefghijklmnopqrstuvwxyz.txt file17-abcdefghijklmnopqrstuvwxyz.txt file18-abcdefghijklmnopqrstuvwxyz.txt file19-abcdefghijklmnopqrstuvwxyz.txt file20-abcdefghijklmnopqrstuvwxyz.txt file21-abcdefghijklmnopqrstuvwxyz.txt file22-abcdefghijklmnopqrstuvwxyz.txt file23-abcdefghijklmnopqrstuvwxyz.txt file24-abcdefghijklmnopqrstuvwxyz.txt file25-abcdefghijklmnopqrstuvwxyz.txt file26-abcdefghijklmnopqrstuvwxyz.txt file27-abcdefghijklmnopqrstuvwxyz.txt file28-abcdefghijklmnopqrstuvwxyz.txt file29-abcdefghijklmnopqrstuvwxyz.txt file30-abcdefghijklmnopqrstuvwxyz.txt file31-abcdefghijklmnopqrstuvwxyz.txt file32-abcdefghijklmnopqrstuvwxyz.txt file33-abcdefghijklmnopqrstuvwxyz.txt file34-abcdefghijklmnopqrstuvwxyz.txt file35-abcdefghijklmnopqrstuvwxyz.txt file36-abcdefghijklmnopqrstuvwxyz.txt file37-abcdefghijklmnopqrstuvwxyz.txt file38-abcdefghijklmnopqrstuvwxyz.txt file39-abcdefghijklmnopqrstuvwxyz.txt file40-abcdefghijklmnopqrstuvwxyz.txt file41-abcdefghijklmnopqrstuvwxyz.txt file42-abcdefghijklmnopqrstuvwxyz.txt file43-abcdefghijklmnopqrstuvwxyz.txt file44-abcdefghijklmnopqrstuvwxyz.txt file45-abcdefghijklmnopqrstuvwxyz.txt file46-abcdefghijklmnopqrstuvwxyz.txt file47-abcdefghijklmnopqrstuvwxyz.txt file48-abcdefghijklmnopqrstuvwxyz.txt file49-abcdefghijklmnopqrstuvwxyz.txt file50-abcdefghijklmnopqrstuvwxyz.txt file51-abcdefghijklmnopqrstuvwxyz.txt file52-abcdefghijklmnopqrstuvwxyz.txt file53-abcdefghijklmnopqrstuvwxyz.txt file54-abcdefghijklmnopqrstuvwxyz.txt file55-abcdefghijklmnopqrstuvwxyz.txt file56-abcdefghijklmnopqrstuvwxyz.txt file57-abcdefghijklmnopqrstuvwxyz.txt file58-abcdefghijklmnopqrstuvwxyz.txt file59-abcdefghijklmnopqrstuvwxyz.txt file60-abcdefghijklmnopqrstuvwxyz.txt file61-abcdefghijklmnopqrstuvwxyz.txt file62-abcdefghijklmnopqrstuvwxyz.txt file63-abcdefghijklmnopqrstuvwxyz.txt file64-abcdefghijklmnopqrstuvwxyz.txt file65-abcdefghijklmnopqrstuvwxyz.txt file66-abcdefghijklmnopqrstuvwxyz.txt file67-abcdefghijklmnopqrstuvwxyz.txt file68-abcdefghijklmnopqrstuvwxyz.txt file69-abcdefghijklmnopqrstuvwxyz.txt file70-abcdefghijklmnopqrstuvwxyz.txt file71-abcdefghijklmnopqrstuvwxyz.txt file72-abcdefghijklmnopqrstuvwxyz.txt file73-abcdefghijklmnopqrstuvwxyz.txt file74-abcdefghijklmnopqrstuvwxyz.txt file75-abcdefghijklmnopqrstuvwxyz.txt file76-abcdefghijklmnopqrstuvwxyz.txt file77-abcdefghijklmnopqrstuvwxyz.txt file78-abcdefghijklmnopqrstuvwxyz.txt file79-abcdefghijklmnopqrstuvwxyz.txt file80-abcdefghijklmnopqrstuvwxyz.txt file81-abcdefghijklmnopqrstuvwxyz.txt file82-abcdefghijklmnopqrstuvwxyz.txt file83-abcdefghijklmnopqrstuvwxyz.txt file84-abcdefghijklmnopqrstuvwxyz.txt file85-abcdefghijklmnopqrstuvwxyz.txt file86-abcdefghijklmnopqrstuvwxyz.txt file87-abcdefghijklmnopqrstuvwxyz.txt file88-abcdefghijklmnopqrstuvwxyz.txt file89-abcdefghijklmnopqrstuvwxyz.txt file90-abcdefghijklmnopqrstuvwxyz.txt file91-abcdefghijklmnopqrstuvwxyz.txt file92-abcdefghijklmnopqrstuvwxyz.txt file93-abcdefghijklmnopqrstuvwxyz.txt file94-abcdefghijklmnopqrstuvwxyz.txt file95-abcdefghijklmnopqrstuvwxyz.txt file96-abcdefghijklmnopqrstuvwxyz.txt file97-abcdefghijklmnopqrstuvwxyz.txt file98-abcdefghijklmnopqrstuvwxyz.txt file99-abcdefghijklmnopqrstuvwxyz.txt file100-abcdefghijklmnopqrstuvwxyz.txt file101-abcdefghijklmnopqrstuvwxyz.txt file102-abcdefghijklmnopqrstuvwxyz.txt file103-abcdefghijklmnopqrstuvwxyz.txt file104-abcdefghijklmnopqrstuvwxyz.txt file105-abcdefghijklmnopqrstuvwxyz.txt file106-abcdefghijklmnopqrstuvwxyz.txt file107-abcdefghijklmnopqrstuvwxyz.txt file108-abcdefghijklmnopqrstuvwxyz.txt file109-abcdefghijklmnopqrstuvwxyz.txt file110-abcdefghijklmnopqrstuvwxyz.txt file111-abcdefghijklmnopqrstuvwxyz.txt file112-abcdefghijklmnopqrstuvwxyz.txt file113-abcdefghijklmnopqrstuvwxyz.txt file114-abcdefghijklmnopqrstuvwxyz.txt file115-abcdefghijklmnopqrstuvwxyz.txt file116-abcdefghijklmnopqrstuvwxyz.txt file117-abcdefghijklmnopqrstuvwxyz.txt file118-abcdefghijklmnopqrstuvwxyz.txt file119-abcdefghijklmnopqrstuvwxyz.txt file120-abcdefghijklmnopqrstuvwxyz.txt file121-abcdefghijklmnopqrstuvwxyz.txt file122-abcdefghijklmnopqrstuvwxyz.txt file123-abcdefghijklmnopqrstuvwxyz.txt file124-abcdefghijklmnopqrstuvwxyz.txt file125-abcdefghijklmnopqrstuvwxyz.txt file126-abcdefghijklmnopqrstuvwxyz.txt file127-abcdefghijklmnopqrstuvwxyz.txt file128-abcdefghijklmnopqrstuvwxyz.txt file129-abcdefghijklmnopqrstuvwxyz.txt the-end.txt :END"
+expect@15 M.code=0 codex1.state=blocked codex1.text~="file0-abc"
+advance 1500
+type p3 "yes codex1\r"
+expect@5 p3.text~="read it whole in its tab"
+type p3 "no codex1\r"
+expect@10 p3.text~="codex1 has the no"
+expect@10 codex1.state!~="blocked" codex1.state!~="working"
+advance 1500
+newtab codex2 fake:codex play ../../../tests/recorded/codex2.tape
+expect@10 codex2.state=blocked
+advance 1500
+type p3 "yes codex2\r"
+expect@10 p3.text~="codex2 has the yes"
+expect@10 codex2.state!~="blocked" codex2.state!~="working"
+advance 1500
+phrun M tell codex1 "RUN: touch one.txt :END"
+expect@15 M.code=0 codex1.state=blocked codex1.text~="touch one.txt"
+advance 1500
+phrun M tell codex2 "RUN: touch two.txt :END"
+expect@15 M.code=0 codex2.state=blocked codex2.text~="touch two.txt"
+advance 1500
+type p3 "yes codex2\r"
+expect@10 p3.text~="codex2 has the yes"
+type p3 "no codex1\r"
+expect@10 p3.text~="codex1 has the no"
+expect@10 codex1.state!~="blocked" codex1.state!~="working"
+advance 1500
+expect@10 codex2.state!~="blocked" codex2.state!~="working"
+advance 1500
+# Each tape writes its line a moment after its last picture.
+write notes.sh "for i in $(seq 80); do [ $(grep -c 'played to its end' tape-notes) -ge 2 ] && break; sleep 0.1; done; cat tape-notes; echo ends-$(grep -c 'played to its end' tape-notes) noted-$((1+1))"
+say S clear; sh notes.sh
+expect S.text~="ends-2 noted-2" S.text!~="the real one got" S.text~="played to its end, 19 times keys" S.text~="played to its end, 4 times keys"

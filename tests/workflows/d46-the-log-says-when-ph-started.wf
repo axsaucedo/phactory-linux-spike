@@ -1,0 +1,14 @@
+# Each start of the daemon has a line in the log. A request to restart is no sign of it: after a crash there is none, and one can be
+# refused. Without the line nobody can tell a ph that was away from one in which nothing happened for a while.
+ref: own, found while reading what counts from the log
+size 100 30
+newtab S /bin/sh
+expect tabs=1
+say S clear; echo starts: $(grep -c op...start ph.log)
+expect S.text~="starts: 1"
+crash
+say S clear; echo starts: $(grep -c op...start ph.log)
+expect S.text~="starts: 2"
+restart
+say S clear; echo starts: $(grep -c op...start ph.log)
+expect S.text~="starts: 3"

@@ -1,0 +1,50 @@
+diff --git a/src/draw.rs b/src/draw.rs
+index f3e71fc..c3599ba 100644
+--- a/src/draw.rs
++++ b/src/draw.rs
+@@ -47,6 +47,12 @@ impl Cell {
+     fn blank(&self) -> bool {
+         self.ch == '\0'
+     }
++
++    /// One column in any terminal: ASCII, the lines of our boxes, and the
++    /// prompt of Claude Code.
++    fn sure(&self) -> bool {
++        self.more.is_none() && matches!(self.ch, '\0'..='~' | '─'..='╿' | '❯')
++    }
+ }
+ 
+ /// Rows are shared, not copied, between a pane, the frame made of it and the
+@@ -904,9 +910,10 @@ pub struct Cursor {
+     pub shape: u8, // DECSCUSR as the program asked; 0 is the terminal's default
+ }
+ 
+-/// Bytes that turn `prev` into `next` on the client's terminal: every row
+-/// that differs is drawn again whole, inside synchronised output so a frame
+-/// never tears. Empty when nothing changed. With `numbers` the client's
++/// Bytes that turn `prev` into `next` on the client's terminal: of every row
++/// that differs the part that does, inside synchronised output so a frame
++/// never tears. A row with a character that a terminal may draw wider than we
++/// think is sent whole, so that the next change puts it right. Empty when nothing changed. With `numbers` the client's
+ /// palette entries from 16 on are the shader's, so a program's use of one goes
+ /// out as the true colour it stands for. Without, neon is the theme's `lead`.
+ pub fn diff(prev: &Grid, next: &Grid, pc: Option<&Cursor>, c: &Cursor, numbers: bool, lead: Rgb) -> Vec<u8> {
+@@ -920,10 +927,16 @@ pub fn diff(prev: &Grid, next: &Grid, pc: Option<&Cursor>, c: &Cursor, numbers:
+         if prev.get(y) == Some(row) {
+             continue;
+         }
+-        out.extend_from_slice(format!("\x1b[{};1H", y + 1).as_bytes());
++        let (mut from, mut to) = (0, row.len());
++        if let Some(old) = prev.get(y).filter(|old| old.len() == row.len() && old.iter().chain(row.iter()).all(Cell::sure)) {
++            let differs = |x: &usize| old[*x] != row[*x];
++            from = (0..to).find(differs).unwrap_or(to);
++            to = (from..to).rfind(differs).map_or(from, |x| x + 1);
++        }
++        out.extend_from_slice(format!("\x1b[{};{}H", y + 1, from + 1).as_bytes());
+         let mut cur: Option<Style> = None;
+         let mut skip = false;
+-        for (x, cell) in row.iter().enumerate() {
++        for (x, cell) in row.iter().enumerate().take(to).skip(from) {
+             if skip {
+                 skip = false;
+                 continue;

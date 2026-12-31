@@ -1,0 +1,24 @@
+# What the Phactory Floor sent as the answer to a question is a word of the request too: if there is no such answer it is said there, and is
+# not in the log.
+ref: a reader of the version before it was public; d43 and d48 have the other words
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent --session-id aged-a
+write floor.sh "exec $PH_FAKE floor"
+term T 200 45 +shader
+expect clients=1 A.state=idle
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+restart
+term U 200 45 +shader
+expect@20 A.text~="Resume full session as-is" U.screen~="FLOOR"
+advance 31000
+expect@10 A.state=blocked
+advance 1500
+expect@10 asks~="A dialog"
+type p4 "474747 A\r"
+expect@5 p4.text~="this question has the answers 1 to 3, and no 474747; nothing was answered"
+readlog
+expect log~="this question has the answers 1 to 3" log!~="and no 474747"

@@ -1,0 +1,48 @@
+id = "spike.bad"
+name = "Bad"
+version = "0.1.0"
+min_herdr_version = "0.9.0"
+description = "Goes wrong in every way we care about."
+platforms = ["macos", "linux"]
+
+[[actions]]
+id = "fail"
+title = "fail"
+command = ["sh", "-c", "echo it broke >&2; exit 3"]
+
+[[actions]]
+id = "hang"
+title = "hang"
+command = ["sh", "-c", "sleep 1000"]
+
+[[actions]]
+id = "flood"
+title = "flood"
+command = ["sh", "-c", "yes flood | head -c 200000000"]
+
+[[actions]]
+id = "endless"
+title = "endless"
+command = ["sh", "-c", "exec yes endless"]
+
+[[actions]]
+id = "child"
+title = "child"
+command = ["sh", "-c", "sleep 998 & echo parent done"]
+
+[[actions]]
+id = "quiet_child"
+title = "quiet_child"
+command = ["sh", "-c", "sleep 997 >/dev/null 2>&1 & echo parent done"]
+
+[[panes]]
+id = "flood"
+title = "Flood"
+placement = "split"
+command = ["sh", "-c", "exec yes a pane that floods"]
+
+[[panes]]
+id = "dies"
+title = "Dies"
+placement = "split"
+command = ["sh", "-c", "echo why it broke >&2; exit 3"]

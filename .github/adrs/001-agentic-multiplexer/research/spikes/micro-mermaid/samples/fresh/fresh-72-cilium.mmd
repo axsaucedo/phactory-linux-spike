@@ -1,0 +1,20 @@
+flowchart TD
+    cache["cacheImpl<br/>Cache lock and shared generation source"]
+    node["nodeState<br/>Persistent supported node and epoch<br/>Desired and published generation boundaries"]
+    desired["resourceMaps<br/>Desired entries by TypeURL and name"]
+    entry["resourceEntry<br/>Immutable resource or removal tombstone<br/>Revision and originating TransactionID"]
+    types["resourceTypeState<br/>Changed names, aggregate and corrective generations<br/>Epoch negotiation and rollback ownership"]
+    snapshot["ciliumSnapshot<br/>Latest installed immutable protocol view"]
+    group["snapshotResourceGroup<br/>Immutable resources and aggregate generation<br/>Aggregate wire version and Delta per-resource versions"]
+    protobuf["Immutable protobufs<br/>Shared between desired and published views"]
+    pending["pendingPublication<br/>Latest unpublished boundary and affected types<br/>Sparse rollback state awaiting publication"]
+
+    cache -->|nodeStates: fixed set| node
+    cache -->|embedded go-control-plane cache| snapshot
+    node -->|resources| desired
+    desired -->|name entries| entry
+    node -->|typeStates: Slots| types
+    node -->|pendingPublication: optional| pending
+    snapshot -->|Slots indexed by TypeURL| group
+    entry -.->|resource| protobuf
+    group -.->|resource values| protobuf

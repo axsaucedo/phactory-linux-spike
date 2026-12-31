@@ -1,0 +1,12 @@
+# The Mac loses its power while the layout is written, and the file is empty or cut short. ph then takes the last one that it had forced
+# to the disk (r18), from about a second before, keeps the bad file under another name and says so. If that cannot be read either it starts
+# empty, as in r05, and so it does after ph kill-server, which forgets the layout on purpose. Until 28 December 2026 it started empty in
+# each case, though older copies lay beside it.
+# The daemon is one of the script's own, stopped by the pid that it has from its start.
+ref: the plan in .github/adrs/005-crash/README.md, step 3, which has the owner's "yes." of 27 December 2026: "the layout cut to nothing, start, all panes back"
+size 150 40
+write good.sh "export PH_SOCK=$PH_RUN_DIR/good-$$.sock PH_DIR=$PWD/good PH_DEFAULT_CMD=/bin/sh; unset PH_PANE; mkdir -p good\nahead() { $PH_BIN do $PH_SOCK '{\"op\":\"advance\",\"a\":'$1'}' > /dev/null; for i in $(seq 100); do cmp -s good/layout.json good/layout.json.good && break; sleep 0.1; done; }\nstart() { $PH_BIN daemon $PH_SOCK good/layout.json good/log restore 2>> good/err & d=$!; for i in $(seq 100); do $PH_BIN ls >/dev/null 2>&1 && break; sleep 0.05; done; }\npanes() { echo $1:$($PH_BIN ls --json | jq -r '[.[].pane] | sort | join(\"\")'); }\nstart; for n in A B C; do $PH_BIN new -n $n claude --session-id s-$n >/dev/null; done; $PH_BIN wait A B C --all --state idle --timeout 10 >/dev/null; ahead 3000; kill -9 $d; wait $d 2>/dev/null\n: > good/layout.json; start; panes empty; $PH_BIN wait A B C --all --text resumed --timeout 10 >/dev/null; echo resumed $?; grep -c 'the last one that was whole is taken' good/err; ls good | grep -c unreadable\nahead 3000; kill -9 $d; wait $d 2>/dev/null; head -c 300 good/layout.json > good/half; mv good/half good/layout.json; start; panes half\nahead 3000; kill -9 $d; wait $d 2>/dev/null; echo no > good/layout.json; echo no > good/layout.json.good; start; panes neither\n$PH_BIN new -n D >/dev/null; ahead 3000; $PH_BIN kill-server --force; start; panes forgotten; $PH_BIN kill-server --force; wait; rm -f $PH_SOCK*; echo over"
+newtab S /bin/sh
+say S clear; sh good.sh
+expect@90 S.text~="\nover"
+expect S.text~="empty:ABC\nresumed 0\n1\n1\nhalf:ABC\nneither:\nforgotten:\nover" unhandled=0

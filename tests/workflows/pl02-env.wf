@@ -1,0 +1,34 @@
+# A pane can be given variables. It has them again after a restart, also when an agent ran in it and its command
+# is typed into the shell again. They are its own, no other pane's, and those of ph cannot be set. The help says
+# that the values are saved in plain text.
+ref: own
+term T 120 40
+phrun N new -n A --env CLAUDE_CONFIG_DIR=/x/one --env "WORDS=a b=c" /bin/sh
+expect N.code=0
+say A echo "[$CLAUDE_CONFIG_DIR] [$WORDS]"
+expect A.text~="[/x/one] [a b=c]"
+phrun N new --right A -n B --env WORDS=beside /bin/sh
+say B echo "[$WORDS]"
+expect B.text~="[beside]"
+phrun N new -n C /bin/sh
+say C echo "[$WORDS]"
+expect C.text~="[]"
+crash
+say A clear; echo "again [$CLAUDE_CONFIG_DIR] [$WORDS]"
+expect A.text~="again [/x/one] [a b=c]"
+restart
+say A clear; echo "third [$WORDS]"
+expect A.text~="third [a b=c]"
+say B echo "again [$WORDS]"
+expect B.text~="again [beside]"
+phrun N new --env PH_DIR=/x true
+expect N.code=1 N.err~="\"PH_DIR\" cannot be set for a pane"
+phrun N new --env nothing true
+expect N.code=1 N.err~="--env needs NAME=VALUE, not \"nothing\""
+phrun N new --env
+expect N.code=1 N.err~="--env needs a value"
+term U 120 40
+phrun N popup --env WORDS=pop /bin/sh -c "echo got $WORDS; read x"
+expect N.code=0 U.screen~="got pop"
+phrun H help new
+expect H.out~="layout.json"

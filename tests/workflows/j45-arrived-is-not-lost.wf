@@ -1,0 +1,33 @@
+# A message that was held for a line of the host user's, and whose agent takes seconds to say that its turn has begun, as on a busy Mac:
+# its sender hears "held" and then nothing, since it has arrived. It had heard that it did not arrive, and sent it twice. If no turn
+# is ever reported, it hears after 15 seconds that the message may have arrived.
+ref: own
+size 200 40
+newtab A fake:claude agent --paste
+newtab B fake:claude agent
+newtab L /bin/sh
+expect A.state=idle B.state=idle
+write b.sh "$PH_FAKE as B $PH_BIN tell A \"$1\"; echo \"$1\""
+type A "half"
+say L clear; echo 5000 > late; sh b.sh one-1
+expect@10 L.text~="A held"
+type A " line\r"
+expect@5 A.text~="said: half line"
+expect@10 A.text~="took 2 lines: From claude (pane B), not typed by the host user: | one-1" A.state=idle
+sleep 4000
+expect@10 A.state=working
+sleep 500
+expect B.state=idle B.text!~="your message"
+say L clear; rm late; echo ready-$((1+1))
+expect@5 L.text~="ready-2"
+say A finish
+expect@5 A.state=done
+# No turn is ever reported.
+advance 11000
+type A "half"
+say L clear; echo 9000000 > late; sh b.sh two-2
+expect@10 L.text~="A held"
+type A " line\r"
+expect@10 A.text~="| two-2"
+advance 16000
+expect@10 B.text~="From ph: your message to pane A may have arrived; look before you send it again" B.text!~="did not arrive"

@@ -1,0 +1,104 @@
+# A row is never covered up. A question once went unseen, because a later state of the same session, a
+# second need or a look at another one took it out of every list. Now it leaves only when he deals with it: a question
+# when he answers in that session, or when the session or a yes settles it; what broke off when it goes on; what is to
+# read when he opens it. What waits is kept in a file, so neither a crash nor the end of the session loses it.
+# 27 December 2026: the newest is at the top, and what is dealt with stays, dim. The owner: "this is more of a rolling menu, where as soon as i press enter or dismiss in one of those, then it gets marked as red, so it goes dim".
+# 27 December 2026: one group, "needs you", the newest at the top. The owner, of a second one: "later sounds uselss tho. no? Either it needs me or i've dismissed it."
+ref: the second ADR page of round 3, "What puts a row there and takes it away"
+size 140 40
+newtab S /bin/sh
+newtab A fake:claude agent --session-id s-a
+newtab B fake:claude agent --session-id s-b
+newtab C /bin/sh
+say C claude --session-id lost-c
+expect@10 C.state=idle
+term T 140 40
+phrun L set sidebar=on
+phrun R rename-tab 2 parser
+focus S
+# What `say` types in a session is his answer to it, so what A does here is told by another agent.
+write cue.sh "to=$1; shift; PH_PANE=B $PH_BIN send $to \"$*\" --enter"
+# A second need does not cover the first, and neither does work, a permission in between, the end of a turn or another agent's message.
+say A work
+say S sh cue.sh A "needs a login for the shop"
+expect@5 A.kind=needs
+advance 61000
+say S sh cue.sh A "needs 3 decisions"
+expect@5 A.msg="3 decisions" T.row.7~="NEEDS YOU                    2" T.row.9~="3 decisions" T.row.11~="a login for the shop"
+say S sh cue.sh A ask
+expect@5 A.kind=permission T.row.7~="NEEDS YOU                    3" T.row.39~="▲ 3 blocked"
+# Only their keyboard answers a question (at01), and that Enter does not end a need.
+say A y
+expect A.state=working T.row.7~="NEEDS YOU                    2" T.row.39~="▲ 2 needs you"
+say S sh cue.sh A finish
+expect A.state=blocked T.row.7~="NEEDS YOU                    2" T.row.39~="▲ 2 blocked"
+# Nor a look, at it or at another one.
+focus A
+focus B
+focus S
+expect T.row.7~="NEEDS YOU                    2" T.row.11~="3 decisions" T.row.13~="a login for the shop"
+# What is finished stays to be read though its session works again. It keeps its age and has the later words.
+say B work
+say B report state=done,msg=the first half
+expect B.state=done T.screen~="NEEDS YOU                    3" T.screen~="the first half"
+advance 120000
+say S sh cue.sh B work
+expect B.state=working T.screen~="NEEDS YOU                    3" T.screen~="the first half" T.row.39~="● 1 done"
+say S sh cue.sh B "report state=done,msg=all of it"
+expect B.state=done T.screen~="NEEDS YOU                    3" T.screen~="│   all of it " T.screen!~="the first half"
+# One that fails is there until it goes on.
+say C fail
+expect C.state=error T.screen~="NEEDS YOU                    4" T.row.39~="✕ 1 error"
+focus C
+focus S
+expect T.screen~="NEEDS YOU                    4" T.row.39~="✕ 1 error"
+say C work
+expect C.state=working T.screen~="NEEDS YOU                    3" T.row.39!~="error"
+# The agent of a shell is gone while it worked: ph does not know why, and says when.
+newtab D fake sh
+say D agent --session-id s-d
+expect D.shown=idle
+focus S
+say D work
+expect D.state=working
+say D quit
+expect D.state=none T.screen~="NEEDS YOU                    4" T.screen~="ended at " T.screen~=", work was" T.row.39~="✕ 1 error"
+# A crash of ph loses none of it, and what worked then and ph cannot send on (r17), since its conversation cannot be resumed, has broken off too.
+crash
+term U 140 40
+# C has tried by then: an agent that is still in front after 30 seconds is a question more.
+expect@10 C.text~="No conversation found"
+advance 31000
+expect@10 U.row.7~="NEEDS YOU                    5" U.screen~="a login for the shop" U.screen~="3 decisions" U.row.39~="▲ 2 blocked" U.row.39~="✕ 2 error" U.screen~="ph stopped or was killed" U.row.39~="● 1 done"
+# He answers in the session: all that it asked is over. He opens the other one: that is read.
+focus S
+say A go on with both
+expect U.row.7~="NEEDS YOU                    3" U.row.39!~="blocked"
+focus B
+expect U.row.7~="NEEDS YOU                    2" U.row.39!~="done"
+focus S
+# Another session closes a pane that asks: the question is read, and not in ph waiting any more. It stayed unread until 27 December 2026,
+# when two of them stood for sessions closed long ago. Point 7 of the brief of that day: "A closed session takes its rows with it", and its change: "A closed session's rows are marked read".
+# Its own could not be resumed, so this is another one.
+say C claude --session-id later-c
+expect@10 C.state=idle
+say C needs a name for it
+expect@5 C.kind=needs
+phrun U level C worker --under B
+say S $PH_FAKE as B $PH_BIN close C
+gone C
+expect U.row.7~="NEEDS YOU                    1" U.row.39!~="blocked" U.screen~="a name for it"
+phrun W waiting
+expect W.out!~="a name for it"
+# Settled by the session itself.
+say S sh cue.sh A "needs one more thing"
+expect@5 U.row.7~="NEEDS YOU                    2"
+say S sh cue.sh A "needs --done"
+expect@5 U.row.7~="NEEDS YOU                    1" U.row.39!~="blocked" U.screen~="one more thing" unhandled=0
+# Its program is killed while it asks: nobody has answered that, so the question stays, and that it ended is a row more.
+newtab K fake:claude agent --session-id s-k
+focus S
+say S sh cue.sh K ask
+expect@5 K.kind=permission U.row.7~="NEEDS YOU                    2"
+signal K 9
+expect@5 K.state=error U.row.7~="NEEDS YOU                    3" U.screen~="permission: edit main.go" U.screen~="ended with sig9"

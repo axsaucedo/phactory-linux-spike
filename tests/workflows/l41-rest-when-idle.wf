@@ -1,0 +1,81 @@
+# When he has done nothing for a minute every light stands still and ph sends no pictures, also on mains power and
+# beside agents at work. What waits for him stays lit in its colour. News still flashes: a question breathes once and
+# then rests again. A key, a click or coming back wakes all of it at once. The owner, 2026-12-25, of this in place of
+# colours that rest on battery alone: "it sound like an enhanced version (ie what should've been) of the battery only
+# feature". The minute is the runner's clock (`write now`). `termkeys G` without a key only begins the count of
+# G.fx.since.ticks anew: each time the clock is sent is a picture in Ghostty.
+ref: own
+write power mains
+write now "2026-12-26 09:00"
+term G 120 30 +shader
+term T 120 30
+expect clients=2 tabs=1 G.fx=on
+split p1 h W fake agent
+split W v B fake agent
+focus p1
+say W work
+say B ask
+termkeys G x
+expect W.shown=working B.shown=blocked G.fx.level=255 G.quiet<=300 T.quiet<=600
+advance 6500
+expect@9 G.fx.pane.3.news=rest
+expect G.quiet<=300 G.fx.level=255
+# A minute later. The working mark in cells stands too.
+write now "2026-12-26 09:01"
+advance 2000
+expect@6 G.fx.level=0 G.quiet>=900 T.quiet>=900
+expect G.fx.pane.2.state=working G.fx.pane.3.state=blocked G.fx.pane.3.news=rest G.fx.tab.1.state=blocked G.fx.counts="1 1"
+# What a program prints is shown, and wakes nothing.
+termkeys G
+say p1 echo still asleep
+expect G.screen~="still asleep" G.fx.level=0
+advance 800
+expect@4 G.quiet>=600 G.fx.since.ticks=0
+# News: the question of another agent flashes and rests, 1.5 s and not 6. So does one that is done.
+termkeys G
+say W ask
+expect G.fx.pane.2.state=blocked G.fx.pane.2.news=moving
+advance 2300
+within@4 G.fx.pane.2.news=rest G.quiet>=600 G.fx.level=0
+expect G.fx.since.ticks>=40 G.fx.since.ticks<=190
+say W y
+expect W.shown=working
+advance 2300
+expect@4 G.quiet>=600
+termkeys G
+say W fail
+expect W.shown=error G.fx.pane.2.state=error
+advance 2300
+within@4 G.fx.pane.2.news=rest G.quiet>=600 G.fx.since.ticks>=30 G.fx.level=0
+say W work
+expect W.shown=working
+advance 2300
+expect@4 G.quiet>=600
+# A key, a click and coming back to the window wake it.
+termkeys G x
+expect G.fx.level=255 G.quiet<=300
+write now "2026-12-26 09:02"
+advance 2000
+expect@6 G.fx.level=0 G.quiet>=600
+termraw G "\x1b[<0;20;10M\x1b[<0;20;10m"
+expect G.fx.level=255 G.quiet<=300
+write now "2026-12-26 09:03"
+advance 2000
+expect@6 G.fx.level=0 G.quiet>=600
+termraw G "\x1b[O"
+expect looking=false
+termraw G "\x1b[I"
+expect looking=true G.fx.level=255 G.quiet<=300
+# With the turning off the light of an agent at work rests like the others.
+phrun L set colours=off
+expect G.quiet<=300
+write now "2026-12-26 09:04"
+# What waits for him said so again as he came back, for its 6 s.
+advance 7500
+expect@12 G.quiet>=900
+# And for who wants none of it, it never rests.
+phrun L set colours=always
+expect G.fx.level=255 G.quiet<=300
+write now "2026-12-26 19:00"
+advance 1500
+expect G.fx.level=255 G.quiet<=300

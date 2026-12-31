@@ -1,0 +1,20 @@
+# A layout file this build cannot read (another version's, or damaged) is
+# not lost: the daemon starts empty, keeps the file under another name and
+# says so in its log, and later changes are saved as usual.
+ref: own
+size 120 40
+newtab S /bin/sh
+say S mkdir own-own; echo made-$((1+1))
+expect S.text~="made-2"
+write own-own/layout.json "{\"tabs\":[],\"cur\":0,\"next_id\":1,\"panes\":{\"1\":{\"name\":\"zebra\",\"argv\":[\"x\"]}}}"
+# ph starts a daemon of its own there, which opens a first tab and saves.
+term T 100 30 @own
+expect@5 T.row.0~=" 1 "
+phrun N @own new -n later
+expect N.code=0
+say S grep -c zebra own-own/layout.json own-own/layout.json.unreadable-* | sed 's/-[0-9]*:/:/'
+expect S.text~="layout.json:0" S.text~="layout.json.unreadable:1"
+say S grep -c later own-own/layout.json | sed 's/^/saved: /'
+expect S.text~="saved: 1"
+say S grep -c 'kept as .*layout.json.unreadable-' own-own/daemon.log | sed 's/^/said: /'
+expect S.text~="said: 1"

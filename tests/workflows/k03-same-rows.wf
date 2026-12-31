@@ -1,0 +1,68 @@
+# The overview and the sidebar have the palette's rows: an agent is the logo of
+# its tool in the colour of its state (here a character) and what he called it, else its tab, and what is typed picks in the same way, with @
+# for agents only. In both / begins that, on the first row (o13); then the arrows, C-j and
+# C-k move.
+# Rewritten on 26 December 2026: the list of all panes left the sidebar and is in the overview only (C-a w), so what is said here of it is checked there. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+# 26 December 2026: C-a w opens with the cursor in the search now, so an arrow comes first here, which leads into the list, where
+# letters are keys. The owner, after his first trial: "when i press c-a w, itshould autmoatically be on the search, unlike the sidebar".
+ref: own
+term T 160 40
+expect clients=1 tabs=1
+phrun R rename-tab 1 shop
+phrun L set group=tabs
+newtab A /bin/sh
+phrun R rename-tab 2 lamps
+say A claude --session-id live-1
+newtab B /bin/sh
+phrun R rename-tab 3 fans
+say B codex --session-id live-2
+expect@20 A.session=live-1 B.session~="live-2"
+say A rename red lamp
+expect A.text~="renamed red lamp"
+advance 1300
+tab 1
+termkeys T C-a w
+expect list_at=p1 T.screen~=" 2 lamps " T.screen~="  ✻ red lamp" T.screen~="  ⬢ fans" T.screen!~="○"
+termkeys T / @
+expect list_at=A T.screen~="/  @" T.screen!~="phfake  "
+termkeys T Space r e d
+expect list_at=A T.screen!~="⬢ fans"
+termkeys T C-u
+termpaste T "@harness=codex"
+expect list_at=B T.screen~="⬢ fans" T.screen!~="✻ red lamp"
+termkeys T Escape
+termkeys T Escape
+termkeys T C-a w
+expect list_at=p1 T.row.5~="│ /  search" T.row.7~="│ 1 shop " T.screen~="  ✻ red lamp" T.cursor_visible=true
+termkeys T Down j
+expect list_at=A T.row.5~="/  search"
+termkeys T / f a k
+expect T.row.5~="│ /  fak" T.row.7~="│ 1 shop " T.screen!~="✻ red lamp" list_at=p1 p1.text!~="fak"
+termkeys T C-u @
+expect T.row.5~="│ /  @" T.row.7~="│ 2 lamps " list_at=A
+termkeys T C-j
+expect list_at=B
+termkeys T C-k
+expect list_at=A
+termpaste T "zzz"
+expect T.row.5~="/  @zzz" T.row.7~="nothing matches" list_at=
+termkeys T C-u f a n s Enter
+expect view= active=3 focus=B
+# A click picks from what is shown, and the line is gone with the keys.
+termkeys T C-a w / r e d
+expect T.row.8~="✻ red lamp" list_at=A
+termraw T "\x1b[<0;20;9M\x1b[<0;20;9m"
+expect view= focus=A
+
+
+# A name given while it is in view is there a moment later, from every agent.
+newtab C /bin/sh
+termkeys T C-a w
+say C copilot
+expect@20 C.session~="fake-"
+expect T.screen~="∞ C "
+say C rename grey cloud
+say B rename green fan
+say A rename blue lamp
+expect@20 T.screen~="∞ grey cloud" T.screen~="⬢ green fan" T.screen~="✻ blue lamp" T.screen!~="red lamp"

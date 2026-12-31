@@ -1,0 +1,21 @@
+# What always moves, the turning colours and the light of an agent at work, is drawn 20 times a second, and that light goes a third as fast.
+# A move has the full pace. The owner, 2026-12-25, of fewer pictures at rest: "on 3 it sounds worth it and we can have a look, to
+# see if it is diff, my main concern is actually the c-lkjh ... as well as the tab change ... if this is managed then ok".
+# `termkeys G` without a key begins the count of G.fx.since.ticks, a picture each; the counts leave room for a busy machine.
+ref: own
+write power mains
+term G 120 30 +shader
+expect clients=1 tabs=1 G.fx=on G.fx.slow=1
+newtab S fake sh
+tab 1
+split p1 h W fake agent
+say W work
+expect W.shown=working
+advance 600
+termkeys G
+advance 2000
+expect G.fx.since.ticks>=15 G.fx.since.ticks<=60
+termkeys G C-h
+expect focus=p1 G.fx.ring~="rest" G.since.first<=250 G.since.over>=150 G.since.over<=600 G.fx.since.ticks>=14
+termkeys G M-2
+expect active=2 G.fx.switch=rest G.since.first<=250 G.since.over>=150 G.since.over<=600 G.fx.since.ticks>=14

@@ -1,0 +1,24 @@
+# In a page of `ph view`, Shift+V takes the whole point of a list that one is in, however many rows it has on the screen or lines in
+# the file, y copies it each time, and Tab goes to its link also while it is selected. The editor's own tests have more of it; this is
+# here since the host user tried it twice in a ph whose editor was still the one before.
+ref: the host user, 28 December 2026, on the reader: Tab "starts from the top" with something selected
+newtab S /bin/sh
+write other.md "# Other\n\nThe other page."
+write last.md "# Last\n\nThe last page."
+write list.md "# A list\n\nSee [the last](last.md) first.\n\n- a short point\n- the second point is long enough for two rows of this screen, since it goes on and on about [the other page](other.md) and about nothing else that would matter to anybody\n- the third"
+term G 100 30 +shader
+expect clients=1 tabs=1
+phrun V view --full list.md
+expect V.code=0 popup=p2 G.screen~="q closes"
+termkeys G j j j
+sleep 200
+termkeys G V
+sleep 200
+termkeys G y
+expect G.clip~="the second point is long enough" G.clip~="matter to anybody" G.clip!~="short point" G.clip!~="the third"
+termkeys G V
+sleep 200
+termkeys G Tab
+expect G.screen~="Enter opens other.md"
+termkeys G Enter
+expect G.screen~="READING  other.md"

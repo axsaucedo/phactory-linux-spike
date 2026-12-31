@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Draws all that ph offers a program: a picture (kitty protocol, placeholders), the neon,
+a selection, a state (OSC 7501). It prints what the terminal answered. Any key ends it."""
+import base64, os, re, select, sys, termios, tty
+
+ROWS = [0x305, 0x30D, 0x30E, 0x310, 0x312, 0x33D, 0x33E, 0x33F]  # the marks for 0, 1, 2, ...
+COLS, HIGH, ID = 24, 5, 7
+W, H = COLS * 8, HIGH * 16
+
+
+def out(s):
+    sys.stdout.write(s)
+    sys.stdout.flush()
+
+
+def ask(s, end, wait=0.5):
+    out(s)
+    got = b""
+    while select.select([0], [], [], wait)[0]:
+        got += os.read(0, 100)
+        if got.endswith(end):
+            break
+    return got.decode(errors="replace").replace("\x1b", "ESC") or "no answer"
+
+
+def picture():
+    px = b"".join(bytes((x * 255 // W, 40, y * 255 // H)) for y in range(H) for x in range(W))
+    data = base64.b64encode(px).decode()
+    parts = re.findall(".{1,4096}", data)
+    for i, part in enumerate(parts):
+        head = f"a=T,U=1,f=24,s={W},v={H},c={COLS},r={HIGH},i={ID},q=2," if i == 0 else ""
+        out(f"\x1b_G{head}m={int(i < len(parts) - 1)};{part}\x1b\\")
+    for r in range(HIGH):  # the picture's number is the colour of its characters
+        cells = "".join("\U0010eeee" + chr(ROWS[r]) + (chr(ROWS[0]) if c == 0 else "") for c in range(COLS))
+        out(f"  \x1b[38;2;0;0;{ID}m{cells}\x1b[0m\r\n")
+
+
+def state(s):
+    out(f"\x1b]7501;state={s}\x1b\\")
+
+
+old = termios.tcgetattr(0)
+tty.setraw(0)
+try:
+    pictures = ask("\x1b_Gi=9,a=q,U=1,s=1,v=1,f=24,t=d;AAAA\x1b\\", b"\\")
+    cell = ask("\x1b[16t", b"t")
+    out("\x1b[2J\x1b[H")
+    picture()
+    out("\x1b[38;2;184;44;255m  neon, the theme's colour\x1b[0m\r\n")
+    out("\x1b[38;2;55;13;77m  deep neon\x1b[0m\r\n")
+    out("\x1b[48;2;50;34;77m  a selected line, on #32224d  \x1b[0m\r\n")
+    out(f"  pictures: {pictures}\r\n  cell: {cell}\r\n")
+    state("done:msg=" + base64.b64encode(b"the swatch is drawn").decode())
+    os.read(0, 10)
+finally:
+    state("clear")
+    termios.tcsetattr(0, termios.TCSADRAIN, old)

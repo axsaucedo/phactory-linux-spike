@@ -1,0 +1,85 @@
+# The other keys in a hidden session that he visits. C-a x ends it, and says so, since it is easily pressed by one who only
+# wants to go: walk-through, step 8. Zoom, a page of ph view and a popup are as in any tab, and none of them is a way to lose it.
+# 26 December 2026: C-a b in a hidden session that he visits gives it its tab again. Before, it only led away from it, and C-a ! gave the tab. The owner, after his first trial: "when i hit c-a b i dont understand why  it sends me to the phantom c-a 0", and "what is this c-a !; these two do not make sense at all".
+ref: own, after the walk-through of hidden sessions that the owner agreed to on 26 December 2026
+size 100 30
+term T 100 30
+newtab A fake:claude agent --session-id s-a
+newtab B fake:claude agent --session-id s-b
+newtab C fake:claude agent --session-id s-c
+newtab D /bin/sh
+say A rename apples
+say B rename berries
+say C rename cherries
+expect A.text~="renamed apples" B.text~="renamed berries" C.text~="renamed cherries"
+advance 1500
+phrun H hide B C D
+tab 2
+# 1. C-a x: he is where he was before, not in the next hidden one.
+focus B
+say B work
+expect B.state=working
+termkeys T C-a x
+expect@10 focus=A tabs=4 T.row.29~="berries has ended, its work was cut · C-a f finds it again"
+focus C
+termkeys T C-a x
+expect@10 focus=A tabs=3 T.row.29~="cherries has ended · C-a f finds it again"
+focus D
+termkeys T C-a x
+expect focus=A tabs=2 T.row.29~=" has ended" T.row.29!~="finds it again"
+# One in a tab ends without a word, as before.
+newtab E fake:claude agent --session-id s-e
+termkeys T C-a x
+expect T.row.29!~="has ended"
+# 2. Zoom stays with it.
+newtab Z fake:claude agent --session-id s-z
+split Z h Z2 /bin/sh
+focus Z
+phrun H hide Z Z2
+expect focus=A
+focus Z
+termkeys T C-a z
+expect T.row.0~=" Z "
+tab 2
+focus Z
+expect T.row.0~=" Z " Z.size!~=48x26
+termkeys T C-a z
+expect Z.size=48x26
+tab 2
+# 3. A page over a hidden session waits there: its row says so, and he visits the page.
+write read.md "# A page\n\nto read\n"
+write view.sh "$PH_FAKE as Z $PH_BIN view read.md > notes.path; echo op''ened"
+newtab S /bin/sh
+say S clear; sh view.sh
+expect@10 S.text~="opened" Z.kind=needs
+phrun W waiting
+expect W.out~="Z"
+tab 2
+phrun GO focus --waiting
+expect@10 T.screen~="A page" T.row.0~="· "
+termkeys T C-a b
+expect focus=p10 T.screen~="A page" T.row.29~="has a tab again · C-a b hides it" T.row.0!~="· "
+termkeys T C-a b
+expect focus=A T.screen!~="A page"
+phrun GO focus --waiting
+expect@10 T.screen~="A page"
+# Closed, he is back in the pane that he came to the page from (g28), and Z is hidden as before.
+termkeys T C-a x
+# Nothing waits for him there any more. Z is told of the page and works on that, so it is at rest only for a moment.
+expect@10 focus=A Z.kind= Z.text~="From ph: the host user has closed" T.row.0!~="· "
+focus Z
+expect T.row.0~="· "
+# 4. With a popup open over a visit, C-a b closes that, and it is for the session under it. One in a popup is in no tab, and cannot be hidden.
+termkeys T C-a f
+expect@10 T.screen~="find>"
+termkeys T C-a b
+expect popup= focus=Z T.row.0!~="· " T.row.29~="has a tab again"
+termkeys T C-a b
+expect focus=A
+phrun P popup /bin/sh
+expect P.code=0
+write hide.sh "$PH_BIN hide $1"
+phrun H hide nobody
+expect H.code=1
+termkeys T Escape
+expect unhandled=0

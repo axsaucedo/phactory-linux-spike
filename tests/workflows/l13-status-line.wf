@@ -1,0 +1,42 @@
+# The status line only counts: how many are blocked, failed, or done and not
+# looked at, each on the right in its state's colour, whatever they ask and
+# however long it is. It names nobody: that said a lot and told the owner
+# nothing. With nobody waiting the row is empty. A count that changes moves
+# the others, and a question to him or a word said stands on the left.
+ref: own
+term G 100 30 +shader
+term T 100 30
+expect clients=2 tabs=1 T.row.29=
+newtab builder fake agent
+newtab p7x /bin/sh
+newtab C fake:claude agent
+split C h D fake:claude agent
+tab 1
+expect builder.shown=idle C.shown=idle D.shown=idle T.row.29=
+say builder ask
+expect T.row.29~="  ▲ 1 blocked" T.row.29!~="builder" T.row.29!~="main.go" T.row.29!~="now" T.sgr.88.29~="38;2;251;183;41" T.sgr.88.29~="48;2;"
+expect G.fx.segs="86+13:3" G.fx.segs.from="92+0:3" G.fx.segs.box=rest
+say C finish
+expect C.shown=done T.row.29~="  ▲ 1 blocked   ● 1 done" G.fx.segs="89+10:4 75+13:3" T.row.29!~="·"
+say D fail
+expect D.shown=error T.row.29~="  ▲ 1 blocked   ✕ 1 error   ● 1 done"
+# Answered, then looked at.
+say builder y
+expect builder.shown=working T.row.29!~="blocked" T.row.29~="  ✕ 1 error   ● 1 done"
+focus C
+expect T.row.29!~="done" T.row.29~="✕ 1 error"
+say D work
+expect T.row.29= G.fx.segs=
+# Words as long and as odd as they come are on the pane, not here.
+tab 1
+say p7x printf '\033]7501;state=blocked:kind=question:msg=%s\033\\' $(printf 'delete \344\270\255\346\226\207 and then rewrite every file under the source folder of this project, all of them? \360\237\230\200' | base64)
+expect p7x.shown=blocked T.row.29~="  ▲ 1 blocked" T.row.29!~="delete" T.row.28~="╯"
+termsize T 20 30
+termsize G 20 30
+expect cols=20 T.row.29~="▲ 1 blocked" T.row.28~="╯"
+# A question to him stands on the left while it is asked.
+termsize T 100 30
+termkeys T C-a ,
+expect T.row.29~=" rename tab l13-status-line" T.row.29~="▲ 1 blocked"
+termkeys T Escape
+expect T.row.29!~="rename" T.row.29~="  ▲ 1 blocked"

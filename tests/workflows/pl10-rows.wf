@@ -1,0 +1,86 @@
+# A connected program shows rows for sessions that have no pane. Each counts as an agent: in the sidebar with what it asks,
+# who started it and what runs behind it, on the status line, in a notification, for ph focus --waiting, ph ls, ph waiting and ph wait.
+# To go to one opens it, as the same pane with its variables, in a new tab. Before that nothing can answer it: ph send,
+# ph key and ph tell are refused. When the program is gone its rows say unknown, open or not, and another one of its name has them back.
+# Rewritten on 26 December 2026: the list of all panes left the sidebar and is in the overview only (C-a w), so what is said here of it is checked there. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+ref: own
+term T 140 40
+phrun N set wait=1
+newtab S /bin/sh
+write feed.sh "stty -echo; $PH_BIN feed shop; echo it ended; exec cat"
+newtab F /bin/sh feed.sh
+expect@10 feeds~="shop"
+tab 1
+type F "{\"op\":\"row\",\"argv\":[\"/bin/sh\",\"-c\",\"echo opened $PH_PANE as $WHO; exec cat\"],\"cwd\":\"/\",\"env\":{\"WHO\":\"two\"},\"pane\":\"boss\",\"name\":\"the boss\",\"state\":\"working\",\"text\":\"\",\"children\":[{\"id\":\"a\",\"name\":\"reader\",\"state\":\"working\"},{\"id\":\"b\",\"name\":\"writer\",\"state\":\"idle\"}]}\r"
+type F "{\"op\":\"row\",\"argv\":[\"/bin/sh\",\"-c\",\"echo opened $PH_PANE as $WHO; exec cat\"],\"cwd\":\"/\",\"env\":{\"WHO\":\"two\"},\"pane\":\"cart\",\"name\":\"fix the cart\",\"state\":\"blocked\",\"kind\":\"question\",\"text\":\"which shop?\",\"parent\":\"boss\"}\r"
+expect tabs=3 T.row.39~="1 blocked" F.text!~="false"
+phrun L ls
+expect L.out~="session: 3 tabs, 5 panes" L.out~="not open" L.out~="cart   fix the cart blocked" L.out~="question: which shop?"
+phrun J ls --json
+expect J.out~="\"program\":\"fix the cart\"" J.out~="\"parent\":\"boss\"" J.out~="\"name\":\"reader\",\"question\":\"\",\"since\":" J.out~="\"tab\":0,\"tab_name\":\"not open\""
+phrun W waiting
+expect W.out~="cart" W.out~="question: which shop?" W.out!~="boss"
+expect@5 notify.jsonl.last~="fix the cart" notify.jsonl.last~="which shop?" notify.jsonl.last~="\"tab\":\"shop\""
+phrun M send cart y --enter
+expect M.code=1 M.err~="cart is not open; ph focus cart opens it"
+phrun M send cart --key Enter
+expect M.code=1 M.err~="cart is not open"
+phrun M tell cart yes
+expect M.code=1 M.err~="cart is not open; ph focus cart opens it; nothing was typed"
+termkeys T C-a w
+expect T.screen~="fix the cart · not open ← the boss" T.screen~="question: which shop?" T.screen~="the boss · not open" T.screen~="+2"
+termkeys T Escape
+phbg W wait cart --state done --timeout 20
+type F "{\"op\":\"row\",\"argv\":[\"/bin/sh\",\"-c\",\"echo opened $PH_PANE as $WHO; exec cat\"],\"cwd\":\"/\",\"env\":{\"WHO\":\"two\"},\"pane\":\"cart\",\"name\":\"fix the cart\",\"state\":\"done\",\"text\":\"\"}\r"
+expect W.code=0 W.out~="done"
+phbg V wait boss --state blocked --timeout 20
+type F "{\"op\":\"row\",\"argv\":[\"/bin/sh\",\"-c\",\"echo opened $PH_PANE as $WHO; exec cat\"],\"cwd\":\"/\",\"env\":{\"WHO\":\"two\"},\"pane\":\"boss\",\"name\":\"the boss\",\"state\":\"working\",\"text\":\"\",\"children\":[{\"id\":\"a\",\"name\":\"reader\",\"state\":\"blocked\",\"question\":\"may I?\"}]}\r"
+expect V.code=0
+phrun L ls
+expect L.out~="reader: may I?"
+type F "{\"op\":\"row\",\"argv\":[\"/bin/sh\",\"-c\",\"echo opened $PH_PANE as $WHO; exec cat\"],\"cwd\":\"/\",\"env\":{\"WHO\":\"two\"},\"pane\":\"boss\",\"name\":\"the boss\",\"state\":\"working\",\"text\":\"\"}\r"
+type F "{\"op\":\"row\",\"argv\":[\"/bin/sh\",\"-c\",\"echo opened $PH_PANE as $WHO; exec cat\"],\"cwd\":\"/\",\"env\":{\"WHO\":\"two\"},\"pane\":\"cart\",\"name\":\"fix the cart\",\"state\":\"blocked\",\"kind\":\"question\",\"text\":\"again?\",\"parent\":\"boss\"}\r"
+expect T.row.39~="1 blocked"
+phrun GO focus --waiting
+expect tabs=4 focus=cart cart.tab=4 tab.4.name="fix the cart" cart.text~="opened cart as two"
+# Its question is answered by the keyboard of the host user, as any other (at01). When it works ph send reaches it.
+phrun M send cart yes --enter
+expect M.code=1 M.err~="cart asks the host user something, and only their keyboard answers there: again?"
+say cart yes
+expect cart.text~="yes"
+type F "{\"op\":\"row\",\"argv\":[\"/bin/sh\",\"-c\",\"echo opened $PH_PANE as $WHO; exec cat\"],\"cwd\":\"/\",\"env\":{\"WHO\":\"two\"},\"pane\":\"cart\",\"name\":\"fix the cart\",\"state\":\"working\",\"text\":\"on it\"}\r"
+expect tabs=4 cart.state=working
+phrun M send cart go-on --enter
+expect M.code=0 cart.text~="go-on"
+type F "{\"op\":\"row\",\"argv\":[\"/bin/sh\",\"-c\",\"echo opened $PH_PANE as $WHO; exec cat\"],\"cwd\":\"/\",\"env\":{\"WHO\":\"two\"},\"pane\":\"cart\",\"state\":\"closed\"}\r"
+expect tabs=4 cart.state=working
+type F "{\"op\":\"row\",\"argv\":[\"/bin/sh\",\"-c\",\"echo opened $PH_PANE as $WHO; exec cat\"],\"cwd\":\"/\",\"env\":{\"WHO\":\"two\"},\"pane\":\"S\",\"name\":\"x\",\"state\":\"idle\"}\r"
+expect F.text~="a pane named S exists"
+type F "{\"op\":\"row\",\"pane\":\"new\",\"state\":\"idle\"}\r"
+expect F.text~="a row needs argv"
+type F "{\"op\":\"row\",\"pane\":\"new\",\"state\":\"odd\"}\r"
+expect F.text~="a row needs pane, its key"
+type F "{\"op\":\"row\",\"argv\":[\"/bin/sh\",\"-c\",\"echo opened $PH_PANE as $WHO; exec cat\"],\"cwd\":\"/\",\"env\":{\"PH_SOCK\":\"x\"},\"pane\":\"new\",\"state\":\"idle\"}\r"
+expect F.text~="cannot be set for a pane"
+type F "{\"op\":\"row\",\"pane\":\"new\",\"state\":\"closed\"}\r"
+kill F
+phrun J ls --json
+expect J.out~="\"message\":\"shop is gone\"" J.out~="\"state\":\"unknown\"" cart.state=unknown
+newtab G /bin/sh feed.sh
+expect@10 feeds~="shop"
+type G "{\"op\":\"row\",\"argv\":[\"/bin/sh\",\"-c\",\"echo opened $PH_PANE as $WHO; exec cat\"],\"cwd\":\"/\",\"env\":{\"WHO\":\"two\"},\"pane\":\"cart\",\"name\":\"fix the cart\",\"state\":\"done\",\"text\":\"\"}\r"
+type G "{\"op\":\"row\",\"argv\":[\"/bin/sh\",\"-c\",\"echo opened $PH_PANE as $WHO; exec cat\"],\"cwd\":\"/\",\"env\":{\"WHO\":\"two\"},\"pane\":\"boss\",\"state\":\"closed\"}\r"
+expect cart.state=done
+phrun L ls
+expect L.out!~="boss" L.out!~="not open" G.text!~="false"
+kill cart
+type G "{\"op\":\"row\",\"argv\":[\"/bin/sh\",\"-c\",\"echo opened $PH_PANE as $WHO; exec cat\"],\"cwd\":\"/\",\"env\":{\"WHO\":\"two\"},\"pane\":\"cart\",\"name\":\"the cart again\",\"state\":\"blocked\",\"text\":\"and now?\"}\r"
+expect T.row.39~="1 blocked" tabs=3
+termkeys T C-a m
+expect side_at=cart T.screen~="the cart again"
+termkeys T Escape
+kill cart
+expect T.row.39!~="blocked"
+phrun C close cart
+expect C.code=1

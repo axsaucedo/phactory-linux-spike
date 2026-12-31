@@ -1,0 +1,58 @@
+# He comments on a line of code and of a diff as on a page of Markdown. In a diff a comment names the file that has changed
+# and its line as it is now, also where git is told to write other names than a/ and b/. What the page shows is ph's own
+# file, which goes with the page. Two pages of one document keep their comments apart, also when one of them was emptied.
+ref: the host user, 27 December 2026: "yes", to replacing ph view "as soon as it can do all that ph view does"
+newtab S /bin/sh
+write make.sh "git init -q; git config user.email a@b.c; git config user.name a; git config diff.noprefix true; mkdir src; i=0; while [ $i -lt 50 ]; do i=$((i+1)); echo \"line $i\"; done > src/code.rs; git add src; git commit -qm one; sed 's/line 30/line thirty/' src/code.rs > new; mv new src/code.rs; echo ready-$((1+1))"
+write doc.md "# Plan\n\nFirst we build it."
+say S . ./make.sh
+expect S.text~="ready-2"
+term G 160 40 +shader
+expect clients=1 tabs=1
+phrun V view --split --line 40 src/code.rs
+expect V.code=0 focus=p2 G.screen~="READING  code.rs" G.screen~="40/50" V.out~="with the comments left on it"
+type p2 "\rwhy forty?\r"
+expect G.screen~="kept in code-1.txt"
+type p2 "q"
+expect tab.1.panes=S
+say S clear; cat notes/code-1.txt; echo looked-$((1+1))
+expect S.text~="src/code.rs:40: why forty?\n    > line 40\nlooked-2"
+phrun W view --split --diff HEAD
+expect W.code=0 focus=p3 G.screen~="READING  diff-1.diff" W.out~="/notes/diff-1.txt"
+type p3 "/thirty\r"
+type p3 "\rnot a number\r"
+expect G.screen~="kept in diff-1.txt"
+type p3 "q"
+expect tab.1.panes=S
+say S clear; cat notes/diff-1.txt; ls notes/diff | wc -l; echo looked-$((1+2))
+expect S.text~="src/code.rs:30: not a number\n" S.text~="line thirty\n       0\nlooked-3"
+# Two pages of one document.
+phrun X view --tab doc.md
+expect tabs=2 X.out~="/notes/doc-1.txt" G.screen~="q closes"
+type p4 "\rab"
+expect G.screen~="COMMENT"
+termkeys G Backspace Backspace
+type p4 "\r"
+expect G.screen!~="COMMENT"
+phrun Y view --tab doc.md
+expect tabs=3 Y.out~="/notes/doc-2.txt" G.screen~="q closes"
+type p5 "\rthe second\r"
+expect G.screen~="kept in doc-2.txt"
+type p5 "q"
+expect tabs=2
+tab 2
+type p4 "\rthe first\r"
+expect G.screen~="kept in doc-1.txt"
+type p4 "q"
+expect tabs=1
+say S clear; cat notes/doc-1.txt notes/doc-2.txt; echo looked-$((2+2))
+expect S.text~="doc.md:1: the first\n    > Plan\ndoc.md:1: the second\n    > Plan\nlooked-4"
+# What is no text, and what is long, is shown as it is, and takes none.
+say S clear; printf 'a\377b' > odd.bin; i=0; yes 'a line of a long log' | head -60000 > long.log; echo made-$((1+1))
+expect@10 S.text~="made-2"
+phrun Z view --split odd.bin
+expect focus=p6 G.screen!~="READING" Z.out~="with \"no notes\", since what shows it here takes none"
+kill p6
+phrun Q view --split long.log
+expect focus=p7 p7.text~="a line of a long log" G.screen!~="READING" Q.out~="takes none"
+kill p7

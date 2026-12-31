@@ -1,0 +1,72 @@
+# The comments on a page that is closed cannot be written into their file. They are in the draft then, and that is said with its
+# path: on the status line, in the list of what waits, and to the session that opened the page. Never that there are none. It is
+# tried again until it is written, also by the next ph, and then the session hears how many there are and where, as always.
+ref: own
+newtab S /bin/sh
+newtab A fake:claude agent
+write doc.md "# Plan\n\nFirst we build it.\n\nThen we sell it."
+write view.sh "$PH_FAKE as $1 $PH_BIN view doc.md ${2:-}"
+# So wide that no path is broken over two lines.
+term G 700 40 +shader
+expect clients=1 tabs=2 A.state=idle
+tab 1
+say S clear; sh view.sh A
+expect p3.over=A
+phrun GO focus --waiting
+expect focus=p3 G.screen~="q closes"
+type p3 "\rfirst\r"
+expect G.screen~="kept in doc-1.txt"
+focus S
+say S clear; chmod 500 notes; echo shut-$((1+1))
+expect S.text~="shut-2"
+focus p3
+type p3 "q"
+expect G.row.39~="the comments cannot be written to " G.row.39~="Permission denied" G.row.39~="/notes/open/doc-1.txt" G.screen!~="no comments"
+expect@10 A.text~="From ph: doc.md is closed, and the comments cannot be written to " A.text~="/notes/open/doc-1.txt" A.text!~="They left no comments"
+phrun W waiting
+expect W.out~="the comments cannot be written to " W.out~="/notes/open/doc-1.txt"
+focus S
+say S clear; cat notes/open/doc-1.txt; ls notes/owed; echo looked-$((1+1))
+expect S.text~="doc.md:1: first\n    > Plan\ndoc-1.json\nlooked-2"
+# Tried again while it still cannot be: nobody hears of it twice.
+advance 11000
+say S clear; echo told-$(grep -c 'cannot be written' notify.jsonl); echo looked-$((1+2))
+expect S.text~="told-1\nlooked-3" G.row.39!~="cannot be written"
+# Once it can be, the session has them, and the row that said so has left the list.
+expect@10 A.state=working
+phrun F1 send A finish --enter
+expect@10 A.state=done
+say S clear; chmod 700 notes; echo open-$((1+1))
+expect S.text~="open-2"
+advance 11000
+# The row stays for 8 seconds, and the session may show it later than that.
+expect@10 G.row.39~="1 comment sent to A"
+expect@10 A.text~="the host user has closed doc.md, which you opened for them. They left 1 comment, in " A.text~="/notes/doc-1.txt"
+phrun X waiting
+expect X.out!~="cannot be written"
+say S clear; while [ -e notes/owed/doc-1.json ]; do sleep 0.1; done; ls notes/open | wc -l; echo looked-$((2+2))
+expect@10 S.text~="       0\nlooked-4"
+expect@10 A.state=working
+phrun F2 send A finish --enter
+expect@10 A.state=done
+# ph stops before it could be written, and starts while it still cannot be: owed all the same.
+say S clear; sh view.sh A --tab
+expect tabs=3 focus=p4 G.screen~="q closes"
+type p4 "\rover a stop\r"
+expect G.screen~="kept in doc-2.txt"
+focus S
+say S clear; chmod 500 notes; echo shut-$((1+2))
+expect S.text~="shut-3"
+focus p4
+type p4 "q"
+expect tabs=2 G.row.39~="/notes/open/doc-2.txt"
+restart
+# A is idle for a moment only, until it hears it, so what is waited for is what it hears.
+expect@20 S.text~="$"
+expect@30 A.text~="From ph: doc.md is closed, and the comments cannot be written to "
+say S clear; chmod 700 notes; ls notes/owed; echo open-$((1+2))
+expect S.text~="doc-2.json\nopen-3"
+advance 11000
+expect@30 A.text~="They left 1 comment, in " A.text~="/notes/doc-2.txt" A.text!~="closed early"
+say S clear; cat notes/doc-2.txt; echo looked-$((2+3))
+expect S.text~="doc.md:1: over a stop\n    > Plan\nlooked-5"

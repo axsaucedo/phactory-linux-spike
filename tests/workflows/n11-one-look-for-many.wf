@@ -1,0 +1,20 @@
+# ph looks for new sessions on the disk when it starts and when a session begins. Each look goes through every file, and after a restart
+# thirty sessions begin within seconds: so one look serves all of them, a moment later.
+ref: own
+size 200 50
+newtab S /bin/sh
+newtab A fake:claude agent --session-id one-a
+newtab B fake:claude agent --session-id one-b
+newtab C fake:claude agent --session-id one-c
+newtab D fake:claude agent --session-id one-d
+expect A.state=idle B.state=idle C.state=idle D.state=idle
+write count.sh "echo looked-$(grep -c '\"op\":\"index\"' ph.log)-times; echo counted-$((1+1))"
+advance 4000
+say S sh count.sh
+expect@15 S.text~="counted-2" S.text~="looked-1-times"
+# One that begins later is looked for too.
+newtab E fake:claude agent --session-id one-e
+expect E.state=idle
+advance 4000
+say S clear; sh count.sh
+expect@15 S.text~="counted-2" S.text~="looked-2-times"

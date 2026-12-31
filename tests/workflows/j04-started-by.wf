@@ -1,0 +1,52 @@
+# A pane opened by a command in another pane remembers that one, whatever command it
+# was. ph ls --json says it, and the
+# sidebar and the overview have it under its own project or tab, with a small mark that
+# names that one. The overview had it under the one that opened it until 2026-12-25: "I
+# thought we were going to keep those 1-1 no?"
+# The owner, 2026-12-25: "from a navigation perspective the side menu should either
+# display tab grouping or should display project grouping." It comes back after a restart,
+# and when the one that opened it closes the mark goes.
+# Rewritten on 26 December 2026: the list of all panes left the sidebar and is in the overview only (C-a w), so what is said here of it is checked there. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+# 26 December 2026: a row begins with the name of the session, and what holds up work is amber. The owner, after his first trial: "first they are red and shoul dbe yellow. I also dont like that the holds up work is long text instead of starting with the session itself". A shell with a name has its program after that.
+ref: own
+term T 140 40
+expect clients=1 tabs=1
+phrun R rename-tab 1 shop
+newtab A /bin/sh
+phrun R rename-tab 2 work
+say A $PH_BIN new -n kid -c /usr /bin/sh; $PH_BIN new --right -n side /bin/sh; $PH_BIN quick --right p1 -c /usr "help id=q-1"; echo rea''dy
+expect@5 A.text~="ready" tabs=3 tab.1.panes=p1,p5 tab.2.panes=A,side p5.session=q-1
+say kid $PH_BIN new -n grandkid -c /usr /bin/sh
+expect tabs=4
+newtab other /bin/sh
+phrun J ls --json
+expect J.out~="\"pane\":\"kid\",\"parent\":\"A\"" J.out~="\"pane\":\"side\",\"parent\":\"A\"" J.out~="\"pane\":\"p5\",\"parent\":\"A\"" J.out~="\"pane\":\"grandkid\",\"parent\":\"kid\"" J.out~="\"pane\":\"other\",\"parent\":\"\"" J.out~="\"pane\":\"A\",\"parent\":\"\""
+tab 1
+termkeys T C-a w
+# By project, in the order of the layout: all are in one, but for the three in /usr, which is no project. An
+# agent that opened something is named by its name, a shell by its tab's.
+expect T.row.8~="   phfake · tab 1" T.row.9~="│    A · bash · tab 2" T.row.10~="│    side · bash · tab 2 ← work" T.row.11~="│    other · bash · tab 5" T.row.13~="│ misc " T.row.14~="│  ✻ shop · tab 1 ← work" T.row.15~="│    kid · bash · tab 3 ← work" T.row.16~="│    grandkid · bash · tab 4 ← usr"
+# By tab each is in its own, and none is moved in.
+phrun L set group=tabs
+expect T.row.7~="│ 1 shop " T.row.8~="   phfake" T.row.9~="│  ✻ shop ← work · usr" T.row.11~="│ 2 work " T.row.12~="│    A · bash" T.row.13~="│    side · bash ← work" T.row.15~="│ 3 usr" T.row.16~="│    kid · bash ← work" T.row.18~="│ 4 " T.row.19~="│    grandkid · bash ← usr"
+expect T.screen~="│ 2 work " T.screen~="│  ✻ shop ← work · usr" T.screen~="│ 3 usr " T.screen~="│    grandkid · bash ← usr"
+termkeys T Escape
+restart
+phrun J ls --json
+expect J.out~="\"pane\":\"grandkid\",\"parent\":\"kid\""
+# What is searched for picks.
+term U 140 40
+termkeys U C-a w / g r a n d k i d
+expect list_at=grandkid U.screen~="← usr"
+termkeys U Escape
+termkeys U Escape
+termkeys U C-a w
+phrun C close kid
+expect tabs=4 U.screen!~="← usr" U.screen~="bash ← work"
+phrun J ls --json
+expect J.out~="\"pane\":\"grandkid\",\"parent\":\"\""
+# He typed ph new outside of ph: nobody's.
+phrun N new -n mine /bin/sh
+phrun J ls --json
+expect J.out~="\"pane\":\"mine\",\"parent\":\"\""

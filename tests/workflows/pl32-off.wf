@@ -1,0 +1,56 @@
+# A plugin that was added is what the person said yes to, or it is off: when a file of it is another, is gone or is new, nothing of
+# it runs, whoever starts it, and each way says so and what to do. With the files as they were it is on again. A folder that
+# was put there by hand has no such check.
+ref: the owner, 2026-12-27, on refusing a plugin that has changed: yes
+term T 130 44
+newtab S /bin/sh
+write make.sh "git init -q net && cd net && printf 'about = counts\nrun = ./run\nview = ./run\nkey = t\nopens = cnt\nfeed = ./feed\ntest = ./run\n' > plugin.conf && printf '#!/bin/sh\necho three are open; [ ! -t 0 ] || read -r _\n' > run && printf '#!/bin/sh\nsleep 1000 | $PH_BIN feed net\n' > feed && chmod +x run feed && git add -A && git -c user.name=a -c user.email=a@b commit -qm one && cd .. && mkdir -p plugins/mine && echo 'run = /bin/echo mine' > plugins/mine/plugin.conf && echo x > a.cnt && echo ma''de"
+say S /bin/sh make.sh
+expect S.text~="made"
+phrun A plugins add net
+expect A.code=0 T.screen~="add it"
+termkeys T y
+expect T.screen~="net is there"
+termkeys T Enter
+phrun N net
+expect N.code=0 N.out~="three are open"
+# A line more in a program.
+say S clear; cp plugins/net/run keep; echo 'echo more' >> plugins/net/run; echo rea''dy
+expect S.text~="ready"
+phrun N net
+expect N.code=1 N.out= N.err~="ph: net: off, since it is not what you said yes to: run changed; ph plugins update net shows it"
+phrun P plugins
+expect P.out~="problem: off, since it is not what you said yes to: run changed"
+phrun P plugins restart net
+expect P.code=1 P.err~="run changed"
+phrun P plugins test net
+expect P.code=1 P.err~="run changed"
+phrun P view a.cnt
+expect P.code=1 P.err~="run changed"
+focus S
+termkeys T C-a t
+expect T.screen~="off, since it is not" popup=
+# Back as it was, then a new file, and then one that is gone.
+say S clear; cat keep > plugins/net/run; touch plugins/net/.DS_Store; echo bac''k
+expect S.text~="back"
+phrun N net
+expect N.out~="three are open"
+say S clear; mkdir plugins/net/lib; echo x > plugins/net/lib/new; echo mo''re
+expect S.text~="more"
+phrun N net
+expect N.code=1 N.err~="lib/new changed"
+say S clear; rm -r plugins/net/lib plugins/net/feed; echo les''s
+expect S.text~="less"
+phrun N net
+expect N.code=1 N.err~="feed changed"
+# His own.
+phrun M mine
+expect M.out="mine"
+say S clear; echo 'run = /bin/echo changed' > plugins/mine/plugin.conf; echo rea''dy
+expect S.text~="ready"
+phrun M mine
+expect M.out="changed"
+# A plugin in Python writes no cache into its folder, which would be a change.
+write py.sh "mkdir plugins/py; printf 'import other\nprint(other.x)\n' > plugins/py/a.py; echo 'x = 5' > plugins/py/other.py; echo 'run = /usr/bin/python3 ./a.py' > plugins/py/plugin.conf; $PH_BIN py; ls plugins/py"
+say S clear; sh py.sh
+expect S.text~="5\na.py" S.text!~="__pycache__"

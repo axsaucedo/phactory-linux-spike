@@ -1,0 +1,15 @@
+---
+// The function named by src and item, cut from the source at build time.
+import fs from "node:fs";
+const { src, item } = Astro.props;
+let root = process.cwd(); while (!fs.existsSync(root + "/Cargo.toml")) root += "/..";
+const lines = fs.readFileSync(`${root}/${src}`, "utf8").split("\n"), name = item.split("::").pop();
+const at = lines.flatMap((l, i) => new RegExp(`^\\s*(pub(\\(\\w+\\))? )?(fn|struct|enum) ${name}\\b`).test(l) ? [i] : []);
+if (at.length !== 1) throw new Error(`${src}: ${at.length} items named ${name}`);
+let a = at[0]; const pad = lines[a].match(/^\s*/)[0], b = lines.indexOf(pad + "}", a);
+while (lines[a - 1].trim().startsWith("///")) a--;
+const body = lines.slice(a, b + 1).map(l => l.startsWith(pad) ? l.slice(pad.length) : l), slot = await Astro.slots.render("default");
+const plain = s => s.replace(/&#x3C;|&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#x26;|&amp;/g, "&").replace(/&quot;/g, '"');
+for (const [, note] of slot.matchAll(/<li>\s*(?:<p>)?<code>(.*?)<\/code>/g)) if (!body.some(l => l.trim().startsWith(plain(note)))) throw new Error(`${src} ${item}: no line starts with ${plain(note)}`);
+---
+<code-notes src={src} item={item}><pre>{body.join("\n")}</pre><Fragment set:html={slot} /></code-notes>

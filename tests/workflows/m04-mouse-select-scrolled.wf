@@ -1,0 +1,41 @@
+# Selecting with the mouse in a pane that is scrolled back copies and leaves
+# the view where it is, until a key is typed or it is scrolled to the bottom. While the
+# button is down output does not move the text under the pointer; a pane that
+# was live is live again at the release, whatever was printed meanwhile. A
+# drag past the top edge scrolls up, and the view stays where it got to.
+ref: own
+term T 120 24
+expect clients=1 tabs=1
+say p1 flood 100
+expect p1.text~="END"
+termraw T "\x1b[<64;10;10M\x1b[<64;10;10M\x1b[<64;10;10M"
+expect p1.scroll="3/83" T.row.2~="line 000079"
+termraw T "\x1b[<0;2;3M\x1b[<32;8;3M\x1b[<32;12;3M"
+expect p1.mode= p1.scroll="3/83" T.sgr.11.2~="48;2;50;34;77"
+termraw T "\x1b[<0;12;3m"
+expect T.clip="line 000079" p1.mode= p1.scroll="3/83" T.row.2~="line 000079" T.sgr.11.2!~="48;2;50;34;77" T.screen~="3/83 back · esc returns"
+termkeys T Escape
+expect p1.scroll= T.screen!~="esc returns"
+termraw T "\x1b[<64;10;10M\x1b[<0;7;3M\x1b[<0;7;3m\x1b[<0;7;3M\x1b[<0;7;3m"
+expect T.clip="000081" p1.scroll="1/83" p1.mode=
+termraw T "\x1b[<65;10;10M"
+expect p1.scroll= T.screen!~="esc returns"
+# Live, with output while the button is down.
+termraw T "\x1b[<0;2;3M\x1b[<32;12;3M"
+expect p1.scroll= T.row.2~="line 000082" T.sgr.11.2~="48;2;50;34;77"
+say p1 echo printed meanwhile
+expect p1.text~="printed meanwhile" T.row.2~="line 000082" T.screen!~="│printed meanwhile"
+termraw T "\x1b[<0;12;3m"
+expect T.clip="line 000082" p1.scroll= T.screen~="│printed meanwhile" T.cursor_visible=true
+# Past the top edge.
+termraw T "\x1b[<0;12;3M\x1b[<32;12;2M\x1b[<32;11;2M\x1b[<32;10;2M"
+expect p1.scroll="3/85" T.row.2~="line 000081"
+termraw T "\x1b[<0;10;2m"
+expect T.clip~="081 xxx" T.clip~="\nline 000084" p1.scroll="3/85" p1.mode=
+# In copy mode (from the keyboard) the mouse still copies, and the mode stays.
+termkeys T Escape C-a [
+expect p1.mode=copy p1.scroll="0/85"
+termraw T "\x1b[<0;2;3M\x1b[<32;12;3M\x1b[<0;12;3m"
+expect T.clip="line 000084" p1.mode=copy
+termkeys T q
+expect p1.mode= p1.scroll=

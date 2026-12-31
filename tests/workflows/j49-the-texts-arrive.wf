@@ -1,0 +1,51 @@
+# What ph tells the agents that it starts is in src/texts, a file for each. ph puts them into its folder at its start, for the agents to read again, and
+# brings the text of the level and a reminder at each prompt by a flag for that one session: a file of settings for Claude Code, a setting for Codex,
+# and a folder with two hooks for Copilot, which takes no such text any other way. Here the commands of those hooks are run as each agent runs them; what the real ones make
+# of it is tried in `make agents-real`. Compared are files and not words, so new words change nothing here.
+#   files     each text as it is in the source, with the folder of this ph; one that differs is mended at the next start, the others are not touched
+#   reminder  only with a level, without asking ph. Claude Code starts it with no shell before it, which on a busy Mac took seconds; that of Codex
+#             ends well when its program is gone
+#   nobody    a session of the host user's own, and an automation, have no reminder: Codex would ask there whether the hook is trusted, and nobody answers
+ref: own
+write phantom/.transcript "/an-older-talk"
+size 200 50
+newtab S /bin/sh
+write want.sh "src=${PH_BIN%/target/*}/src/texts; sed \"/FLOOR/d; s@~/.ph@$PH_DIR@g\" $src/$1"
+write files.sh "for t in every-session phantom coordinator worker; do sh want.sh 1-global-instructions/$t.md | cmp - instructions/$t.md || echo BAD; done; n=0; for f in ${PH_BIN%/target/*}/src/texts/3-guides/*.md; do g=${f##*/}; n=$((n+1)); sh want.sh 3-guides/$g | cmp - guides/$g && $PH_BIN skill ${g%.md} | cmp - guides/$g || echo BAD; done; [ $n = $(ls guides | wc -l) ] && echo all-$((1+1))"
+say S sh files.sh
+expect@10 S.text~="all-2" S.text!~="BAD"
+say S clear; ls -i instructions/worker.md > was; echo spoiled > guides/sessions.md; echo spoiled-$((1+1))
+expect S.text~="spoiled-2"
+restart
+newtab R /bin/sh
+say R sh files.sh; ls -i instructions/worker.md | cmp - was && echo same-$((1+1))
+expect@10 R.text~="all-2\nsame-2" R.text!~="BAD"
+# Claude Code, Codex and Copilot, started by a session and by its quick prompt, and the same after a restart.
+newtab M /bin/sh
+say M claude --session-id main-1
+expect@5 M.session=main-1
+say M quit
+expect M.text~="bye"
+write go.sh "sleep 1; $PH_BIN new -n W claude --session-id kid-1; $PH_BIN new -n X codex 'look id=kid-2'; $PH_BIN new -n C copilot --session-id=kid-3; $PH_BIN new -n O claude --settings mine --session-id kid-4"
+say M sh go.sh & claude --resume main-1
+expect@8 W.session=kid-1 X.session~="kid-2" C.session=kid-3 O.session=kid-4
+expect@5 told-args-W~="|--settings|" told-args-X~="|-c|hooks.UserPromptSubmit=" told-args-C~="--plugin-dir|" told-args-O~="--settings|mine" told-args-O!~="UserPromptSubmit" told-args-O~="--append-system-prompt"
+write remind.sh "sh want.sh 2-system-prompts/worker.md > want; claude=$(tr '|' '\\n' < told-args-W | grep -A1 -x -- --settings | tail -1 | jq -r '.hooks.UserPromptSubmit[0].hooks[0] | [.command] + .args | @sh'); codex=$(sed -n 's/.*UserPromptSubmit=.*,command=\\(\"[^\"]*\"\\),timeout.*/\\1/p' told-args-X | jq -r .); copilot() { jq -r .hooks.$1'[0].bash' agent-hooks/copilot/hooks.json; }\nexport PH_LEVEL=worker PH_STARTED_BY=M PH_SOCK=$PWD/none\nsh -c \"$claude\" | cmp - want && echo claude; sh -c \"$codex\" | cmp - want && echo codex\necho '{\"transformedPrompt\":\"count the lines\"}' | sh -c \"$(copilot userPromptTransformed)\" | jq -r .modifiedTransformedPrompt > got; { cat want; echo; echo 'count the lines'; } | cmp - got && echo copilot\necho '{}' | sh -c \"$(copilot sessionStart)\" | jq -r .additionalContext | head -c $(wc -c < instructions/worker.md) | cmp - instructions/worker.md && echo starts\necho broken | sh -c \"$(copilot userPromptTransformed)\" | wc -c | tr -d ' '\ngone=$(echo \"$codex\" | sed 's@/ph@/no-ph@'); sh -c \"$gone\" 2> err; echo \"gone $?\"\nunset PH_LEVEL PH_STARTED_BY; { sh -c \"$claude\"; sh -c \"$codex\"; echo '{\"transformedPrompt\":\"x\"}' | sh -c \"$(copilot userPromptTransformed)\"; echo '{}' | sh -c \"$(copilot sessionStart)\"; } | wc -c | tr -d ' '; echo end-$((1+1))"
+say R clear; sh remind.sh
+expect@15 R.text~="claude\ncodex\ncopilot\nstarts\n0\ngone 0\n0\nend-2"
+restart
+expect@8 W.session=kid-1 X.session~="kid-2" C.session=kid-3
+expect@5 told-args-W~="|--settings|" told-args-X~="|-c|hooks.UserPromptSubmit=" told-args-C~="--plugin-dir|" W.text!~="--settings '.*--settings"
+# One that the host user starts, and an automation.
+newtab H /bin/sh
+say H $PH_BIN new -n Y claude --session-id his-1; $PH_BIN new -n Z copilot --session-id=his-2
+phrun U auto add scan --when "weekly sat 09:00" --agent codex "look for dead links id=a-1"
+phrun U auto run scan
+expect@8 Y.session=his-1 Z.session=his-2 told-scan~="automation `scan`"
+expect told-args-Y!~="settings" told-args-Z!~="plugin" told-args-scan!~="hooks."
+# The phantom has its own reminder, by the settings of its folder.
+phrun P phantom
+expect@15 phantom.text~="ready"
+write phantom.sh "jq -r '.hooks.UserPromptSubmit[].hooks[] | select(.args[0] == \"remind\") | [.command] + .args | @sh' phantom/.claude/settings.json > c; env -u PH_LEVEL sh c > got; sh want.sh 2-system-prompts/phantom.md | cmp - got && echo phantom; echo end-$((1+1))"
+say H clear; sh phantom.sh
+expect@10 H.text~="phantom\nend-2"

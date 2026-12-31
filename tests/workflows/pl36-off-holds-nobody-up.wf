@@ -1,0 +1,10 @@
+# With a plugin that is turned off ph answers as fast as without: it reads the plugin itself and asks nobody for that, or it would wait for
+# its own answer. Only a ph that is found by PH_SOCK or in its own folder can ask itself, as the one of a person is, and that of a
+# workflow is not: so this is a daemon of the test's own, stopped by the pid that $! gave.
+ref: own, 28 December 2026: each look at such a plugin had held all of ph up for 10 seconds
+size 150 40
+newtab S /bin/sh
+write own.sh "export PH_SOCK=$PH_RUN_DIR/off-$$.sock PH_DIR=$PWD/own PH_DEFAULT_CMD=/bin/sh PH_NO_PHANTOM=1; unset PH_PANE; mkdir -p own/plugins/mine own/plugins/.off; printf 'about = says hello\nrun = /bin/echo\nview = /bin/cat\nkey = t\nfeed = /bin/cat\n' > own/plugins/mine/plugin.conf; : > own/plugins/.off/mine\n$PH_BIN daemon $PH_SOCK own/layout.json own/log > own/err 2>&1 & d=$!\nfor i in $(seq 100); do $PH_BIN ls > /dev/null 2>&1 && break; sleep 0.05; done; $PH_BIN new -n A > /dev/null; b=$(date +%s)\n$PH_BIN press 'C-a S'; echo settings $?; $PH_BIN press 'C-a S'; $PH_BIN press 'C-a t'; echo key $?; $PH_BIN plugins restart mine; [ $(($(date +%s) - b)) -lt 8 ] && echo fast; $PH_BIN kill-server; wait $d; rm -f $PH_SOCK*; echo ov''er"
+say S clear; sh own.sh
+expect@60 S.text~="over"
+expect S.text~="settings 0" S.text~="key 1" S.text~="off, as you turned it off in the settings, where you can turn it on again" S.text~="fast"

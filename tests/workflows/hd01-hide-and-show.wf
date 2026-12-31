@@ -1,0 +1,83 @@
+# A session can be hidden: its tab leaves the row and has no number, and nothing else about it changes. Its program runs on
+# at the size of the window. The owner, 26 December 2026, of the walk-through of hidden sessions: "ok lets try this."
+# And of the mark, the word hidden: "thas ok".
+ref: own, after the walk-through of hidden sessions that the owner agreed to on 26 December 2026
+size 100 30
+term T 100 30
+newtab A fake:claude agent --session-id s-a
+newtab B fake:claude agent --session-id s-b
+newtab C fake:claude agent --session-id s-c
+phrun R rename-tab 2 apples
+phrun R rename-tab 3 berries
+phrun R rename-tab 4 cherries
+tab 2
+say B work
+expect B.state=working T.row.0~="3 berries" T.row.0~="4 cherries"
+# 1. By command. The next tab has its number, and his own stays in front.
+phrun H hide B
+expect H.code=0 H.out="" focus=A T.row.0~="2 apples" T.row.0~="3 cherries" T.row.0!~="berries" B.state=working B.size=98x26
+phrun L ls --json
+expect L.out~="\"hidden\":true" L.out~="\"hidden\":false"
+write tabs.sh "$PH_BIN ls --json | jq -r '[.[] | \"\\(.pane)=\\(.tab),\\(.hidden)\"] | join(\" \")'"
+newtab S /bin/sh
+say S clear; sh tabs.sh
+expect@5 S.text~="A=2,false C=3,false S=4,false B=0,true"
+phrun L ls
+expect L.out~="4 tabs, 1 hidden, 5 panes" L.out~="   berries               working  hidden"
+kill S
+# What is typed into it and what it prints go on, also when the window changes.
+say B finish
+expect B.text~="finish"
+termsize T 90 30
+expect B.size=88x26
+termsize T 100 30
+# 2. C-a b hides the tab in front, and he is where he was before.
+tab 3
+expect focus=C
+termkeys T C-a b
+expect focus=A T.row.0!~="cherries" T.row.29~="cherries is hidden · C-a o goes back to it"
+# 3. ph show gives it a tab again, the last one with a number, and moves nobody. Hiding or showing twice does nothing more.
+phrun W show B
+expect W.code=0 focus=A T.row.0~="3 berries"
+phrun W show B
+expect W.code=0
+phrun H hide C
+expect H.code=0 focus=A
+# 4. Several in one call, all of them or none.
+phrun H hide A nobody
+expect H.code=1 H.err~="no such pane nobody" T.row.0~="2 apples"
+phrun H hide A B
+expect H.code=0 focus=p1 T.row.0!~="apples" T.row.0!~="berries"
+# 5. The last tab stays: something has to be in front of him.
+termkeys T C-a b
+expect T.row.29~="it is the last tab, and something has to be in front of you" focus=p1
+phrun H hide p1
+expect H.code=1 H.err~="it is the last tab"
+# With the phantom open that is what is in front then, and it has no tab to hide itself.
+phrun L set "phantom=ph new -n phantom --no-focus -- $PH_FAKE agent"
+termkeys T M-0
+expect focus=phantom
+phrun H hide phantom
+expect H.code=1 H.err~="the phantom is behind the φ"
+termkeys T M-0
+expect focus=p1
+termkeys T C-a b
+expect focus=phantom T.row.0!~=" 1 "
+phrun W show p1
+expect T.row.0~=" 1 "
+# 6. Of a tab with several panes only what is named goes, and with all of them the tab as it is.
+phrun W show A B
+split A h A2 /bin/sh
+expect tab.2.panes=A,A2
+focus A
+phrun H hide A
+expect focus=A2 A.size=98x26 A2.size=98x26 T.row.0~="2 apples"
+split A2 v A3 /bin/sh
+phrun H hide A2 A3
+expect A2.size=98x12 A3.size=98x12 T.row.0!~="apples"
+phrun W show A3
+expect T.row.0~="apples" A2.size=98x12
+# 7. ph new --hidden starts one so, and moves nobody.
+focus B
+phrun N new --hidden -n D claude agent --session-id s-d
+expect N.code=0 N.out="D" focus=B D.state=idle T.row.0!~="D" unhandled=0

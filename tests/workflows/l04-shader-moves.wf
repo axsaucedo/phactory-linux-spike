@@ -1,0 +1,27 @@
+# What moves on the shader's side: a box says where it came from, a closed
+# pane stays as a light for a moment, news has a time, and each ends by
+# itself. Nothing moves on a window resize or in a window that was just
+# opened.
+ref: own
+term G 100 30 +shader
+expect clients=1 tabs=1
+phrun R rename-tab 1 shop
+expect G.fx=on G.fx.pane.1.box=rest G.fx.light~="rest 10,8 " G.fx.switch=rest
+split p1 h W fake agent
+expect G.fx.pane.1.from=0,1,100,28 G.fx.pane.2.from=100,1,0,28
+expect G.fx.moving=0 G.fx.pane.1.box=rest G.fx.pane.2.box=rest
+expect G.fx.ring~="rest"
+focus p1
+expect G.fx.ring="rest 50,1,50,28"
+say W ask
+expect G.fx.pane.2.state=blocked G.fx.pane.2.news=moving G.fx.tab.1.news=moving
+advance 6500
+expect@8 G.fx.pane.2.news=rest G.fx.tab.1.news=rest
+kill W
+expect G.fx.panes=1 G.fx.moving=0
+newtab B fake agent
+expect G.fx.light~="rest 19," G.fx.switch=rest
+split B h C fake agent
+expect G.fx.moving=0 G.fx.panes=2
+termsize G 90 24 9 20
+expect cols=90 G.fx.grid=90,24 G.fx.window=90,24 G.fx.cell=9x20 G.fx.moving=0 G.fx.pane.1.box=rest G.fx.pane.2=45,1,45,22

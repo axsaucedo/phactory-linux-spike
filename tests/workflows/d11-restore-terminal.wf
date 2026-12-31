@@ -1,0 +1,16 @@
+# Whatever ends the client (a detach, SIGTERM, SIGHUP), the owner's
+# terminal is left as it was: main screen, no mouse, paste or focus
+# reporting, no kitty keys, cooked mode. The daemon keeps everything.
+ref: own
+term T 100 30
+expect clients=1 T.modes="alt=1 mouse=1 paste=1 focus=1 kitty=1" T.tty=raw
+termkill T 15
+expect T.alive=false clients=0 tabs=1 T.modes="alt=0 mouse=0 paste=0 focus=0 kitty=0" T.tty=cooked
+term U 100 30
+expect clients=1 U.tty=raw
+termkill U 1
+expect U.alive=false clients=0 U.modes="alt=0 mouse=0 paste=0 focus=0 kitty=0" U.tty=cooked
+term V 100 30
+expect clients=1
+termkeys V C-a d
+expect V.alive=false V.code=0 clients=0 tabs=1 V.tty=cooked V.modes="alt=0 mouse=0 paste=0 focus=0 kitty=0"

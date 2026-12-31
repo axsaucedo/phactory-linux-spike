@@ -1,0 +1,83 @@
+# Moving a temporary session to a folder: ^o while it runs in the popup, or C-a K
+# in its pane, drops down the folders of the quick prompt, and ph keep does the
+# same. It is an ordinary session then. Its own folder moves into the one he picks,
+# or to where kept work is, while its agent runs, and it is found, shown and
+# resumed in the new place, for Claude Code and for Codex. The old path still
+# leads there.
+ref: own
+term T 160 40
+expect clients=1 tabs=1
+newtab S /bin/sh
+write put.sh "for d in tmp/*-$1-*/; do shift; for f in \"$@\"; do mkdir -p \"$(dirname \"$d$f\")\"; echo note > \"$d$f\"; done; done; echo pu''t"
+say S mkdir -p shop/.git; cd shop
+expect S.cwd~="/shop"
+# In the popup. The agent stays under the list and is there again after it.
+termkeys T C-a Space
+termpaste T "paint the door id=tmp-0"
+termkeys T Enter
+expect@5 popup=p4 p4.session=tmp-0
+termkeys T C-o
+expect@10 popup=p5 T.screen~="move to a folder" p5.text~="folder>" p5.text~="kept               ~/.ph/kept, in no project" p5.text~="here   shop "
+termkeys T Escape
+expect popup=p4 p4.temporary~="door"
+termkeys T C-o
+expect@10 popup=p6 p6.text~="folder>"
+termkeys T s h o p
+expect@5 p6.text~="folder> shop" p6.text!~="kept"
+termkeys T Enter
+expect@5 popup=p4 focus=p4 p4.temporary= p4.cwd~="/shop/paint-the-door-id-tmp-0" p4.shown=working T.screen!~="^o folder"
+termkeys T C-a s
+expect popup= tab.2.panes=S,p4 p4.cwd~="/shop/paint-the-door"
+say S cd ..
+phrun A quick "fix the lamp id=tmp-1"
+phrun B quick --agent codex "fix the fan id=tmp-2"
+expect@5 p7.session=tmp-1 p8.session~="tmp-20000" tabs=4 tab.3.name=fix-the-lamp-id-tmp-1
+focus p7
+say S sh put.sh lamp note.txt
+expect S.text~="put\n"
+# In a pane. Enter takes the first, where kept work is.
+termkeys T C-a K
+expect@10 popup=p9 p9.text~="folder>"
+termkeys T Enter
+expect@5 popup= focus=p7 p7.temporary= tab.3.name=fix-the-lamp-id-tmp-1 T.row.1!~="temporary"
+expect p7.cwd~="/kept/fix-the-lamp-id-tmp-1" p7.pid>=1
+termkeys T C-a K
+expect popup= T.row.39~="only a temporary session has a folder of its own to move"
+say S clear; cat kept/fix-the-lamp*/note.txt tmp/*-lamp-*/note.txt; ls tmp
+expect S.text~="note\nnote" S.text!~="lamp-id-tmp-1.prompt"
+phrun F find lamp
+expect F.out~="[p7 working] fix-the-lamp-id-tmp-1" F.out!~="[temporary]"
+phrun G show tmp-1
+expect G.out~="kept/fix-the-lamp" G.out!~="discarded" G.out!~="(gone)"
+# It still knows which session runs there, and where, also after a crash.
+say p7 finish
+expect@5 p7.session=tmp-1
+crash
+expect@5 p7.session=tmp-1 p7.text~="resumed tmp-1" p7.cwd~="/kept/fix-the-lamp" p7.temporary=
+# Closing it takes nothing away, and it can be opened again.
+kill p7
+phrun O open tmp-1
+expect@5 O.out=p10 p10.cwd~="/kept/fix-the-lamp" p10.text~="claude --resume tmp-1" p10.session=tmp-1 p10.temporary=
+# Codex, which names the folder in its own file, and --to.
+# S says where it is itself: ph notes a shell's folder a second after its output, so
+# after a crash this one may be back in shop, where its cd .. came just before.
+say S clear; cd $PH_DIR; $PH_BIN keep p8 --name fan --to shop
+expect S.text~="kept in" p8.temporary= p8.cwd~="/shop/fan"
+say p8 finish
+expect@5 p8.session~="tmp-20000"
+phrun H find fan
+expect H.out~="shop" H.out~="fan"
+crash
+expect@5 p8.session~="tmp-20000" p8.cwd~="/shop/fan" p8.text~="resumed tmp-2"
+# One in a project has nothing to move.
+say S clear; cd $PH_DIR; $PH_BIN quick -c shop "third id=tmp-3"
+expect@5 p11.session=tmp-3 S.text~="p11"
+phrun K keep p11 --name "the third"
+expect K.code=1 K.err~="p11 is not temporary"
+phrun K keep nothing
+expect K.code=1 K.err~="no session or project"
+# A name that is taken gets a number.
+phrun A quick "fourth id=tmp-4"
+expect@5 p12.session=tmp-4
+phrun K keep p12 --name "fix-the-lamp-id-tmp-1"
+expect K.code=0 K.out~="kept/fix-the-lamp-id-tmp-1-2" p12.cwd~="/kept/fix-the-lamp-id-tmp-1-2"

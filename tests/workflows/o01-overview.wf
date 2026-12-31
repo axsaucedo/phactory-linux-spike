@@ -1,0 +1,97 @@
+# C-a w opens the overview: every pane under its project or tab, who waits first in each, with what it asks and since
+# when, and beside the list the end of the selected pane's screen. The one that has waited longest is selected, so Enter
+# goes there. It is the sidebar's list with the sidebar's keys (o18). The owner, 2026-12-25: "what happened with the reuse
+# of the sidebar and the ctrl+a w? I thought we were going to keep those 1-1 no?" So letters move here too, / searches,
+# and Escape closes. It is alive while it is open, no program is resized, and nothing typed reaches one.
+# 26 December 2026: a row begins with the name of the session, and what holds up work is amber. The owner, after his first trial: "first they are red and shoul dbe yellow. I also dont like that the holds up work is long text instead of starting with the session itself". A shell with a name has its program after that.
+# And C-a w opens with the cursor in the search: "when i press c-a w, itshould autmoatically be on the search, unlike the sidebar". An arrow leads into the list, where letters move.
+ref: own
+term T 140 40
+expect clients=1 tabs=1
+phrun R rename-tab 1 shop
+phrun L set group=tabs
+split p1 h A fake agent
+split A v B fake agent
+newtab C fake agent
+phrun R rename-tab 2 docs
+newtab D
+phrun R rename-tab 3 notes
+focus p1
+expect A.state=idle B.state=idle C.state=idle
+say B ask
+expect B.state=blocked
+say C finish
+expect C.state=done C.unseen=true
+termkeys T C-a w
+expect list_at=B T.screen~="╭─ overview ─" T.screen~="permission: edit main.go" T.screen~="Allow edit?" T.screen~=" 1 shop " T.screen~=" 2 docs " T.screen~=" 3 notes " focus=p1 A.size=68x17
+expect T.row.8~="▌ › B" T.sgr.11.8~="38;2;251;183;41" T.row.9~="▌   permission: edit" T.row.5~="/  search" T.cursor=12,5 T.cursor_visible=true
+# Down is the next in the list, not the next to wait.
+termkeys T Down
+expect list_at=p1 T.row.10~="▌   phfake" T.cursor_visible=false
+termkeys T C-j
+expect list_at=A
+termkeys T k C-k
+expect list_at=B
+termkeys T k
+expect list_at="heading 1 shop"
+# Over it is only the search, which is a stop since the owner asked for that (o21).
+termkeys T k k
+expect T.row.5~="/  k"
+termkeys T Escape Down j
+expect list_at=B
+# Alive: another one asks, and moves up in its tab, under the selection.
+say A ask
+expect T.row.10~="  › A" T.row.11~="permission: edit" list_at=B
+termkeys T / d o c s
+termkeys T C-l M-x
+expect T.row.7~="│ 2 docs " T.screen~="/  docs" T.cursor=16,5 T.screen~="all done" p1.text!~="docs" list_at=C
+termkeys T Enter
+expect list_at= active=2 focus=C C.unseen=false T.screen!~="─ overview ─"
+# Nothing matches, C-u starts again, and Escape leaves all as it was.
+termkeys T C-a w
+expect list_at=B
+termkeys T / z z z z
+expect T.screen~="nothing matches"
+termkeys T Enter
+expect list_at= active=2 T.screen~="nothing matches"
+termkeys T C-u
+expect T.screen~="/  search" T.screen~=" 3 notes "
+termpaste T "notes"
+expect T.screen~="/  notes" T.row.7~="│ 3 notes " list_at=D
+termkeys T Escape
+expect list_at=B T.screen~="/  search"
+termkeys T Escape
+expect list_at= focus=C C.text!~="notes"
+# Its key again closes it; a key that goes elsewhere does so at once; C-a x
+# closes the overview and no pane.
+termkeys T C-a w
+expect list_at=B
+termkeys T C-a w
+expect list_at=
+termkeys T C-a w M-1
+expect list_at= active=1 focus=p1
+termkeys T C-a w C-a x
+expect list_at= tabs=3 tab.1.panes=p1,A,B
+termkeys T C-a w C-a c
+expect list_at= tabs=4 active=4
+kill p6
+# One popup at a time.
+termkeys T C-a w
+expect list_at=B
+phrun P popup fake sh
+expect P.code=1 P.err~="one popup at a time" popup=
+termkeys T C-a f
+expect@10 list_at= popup=p7
+termkeys T C-a w
+expect popup= list_at=B
+termkeys T Escape
+# A small window has only the list; a tiny one lives.
+termsize T 70 20
+termkeys T C-a w
+expect list_at=B T.screen~="permission: edit main.go" T.screen!~="Allow edit?"
+termsize T 24 8
+termkeys T Down Down
+termsize T 140 40
+expect list_at=p1
+termkeys T Escape
+expect list_at=

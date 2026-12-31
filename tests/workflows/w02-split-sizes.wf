@@ -1,0 +1,18 @@
+# Splits and a window resize: every pane gets the right box, and its program
+# is told that size (checked by the invariants after every step). Row 0 is
+# the tab bar, the last row the status line, and every pane has a border on
+# all four sides, so a pane's terminal is its box less one cell each side.
+# NAME.prog is the size the program itself was told. Waiting for it also waits
+# until the program runs: before that its size is not checked at all.
+ref: tmux
+size 120 40
+newtab A
+expect A.size=118x36 A.pos=1,2 A.prog=118x36
+split A h B
+expect A.size=58x36 A.pos=1,2 B.size=58x36 B.pos=61,2 A.prog=58x36 B.prog=58x36
+split B v C
+expect B.size=58x17 C.size=58x17 C.pos=61,21 A.size=58x36 A.prog=58x36 B.prog=58x17 C.prog=58x17
+size 100 30
+expect A.size=48x26 B.size=48x12 C.size=48x12 A.prog=48x26 B.prog=48x12 C.prog=48x12
+split A v D
+expect A.size=48x12 D.size=48x12 A.prog=48x12 D.prog=48x12

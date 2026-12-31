@@ -1,0 +1,10 @@
+# What the phantom is told came once from a page in its folder, CLAUDE.md, which ph wrote. It comes by a flag now, and that page would speak against it. The one that ph
+# wrote goes. One that somebody changed is put aside and the phantom says so, and a file of their own under that name stays where it is.
+# rules.md, which ph gave it at each start, is given no more and stays, byte for byte. The page is that of the last commit that had it.
+ref: own
+size 130 50
+newtab S /bin/sh
+write old.sh "repo=${PH_BIN%/target/*}; git -C $repo show f00a3006:src/lead.md | sed \"${1:-/FLOOR/d}; s/HEAVY/ph heavy/g; s@~/.ph@$PH_DIR@g\" > phantom/CLAUDE.md"
+write t.sh "$PH_BIN setup --phantom > out; echo '- small commits' > phantom/rules.md; cp phantom/rules.md was\nsh old.sh; [ $(wc -c < phantom/CLAUDE.md) -gt 9000 ] && $PH_BIN setup --phantom > out; grep -c 'deleted .*CLAUDE.md, which ph had written' out; ls phantom | grep -c CLAUDE; $PH_BIN phantom-state | grep -c 'put aside'\nsh old.sh; echo '- be brief' >> phantom/CLAUDE.md; cp phantom/CLAUDE.md theirs; $PH_BIN setup --phantom > out; grep -c 'put .*CLAUDE.md aside as CLAUDE.md.before' out; cmp theirs phantom/CLAUDE.md.before && ls phantom | grep CLAUDE; $PH_BIN phantom-state | grep -c 'put aside'\necho '# mine' > phantom/CLAUDE.md; $PH_BIN setup --phantom > out; cat phantom/CLAUDE.md; rm phantom/CLAUDE.md*; $PH_BIN set \"panel='$PH_DIR/a b/bin/board'\" > out; sh old.sh \"s@FLOOR@'$PH_DIR/a b/bin/board'@g\"; $PH_BIN setup --phantom > out; ls phantom | grep -c CLAUDE; cmp phantom/rules.md was && $PH_BIN phantom-state | grep -c 'small commits'; echo end-$((1+1))"
+say S clear; sh t.sh
+expect@20 S.text~="1\n0\n0\n1\nCLAUDE.md.before\n1\n# mine\n0\n0\nend-2"

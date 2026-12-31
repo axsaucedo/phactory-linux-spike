@@ -1,0 +1,14 @@
+# What copy mode copies reaches the owner's clipboard through his terminal
+# (OSC 52), the same text as the copy buffer, with no trailing newline: a
+# whole row with V and y, and a few words with v and Enter.
+ref: own
+term T 100 20
+expect clients=1 tabs=1
+say p1 echo one two three
+expect p1.text~="\none two three"
+termkeys T C-a [ k V y
+expect T.clip="one two three" p1.mode=
+buffer
+expect buffer=$T.clip
+termkeys T C-a [ k 0 w v e Enter
+expect T.clip="two" p1.mode=

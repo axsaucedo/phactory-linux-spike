@@ -1,0 +1,434 @@
+From 3b7fe7bd337be4ddbd1d368002f6bac30793dac2 Mon Sep 17 00:00:00 2001
+From: Alejandro Saucedo <1447507+axsaucedo@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 21:10:57 +0000
+Subject: [PATCH] feat: a connected program shows rows for sessions without a
+ pane
+
+A row is a pane in no tab whose program has not begun: a small shell waits in it, and becomes the program that opens the row when he goes there. So the sidebar, the overview, the status line, C-a N, ph ls, ph wait, the palette and notifications take it as they take any agent's pane, and it is the same pane, with the same name, once it is open. Nothing can be typed into it before. When the feed goes its rows say unknown. They are not restored: the feed says them again.
+
+The other way was a list of rows beside the panes, asked in each of those places. That is one more case in about ten functions.
+
+Verified: pl04, and a*, o*, w*, d2*, j0*, p0*, r0*, u0*, k0*, clippy.
+
+Run: 2026-12-25-ph-plugins
+---
+ docs/protocol.md             |  1 +
+ src/core.rs                  |  5 ++-
+ src/core/feed.rs             | 71 ++++++++++++++++++++++++++++++++++--
+ src/core/list.rs             | 13 ++++---
+ src/core/pane.rs             |  8 ++++
+ src/core/render.rs           |  6 +++
+ src/core/requests.rs         |  7 +++-
+ src/core/saved.rs            |  4 +-
+ src/main.rs                  |  8 ++--
+ src/proto.rs                 |  2 +
+ tests/workflows/pl04-rows.wf | 52 ++++++++++++++++++++++++++
+ 11 files changed, 159 insertions(+), 18 deletions(-)
+ create mode 100644 tests/workflows/pl04-rows.wf
+
+diff --git a/docs/protocol.md b/docs/protocol.md
+index 2a70152a..8d34934c 100644
+--- a/docs/protocol.md
++++ b/docs/protocol.md
+@@ -541,3 +541,4 @@ A program that wants to show something in ph stays connected: `{"op":"feed","nam
+ | op | Does |
+ |---|---|
+ | `entry` | An entry in the sidebar with the feed's name and at its right `text` (12 characters). Enter on it opens the view of the plugin of that name. |
++| `row` | A row for something that has no pane, as an agent's pane in every way: sidebar, overview, status line, `C-a N`, `ph ls`, `ph wait`, notifications. `pane` is its key and its name in ph, `state` what `ph ls` shows or `closed`, which takes it away, `kind` and `text` what it asks or does, `name` what it is called, `cwd` its folder and so its project, `parent` the pane or row that started it, `argv` the command that opens it. Each request says all of it. The command begins when he goes to the row (Enter, `C-a N`, a click on its notification, `ph focus`), in a new tab and as the same pane; before that nothing can be typed into it. When the feed is gone its unopened rows are `unknown`. No row comes back after a restart: the feed says them again. At most 100. |
+diff --git a/src/core.rs b/src/core.rs
+index f265c5fa..3667dd04 100644
+--- a/src/core.rs
++++ b/src/core.rs
+@@ -1111,14 +1111,14 @@ impl Core {
+     fn tell_notify(&mut self, id: PaneId, stranger: bool) {
+         let Some(p) = self.panes.get(&id) else { return };
+         // A run is known by its automation: they are all in one tab.
+-        let tab = if p.auto.is_empty() { self.tab_of(id).map_or("popup".into(), |t| self.tabs[t].name.clone()) } else { p.auto.clone() };
++        let tab = if p.unopened { p.feed.clone() } else if p.auto.is_empty() { self.tab_of(id).map_or("popup".into(), |t| self.tabs[t].name.clone()) } else { p.auto.clone() };
+         let msg = self.run_says(p).unwrap_or(p.msg.clone());
+         let fg = self.fg_info(p);
+         // Two of the same agent in one tab are told apart by their folders, as
+         // the titles of their panes do it.
+         let twin = |t: &Tab| self.panes.values().any(|q| q.id != id && t.root.contains(q.id) && self.fg_info(q).prog == fg.prog);
+         let folder = self.tab_of(id).filter(|t| twin(&self.tabs[*t])).map(|_| folder_name(&fg.cwd)).unwrap_or_default();
+-        let e = notify::Event { pane: p.name.clone(), tab, agent: fg.prog, folder, state: p.state.clone(), kind: p.kind.clone(), msg, face: draw::label(&p.state), behind: if p.state == "done" { p.behind } else { 0 }, stranger };
++        let e = notify::Event { pane: p.name.clone(), tab, agent: if p.called.is_empty() { fg.prog } else { p.called.clone() }, folder, state: p.state.clone(), kind: p.kind.clone(), msg, face: draw::label(&p.state), behind: if p.state == "done" { p.behind } else { 0 }, stranger };
+         self.notify.changed(id, e);
+     }
+ 
+@@ -1225,6 +1225,7 @@ impl Core {
+     fn focus_pane(&mut self, id: PaneId) {
+         self.back = None;
+         let old = self.front();
++        self.open_row(id);
+         if old != Some(id) {
+             self.last = old;
+         }
+diff --git a/src/core/feed.rs b/src/core/feed.rs
+index e07a5e1d..41f96f29 100644
+--- a/src/core/feed.rs
++++ b/src/core/feed.rs
+@@ -1,8 +1,10 @@
+ // Programs that stay connected (`ph feed`) and what each shows in ph while it does: what it
+-// sets is not saved, and goes with the connection. Not here: the connection (server.rs, stream.rs).
+-use super::Core;
++// sets is not saved, and goes with the connection. A row for something that has no pane is a pane
++// in no tab, whose program begins when he goes to it: so all that ph does with an agent's pane
++// holds for it. Not here: the connection (server.rs, stream.rs).
++use super::{Core, Tab};
+ use super::views::id_of;
+-use crate::layout::PaneId;
++use crate::layout::{Node, PaneId};
+ use crate::plug;
+ use crate::proto::{self, Reply, Req, frame};
+ use crate::stream::{self, Sub};
+@@ -10,6 +12,10 @@ use std::os::unix::net::UnixStream;
+ 
+ /// More of them than this are refused.
+ const FEEDS: usize = 32;
++/// Of all feeds together. Each is a small shell that waits, and one of the 511 terminals of macOS.
++const ROWS: usize = 100;
++/// What waits in a row for him to come, and is then the program.
++const WAITS: &str = "read -r x; exec \"$@\"";
+ 
+ pub(super) struct Feed {
+     sub: Sub,
+@@ -44,6 +50,7 @@ impl Core {
+                 self.feeds[i].entry = Some(short(&r.text, 12));
+                 Ok(())
+             }
++            "row" => self.feed_row(self.feeds[i].name.clone(), *r),
+             other => Err(format!("a feed has no op {other:?}")),
+         });
+         if let Err(e) = done
+@@ -53,9 +60,65 @@ impl Core {
+         }
+     }
+ 
++    /// Its rows stay, and say that nobody knows any more.
+     pub(super) fn feed_gone(&mut self, id: u64) {
+         if let Some(i) = self.feeds.iter().position(|f| f.sub.id == id) {
+-            self.feeds.remove(i).sub.close();
++            let f = self.feeds.remove(i);
++            f.sub.close();
++            let left: Vec<PaneId> = self.panes.values().filter(|p| p.unopened && p.feed == f.name).map(|p| p.id).collect();
++            for id in left {
++                self.set_status(id, "unknown", "", &format!("{} is gone", f.name));
++            }
++        }
++    }
++
++    // ---- rows without a pane ----
++
++    /// A row by its key, which is the pane's name: new, changed, or with the state `closed` gone.
++    fn feed_row(&mut self, feed: String, r: Req) -> Result<(), String> {
++        const STATES: [&str; 7] = ["working", "blocked", "done", "idle", "error", "unknown", "closed"];
++        if r.pane.is_empty() || !STATES.contains(&r.state.as_str()) {
++            return Err(format!("a row needs pane, its key, and a state: {}", STATES.join(", ")));
++        }
++        let id = match self.panes.values().find(|p| p.name == r.pane) {
++            Some(p) if p.feed != feed => return Err(format!("a pane named {} exists", r.pane)),
++            Some(p) if r.state == "closed" => {
++                // Once open it is his.
++                if p.unopened {
++                    self.close_pane(p.id);
++                }
++                return Ok(());
++            }
++            Some(p) => p.id,
++            None if r.state == "closed" => return Ok(()),
++            None if r.argv.is_empty() => return Err("a row needs argv, the command that opens it".into()),
++            None if self.panes.values().filter(|p| p.unopened).count() >= ROWS => return Err(format!("there are {ROWS} rows already")),
++            None => {
++                let (id, name) = self.fresh(&short(&r.pane, 60));
++                let run = ["/bin/sh", "-c", WAITS, "row"].map(String::from).into_iter().chain(r.argv.clone()).collect();
++                self.start_pane(id, name, r.argv, run, (r.cwd, &[("PH_PLUGIN", feed.clone())]), (80, 24))?;
++                id
++            }
++        };
++        let by = self.panes.values().find(|p| p.name == r.parent).map_or(0, |p| p.id);
++        if let Some(p) = self.panes.get_mut(&id) {
++            (p.explicit, p.by) = (true, by);
++            p.unopened |= p.feed.is_empty(); // it is new
++            (p.feed, p.called) = (feed, short(&r.name, 60));
++        }
++        self.set_status(id, &r.state, &short(&r.kind, 20), &short(&r.text, 300));
++        Ok(())
++    }
++
++    /// He goes to a row: it has a tab now, and its program begins.
++    pub(super) fn open_row(&mut self, id: PaneId) {
++        let Some(p) = self.panes.get_mut(&id).filter(|p| p.unopened) else { return };
++        p.unopened = false;
++        let name = if p.called.is_empty() { p.name.clone() } else { p.called.clone() };
++        self.tabs.push(Tab { root: Node::Leaf(id), active: id, name, zoom: None, arranged: None });
++        self.relayout();
++        if let Some(p) = self.panes.get(&id) {
++            p.input.send(b"\r".to_vec());
+         }
+     }
+ 
+diff --git a/src/core/list.rs b/src/core/list.rs
+index 52542522..3c838fd4 100644
+--- a/src/core/list.rs
++++ b/src/core/list.rs
+@@ -215,6 +215,7 @@ impl Core {
+     fn side_panes(&self) -> Vec<Open> {
+         let mut ids = Vec::new();
+         self.tabs.iter().for_each(|t| t.root.leaves(&mut ids));
++        ids.extend(self.panes.values().filter(|p| p.unopened).map(|p| p.id));
+         let panes: Vec<&Pane> = ids.iter().filter_map(|id| self.panes.get(id)).collect();
+         let mut all: Vec<Open> = panes.iter().map(|p| self.row(p)).map(|row| Open { project: self.project_of(&self.panes[&row.id]).into(), row, by: String::new() }).collect();
+         for (i, p) in panes.iter().enumerate().filter(|(_, p)| p.by > 0) {
+@@ -291,11 +292,11 @@ impl Core {
+         let mut out: Vec<Group> = self.pins.iter().filter(|_| !by_tab).map(|p| new(p, None)).collect();
+         // The number of its tab is among what a pane is found by, and the name of its project,
+         // whose path would have every word in it that his folders do.
+-        let found = |o: &Open| o.row.is_in(&format!("{} {}", o.row.tab + 1, if by_tab { String::new() } else { folder_name(&o.project) }), &filter);
++        let found = |o: &Open| o.row.is_in(&format!("{} {}", o.row.tab.wrapping_add(1), if by_tab { String::new() } else { folder_name(&o.project) }), &filter);
+         for o in all.iter().filter(|o| typed.is_empty() || found(o)) {
+             let key = self.group_of(o.row.id, &o.project);
+             let i = out.iter().position(|g| g.key == key).unwrap_or_else(|| {
+-                out.push(new(&key, Some(&o.row).filter(|_| by_tab)));
++                out.push(new(&key, Some(&o.row).filter(|r| by_tab && r.tab != usize::MAX)));
+                 out.len() - 1
+             });
+             out[i].panes.push(o.clone());
+@@ -312,7 +313,7 @@ impl Core {
+         // A number is first of all the tab that has it, and there the pane in front, before
+         // others with it somewhere.
+         if let Ok(n) = typed.trim().parse::<usize>() {
+-            let far = |o: &Open| (o.row.tab + 1 != n) as u8 * 2 + self.tabs.get(o.row.tab).is_none_or(|t| t.active != o.row.id) as u8;
++            let far = |o: &Open| (o.row.tab.wrapping_add(1) != n) as u8 * 2 + self.tabs.get(o.row.tab).is_none_or(|t| t.active != o.row.id) as u8;
+             out.iter_mut().for_each(|g| g.panes.sort_by_key(far));
+             out.sort_by_key(|g| g.panes.iter().map(far).min().unwrap_or(3));
+         }
+@@ -430,7 +431,7 @@ impl Core {
+         let folder = folder_name(&fg.cwd);
+         let agent = fg.agent.map_or("", |a| a.1).to_string();
+         let named = p.agent.as_ref().map(|a| a.name.clone()).unwrap_or_default();
+-        let name = if agent.is_empty() { fg.prog.clone() } else { [named, p.auto.clone(), tab_name.clone()].into_iter().find(|n| !n.is_empty()).unwrap_or(folder.clone()) };
++        let name = if !p.called.is_empty() { p.called.clone() } else if agent.is_empty() { fg.prog.clone() } else { [named, p.auto.clone(), tab_name.clone()].into_iter().find(|n| !n.is_empty()).unwrap_or(folder.clone()) };
+         Row {
+             tab: tab.unwrap_or(usize::MAX),
+             tab_name,
+@@ -1291,7 +1292,7 @@ fn group_lines(groups: &[Group], at: PaneId, by_tab: bool, typed: bool, icons: b
+             right.push((sign.into(), plain(draw::GREY)));
+         }
+         let lit = id == at || front;
+-        let icon = fx::Icon { kind: 2 + open as u32, which: g.panes.first().filter(|_| by_tab).map_or(0, |o| o.row.tab as u32 + 1), pin: g.pinned.then_some(0), lit };
++        let icon = fx::Icon { kind: 2 + open as u32, which: g.panes.first().filter(|o| by_tab && o.row.tab != usize::MAX).map_or(0, |o| o.row.tab as u32 + 1), pin: g.pinned.then_some(0), lit };
+         // All of it or nothing: a piece of it would say something else.
+         let taken: i32 = text.iter().chain(&right).map(|t| columns(&t.0)).sum();
+         if g.key == MISC && taken + 3 > w {
+@@ -1302,7 +1303,7 @@ fn group_lines(groups: &[Group], at: PaneId, by_tab: bool, typed: bool, icons: b
+         out.push(Line { pane, head: true, text, right, wash: if id == at { 2 } else { (front && g.closed) as u8 }, icon });
+         for Open { row: r, by, .. } in g.panes.iter().filter(|_| !g.closed) {
+             let mut more = if r.temporary { format!("{dot}temporary") } else { String::new() };
+-            if !by_tab {
++            if !by_tab && r.tab != usize::MAX {
+                 more += &format!("{dot}tab {}", r.tab + 1);
+             }
+             if !by.is_empty() {
+diff --git a/src/core/pane.rs b/src/core/pane.rs
+index 58b0be1a..ef9266e5 100644
+--- a/src/core/pane.rs
++++ b/src/core/pane.rs
+@@ -241,6 +241,11 @@ pub struct Pane {
+     /// The agent last seen in it, by its process, and the project that one was started in.
+     /// While it runs the pane is in that (`Core::project_of`).
+     pub(super) agent_project: (i32, String),
++    /// A row of a feed (feed.rs): whose, and what it is called. Until he goes to it, it is
++    /// `unopened`: in no tab, and its program has not begun.
++    pub(super) feed: String,
++    pub(super) called: String,
++    pub(super) unopened: bool,
+     /// When to look again at the pane's processes (after output settles).
+     pub(super) learn_due: Option<Instant>,
+ }
+@@ -518,6 +523,9 @@ impl Core {
+                 fg_old: false,
+                 project,
+                 agent_project: Default::default(),
++                feed: String::new(),
++                called: String::new(),
++                unopened: false,
+                 learn_due: None,
+             },
+         );
+diff --git a/src/core/render.rs b/src/core/render.rs
+index 5236de2f..b9c04f5d 100644
+--- a/src/core/render.rs
++++ b/src/core/render.rs
+@@ -145,6 +145,7 @@ impl Core {
+             "error" => "error",
+             "working" => "working",
+             "idle" => "idle",
++            "unknown" => "unknown",
+             "done" if p.unseen => "done",
+             "done" => "idle",
+             _ if fg.agent.is_some() => "unknown",
+@@ -506,6 +507,11 @@ impl Core {
+             let (marks, more) = if brush.logos() { draw::few(marks) } else { (marks, 0) };
+             tabs.push(draw::TabView { more, name: t.name.clone(), marks, active: ti == self.cur, zoom: t.zoom.is_some() });
+         }
++        for p in self.panes.values().filter(|p| p.unopened) {
++            if let Some(c) = counts.iter_mut().find(|c| c.0 == Self::shown(p, &unknown)) {
++                c.1 += 1;
++            }
++        }
+         self.tab_title = tabs.iter().find(|t| t.active).map(|t| t.name.clone()).unwrap_or_default();
+         let [counts @ .., (_, working)] = counts;
+         self.working = working > 0;
+diff --git a/src/core/requests.rs b/src/core/requests.rs
+index c1b276b0..cbb1403b 100644
+--- a/src/core/requests.rs
++++ b/src/core/requests.rs
+@@ -561,6 +561,9 @@ impl Core {
+         if !p.exit.is_empty() {
+             return Reply::err(format!("the program in {} has ended ({}); nothing reads what is typed", p.name, p.exit));
+         }
++        if p.unopened {
++            return Reply::err(format!("{} is not open; ph focus {} opens it", p.name, p.name));
++        }
+         p.quit = false; // it may start another agent
+         p.asked = Some(Instant::now());
+         let bytes = bytes(p);
+@@ -654,7 +657,7 @@ impl Core {
+                 "title": title, "state": p.state, "kind": p.kind, "unseen": p.unseen,
+                 "text": p.text(false),
+                 "cursor": format!("{},{}", p.term.cursor_x().unwrap_or(0), p.term.cursor_y().unwrap_or(0)),
+-                "argv": p.argv, "pid": p.pid, "exit": p.exit, "mode": if p.copy.is_some() { "copy" } else { "" },
++                "called": p.called, "argv": p.argv, "pid": p.pid, "exit": p.exit, "mode": if p.copy.is_some() { "copy" } else { "" },
+                 "scroll": p.back().map(|(n, of)| format!("{n}/{of}")).unwrap_or_default(),
+                 "shown": shown, "prog": fg.prog, "cwd": fg.cwd, "msg": p.msg,
+                 "session": p.agent.as_ref().map(|a| a.id.clone()).unwrap_or_default(),
+@@ -716,6 +719,8 @@ impl Core {
+             let fg = self.fg_info(p);
+             s["popup"] = of(p, layout::inner(b, self.pad()), b, &fg, Self::shown(p, &fg));
+         }
++        // The rows of feeds that he has not gone to.
++        s["unopened"] = self.panes.values().filter(|p| p.unopened).map(|p| (p, self.fg_info(p))).map(|(p, fg)| of(p, Rect::default(), Rect::default(), &fg, Self::shown(p, &fg))).collect();
+         let stuck = self.stuck();
+         if !stuck.is_empty() {
+             s["stuck"] = json!(stuck);
+diff --git a/src/core/saved.rs b/src/core/saved.rs
+index 562340b9..da4313a1 100644
+--- a/src/core/saved.rs
++++ b/src/core/saved.rs
+@@ -143,7 +143,7 @@ impl Core {
+                 .panes
+                 .values()
+                 .filter(|p| self.tab_of(p.id).is_some())
+-                .map(|p| (p.id, SavedPane { name: p.name.clone(), argv: p.argv.clone(), explicit: p.explicit, cwd: if p.here.is_empty() { p.cwd.clone() } else { p.here.clone() }, pid: p.pid, start: p.start, agent: p.agent.clone(), temp: p.temp.clone(), parent: p.parent.clone(), by: p.by, auto: p.auto.clone(), running: p.run.is_some(), project: Some(p.project.clone()), agent_project: self.agent_here(p).then(|| p.agent_project.1.clone()) }))
++                .map(|p| (p.id, SavedPane { name: p.name.clone(), argv: p.argv.clone(), explicit: p.explicit, cwd: if p.here.is_empty() { p.cwd.clone() } else { p.here.clone() }, pid: p.pid, start: p.start, agent: p.agent.clone(), temp: p.temp.clone(), parent: p.parent.clone(), by: p.by, auto: p.auto.clone(), running: p.run.is_some() || !p.feed.is_empty(), project: Some(p.project.clone()), agent_project: self.agent_here(p).then(|| p.agent_project.1.clone()) }))
+                 .collect(),
+         }
+     }
+@@ -251,7 +251,7 @@ impl Core {
+             for id in ids {
+                 let sp = s.panes[&id].clone();
+                 if sp.running {
+-                    continue; // `begin_auto` starts it again, or not, in a pane of its own
++                    continue; // `begin_auto` starts it again, or not, in a pane of its own; a feed says its rows again
+                 }
+                 let r = rs.get(&id).copied().unwrap_or_default();
+                 // A folder that is gone: the home folder, and say so in the pane.
+diff --git a/src/main.rs b/src/main.rs
+index f87f561c..24fa6c84 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -486,9 +486,11 @@ fn ls(as_json: bool) -> i32 {
+     let s: Value = serde_json::from_str(v["text"].as_str().unwrap_or("{}")).unwrap_or_default();
+     // The popup is in no tab: it comes last, as tab 0.
+     let popup = Some(json!({"active": true, "name": "popup", "shown": s["popup"]["shown"], "panes": [s["popup"]]})).filter(|_| s["popup"].is_object());
+-    let all: Vec<&Value> = s["tabs"].as_array().into_iter().flatten().chain(&popup).collect();
++    // Nor are the rows of feeds that he has not opened.
++    let unopened = Some(json!({"name": "no tab", "shown": "", "panes": s["unopened"]})).filter(|u| u["panes"].as_array().is_some_and(|p| !p.is_empty()));
++    let all: Vec<&Value> = s["tabs"].as_array().into_iter().flatten().chain(&unopened).chain(&popup).collect();
+     let tabs: Vec<(&Value, &Vec<Value>)> = all.iter().filter_map(|t| Some((*t, t["panes"].as_array()?))).collect();
+-    let count_tabs = tabs.len() - popup.is_some() as usize;
++    let count_tabs = tabs.len() - popup.is_some() as usize - unopened.is_some() as usize;
+     let number = |i: usize| if i < count_tabs { i + 1 } else { 0 };
+     let focused = |t: &Value, p: &Value| t["active"] == true && p["name"] == s["focus"];
+     let stuck: Vec<i32> = serde_json::from_value(s["stuck"].clone()).unwrap_or_default();
+@@ -497,7 +499,7 @@ fn ls(as_json: bool) -> i32 {
+         let rows = tabs.iter().enumerate().flat_map(|(i, (t, panes))| {
+             panes.iter().map(move |p| {
+                 let mut row = json!({
+-                    "tab": number(i), "tab_name": t["name"], "pane": p["name"], "program": p["prog"], "command": p["argv"], "exit": p["exit"], "shell": p["shell"], "folder": p["cwd"], "project": p["project"],
++                    "tab": number(i), "tab_name": t["name"], "pane": p["name"], "program": p["prog"], "called": p["called"], "command": p["argv"], "exit": p["exit"], "shell": p["shell"], "folder": p["cwd"], "project": p["project"],
+                     "state": p["shown"], "kind": p["kind"], "message": p["msg"], "session": p["session"], "parent": p["parent"],
+                     "focused": focused(t, p), "zoomed": t["zoom"] == p["name"], "temporary": p["temporary"] != "",
+                 });
+diff --git a/src/proto.rs b/src/proto.rs
+index 7af5e543..28e8f6ee 100644
+--- a/src/proto.rs
++++ b/src/proto.rs
+@@ -119,6 +119,8 @@ pub struct Req {
+     /// `ui`: the client's terminal has kitty keys.
+     pub kitty: bool,
+     pub state: String,
++    /// `row`: the kind of question of a blocked one.
++    pub kind: String,
+     pub timeout_ms: i64,
+     /// `wait`: the panes, and whether for all of them or the first.
+     pub panes: Vec<String>,
+diff --git a/tests/workflows/pl04-rows.wf b/tests/workflows/pl04-rows.wf
+new file mode 100644
+index 00000000..0654523e
+--- /dev/null
++++ b/tests/workflows/pl04-rows.wf
+@@ -0,0 +1,52 @@
++# A connected program shows rows for sessions that have no pane. Each counts as an agent: in the
++# sidebar with what it asks and who started it, on the status line, for C-a N, ph ls and ph wait.
++# To go to one opens it, as the same pane, in a new tab. Nothing can be typed into it before. When
++# the program is gone its rows say unknown, and after a restart there are none until it says them again.
++ref: own
++term T 140 40
++phrun N notify wait=1
++newtab S /bin/sh
++write feed.sh "stty -echo; $PH_BIN feed shop; echo it ended"
++newtab F /bin/sh feed.sh
++sleep 300
++tab 1
++type F "{\"op\":\"row\",\"pane\":\"lead\",\"argv\":[\"/bin/sh\",\"-c\",\"echo opened $PH_PANE; exec cat\"],\"cwd\":\"/\",\"name\":\"the lead\",\"state\":\"working\",\"text\":\"2 children\"}\r"
++type F "{\"op\":\"row\",\"pane\":\"cart\",\"argv\":[\"/bin/sh\",\"-c\",\"echo opened $PH_PANE; exec cat\"],\"cwd\":\"/\",\"name\":\"fix the cart\",\"state\":\"blocked\",\"kind\":\"question\",\"text\":\"which shop?\",\"parent\":\"lead\"}\r"
++expect tabs=3 T.row.39~="1 blocked" T.row.39!~="error"
++phrun L ls
++expect L.out~="session: 3 tabs, 5 panes" L.out~="no tab" L.out~="cart" L.out~="question: which shop?"
++phrun J ls --json
++expect J.out~="\"called\":\"fix the cart\"" J.out~="\"parent\":\"lead\""
++expect@5 notify.jsonl.last~="fix the cart" notify.jsonl.last~="which shop?" notify.jsonl.last~="\"decision\":\"log\""
++phrun M send cart y --enter
++expect M.code=1 M.err~="cart is not open; ph focus cart opens it"
++termkeys T C-a m
++expect T.screen~="fix the cart ← the le" T.screen~="question: which shop?"
++termkeys T Escape
++phbg W wait cart --state done --timeout 20
++type F "{\"op\":\"row\",\"pane\":\"cart\",\"argv\":[\"/bin/sh\",\"-c\",\"echo opened $PH_PANE; exec cat\"],\"cwd\":\"/\",\"name\":\"fix the cart\",\"state\":\"done\",\"text\":\"\"}\r"
++expect W.code=0 W.out~="done"
++type F "{\"op\":\"row\",\"pane\":\"cart\",\"argv\":[\"/bin/sh\",\"-c\",\"echo opened $PH_PANE; exec cat\"],\"cwd\":\"/\",\"name\":\"fix the cart\",\"state\":\"blocked\",\"kind\":\"question\",\"text\":\"again?\",\"parent\":\"lead\"}\r"
++expect T.row.39~="1 blocked"
++termkeys T C-a N
++expect tabs=4 focus=cart cart.text~="opened cart" cart.tab=4 tab.4.name="fix the cart"
++type F "{\"op\":\"row\",\"pane\":\"cart\",\"argv\":[\"/bin/sh\",\"-c\",\"echo opened $PH_PANE; exec cat\"],\"cwd\":\"/\",\"name\":\"fix the cart\",\"state\":\"working\",\"text\":\"on it\"}\r"
++expect tabs=4 cart.state=working
++type F "{\"op\":\"row\",\"pane\":\"p1\",\"argv\":[\"/bin/sh\",\"-c\",\"echo opened $PH_PANE; exec cat\"],\"cwd\":\"/\",\"name\":\"x\",\"state\":\"idle\"}\r"
++expect F.text~="a pane named p1 exists"
++type F "{\"op\":\"row\",\"pane\":\"new\",\"state\":\"idle\"}\r"
++expect F.text~="a row needs argv"
++type F "{\"op\":\"row\",\"pane\":\"new\",\"state\":\"closed\"}\r"
++type F "{\"op\":\"row\",\"pane\":\"new\",\"state\":\"odd\"}\r"
++expect F.text~="a row needs pane, its key, and a state"
++signal F 9
++kill F
++phrun J ls --json
++expect J.out~="\"message\":\"shop is gone\"" J.out~="\"state\":\"unknown\""
++termkeys T Escape
++kill S
++kill cart
++sleep 300
++crash
++phrun L ls
++expect L.out!~="lead" L.out!~="cart"

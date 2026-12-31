@@ -1,0 +1,22 @@
+# A feed with a name ends when its input does, also one that never said a line, so ph plugins does not call one that failed
+# running. One without a name only listens, and goes on. Its output is JSON to the end, with no empty line.
+ref: own
+size 200 50
+newtab S /bin/sh
+say S mkdir -p plugins/mute; echo ma''de
+expect S.text~="made"
+write plugins/mute/plugin.conf "feed = ./go"
+write plugins/mute/go "#!/bin/sh\nno-such-program | $PH_BIN feed mute > /dev/null\n"
+say S chmod +x plugins/mute/go; echo re''ady
+expect S.text~="ready"
+phrun R plugins restart mute
+expect R.code=0
+say S clear; until $PH_BIN plugins | grep -q 'ended with'; do sleep 0.1; done; echo it is o''ver
+expect S.text~="it is over"
+phrun P plugins
+expect P.out~="feed: ended with 0" P.out~="its errors are in /"
+newtab E /bin/sh -c "echo '{\"op\":\"entry\",\"text\":\"x\"}' | $PH_BIN feed one > out; echo $(grep -c event out) told, $(grep -c '^$' out) empty; exec cat"
+expect E.text~="told, 0 empty"
+newtab L /bin/sh -c "$PH_BIN feed < /dev/null > /dev/null; echo it ended; exec cat"
+sleep 500
+expect L.text!~="ended"

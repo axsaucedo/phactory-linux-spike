@@ -1,0 +1,11 @@
+flowchart LR
+  PP["`pulumi/pulumi release`"] -->|pulumi-cli| DISP["`pulumi-cli.yml dispatcher`"]
+  DISP --> G1["`pulumi-cli-docs`"]
+  DISP --> G2["`pulumi-sdk-typescript-docs`"]
+  DISP --> G3["`pulumi-sdk-python-docs`"]
+  DISP --> G4["`package-schema-docs`"]
+  PD["`pulumi/pulumi dev build`"] -->|pulumi-cli-dev-version| G5["`pulumi-cli-dev-version`"]
+  DN["`.NET SDK release`"] -->|pulumi-dotnet-sdk| G6["`pulumi-sdk-dotnet-docs and package-schema-docs-dotnet`"]
+  JV["`Java SDK release`"] -->|pulumi-java-sdk| G7["`pulumi-sdk-java-docs and package-schema-docs-java`"]
+  ES["`pulumi/esc release`"] -->|esc-cli| G8["`esc-cli`"]
+  AG["`Workflow agent release`"] -->|customer-managed-workflow-agent| G9["`customer-managed-workflow-agent-cli`"]

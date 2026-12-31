@@ -1,0 +1,37 @@
+# A run that ph or he ended has failed, whatever it had said before. What it said stands in the reason. One whose turn was over
+# when its pane went had come to its end, and what it said counts.
+ref: finding 3 of the bug hunt of 2026-12-27: "A run of ph auto that was ended at its time limit is recorded as ok"
+size 160 40
+write now "2026-12-24 15:00"
+newtab S /bin/sh
+phrun A auto add scan --when "daily 07:00" --timeout 2m "Scan it all id=s-1"
+phrun R auto run scan
+expect@20 R.out=scan-20261224-1500 scan.state=working scan.session=s-1
+write auto/runs/scan-20261224-1500/outcome "ok all is scanned"
+advance 120000
+expect@20 auto/runs.jsonl.last~="\"outcome\":\"failed\"" auto/runs.jsonl.last~="it was over its time limit of 2 min, after it said ok: all is scanned"
+phrun L auto
+expect L.out~="overdue"
+# It fails after he answered, and says nothing new: that is no question of his any more.
+write now "2026-12-24 16:00"
+phrun R auto run scan
+expect@20 scan.state=working scan.session=s-1
+write auto/runs/scan-20261224-1600/outcome "blocked-on-owner which of the two"
+say scan finish
+advance 2700
+expect@10 auto/runs.jsonl.last~="\"outcome\":\"blocked-on-owner\""
+phrun C auto continue scan "the second"
+expect@20 C.code=0 scan.state=working
+say scan fail
+expect scan.state=error
+advance 2700
+expect@10 auto/runs.jsonl.last~="\"outcome\":\"failed\"" auto/runs.jsonl.last~="its agent failed, after it said blocked-on-owner: which of the two"
+# Closed in the moment after its turn, it is what it said.
+write now "2026-12-24 17:00"
+phrun R auto run scan
+expect@20 scan.state=working scan.session=s-1
+write auto/runs/scan-20261224-1700/outcome "ok"
+say scan finish
+expect scan.state=done
+kill scan
+expect@10 auto/runs.jsonl.last~="\"run_id\":\"scan-20261224-1700\"" auto/runs.jsonl.last~="\"outcome\":\"ok\""

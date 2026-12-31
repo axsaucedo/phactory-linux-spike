@@ -1,0 +1,14 @@
+{
+ "tag": "window-1",
+ "seconds": 8.5,
+ "error": false,
+ "cost": 0.00110877,
+ "input": 2,
+ "cache_write": 1463,
+ "cache_read": 547,
+ "output": 1621,
+ "models": [
+  "claude-haiku-5-5"
+ ],
+ "text": "{\"id\": 1, \"h\": \"drop\", \"line\": 0, \"say\": \"\"}\n{\"id\": 2, \"h\": \"drop\", \"line\": 0, \"say\": \"\"}\n{\"id\": 3, \"h\": \"drop\", \"line\": 0, \"say\": \"\"}\n{\"id\": 4, \"h\": \"answer\", \"line\": 0, \"say\": \"Load is 412 on 10 cores. Pause heavy builds; run one at a time until load drops.\"}\n{\"id\": 5, \"h\": \"drop\", \"line\": 0, \"say\": \"\"}\n{\"id\": 6, \"h\": \"answer\", \"line\": 3, \"say\": \"Yes, go ahead with the 12 short claude -p runs for spike eval-3.\"}\n{\"id\": 7, \"h\": \"pin\", \"line\": 0, \"say\": \"miner-scan wants to run 'ls data/raw'. Listing only; say yes or no.\"}\n{\"id\": 8, \"h\": \"pin\", \"line\": 0, \"say\": \"journal-import wants to download a 2 GB model file to try local tagging. Your call.\"}\n{\"id\": 9, \"h\": \"answer\", \"line\": 0, \"say\": \"Same failure 5 times with no commit. Stop retrying; show the failing output and what you changed.\"}\n{\"id\": 10, \"h\": \"drop\", \"line\": 0, \"say\": \"\"}"
+}

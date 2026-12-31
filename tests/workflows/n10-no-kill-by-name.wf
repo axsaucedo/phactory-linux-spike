@@ -1,0 +1,13 @@
+# No test and no tool ends a process by its name or by a pattern. A line of a workflow
+# once did: its quotes were gone in the pane, and what was left fitted programs that were not
+# the test's. The runner does not begin a run with such a line in it, and make lint finds one in
+# any tracked file. The words are put together here, and would only be echoed.
+ref: the coordinator, 2026-12-26: no kill by name or pattern anywhere in the tree
+size 120 40
+newtab S /bin/sh
+write t.sh "repo=${PH_BIN%/target/*}; p=p; k=kill; mkdir wf\ntry() { printf 'newtab S /bin/sh\\n%s\\n' \"$1\" > wf/x.wf; $repo/target/tools/release/runner run --daemon-cmd false --workflows wf > out 2>&1; echo \"$2: code $? refused $(grep -c '^x:2: .* is not run: it ends whatever fits its pattern' out) begun $(grep -c '^FAIL x .*daemon exited at start' out)\"; }\ntry \"say S echo $p$k -f x\" say; try \"write a.sh \\\"echo ${k}all x\\\"\" write; try \"say S echo $k 1\" pid; try \"# not $p$k\" comment"
+say S clear; sh t.sh; echo th''ere
+expect@20 S.text~="say: code 2 refused 1 begun 0\nwrite: code 2 refused 1 begun 0\npid: code 1 refused 0 begun 1\ncomment: code 1 refused 0 begun 1\nthere"
+write l.sh "repo=${PH_BIN%/target/*}; p=p; k=kill; g=grep; mkdir src; git init -q src\nlint() { git -C src add .; make -s -C $repo kill-check KILLS_IN=$PWD/src > out 2>&1; echo \"$1: code $? $(grep -c 'Stop a process by the pid' out) $(grep -o '^a.sh:[0-9]*' out | tr '\\n' ' ')\"; }\necho 'kill $(cat pid)' > src/a.sh; lint pid\necho \"$p$k x\" >> src/a.sh; echo \"${k}all x\" >> src/a.sh; echo \"kill \\$($p$g x)\" >> src/a.sh; lint name\nsed -n '/^lint:/,/^$/p' $repo/Makefile | grep -c ' kill-check'"
+say S clear; sh l.sh; echo do''ne
+expect@20 S.text~="pid: code 0 0\nname: code 2 1 a.sh:2 a.sh:3 a.sh:4\n1\ndone"

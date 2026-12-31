@@ -1,0 +1,5 @@
+# Plain stable Rust. With our own thin binding nothing needs a newer compiler
+# than the machine's default (the community wrapper had asked for 1.96).
+[toolchain]
+channel = "stable"
+components = ["clippy", "rustfmt"]

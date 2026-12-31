@@ -1,0 +1,66 @@
+# Of the plugins in the settings (y07): Remove, for one that was added, by the key x and a yes; Update beside the other button where ph's list has
+# another version; and why one did not come, as a sentence on its row that says what one can do, until the next try. What git said of
+# it is in the log and nowhere else. Nothing here reaches the network: the way to GitHub goes through a port where nobody listens, and the
+# git settings of whoever runs this, which may lead another way, are left out.
+ref: the coordinator of ph, 28 December 2026: the list named a version that was no longer in the repository of the plugin
+term T 160 49
+newtab S /bin/sh
+write commit "git add -A && git -c user.name=a -c user.email=a@b commit -qm x"
+write make.sh "mkdir -p plugins/mine plugins/odd && printf 'about = says hello\nrun = ./run\nview = ./run\nkey = t\nopens = md\nfeed = ./feed\n' > plugins/mine/plugin.conf && printf '#!/bin/sh\necho hello; [ ! -t 0 ] || read -r _\n' > plugins/mine/run && printf '#!/bin/sh\nsleep 1000 | $PH_BIN feed mine\n' > plugins/mine/feed && chmod +x plugins/mine/run plugins/mine/feed && git init -q net && mkdir net/count && cd net && printf 'about = counts\nrun = ./run\n' > count/plugin.conf && printf '#!/bin/sh\necho one\n' > count/run && chmod +x count/run && echo Apache > LICENSE && sh ../commit && cd .. && $PH_BIN plugins check net count > entry 2> /dev/null; { echo; echo '== count'; cat entry; } | sed -e 's/^author = .*/author = somebody/' -e 's/^said = .*/said = It prints one word./' -e 's/^approved = .*/approved = 2026-12-27/' > plugins/.list; $PH_BIN plugins restart mine; echo ma''de"
+say S /bin/sh make.sh
+expect@20 S.text~="made"
+termkeys T C-a S p
+termkeys T / c o u n t Enter
+expect list_at=count T.screen~="[ Install ]" T.screen!~="x Remove"
+termkeys T Enter
+expect@20 T.screen~="add it"
+termkeys T y
+expect@10 T.screen~="count is there"
+termkeys T Enter
+expect popup=
+# Another version on the list: the plugin runs as it is, and u brings the other one.
+write newer.sh "cd net; echo 'echo two' >> count/run; sh ../commit; cd ..; $PH_BIN plugins check net count > entry 2> /dev/null; { echo; echo '== count'; cat entry; } | sed -e 's/^author = .*/author = somebody/' -e 's/^said = .*/said = It prints two words./' -e 's/^approved = .*/approved = 2026-12-28/' > plugins/.list; echo list-$((1+1))"
+say S clear; sh newer.sh
+expect@10 S.text~="list-2"
+termkeys T C-a S
+expect list_at=count T.screen~="count         [ Turn off ]" T.screen~="enter Turn off  u Update  x Remove"
+termkeys T u
+expect@20 T.screen~="+echo two" T.screen~="take it"
+termkeys T y
+expect@10 T.screen~="count is there"
+termkeys T Enter
+phrun N count
+expect N.out="one\ntwo"
+# Remove asks, and any other key is a no. The one that was written by hand has no such key.
+termkeys T C-a S
+expect list_at=count T.screen~="enter Turn off  x Remove" T.screen!~="u Update"
+termkeys T x
+expect T.screen~="remove count? y yes, any other key no"
+termkeys T n
+expect T.screen~="count         [ Turn off ]" T.screen!~="remove count?"
+termkeys T x y
+expect T.screen~="count         [ Install ]"
+termkeys T / m i n e Enter x
+expect list_at=mine T.screen!~="remove mine?"
+termkeys T Escape Escape
+say S clear; ls plugins; ls -A plugins/.off plugins/.added
+expect S.text~="mine" S.text!~="count"
+# The version of the list is gone from the repository.
+write gone.sh "sed -i '' 's/^commit = .*/commit = 1234567890123456789012345678901234567890/' plugins/.list; echo list-$((1+2))"
+say S clear; sh gone.sh
+expect S.text~="list-3"
+termkeys T C-a S / c o u n t Enter Enter
+expect@20 T.screen~="count cannot be installed: the version that ph's list names is no longer in its repository." T.screen~="brings a newer list." T.screen!~="fatal"
+termkeys T Enter
+expect popup=
+termkeys T C-a S
+expect list_at=count T.screen~="[ Install ]" T.screen~="count cannot be installed: the version that ph's list names" T.screen~="brings a newer list." T.screen!~="fatal"
+readlog
+expect log~="not our ref 1234567890123456789012345678901234567890"
+termkeys T Escape
+# No way to GitHub. The command says the same as the row.
+write net.sh "sed -i '' 's,^source = .*,source = https://github.com/nobody/count,' plugins/.list; GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_SSH_COMMAND=false https_proxy=http://127.0.0.1:1 $PH_BIN plugins add count; echo net $?"
+say S clear; sh net.sh
+expect@20 S.text~="ph: count cannot be installed: GitHub cannot be reached from here.\nnet 1"
+termkeys T C-a S
+expect list_at=count T.screen~="GitHub cannot be reached from here." T.screen!~="no longer in its repository" T.screen!~="unable to access"

@@ -1,0 +1,21 @@
+# What the owner has set with `ph set` is in a file of its own,
+# settings.json, beside the layout. `ph kill-server` forgets the layout, and a
+# layout file can be set aside for a clean start: his settings stay either way.
+# Before, they were in the layout and went with it, and his notifications were
+# silently back at "log". The daemon here is one of the test's own, in the run's folder in
+# the real home because a socket's path is short.
+ref: own
+size 140 40
+newtab S /bin/sh
+write try.sh "D=$PH_RUN_DIR/set-$$; mkdir -p $D; E=\"env -u PH_SOCK -u PH_PANE PH_DIR=$D\"\nup() { ($E $PH_BIN daemon $D/ph.sock $D/layout.json $D/log.jsonl restore >/dev/null 2>&1 & echo $! > $D/pid); for i in $(seq 100); do $E $PH_BIN ls >/dev/null 2>&1 && break; sleep 0.1; done; }\nover() { for i in $(seq 100); do [ -e $D/ph.sock ] || break; sleep 0.1; done; }\nup; $E $PH_BIN set glow=high >/dev/null; $E $PH_BIN set mode=on wait=9 >/dev/null; for i in $(seq 100); do grep -q '\"wait\":\"9\"' $D/settings.json && break; sleep 0.1; done\n$E $PH_BIN kill-server >/dev/null 2>&1; over\necho A layout:$(ls $D | grep -c '^layout.json$') settings:$(ls $D | grep -c '^settings.json$')\nup; echo B; $E $PH_BIN set | grep -E '^(glow|mode|wait)'\nkill -TERM $(cat $D/pid); over; sed -i.bak 's/\"glow\":\"high\"/\"glow\":\"low\",\"tools\":\"off\"/' $D/settings.json; up; echo C; $E $PH_BIN set | grep '^glow'; $E $PH_BIN set pad=1 >/dev/null; for i in $(seq 100); do grep -q tools $D/settings.json || break; sleep 0.1; done; echo D look:$($E $PH_BIN set | grep -c '^tools') file:$(grep -c tools $D/settings.json)\n$E $PH_BIN kill-server >/dev/null 2>&1; over; rm -rf $D; echo done\n"
+say S clear; sh try.sh
+expect@25 S.text~="done"
+# the layout is forgotten, the settings are not
+expect S.text~="A layout:0 settings:1"
+# and the next daemon has them
+expect S.text~="B\nglow     high" S.text~="mode     on" S.text~="wait     9"
+# with a layout to restore too, the file is what counts
+expect S.text~="C\nglow     low"
+# a setting that a build no longer has (tools, taken out on 25 December 2026) is passed over,
+# and is gone from the file with the next change
+expect S.text~="D look:0 file:0"

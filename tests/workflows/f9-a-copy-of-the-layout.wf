@@ -1,0 +1,12 @@
+# A daemon on a copy of the layout of another one that runs leaves the programs of that one alone, though their pids and start
+# times are in the copy, also after that other one has died. The next daemon on its own layout and socket still ends them. Without this a daemon on
+# a copy of a layout killed every program of the other.
+#
+# The program ignores the hangup that comes when the terminal of a dead daemon closes, as what is left over does.
+# Both daemons and the program are the script's own, on folders of its own, and it stops them only by the pids it was given.
+ref: own
+newtab S /bin/sh
+write copy.sh "unset PH_PANE; export PH_DEFAULT_CMD=/bin/sh PH_NO_PHANTOM=1; mkdir -p one two\non() { export PH_SOCK=$PH_RUN_DIR/$1-$$.sock PH_DIR=$PWD/$1; }\nstart() { on $1; $PH_BIN daemon $PH_SOCK $1/layout.json $1/log restore 2>> $1/err & d=$!; for i in $(seq 100); do $PH_BIN ls > /dev/null 2>&1 && break; sleep 0.05; done; }\nlives() { kill -0 $keep 2>/dev/null && echo \"$1: program lives\" || echo \"$1: program ended\"; }\nstart one; first=$d; $PH_BIN new -n A /bin/sh -c 'trap \"\" HUP; echo $$ > one/pid; exec sleep 60' > /dev/null\nfor i in $(seq 100); do [ -s one/pid ] && grep -q \"\\\"pid\\\":$(cat one/pid)\" one/layout.json && break; sleep 0.05; done; keep=$(cat one/pid)\ngrep -c \"\\\"pid\\\":$keep\" one/layout.json; cp one/layout.json two/layout.json\nstart two; lives copy; on two; $PH_BIN kill-server --force; lives stopped\nkill -9 $first; wait $first 2>/dev/null; cp one/layout.json two/layout.json; start two; lives \"died, copy\"; $PH_BIN kill-server --force; start one; lives \"died, own\"; $PH_BIN kill-server --force; echo over"
+say S clear; sh copy.sh 2> err.txt
+expect@30 S.text~="over"
+expect S.text~="1\ncopy: program lives\nstopped: program lives\ndied, copy: program lives\ndied, own: program ended\nover"

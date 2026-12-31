@@ -1,0 +1,45 @@
+# ph find looks in what the owner typed, in titles and in project names, for
+# sessions of Claude Code and Codex, and lists projects too. A worktree belongs
+# to its repository. What agents ran by themselves is left out unless asked for.
+# What tools printed and agents' own notes in the place of a prompt do not count.
+# A slash command counts if it says something, and so does what he typed while
+# the agent worked.
+ref: own
+size 200 50
+newtab S /bin/sh
+write fix.sh "t() { $PH_FAKE transcript \"$@\"; }\nadd() { for f in claude/projects/*/$1.jsonl; do echo \"$2\" >> $f; done; }\nrepo() { mkdir -p $1/.git; }\ntree() { mkdir -p $1/.git/worktrees/$2 $1/.trees/$2; echo \"gitdir: $PWD/$1/.git/worktrees/$2\" > $1/.trees/$2/.git; }\nrepo shop; repo notes; tree shop fix\nt claude aaa-1 shop cli 3d 'make the basket round prices up' 'now the tests of the Zanzibar rate'\nadd aaa-1 '{\"type\":\"ai-title\",\"aiTitle\":\"Basket rounding\",\"sessionId\":\"aaa-1\"}'\nt claude bbb-2 shop/.trees/fix cli 2h 'the login page is slow'\nt claude ccc-3 notes sdk-cli 1h 'summarise the Zanzibar notes'\nt codex 11111111-2222-4333-8444-555555555555 notes cli 5h 'which index does the search use'\nt codex 11111111-2222-4333-8444-666666666666 notes exec 1h 'count the words'\nadd bbb-2 '{\"type\":\"user\",\"timestamp\":\"2026-01-01T00:00:00Z\",\"toolUseResult\":{},\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"content\":\"quagmire\"}]}}'\nadd bbb-2 '{\"type\":\"user\",\"isMeta\":true,\"timestamp\":\"2026-01-01T00:00:00Z\",\"message\":{\"role\":\"user\",\"content\":\"quagmire\"}}'\nadd bbb-2 '{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"<task-notification>quagmire</task-notification>\"}}'\nadd bbb-2 'quagmire, and not a line of JSON'\nadd bbb-2 '{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"<command-name>/review</command-name><command-args>the flamingo branch</command-args>\"}}'\nadd bbb-2 '{\"type\":\"attachment\",\"attachment\":{\"type\":\"queued_command\",\"commandMode\":\"prompt\",\"prompt\":\"and mind the ostrich\"}}'\nadd bbb-2 '{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"The page waits for the pelican.\"}]}}'\necho made\n"
+say S sh fix.sh
+expect S.text~="made"
+phrun A find zanzibar --sessions
+expect A.code=0 A.out~="aaa-1" A.out~="Basket rounding" A.out~="… now the tests of the Zanzibar rate" A.out!~="ccc-3" A.out!~="bbb-2"
+# A script that went on with a session he had does not take it from him.
+say S clear; $PH_FAKE transcript claude aaa-1 shop sdk-cli 1d 'a word from a script'; echo add''ed
+expect S.text~="added"
+phrun A2 find zanzibar --sessions
+expect A2.out~="aaa-1"
+phrun B find Zanzibar --all
+expect B.out~="aaa-1" B.out~="ccc-3"
+phrun C find basket prices
+expect C.out~="aaa-1" C.out!~="bbb-2"
+phrun D find zanzibar login
+expect D.code=0 D.out=
+phrun E find --project shop --sessions
+expect E.out~="aaa-1" E.out~="bbb-2" E.out!~="11111111-2222-4333-8444-555555555555"
+phrun F find --agent codex
+expect F.out~="11111111-2222-4333-8444-555555555555" F.out!~="11111111-2222-4333-8444-666666666666" F.out!~="aaa-1" F.out!~="/notes"
+phrun G find --projects
+expect G.out~="/shop" G.out~="/notes" G.out~="2 sessions" G.out~="1 session" G.out!~=".trees"
+phrun H find shop
+expect H.out~="/shop" H.out~="aaa-1" H.out~="bbb-2" H.out!~="/notes"
+phrun J find login --json
+expect J.out~="\"id\":\"bbb-2\"" J.out~="\"kind\":\"session\"" J.out~="\"agent\":\"claude\"" J.out~="\"turns\":3" J.out~="\"pane\":null"
+phrun K find quagmire
+expect K.code=0 K.out=
+phrun L find flamingo ostrich
+expect L.out~="bbb-2"
+phrun M find --what
+expect M.code=2 M.err~="unknown option --what"
+phrun N show bbb-2
+expect N.code=0 N.out~="the login page is slow" N.out~="/review the flamingo branch" N.out~="and mind the ostrich" N.out~="The page waits for the pelican" N.out~="3 prompts" N.out!~="quagmire"
+phrun O show nothing
+expect O.code=1 O.err~="no session or project"

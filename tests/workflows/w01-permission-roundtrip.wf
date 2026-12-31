@@ -1,0 +1,25 @@
+# Two agents side by side. The left one asks for a permission; the owner
+# jumps to it with the next-needs-me key, approves, and the done mark of the
+# other clears once he has looked at it.
+ref: own
+size 120 40
+attach
+newtab L fake agent --session-id S1
+split L h R fake agent --session-id S2
+expect tabs=1 focus=R L.state=idle R.state=idle
+say L work
+say R work
+expect L.state=working R.state=working tab.1.mark=working
+say L ask
+expect L.state=blocked L.kind=permission tab.1.mark=blocked
+phrun GO focus --waiting
+expect focus=L
+say L y
+expect L.state=working tab.1.mark=working
+say L finish
+expect L.state=done L.unseen=false
+newtab T
+say R finish
+expect R.state=done R.unseen=true tab.1.mark=done
+phrun GO focus --waiting
+expect focus=R active=1 R.unseen=false tab.1.mark=

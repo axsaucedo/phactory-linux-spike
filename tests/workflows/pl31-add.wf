@@ -1,0 +1,99 @@
+# ph plugins add ADDRESS [FOLDER] fetches a plugin with git and shows a page: what it is, where it is from, what it runs and
+# when, and what is wrong with it. Nothing of it has run by then. Only y from the person's own keyboard takes it, and then
+# it is there without a restart, its feed too. An agent can ask for one, and gets no more than that.
+ref: the owner, 2026-12-27, on adding, updating, removing and the list: "seems good"; an agent that adds one while they are away: no
+# The window is this wide so that no path is broken over two lines, however long that of the checkout is.
+term T 500 44
+newtab S /bin/sh
+write make.sh "git init -q net && mkdir -p net/tools/count && cd net && printf 'about = counts what is open\nrun = ./run\nview = ./run\nkey = t\nopens = cnt\nfeed = ./feed\n' > tools/count/plugin.conf && printf '#!/bin/sh\necho ran >> $PH_DIR/ran; echo three are open; read -r _\n' > tools/count/run && printf '#!/bin/sh\n{ echo \"{\\\\\"op\\\\\":\\\\\"entry\\\\\",\\\\\"text\\\\\":\\\\\"3 open\\\\\"}\"; exec sleep 1000; } | $PH_BIN feed count > /dev/null\n' > tools/count/feed && chmod +x tools/count/run tools/count/feed && mkdir linked && echo 'run = /bin/cat' > linked/plugin.conf && ln -s /etc/hosts linked/hosts && git add -A && git -c user.name=a -c user.email=a@b commit -qm one && echo ma''de"
+say S /bin/sh make.sh
+expect S.text~="made"
+# What is no plugin says so and leaves nothing.
+phrun N plugins add net
+expect N.code=1 N.err~="there is no plugin.conf in /" N.err~="so this is no plugin"
+phrun N plugins add net linked
+expect N.code=1 N.err~="hosts is a link, which can lead out of the plugin"
+phrun N plugins add nowhere/at/all
+expect N.code=1 N.err~="cannot be installed: its repository cannot be read. What git says of it is in the log of ph"
+phrun N plugins add net ../net
+expect N.code=1 N.err~="is not an address and a folder in it"
+phrun N plugins add
+expect N.code=1
+say S clear; ls -A plugins | wc -l
+expect S.text~="       0"
+# The page. What another program types there does nothing, and Escape is a no.
+phrun A plugins add net tools/count
+expect A.code=0 A.out~="its page is open"
+expect T.screen~="counts what is open" T.screen~="folder tools/count, commit " T.screen~="nobody has looked at it for you" T.screen~="It runs as you:"
+expect T.screen~="./feed                   all the time, from the start of ph" T.screen~="when you type ph count" T.screen~="C-a t, in a popup, for files cnt" T.screen~="3 files, 10 lines to read"
+phrun L ls --json
+write send.sh "P=$($PH_BIN ls --json | jq -r '.[] | select(.tab_name == \"popup\") | .pane'); $PH_BIN send $P y; echo sent $?; $PH_BIN send $P --key y; echo key $?; PH_PANE=$P $PH_BIN plugins yes .new-1 count; echo page $?"
+say S clear; sh send.sh
+expect S.text~="only the keyboard answers there" S.text~="sent 1" S.text~="key 1" S.text~="page 1"
+# Its files, as they are.
+expect T.screen~="read its files"
+termkeys T r
+expect T.screen~="======== feed ========" T.screen~="exec sleep 1000"
+termkeys T q
+expect T.screen~="nobody has looked"
+termkeys T Escape
+expect popup=
+phrun P plugins
+expect P.out~="no plugins in"
+# Again, and y.
+phrun A plugins add net tools/count
+expect T.screen~="add it"
+termkeys T y
+expect T.screen~="count is there. C-a t opens it. ph count runs it."
+termkeys T Enter
+expect popup=
+# The feed says its entry a moment after it is started.
+say S clear; until $PH_BIN plugins | grep -q 'entry: 3 open'; do sleep 0.1; done; echo it sa''ys
+expect@10 S.text~="it says"
+phrun P plugins
+expect P.out~="count: counts what is open\n    from /" P.out~="/net, folder tools/count, commit " P.out~="\n    ph count, C-a t, cnt\n    feed: running; entry: 3 open" P.out!~="problem"
+say S clear; cat ran; ls -A1 plugins; cat plugins/.added/count
+expect S.text~="cat: ran: No such file" S.text~=".added\ncount\n" S.text~="folder = tools/count\ncommit = " S.text~="  plugin.conf\n"
+termkeys T C-a t
+expect T.screen~="three are open"
+termkeys T Escape
+phrun A plugins add net tools/count
+expect A.code=1 A.err~="there is a plugin count already; ph plugins update count looks for a newer one"
+# A program that is not there is said without the whole PATH, and a word wider than the page does not push its top away.
+write long.sh "cd net && mkdir far && printf 'about = '$(printf 'w%.0s' $(jot 1000))'\nrun = no-such-program\n' > far/plugin.conf && git add -A && git -c user.name=a -c user.email=a@b commit -qm far && cd .. && $PH_BIN plugins add net far"
+say S clear; sh long.sh
+expect T.screen~=" far  " T.screen~="run: no program no-such-program on the PATH; install it" T.screen~="add it"
+termkeys T Escape
+expect popup=
+# An agent: the person is asked, and there is no page.
+write other.sh "cd net && cp -R tools/count tools/sums && git add -A && git -c user.name=a -c user.email=a@b commit -qm two && echo agai''n"
+say S clear; sh other.sh
+expect S.text~="again"
+newtab G fake:claude agent
+say G report state=working,app=claude-code
+expect G.state=working
+write ask.sh "PH_PANE=G $PH_BIN plugins add net tools/sums; echo asked $?"
+say S clear; sh ask.sh
+expect S.text~="only the person can say yes to a plugin" S.text~="asked 1" popup=
+phrun W waiting
+expect W.out~="add the plugin sums? ph plugins add net tools/sums"
+# Nor may it open that page itself, and the yes of another program in a popup is none, whatever key was pressed there.
+write opens.sh "$PH_FAKE as G $PH_BIN popup $PH_BIN plugins yes $PWD/x sums; echo opens $?"
+say S clear; sh opens.sh
+expect S.text~="only the host user opens a page that takes their yes, and pane G asks" S.text~="opens 1" popup=
+write stand.sh "#!/bin/sh\necho press any key\nread x\n$PH_BIN do $PH_SOCK '{\"op\":\"plugins\",\"text\":\"yes\",\"name\":\"sums\"}' > $PH_DIR/said 2>&1"
+say S clear; chmod +x stand.sh; $PH_BIN popup $PWD/stand.sh plugins yes any
+expect T.screen~="press any key"
+termkeys T k Enter
+expect popup=
+say S clear; cat said
+expect S.text~="only the person says yes to a plugin, on the page that ph plugins add opens"
+# What a page is, is decided before its program starts: a link that leads to ph only later makes none, also for a session.
+write later.sh "#!/bin/sh\necho press any key\nread x\nln -sf $PH_BIN $PH_DIR/page\n$PH_BIN do $PH_SOCK '{\"op\":\"plugins\",\"text\":\"yes\",\"name\":\"sums\"}' > $PH_DIR/said 2>&1"
+write link.sh "rm said; chmod +x later.sh; ln -s $PWD/later.sh page; $PH_FAKE as G $PH_BIN popup $PWD/page plugins yes any"
+say S clear; sh link.sh
+expect T.screen~="press any key"
+termkeys T k Enter
+expect popup=
+say S clear; cat said; readlink page | grep -c '/ph$'
+expect S.text~="only the person says yes to a plugin, on the page that ph plugins add opens" S.text~="\n1\n"

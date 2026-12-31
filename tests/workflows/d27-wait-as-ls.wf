@@ -1,0 +1,39 @@
+# ph wait means the same states as ph ls shows: a finished agent is done until
+# the owner has looked at it and idle from then on, a known agent that has
+# not reported is unknown and a shell is none. Only done stays true after he
+# has looked: an agent that waits for another must not wait for ever because
+# he was watching when it finished.
+ref: own
+term T 100 30
+expect clients=1 tabs=1
+phrun N new -n W fake agent
+expect N.code=0 W.state=idle
+focus p1
+say W work
+expect W.shown=working
+say W finish
+expect W.shown=done W.unseen=true
+phrun A wait W --state idle --timeout 0.3
+expect A.code=1 A.err~="timed out"
+phbg B wait W --state idle --timeout 10
+expect B.code=
+focus W
+expect W.shown=idle W.state=done B.code=0 B.out=idle
+phrun C wait W --state idle --timeout 0.3
+expect C.code=0 C.out=idle
+phrun D wait W --state done,blocked,error --timeout 0.3
+expect D.code=0 D.out=done
+# He watches it finish: it is never unseen.
+say W work
+expect W.shown=working
+phbg E wait W --state done --timeout 10
+say W finish
+expect W.shown=idle E.code=0 E.out=done
+newtab U fake:claude keys
+expect U.shown=unknown U.text~="keys ready"
+phrun F wait U --state none,idle --timeout 0.3
+expect F.code=1 F.err~="timed out"
+phrun G wait U --state unknown --timeout 0.3
+expect G.code=0 G.out=unknown
+phrun H wait p1 --state none --timeout 0.3
+expect H.code=0 H.out=none

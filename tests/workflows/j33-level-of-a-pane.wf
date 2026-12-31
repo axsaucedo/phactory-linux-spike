@@ -1,0 +1,87 @@
+# ph level sets the level of a session that is there already, and whom it works under. The owner, 26 December 2026, of
+# sessions that he had started himself: "did you rerun all the claude commands to have the --system prompt attached? if not
+# why are we not doing this?" The agent that runs is left alone. ph keeps both with the pane, and at the next start of the
+# agent there, as after a restart of ph, it has the text at the end of its system prompt, asked for by a short command.
+ref: own
+write phantom/.transcript "/an-older-talk"
+# The window is this wide so that no path is broken over two lines, however long that of the checkout is.
+size 500 40
+newtab S /bin/sh
+# What stands in told-PANE begins with the file of that level, whatever its words are.
+write is.sh "while [ $# -gt 0 ]; do f=instructions/$1.md; case $(head -c 5 told-$2) in devel) cut -d= -f2- told-$2 | jq -j .;; *) cat told-$2;; esac | head -c $(wc -c < $f) | cmp -s - $f && echo \"$2 has $1\"; shift 2; done; echo is-$((1+1))"
+newtab A /bin/sh
+newtab X /bin/sh
+newtab C /bin/sh
+newtab W /bin/sh
+say A claude --session-id his-1
+say X codex id=his-2
+say C copilot --session-id=his-3
+say W claude --session-id his-4
+expect@5 A.session=his-1 X.session~="his-2" C.session=his-3 W.session=his-4
+# A pane without a level comes back as before, with nothing added.
+restart
+expect@5 A.text~="resumed his-1" A.text!~="append-system-prompt" X.text!~="developer_instructions" told-A=""
+# What is refused.
+phrun N level A worker
+expect N.code=1 N.err~="a worker works under a session: say which with --under PANE"
+phrun N level A top
+expect N.code=1 N.err~="the level is coordinator, worker or none, not \"top\""
+phrun N level phantom worker --under A
+expect N.code=1 N.err~="no such pane phantom"
+phrun N level A worker --under A
+expect N.code=1 N.err~="A cannot work under itself"
+phrun N level A,nobody coordinator
+expect N.code=1 N.err~="no such pane nobody"
+phrun J ls --json
+expect J.out!~="\"level\":\"coordinator\"" J.out!~="\"level\":\"worker\""
+# Several at once, by default under the phantom, which need not be open. The answer says from when.
+phrun L level A,X,C coordinator
+expect L.code=0 L.out~="A: coordinator under phantom, from the next start of its agent; a restart of ph resumes every agent with its level, but Claude Code heeds it in a conversation that goes on only after a /compact" L.out~="C: coordinator under phantom, from the next start"
+phrun L level W worker --under A
+expect L.code=0 L.out~="W: worker under A, from the next start"
+write see.sh "$PH_BIN ls --json | tr '{' '\\n' | sed -n 's/.*\\(\"level\":\"[a-z]*\"\\).*\\(\"pane\":\"[A-Z]\"\\).*\\(\"parent\":\"[a-zA-Z]*\"\\).*/\\1 \\2 \\3/p' | tr -d '\"'; echo en''d"
+say S clear; sh see.sh
+expect@5 S.text~="level:coordinator pane:A parent:phantom" S.text~="level:worker pane:W parent:A" S.text~="level: pane:S parent:" S.text~="end"
+phrun P ls
+expect P.out~="  coordinator\n" P.out~="  worker" told-A=""
+restart
+expect@5 A.session=his-1 X.session~="his-2" C.session=his-3 W.session=his-4
+expect@5 told-A~="Your master is the Phantom" A.text~="resumed his-1" A.text~="told)\"" A.text!~="Your master"
+expect@5 told-X~="developer_instructions=" told-X~="Your master is the Phantom" X.text~="told codex)\""
+expect@5 told-W~="Your coordinator is the session in pane `A`" C.text~="resumed his-3" C.text~="--plugin-dir" C.text!~="told"
+say S clear; sh is.sh coordinator A coordinator X worker W
+expect@5 S.text~="A has coordinator\nX has coordinator\nW has worker\nis-2"
+say S clear; sh see.sh
+expect@5 S.text~="level:coordinator pane:A parent:phantom" S.text~="level:worker pane:W parent:A"
+# Once more, and it is there once.
+restart
+expect@5 A.session=his-1 A.text~="resumed his-1" A.text!~="told)\" --append" told-A~="Your master is the Phantom"
+# A session whose pane is closed has its level when it is opened again.
+phrun K close W
+phrun O open his-4
+expect@5 O.code=0 p6.session=his-4 told-p6~="Your coordinator is the session in pane `A`"
+phrun J ls --json
+expect J.out~="\"pane\":\"p6\",\"parent\":\"A\""
+# None takes both away.
+phrun L level A none
+expect L.code=0 L.out~="A: no level, from the next start of its agent"
+write told-A "nothing"
+restart
+expect@5 A.session=his-1 A.text~="resumed his-1" A.text!~="append-system-prompt" told-A~="nothing"
+say S clear; sh see.sh
+expect@5 S.text~="level: pane:A parent:\n"
+# What a session starts keeps its level over a restart too, also when it comes back as its own program.
+say A quit
+expect A.text~="bye"
+write go.sh "sleep 1; $PH_BIN new -n K claude --session-id kid-1"
+say A sh go.sh & claude --resume his-1
+expect@8 K.session=kid-1 told-K~="Your coordinator is the session in pane `A`"
+write told-K "nothing"
+restart
+expect@5 K.session=kid-1 told-K~="Your coordinator is the session in pane `A`"
+# The phantom has its own text.
+term T 500 40
+termkeys T C-a g
+expect@15 phantom.text~="ready"
+phrun N level phantom worker --under A
+expect N.code=1 N.err~="the phantom is the master and has its own text: its level cannot be set"

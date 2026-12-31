@@ -1,0 +1,77 @@
+# What runs behind an agent is listed for no longer than it can run: until its record
+# ends, the agent is done, or is gone. A list that only grows would be worse than none.
+# Rewritten on 26 December 2026: the list of all panes left the sidebar and is in the overview only (C-a w), so what is said here of it is checked there. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+ref: own
+size 140 40
+newtab A fake:claude agent --session-id one
+term T 140 40
+say A work
+say A report state=working,id=a1,title=one
+say A report state=working,id=a1,title=one
+say A report state=working,id=a2,title=two
+expect A.children="one working, two working"
+say A report state=done,id=a1
+expect A.children="two working"
+# The agent is done with all, and nobody said so of the second.
+say A finish
+expect A.state=done A.children=
+# An error of the agent ends nothing that it has not said itself.
+say A work
+say A report state=working,id=a3,title=three
+say A fail
+expect A.state=error A.children="three working"
+say A report state=clear,id=a3
+expect A.state=error A.children=
+# A hook that comes after the end of its subagent changes nothing.
+say A work
+say A asks a3 make
+say A echo after
+expect A.text~="said: echo after" A.state=working A.children=
+# What Codex 0.180 asks before anything else is no subagent: it has an id and no name,
+# and no record of its own came with it. He was not told of it.
+newtab C fake:codex agent
+say C report state=clear
+expect C.state=none
+termkeys T C-a w
+say C report state=blocked,app=codex,kind=permission,id=startup/hooks
+expect C.state=blocked C.kind=permission C.msg="startup/hooks" T.screen~="permission: startup/hooks" T.screen!~="+1"
+termkeys T Escape
+say C report state=clear,id=startup/hooks
+expect C.state=none C.msg= C.children=
+say C report state=idle,app=codex
+expect C.state=idle
+# However many a program names, the list has an end, and ph goes on.
+newtab M /bin/sh
+write m.sh "printf '\\033]7501;state=working\\033\\\\\\\\'\ni=0; while [ $i -lt 1000 ]; do printf '\\033]7501;state=working:id=x%d:title=eA==\\033\\\\\\\\' $i; i=$((i+1)); done; echo rea''dy; sleep 60"
+termkeys T C-a w
+say M sh m.sh
+expect@10 M.text~="ready" T.screen~="+256 "
+responsive 200
+termkeys T Escape
+kill M
+# The agent ends, in any way.
+say A report state=working,id=a5,title=five
+say A asks a5 make
+expect A.state=blocked A.children="five blocked approve Bash: make"
+signal A 9
+expect@5 A.state=error A.children= A.msg=
+newtab D fake sh
+say D agent --session-id two
+say D report state=working,id=d1,title=lone
+expect D.children="lone working"
+say D die
+expect D.state=none D.children=
+# After a restart nothing is known until the agent says it again.
+newtab E /bin/sh
+say E claude --session-id b03e
+expect@5 E.state=idle E.session=b03e
+say E work
+say E report state=working,id=e1,title=lost
+say E asks e1 make
+expect E.state=blocked E.msg="lost: approve Bash: make"
+restart
+expect@10 E.text~="resumed" E.children= E.state=idle
+say E work
+say E report state=working,id=e1,title=lost
+expect E.state=working E.children="lost working"

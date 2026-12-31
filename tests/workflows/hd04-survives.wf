@@ -1,0 +1,58 @@
+# What is hidden is hidden again after a restart of ph, after a kill, and from a layout that was kept from before panes were
+# lost (r12, r13). A document for ph apply can say "hidden": true, in the word of ph ls --json.
+ref: own, after the walk-through of hidden sessions that the owner agreed to on 26 December 2026
+size 100 30
+term T 100 30
+newtab A fake:claude agent --session-id s-a
+newtab B fake:claude agent --session-id s-b
+newtab C fake:claude agent --session-id s-c
+phrun R rename-tab 2 apples
+phrun R rename-tab 3 berries
+phrun R rename-tab 4 cherries
+split C h C2 /bin/sh
+phrun H hide B C C2
+tab 2
+write tabs.sh "$PH_BIN ls --json | jq -r '[.[] | select(.pane != \"S\") | \"\\(.pane)=\\(.tab),\\(.hidden)\"] | sort | join(\" \")'"
+restart
+term U 100 30
+expect@10 B.state=idle U.row.0~="2 apples" U.row.0!~="berries" U.row.0!~="cherries" focus=A
+crash
+term V 100 30
+expect@10 B.state=idle V.row.0~="2 apples" V.row.0!~="berries" V.row.0!~="cherries"
+newtab S /bin/sh
+say S clear; sh tabs.sh
+expect@5 S.text~="A=2,false B=0,true C2=0,true C=0,true"
+phrun W show B C
+expect V.row.0~="4 berries" V.row.0~="5 cherries" C2.size=48x26
+phrun H hide B C C2
+# He was at one when ph stopped: he is there again, and it is hidden once he leaves.
+focus B
+crash
+term X 100 30
+expect@10 focus=B X.row.0~="· berries"
+tab 2
+expect X.row.0!~="berries"
+# A kill from outside, of the shells and then of the daemon (the script is that of r12).
+write out.sh "export PH_SOCK=$PH_RUN_DIR/hd-$$.sock PH_DIR=$PWD/out PH_DEFAULT_CMD=/bin/sh; unset PH_PANE; mkdir -p out\nstart() { $PH_BIN daemon $PH_SOCK out/layout.json out/log restore 2>> out/err & d=$!; for i in $(seq 100); do $PH_BIN ls >/dev/null 2>&1 && break; sleep 0.05; done; }\npanes() { echo $1:$($PH_BIN ls --json | jq -r '[.[] | \"\\(.pane)\\(.hidden)\"] | sort | join(\",\")'); }\nstart; for n in A B C; do $PH_BIN new -n $n >/dev/null; done; $PH_BIN hide B C; panes all\nfor n in B C; do $PH_BIN send $n 'kill -HUP $$' --enter; done; for i in $(seq 100); do [ $($PH_BIN ls --json | jq length) = 1 ] && break; sleep 0.05; done; panes lost; kill -9 $d; wait $d 2>/dev/null; start; panes killed\n$PH_BIN kill-server; wait; rm -f $PH_SOCK*; echo over\n"
+focus S
+say S clear; sh out.sh
+expect@30 S.text~="over"
+expect S.text~="all:Afalse,Btrue,Ctrue\nlost:Afalse\nkilled:Afalse,Btrue,Ctrue"
+# ph apply opens one hidden, hides one that is in a tab, and does nothing the second time. One that the document has without the word gets its tab again.
+write doc.json "{\"tabs\": [{\"name\": \"apples\", \"panes\": [{\"name\": \"A\", \"folder\": \".\"}, {\"name\": \"A2\", \"folder\": \".\", \"hidden\": true, \"command\": \"echo started\"}]}, {\"name\": \"sheds\", \"panes\": [{\"name\": \"E\", \"folder\": \".\", \"hidden\": true}]}]}"
+newtab E /bin/sh
+focus S
+phrun D apply --dry doc.json
+expect D.code=0 D.out~="{\"did\":\"opened\",\"hidden\":true,\"pane\":\"A2\",\"tab\":\"apples\"}" D.out~="{\"did\":\"hid\",\"hidden\":true,\"pane\":\"E\",\"tab\":\"sheds\"}"
+phrun D apply doc.json
+expect D.code=0 focus=S A2.text~="\nstarted"
+say S clear; sh tabs.sh
+expect@5 S.text~="A2=0,true" S.text~=" E=0,true" S.text~="A=2,false"
+phrun D apply doc.json
+expect D.code=0 D.out=[]
+write doc2.json "{\"tabs\": [{\"name\": \"apples\", \"panes\": [{\"name\": \"A\"}]}, {\"name\": \"sheds\", \"panes\": [{\"name\": \"E\"}]}]}"
+phrun D apply doc2.json
+expect D.code=0 focus=S X.row.0~="sheds"
+say S clear; sh tabs.sh
+expect@5 S.text~=" E=4,false"
+expect unhandled=0

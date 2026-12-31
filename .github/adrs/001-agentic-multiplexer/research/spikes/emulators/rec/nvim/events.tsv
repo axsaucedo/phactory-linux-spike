@@ -1,0 +1,10 @@
+0	init	120 40
+23507	cp	open
+43319	cp	split-scroll
+52938	cp	visual
+53575	cp	before-resize-80x24
+53575	resize	80 24
+64759	cp	help-small
+64759	cp	before-resize-120x40
+64759	resize	120 40
+80553	cp	end

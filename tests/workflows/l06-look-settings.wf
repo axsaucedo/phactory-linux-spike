@@ -1,0 +1,48 @@
+# ph set prints the settings and their choices, and changes some of them
+# live, all or nothing. They are kept with the layout: a crash and a restart
+# bring them back, and one this build does not know is the default again.
+ref: own
+term G 100 30 +shader
+term T 100 30
+expect clients=2 tabs=1 G.fx=on
+phrun L set
+expect L.code=0 L.out~="shader   on " L.out~="glow     medium " L.out~="colours  auto " L.out~="motion   on " L.out~="pad      0 " L.out!~="tabs  " L.out!~="line  " L.out!~="marks"
+expect L.out~="off low medium high"
+phrun L look
+expect L.out~="now: Ghostty's shader draws it"
+expect G.fx.style="pad=0 glow=2" G.fx.theme="a870ff 00b0ff ff5e87" T.sgr.11.0~="48;2;"
+phrun L set glow=high motion=on
+expect L.code=0 L.out="glow=high\nmotion=on" G.fx.style="pad=0 glow=3"
+# The tabs in cells follow: one underline runs under the whole bar but for the
+# tab in front, which is a tile.
+expect T.sgr.11.0~="48;2;" T.sgr.11.0!~="[0;1;4;" T.sgr.40.0~="[0;4;"
+# What was pruned is no setting any more, and a choice that is none changes nothing.
+phrun L set tabs=card
+expect L.code=1 L.err~="no setting \"tabs\""
+phrun L set colours=block
+expect L.code=1 L.err~="colours is one of off, always, active, auto"
+phrun L set glow=low motion=round
+expect L.code=1 L.err~="motion is one of off, on" G.fx.style="pad=0 glow=3"
+phrun L set size=3
+expect L.code=1 L.err~="no setting \"size\"; there are shader, glow, "
+crash
+expect G.alive=false T.alive=false
+term H 100 30 +shader
+expect H.fx.style="pad=0 glow=3" H.fx.theme="a870ff 00b0ff ff5e87"
+# Colours that are off do not turn, and nothing at all moves with motion off.
+phrun L set colours=off
+advance 3000
+expect@8 H.quiet>=700 H.fx.level=255
+termkeys H x
+# Nobody wrote down what this waits for, and neither the code nor the history says it.
+sleep 100
+split p1 h W fake agent
+expect H.fx.panes=2 H.fx.moving=0 H.fx.pane.2.from=100,1,0,28
+phrun L set motion=off
+expect H.fx.still=1
+say W ask
+expect H.fx.pane.2.state=blocked H.fx.pane.2.news=rest H.fx.tab.1.news=rest
+split W v V fake agent
+expect H.fx.panes=3 H.fx.moving=0 H.fx.pane.3.box=rest H.fx.pane.3.from=50,15,50,14 H.fx.ring~="rest"
+advance 1000
+expect@4 H.quiet>=500

@@ -1,0 +1,95 @@
+# Numbered answers that a session only quotes, or that a file on the screen has, get no key, since what asks stands below them.
+# So a question of Claude Code has its card only if nothing but its own last row stands below its answers, and perhaps a status line of
+# the host user's. A question that ph does not know has no card, but its pane still waits for them.
+ref: Claude Code 2.1.358 as tests/recorded has it: the permission with its last row (claude1.tape) and the question about an MCP server (claude5.tape). The question "Something new" and the status line are made up
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent
+write floor.sh "exec $PH_FAKE floor"
+write asks.sh "jq -r '.[] | .kind + \" \" + .pane + \" yes=[\" + .yes + \"] no=[\" + .no + \"] \" + .text' phantom/asks.json; echo listed-$((1+1))"
+write odd "────────────────────────────────────────────────────────────\n Bash command\n A test\n\n   touch made.txt\n\n Rule Bash(touch *) from user settings overrides auto mode.\n /permissions to let auto mode decide\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n\n tab to amend · esc to cancel\n────────────────────────────────────────────────────────────\n Something new\n\n ❯ Accept\n   Decline\n\n enter to select · esc to cancel\n"
+write bare "────────────────────────────────────────────────────────────\n Bash command\n A test\n\n   touch made.txt\n\n Rule Bash(touch *) from user settings overrides auto mode.\n /permissions to let auto mode decide\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n────────────────────────────────────────────────────────────\n Something new\n\n ❯ Accept\n   Decline\n\n enter to select · esc to cancel\n"
+write server "────────────────────────────────────────────────────────────\n Bash command\n A test\n\n   touch made.txt\n\n Rule Bash(touch *) from user settings overrides auto mode.\n /permissions to let auto mode decide\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n\n tab to amend · esc to cancel\n────────────────────────────────────────────────────────────\n  New MCP server found in this project: made-up\n\n  MCP servers may execute code or access system resources.\n\n    Use this MCP server\n    Use this and all future MCP servers in this project\n  ❯ Continue without using this MCP server\n\n  enter to confirm · esc to reject\n"
+write real "────────────────────────────────────────────────────────────\n Bash command\n A test\n\n   touch made.txt\n\n Rule Bash(touch *) from user settings overrides auto mode.\n /permissions to let auto mode decide\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n\n tab to amend · esc to cancel\n"
+write status "────────────────────────────────────────────────────────────\n Bash command\n A test\n\n   touch made.txt\n\n Rule Bash(touch *) from user settings overrides auto mode.\n /permissions to let auto mode decide\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n\n tab to amend · esc to cancel\n  shop · main · 42% of the window\n"
+write wrap "────────────────────────────────────────────────────────────\n Bash command\n A test\n\n   touch made.txt\n\n Rule Bash(touch *) from user settings overrides auto mode.\n /permissions to let auto mode decide\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No, and tell Claude what to do\n      differently\n\n tab to amend · esc to cancel\n"
+term T 200 45 +shader
+expect clients=1 A.state=idle
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+# One that ph does not know, below a whole question that is only quoted, and below one without its last row.
+say A dialog odd
+expect@5 A.state=blocked A.text~="Something new"
+advance 1500
+sleep 300
+advance 1500
+expect asks!~="A dialog"
+type p4 "yes\r"
+expect@5 p4.text~="nothing was answered" A.text!~="pressed" A.state=blocked A.kind=permission
+say S clear; sh asks.sh
+expect@5 S.text~="listed-2" S.text!~="dialog A"
+type A "\r"
+expect@5 A.text~="pressed"
+say A finish
+expect@5 A.state=done
+say A dialog bare
+expect@5 A.state=blocked A.text~="Something new"
+advance 1500
+sleep 300
+advance 1500
+expect asks!~="A dialog"
+type p4 "yes\r"
+expect@5 p4.text~="nothing was answered" A.text!~="pressed" A.state=blocked A.kind=permission
+say S clear; sh asks.sh
+expect@5 S.text~="listed-2" S.text!~="dialog A"
+type A "\r"
+expect@5 A.text~="pressed"
+say A finish
+expect@5 A.state=done
+# One that ph does know, and that is answered in its tab: it keeps its own card, without a key.
+say A dialog server
+expect@5 A.state=blocked
+advance 1500
+expect@10 asks~="A dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="dialog A yes=[] no=[]" S.text~="New MCP server" S.text~="listed-2"
+type p4 "yes\r"
+expect@5 p4.text~="this question is answered in its tab, A; nothing was answered" A.text!~="pressed"
+type A "\r"
+expect@5 A.text~="pressed"
+say A finish
+expect@5 A.state=done
+# A real one keeps its card and its keys: with the row that Claude Code draws below it, with a status line under that, and with a last answer
+# that goes on in the next row.
+say A dialog real
+expect@5 A.state=blocked
+advance 1500
+expect@10 asks~="A dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="dialog A yes=[Enter] no=[Down Enter]" S.text~="touch made.txt" S.text~="listed-2"
+type p4 "yes\r"
+expect@5 A.text~="pressed" A.text~="pressed \"\\r\""
+say A finish
+expect@5 A.state=done
+say A dialog status
+expect@5 A.state=blocked
+advance 1500
+expect@10 asks~="A dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="dialog A yes=[Enter] no=[Down Enter]" S.text~="touch made.txt" S.text~="listed-2"
+type p4 "yes\r"
+expect@5 A.text~="pressed" A.text~="pressed \"\\r\""
+say A finish
+expect@5 A.state=done
+say A dialog wrap
+expect@5 A.state=blocked
+advance 1500
+expect@10 asks~="A dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="dialog A yes=[Enter] no=[Down Enter]" S.text~="touch made.txt" S.text~="listed-2"
+type p4 "no\r"
+expect@5 A.text~="pressed" A.text~="[B"
+say A finish
+expect@5 A.state=done

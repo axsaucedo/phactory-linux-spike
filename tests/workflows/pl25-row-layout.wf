@@ -1,0 +1,21 @@
+# A row that is not open has no place in a tab yet: what is about places says so, and what opens it, and moves nothing else.
+# So does ph attach, in which the first Enter would begin its command while it is still listed as not open.
+ref: own
+newtab S /bin/sh
+write feed.sh "stty -echo; $PH_BIN feed shop; exec cat"
+newtab F /bin/sh feed.sh
+expect@10 feeds~="shop"
+type F "{\"op\":\"row\",\"pane\":\"cart\",\"state\":\"idle\",\"argv\":[\"cat\"]}\r"
+expect@10 unopened~="cart"
+phrun A new --right cart
+phrun B zoom cart
+phrun C resize cart left
+phrun D swap-pane cart
+phrun E move-pane cart 1
+expect A.code=1 A.err~="cart is not open; ph focus cart opens it" B.code=1 B.err~="cart is not open; ph focus cart opens it"
+expect C.code=1 C.err~="cart is not open; ph focus cart opens it" D.code=1 D.err~="cart is not open; ph focus cart opens it" E.code=1 E.err~="cart is not open; ph focus cart opens it"
+expect tabs=2
+phrun L ls
+expect L.out~="3 panes"
+newtab A /bin/sh -c "env -u PH_PANE $PH_BIN attach cart; exec cat"
+expect A.text~="cart is not open; ph focus cart opens it"

@@ -1,0 +1,15 @@
+# Feature 1. A program killed by a signal in a tab the owner is not looking
+# at: the pane stays, says which signal, and its tab asks for attention.
+ref: own
+size 120 40
+attach
+newtab X
+newtab Y
+expect active=2 X.pid>=1
+signal X 9
+expect X.exit=sig9 X.state=error X.unseen=true tab.1.mark=error
+gone X
+focus X
+expect X.unseen=false tab.1.mark=
+kill X
+expect tabs=1 focus=Y

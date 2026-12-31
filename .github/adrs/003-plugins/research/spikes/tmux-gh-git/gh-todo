@@ -1,0 +1,7 @@
+#!/bin/sh
+# As an extension of gh: the file gh-todo in a repository called gh-todo.
+# As a command of git: the same file, called git-todo, on the PATH.
+case $1 in
+-h|--help) echo "usage: ${0##*/} [folder]   count the TODO lines"; exit ;;
+esac
+echo "$(grep -rnI --exclude-dir=.git TODO "${1:-.}" 2>/dev/null | grep -c .) TODO lines in ${1:-$PWD}"

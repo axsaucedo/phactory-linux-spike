@@ -1,0 +1,15 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "todo",
+  "version": "0.1.0",
+  "description": "Counts the TODO lines of a folder.",
+  "author": { "name": "ph spike" },
+  "extensions": {
+    "com.openai": { "hooks": "./hooks/hooks.json" },
+    "dev.phactory.ph": {
+      "commands": [{ "name": "todo", "run": ["./bin/todo", "list"] }],
+      "panes": [{ "id": "list", "title": "TODO", "run": ["./bin/todo", "watch"] }],
+      "sidebar": [{ "id": "count", "label": "TODO", "count": ["./bin/todo", "count"], "opens": "list" }]
+    }
+  }
+}

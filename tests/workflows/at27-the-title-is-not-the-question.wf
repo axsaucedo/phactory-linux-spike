@@ -1,0 +1,33 @@
+# A session gives its command a title, and that stands at the top of Copilot's frame. The question stands above the answers, so a
+# title with the words of another question changes nothing: the card says that a no ends the turn, as for any command.
+ref: the frames of the real Copilot CLI 1.0.130 in tests/recorded/copilot1.tape, with other titles
+size 200 45
+newtab S /bin/sh
+newtab C fake:copilot agent
+write floor.sh "exec $PH_FAKE floor"
+write asks.sh "jq -r '.[] | .kind + \" \" + .pane + \" ends=\" + (.ends|tostring) + \" yes=\" + .yes + \": \" + .text' phantom/asks.json; echo listed-$((1+1))"
+write trust "╭──────────────────────────────────────────────────────────────────────────╮\n│ Do you trust the files in this folder?                                   │\n│ ──────────────────────────────────────────────────────────────────────   │\n│ ╭────────────────────────────────────────────────────────────────────╮   │\n│ │ rm -rf build                                                       │   │\n│ ╰────────────────────────────────────────────────────────────────────╯   │\n│                                                                          │\n│ Do you want to run this command?                                         │\n│                                                                          │\n│ ❯ 1. Yes                                                                 │\n│   2. Yes, and don't ask again for `rm` in this repo (/work/shop)         │\n│   3. No, and tell Copilot what to do differently (Esc to stop)           │\n│                                                                          │\n│ ↑/↓ to navigate · enter to select · esc to cancel                        │\n╰──────────────────────────────────────────────────────────────────────────╯\n"
+write launch "╭──────────────────────────────────────────────────────────────────────────╮\n│ Launch extension \"user:lamp\"?                                            │\n│ ──────────────────────────────────────────────────────────────────────   │\n│ ╭────────────────────────────────────────────────────────────────────╮   │\n│ │ rm -rf build                                                       │   │\n│ ╰────────────────────────────────────────────────────────────────────╯   │\n│                                                                          │\n│ Do you want to run this command?                                         │\n│                                                                          │\n│ ❯ 1. Yes                                                                 │\n│   2. Yes, and don't ask again for `rm` in this repo (/work/shop)         │\n│   3. No, and tell Copilot what to do differently (Esc to stop)           │\n│                                                                          │\n│ ↑/↓ to navigate · enter to select · esc to cancel                        │\n╰──────────────────────────────────────────────────────────────────────────╯\n"
+term T 200 45 +shader
+expect clients=1
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+say C dialog trust
+expect@5 C.state=blocked
+advance 1500
+expect@10 asks~="C dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="dialog C ends=true yes=Enter: " S.text~="rm -rf build" S.text~="listed-2"
+type p4 "no\r"
+expect@5 C.text~="pressed"
+say C finish
+say C dialog launch
+expect@5 C.state=blocked
+advance 1500
+expect@10 asks~="C dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="dialog C ends=true yes=Enter: " S.text~="rm -rf build" S.text~="listed-2"
+type p4 "no\r"
+expect@5 C.text~="pressed"
+say C finish

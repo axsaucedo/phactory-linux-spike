@@ -1,0 +1,6 @@
+flowchart LR
+    Agent -->|requires| ModelAPI["ModelAPI (must be Ready)"]
+    Agent -.->|optional| MCPServers["MCPServer[] (must be Ready)"]
+    Agent -.->|optional| Peers["Agent[] (peer agents, must be Ready)"]
+    Agent -.->|optional| MemoryStore["MemoryStore (gates initial start; degrades after)"]
+    MemoryStore -->|requires| MemModels["ModelAPI[] (summarization + embedding)"]

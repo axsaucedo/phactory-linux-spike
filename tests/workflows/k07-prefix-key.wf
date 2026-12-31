@@ -1,0 +1,80 @@
+# The prefix can be another key. The owner, 2026-12-25: "let's also make the prefix key editable". ph set prefix=C-b, or
+# the settings, where Enter waits for the key. Then C-b does what C-a did, C-a is the program's, and all that names the
+# prefix says C-b. ph press takes both, since C-a is what ph's own list calls it. It is kept with the other settings.
+# What cannot be told from another key, or has another use without the prefix, is refused.
+ref: own
+term T 160 44
+expect clients=1 tabs=1
+newtab K fake keys
+expect K.text~="keys ready"
+phrun P set prefix=C-b
+expect P.code=0 P.out=prefix=C-b
+termkeys T C-a s
+expect K.text~="got \\x1b[97;5u" K.text~="s" tab.2.panes=K
+termkeys T C-b
+expect T.row.43~=" C-b"
+termkeys T s
+expect tab.2.panes=K,p3 focus=p3
+focus K
+termkeys T C-b C-b
+expect K.text~="got \\x1b[98;5u"
+# What names it.
+phrun J keys --json
+expect J.out~="\"key\":\"C-b s\"" J.out~="\"does\":\"a C-b for the program in front\"" J.out~="\"command\":\"ph press C-b w\"" J.out!~="C-a"
+phrun H help keys
+expect H.out~="(C-b ?)"
+phrun H help
+expect H.out~="Keys: C-b is the prefix; C-b d detaches" H.out!~="C-a"
+termkeys T C-b ?
+expect@20 popup=p4 p4.text~="C-b s         split right" p4.text!~="C-a"
+termkeys T z o o m
+expect@10 p4.text~="C-b z"
+termkeys T Enter
+expect@20 popup= tab.2.zoom=K
+phrun Z press C-b z
+expect Z.code=0 tab.2.zoom=
+phrun Z press C-a z
+expect Z.code=0 tab.2.zoom=K
+phrun Z press C-a z
+termkeys T C-b f >
+expect@20 p5.text~="C-b s         split right"
+termkeys T Escape
+expect@10 popup=
+newtab E /bin/sh -c "exit 3"
+expect@5 E.exit=3 T.screen~="ended with status 3, C-b x closes"
+kill E
+# Not every key can be it, and then nothing changes.
+phrun P set prefix=C-i
+expect P.code=1 P.err~="C-i cannot be the prefix: to many terminals it is Tab"
+phrun P set prefix=C-m
+expect P.code=1 P.err~="it is Enter"
+phrun P set prefix=C-[
+expect P.code=1 P.err~="it is ctrl and a letter, as in prefix=C-b"
+phrun P set prefix=C-l
+expect P.code=1 P.err~="it goes to the next pane"
+phrun P set prefix=b
+expect P.code=1 P.err~="as in prefix=C-b"
+phrun P set leader=C-b
+expect P.code=1 P.err~="no setting \"leader\""
+# It holds over a restart.
+crash
+term U 160 44
+expect@5 tabs=2
+termkeys U C-b c
+expect tabs=3
+# The settings have it: Enter, and the next key is the prefix. Escape and a key that cannot be leave it.
+termkeys U C-b S
+termkeys U / p r e f i x Enter
+expect list_at=prefix U.screen~="prefix      ‹ C-b ›" U.screen~="ph set prefix=C-b"
+termkeys U Enter
+expect U.screen~="press the new prefix: ctrl and a letter"
+termkeys U Escape
+expect view=settings list_at=prefix U.screen!~="press the new prefix"
+termkeys U Enter Tab
+expect U.screen~="‹ C-b ›" U.row.43~="cannot be the prefix"
+termkeys U Enter C-a
+expect U.screen~="‹ C-a ›" view=settings
+termkeys U Escape Escape
+expect view=
+termkeys U C-a x
+expect tabs=2 unhandled=0

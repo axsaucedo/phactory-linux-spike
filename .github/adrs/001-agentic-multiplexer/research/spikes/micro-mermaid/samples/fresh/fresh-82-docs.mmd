@@ -1,0 +1,16 @@
+stateDiagram-v2
+  state "review:triaging" as tri
+  state "review:in-progress" as inp
+  state "review:no-blockers" as nb
+  state "review:outstanding-issues" as oi
+  state "review:error" as err
+  state "review:stale" as st
+  [*] --> tri: triage starts
+  tri --> inp: main review starts
+  inp --> nb: no blocking findings
+  inp --> oi: blocking findings
+  inp --> err: workflow failed
+  nb --> st: push
+  oi --> st: push
+  st --> inp: update-review or auto-refresh
+  err --> inp: new-review

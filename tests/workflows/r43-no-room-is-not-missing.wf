@@ -1,0 +1,22 @@
+# In a window that is too narrow for the Floor nothing is missing after a restart: it comes by itself once there is room.
+ref: a restart is followed by a look that every session, the Floor, the plugins and the window are back
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent --session-id s-a
+write floor.sh "exec $PH_FAKE floor"
+write looked.sh "until [ $(grep -c '\"op\":\"back\"' ph.log) -ge $1 ]; do sleep 0.1; done; echo looked-$1"
+expect A.state=idle
+term T 200 45 +shader
+expect clients=1
+phrun P set "panel=sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect focus=phantom T.screen~="FLOOR"
+restart
+term N 100 45 +shader
+expect A.state=idle phantom.text~="ready"
+advance 76000
+say S sh looked.sh 1
+expect S.text~="looked-1"
+readlog
+expect log~="\"missing\":[],\"op\":\"back\""

@@ -1,0 +1,55 @@
+=== wait --any
+$ g wait --any --timeout 5
+docs-main still needs: 3 decisions wait: see plan.md
+since 1798282326214
+$ g wait --any --since 1798282326214 --timeout 10
+shop-main done
+since 1798282326215
+=== what the owner does himself: does a wait tell of it?
+$ g wait --any --since 1798282326215 --timeout 4
+infra-main
+1
+ph: timed out: nothing happened; go on with --since 1798282326215
+=== an old number after a restart
+$ g wait --any --since 1798282326214 --timeout 5
+unknown: ph was restarted since that number, or too much has happened: look at ph ls
+docs-main blocked: needs: 3 decisions wait: see plan.md
+since 1798282358836
+=== tell
+$ g tell search-bench how far are you?
+search-bench taken
+$ g tell docs-main go on with 1
+docs-main taken
+$ g tell shop-main nobody search-bench one line please
+ph: nobody did not get it: no such pane nobody
+shop-main taken
+search-bench queued
+$ g tell search-main yes
+ph: search-main did not get it: it asks something (permission: edit main.go); nothing was typed
+=== about: set for another, read back
+$ g about search-bench bench, ends at a table
+bench, ends at a table
+=== needs, by the global session for itself, and for another
+$ g needs 2 sessions wait for you
+$ g waiting
+lead   sbx                   blocked   now  needs you: 2 sessions wait for you
+search-main search                blocked   now  permission: edit main.go
+docs-main docs                  working   now  needs you: 3 decisions wait: see plan.md
+$ g needs --done
+=== auto
+$ g auto add sweep --when daily 07:00 -c tmp/sbx/docs --cmd echo swept; echo 'ok tmp/sbx/r.md {"new": 3}' > $PH_RUN_DIR/outcome
+sweep: every day at 07:00, next 2026-12-27 07:00
+$ g auto run sweep
+sweep-20261226-1052
+["sweep","ok","",{"new":3},null]
+$ g auto add ask --when daily 07:00 -c tmp/sbx/docs --cmd echo 'blocked-on-owner which one?' > $PH_RUN_DIR/outcome
+ask: every day at 07:00, next 2026-12-27 07:00
+$ g wait --any --since 1798282358839 --timeout 6
+ph: timed out: nothing happened; go on with --since 1798282358839
+$ ph auto log ask --json
+[{"agent":"","counters":null,"end":1798282368,"exit":0,"folder":"tmp/sbx/docs","log":"tmp/sbx/ph/a
+=== feed: a listener hears
+jq: parse error: Invalid numeric literal at line 15, column 92
+["opened","shop-old","idle",6]
+["focus","infra-main","idle",1]
+["state","infra-main","blocked",1]

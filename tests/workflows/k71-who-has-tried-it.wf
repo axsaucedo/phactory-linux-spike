@@ -1,0 +1,105 @@
+# What the host user will see or use is ready only once somebody has tried it who did not build it. The session says so with
+# `ph done PROOF --try COMMAND`; who started it hears that nobody has tried it, and it is not in the list of the host user. The
+# builder's own word does not count, and ph knows by itself who asks. Another session says `ph tried`: then it stands there with
+# who tried it, at which commit and what came of it. A done with nothing to see passes as before. It holds over a restart.
+ref: work that its builder called ready often was not, and somebody who had not built it saw that within minutes
+size 220 45
+newtab S /bin/sh
+newtab A fake:claude agent --paste --session-id s-a
+newtab B fake:claude agent --paste --session-id s-b
+expect@10 A.state=idle B.state=idle
+write as.sh "p=$1; shift; clear; $PH_FAKE as $p $PH_BIN \"$@\"; echo \"$p $1 code $?\""
+write repo.sh "mkdir r; cd r; git init -q; git -c user.name=a -c user.email=a@example.org commit -q --allow-empty -m one; git rev-parse --short HEAD > ../head; echo made"
+focus S
+say S sh repo.sh
+expect@10 S.text~="\nmade"
+say S sh as.sh A new --hidden -n one -c $PWD/r claude agent --paste --session-id s-one
+expect@20 one.state=idle S.text~="A new code 0"
+# Nothing to see: as before, and a row at once.
+say one work
+expect one.state=working
+say S sh as.sh one done 'the parser reads 4 files'
+expect S.text~="one done code 0"
+say one finish
+expect@5 one.state=done one.msg="the parser reads 4 files"
+expect@10 A.text~="is done: the parser reads 4 files" A.text~="Check the proof before you go on with it."
+phrun R waiting
+expect R.out~="the parser reads 4 files"
+# Something to see, and nobody has tried it.
+say one work
+expect one.state=working
+write done.sh "cd r; $PH_FAKE as one $PH_BIN done 'the list opens' --try 'ph list, then Tab'; echo \"done code $?\""
+say S clear; sh done.sh
+expect S.text~="done code 0"
+say one finish
+expect@5 one.state=done
+expect@10 A.text~="Nobody has tried this yet, so it is not ready: ph list, then Tab (at " A.text~="ph tried one"
+phrun J ls --json
+expect J.out~="the list opens | nobody has tried it yet: ph list, then Tab (at " J.out~="\"to_try\":\"ph list, then Tab (at "
+phrun R waiting
+expect R.out!~="the list opens"
+# Its own word is none, and the phantom may not show it.
+say S sh as.sh one tried one 'it works'
+expect S.text~="who built it cannot say that it was tried" S.text~="one tried code 1"
+phrun R waiting
+expect R.out!~="the list opens"
+# Over a restart it still waits for that.
+restart
+expect@15 one.state=idle B.state=idle
+# Whoever tries it asks its builder something first: that turn takes nothing away.
+say S sh as.sh B tell one 'where is the list'
+expect@10 S.text~="one taken" one.state=working
+say one finish
+expect@5 one.state=done one.msg~="the list opens | nobody has tried it yet: ph list, then Tab"
+say S sh as.sh B tried one 'the list opens, Tab goes on'
+expect S.text~="B tried code 0"
+write at.sh "$PH_BIN ls --json | grep -c \"tried by B, ph list, then Tab (at $(cat head)): the list opens, Tab goes on\"; echo counted"
+say S clear; sh at.sh
+expect S.text~="1\ncounted"
+phrun R waiting
+expect R.out~="the list opens | tried by B, ph list, then Tab (at "
+phrun J ls --json
+expect J.out~="the list opens | tried by B, ph list, then Tab (at " J.out~="): the list opens, Tab goes on" J.out~="\"to_try\":\"\""
+expect@10 A.text~="what the session in pane one built was tried by B: the list opens, Tab goes on"
+# Once is enough, and a new turn then takes all of it away.
+say S sh as.sh B tried one 'again'
+expect S.text~="nothing of one waits to be tried" S.text~="B tried code 1"
+say one work
+expect one.state=working
+say one finish
+expect@5 one.state=done one.msg!~="tried by"
+# A command without words is refused, and nothing changes.
+say S sh as.sh one done 'the list opens' --try
+expect S.text~="usage: ph done PROOF"
+# In a turn that goes on to its end beside the trial, it is a row for the host user once it was tried.
+say one work
+expect one.state=working
+say S sh as.sh one done 'the map moves' --try 'ph map'
+expect S.text~="one done code 0"
+say one finish
+expect@5 one.state=done
+phrun R waiting
+expect R.out!~="the map moves"
+say S sh as.sh B tried one 'it moves, but not back'; echo tried-$((1+1))
+expect S.text~="tried-2" S.text~="B tried code 0"
+phrun R waiting
+expect R.out~="the map moves | tried by B, ph map" R.out~="it moves, but not back"
+# What is not committed is said too.
+say one work
+expect one.state=working
+write late.sh "cd r; echo x > f; git add f; $PH_FAKE as one $PH_BIN done 'the map moves' --try 'ph map'; echo \"late code $?\""
+say S clear; sh late.sh
+expect S.text~="late code 0"
+phrun J ls --json
+expect J.out~=" and what is not committed)\""
+# Started from a shell, nobody hears that it is not tried, so it is a row that says so.
+say S clear; $PH_BIN new --hidden -n two claude agent --paste --session-id s-two; echo opened
+expect@20 two.state=idle S.text~="opened"
+say two work
+expect two.state=working
+say S sh as.sh two done 'the door opens' --try 'ph door'
+expect S.text~="two done code 0"
+say two finish
+expect@5 two.state=done
+phrun R waiting
+expect R.out~="the door opens | nobody has tried it yet: ph door"

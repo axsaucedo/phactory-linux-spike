@@ -1,0 +1,18 @@
+# Hold-out, feature 3.
+ref: own
+size 120 20
+attach
+newtab A
+say A flood 2000
+expect A.text~="END"
+size 100 20
+split A h B
+expect A.size=48x16
+history A
+expect A.hist.gaps=0 A.hist.last=1999 A.hist~="END"
+say A flood 60000
+expect@30 A.text~="line 059999"
+history A
+expect A.hist.last=59999 A.hist.gaps=0 A.hist.first>=1 A.hist.bytes<=4194304
+history B
+expect B.hist~="$" B.hist!~="line 0"

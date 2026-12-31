@@ -1,0 +1,48 @@
+# C-a w opens with the cursor in the search, so that what he types picks at once. An arrow leads from there into the list, where letters
+# are keys as before, Tab changes the grouping from both, and Escape closes it as long as nothing is typed. Enter alone still goes to who
+# waits first. The sidebar opens on its list, and there letters are keys from the start.
+ref: the owner, 2026-12-26, after his first trial: "btw when i press c-a w, itshould autmoatically be on the search, unlike the sidebar"
+term T 140 40
+phrun R rename-tab 1 home
+newtab jam fake:claude agent --session-id s-jam
+newtab pie fake:claude agent --session-id s-pie
+tab 1
+termkeys T C-a w
+expect view=overview T.row.5~="│ /  search" T.cursor=12,5 T.cursor_visible=true list_at=p1
+termkeys T j a m
+expect list_at=jam T.row.5~="│ /  jam" T.screen!~="✻ pie"
+termkeys T Enter
+expect view= focus=jam
+# A / is no letter of the search: whoever is used to it gets what he had.
+termkeys T C-a w / p i e Enter
+expect view= focus=pie
+# Escape closes it, and with something typed it takes that away first.
+termkeys T C-a w Escape
+expect view= focus=pie
+termkeys T C-a w j Escape
+expect view=overview T.row.5~="│ /  search" T.cursor_visible=false
+termkeys T Escape
+expect view=
+# Down and C-j lead into the list, and there j and k move.
+tab 1
+termkeys T C-a w Down
+expect list_at=jam T.cursor_visible=false
+termkeys T j k
+expect T.row.5~="│ /  search" view=overview
+termkeys T Escape
+# Tab, with the cursor where it was.
+termkeys T C-a w Tab
+expect T.screen~="│ 1 home " T.cursor_visible=true
+termkeys T Tab Escape
+# Who waits first is selected, and Enter goes there.
+say pie ask
+expect pie.state=blocked
+termkeys T C-a w
+expect list_at=pie
+termkeys T Enter
+expect focus=pie
+# The sidebar has the keys and no cursor.
+termkeys T C-a m j
+expect side_at!~="search" T.cursor_visible=false view=
+termkeys T Escape
+expect unhandled=0

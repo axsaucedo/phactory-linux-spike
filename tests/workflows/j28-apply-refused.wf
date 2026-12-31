@@ -1,0 +1,21 @@
+# What is wrong with a document for ph apply is said before anything is opened: one line, exit 1. A word that it
+# does not know is an error, since what was meant by it would be left out without a word.
+ref: own
+size 160 50
+newtab S /bin/sh
+write t.sh "says() { printf '%s' \"$1\" | $PH_BIN apply - > out 2> err; [ $? = 1 ] && [ ! -s out ] && [ $(wc -l < err) = 1 ] && grep -q \"$2\" err || { echo \"wrong: $1\"; cat out err; }; }\nw() { says \"{\\\"tabs\\\":[{\\\"name\\\":\\\"t\\\",\\\"panes\\\":[$1]}]}\" \"$2\"; }\nsays 'tabs:' 'not a document'\nw '' 'needs a name and panes'\nw '{}' 'needs a name'\nw '{\"name\":\"7\"}' 'no number'\nw '{\"name\":\"a\",\"cwd\":\"/\"}' 'unknown field'\nw '{\"name\":\"a\",\"folder\":\"/no/such\"}' 'no such folder: /no/such'\nw '{\"name\":\"a\"},{\"name\":\"a\"}' 'twice'\nw '{\"name\":\"a\",\"place\":\"left\"}' 'right or below'\nw '{\"name\":\"a\"},{\"name\":\"b\",\"session\":\"zzz-9\"}' 'zzz-9: no session'\nw '{\"name\":\"a\",\"session\":\"x\",\"command\":\"y\"}' 'one of them'\nw '{\"name\":\"A\",\"session\":\"other\"}' 'A is open with another session, aaa-1'\necho end"
+newtab A /bin/sh
+say A claude --session-id aaa-1
+expect A.session=aaa-1
+say S clear; sh t.sh
+expect@20 S.text~="end\n"
+expect S.text!~="wrong" tabs=2
+phrun F apply nowhere.json
+expect F.code=1 F.err~="cannot read nowhere.json"
+phrun F apply
+expect F.code=1 F.err~="usage: ph apply"
+# Nobody asked from a pane: what he looks at stays all the same, and a step that fails says what was done.
+focus S
+write doc.json "{\"tabs\": [{\"name\": \"t\", \"panes\": [{\"name\": \"one\"}, {\"name\": \"p\\u0007\"}]}]}"
+phrun F apply doc.json
+expect F.code=1 F.out="[{\"did\":\"opened\",\"pane\":\"one\",\"tab\":\"t\"}]" F.err~="all on one line" F.err~="goes on from there" focus=S tabs=3 tab.3.name=t

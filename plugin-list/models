@@ -1,0 +1,10 @@
+about = a 3D model or scene, turned with the arrow keys
+author = Alejandro Saucedo
+said = It has no program of its own: it opens 3D files with your own e3d, which has to be installed.
+approved = 
+source = https://github.com/axsaucedo/phactory
+folder = plugins/models
+commit = 089c0d2a3e43a025ccf91ea4ad2088a167e7a091
+licence = LICENSE
+
+1d3411417b2ff534149692fd787ba7c8ff9623fb3f1a799d9bd0775a2f230536  plugin.conf

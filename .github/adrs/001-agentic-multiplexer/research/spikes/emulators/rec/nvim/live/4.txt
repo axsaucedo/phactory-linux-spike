@@ -1,0 +1,24 @@
+[38;2;224;226;234m[48;2;20;22;27mEditing with multiple windows and buffers.              [1m]8;id=3790209024;https://neovim.io/doc/user/helptag.html?tag=windows\windows[0m[38;2;224;226;234m[48;2;20;22;27m]8;;\ [1m]8;id=3790209025;https://neovim.io/doc/user/helptag.html?tag=buffers\buffers[0m[38;2;224;226;234m[48;2;20;22;27m]8;;\
+
+The commands which have been added to use multiple windows and buffers are
+explained here.  Additionally, there are explanations for commands that work
+differently when used in combination with more than one window.
+
+The basics are explained in chapter 7 and 8 of the user manual [4m]8;id=3790209026;https://neovim.io/doc/user/helptag.html?tag=usr_07.txt\usr_07.txt[0m[38;2;224;226;234m[48;2;20;22;27m]8;;\
+[4m]8;id=3790209027;https://neovim.io/doc/user/helptag.html?tag=usr_08.txt\usr_08.txt[0m[38;2;224;226;234m[48;2;20;22;27m]8;;\.
+
+                                      Type [4m]8;id=3790209028;https://neovim.io/doc/user/helptag.html?tag=gO\gO[0m[38;2;224;226;234m[48;2;20;22;27m]8;;\ to see the table of contents.
+
+[4m[38;2;20;22;27m==============================================================================[0m[38;2;224;226;234m[48;2;20;22;27m
+[1m1. Introduction[0m[38;2;224;226;234m[48;2;20;22;27m                                 [1m]8;id=3790209029;https://neovim.io/doc/user/helptag.html?tag=windows-intro\windows-intro[0m[38;2;224;226;234m[48;2;20;22;27m]8;;\ [1m]8;id=3790209030;https://neovim.io/doc/user/helptag.html?tag=window\window[0m[38;2;224;226;234m[48;2;20;22;27m]8;;\
+
+Summary:
+   A buffer is the in-memory text of a file.
+   A window is a viewport on a buffer.
+   A tab page is a collection of windows.
+
+A window is a viewport onto a buffer.  You can use multiple windows on one
+[38;2;44;46;51m[48;2;196;198;205mwindows.txt [Help][RO]                                        7,45-57         0%
+[38;2;224;226;234m[48;2;20;22;27m    [38;2;179;246;192m"Line 1: Hello World![38;2;140;248;247m\r\n[38;2;179;246;192m"[38;2;224;226;234m,           [38;2;155;158;164m// Simple text on [38;2;224;226;234m│#include [38;2;179;246;192m<string.h>
+[38;2;224;226;234m[48;2;79;82;88msample.c [+]                              34,1           40% <le.c [+] 4,19   3%
+[48;2;20;22;27m:help windows

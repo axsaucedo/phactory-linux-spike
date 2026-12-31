@@ -1,0 +1,33 @@
+# A shell comes back in its own folder, and not in the one of what it ran: a program at work in another folder, or git, which goes into a
+# bare repository to read it. ph asks a second after output who is in front and where, and a kill can come right then: k67 was red once by
+# that. Where macOS names no folder of the program in front, as for a pipe whose first one has ended, the pane is not back where it began.
+# An agent keeps the folder that it was started in, since its sessions belong to that.
+ref: own
+size 160 40
+attach
+newtab A /bin/sh
+split A h B /bin/sh
+newtab C /bin/sh
+newtab D /bin/sh
+say A mkdir web shop; (cd web; echo at-work-$((1+1)); exec sleep 600)
+expect A.text~="at-work-2" A.cwd~="/web"
+say B cd /usr; echo at-work-$((1+1)); true | sleep 600
+expect B.text~="at-work-2" B.prog!~="^sh"
+say C cd /usr; (cd /; echo at-work-$((1+1)); exec sleep 600)
+expect C.text~="at-work-2" C.cwd=/
+say D cd shop && claude --session-id S4
+expect D.session=S4 D.cwd~="/shop"
+# ph looks at a pane a second after its output. Until macOS names a folder again, that of the pipe is the last one known.
+advance 1500
+expect B.cwd=/usr A.cwd~="/web" C.cwd=/
+crash
+expect A.cwd!~="/web" B.cwd=/usr C.cwd=/usr
+expect@5 D.text~="resumed S4" D.cwd~="/shop"
+# A shell in the shell is a program like any other. And a clean stop does the same as a kill.
+say C /bin/sh
+say C cd /; echo inside-$((1+1))
+expect C.text~="inside-2" C.cwd=/
+advance 1500
+restart
+expect A.cwd!~="/web" B.cwd=/usr C.cwd=/usr
+expect@5 D.text~="resumed S4" D.cwd~="/shop"

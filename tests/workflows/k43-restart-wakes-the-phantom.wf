@@ -1,0 +1,54 @@
+# What a restart of ph cut in a turn goes on again. ph tells each session itself (r17). One that it cannot tell, since its
+# conversation cannot be resumed, is the phantom's: it is woken once with that one, what it works on and since when, and with none that ph
+# has sent on or that rested. A restart once cut every session, and nobody told them to go on.
+# ph's own wait is run here as Claude Code runs it at the start of a talk that goes on (k41).
+ref: the owner, 26 December 2026, of what a restart cut, that checking it and resuming it is the phantom's job, and their ok to "what a restart cut goes on again" on 27 December 2026 (briefs of the phantom)
+ref: the owner, 27 December 2026, in the phantom's brief six-rpis.md: "each one that was cut is told to go on", and their "yes." to the plan in .github/adrs/005-crash/README.md, with "4 at a time and the phantom first". Until then the phantom sent them all on ("what a restart cut goes on again", 27 December 2026)
+write phantom/.transcript "/an-older-talk"
+size 200 40
+newtab A fake:claude agent --session-id s-a
+newtab B fake:claude agent --session-id s-b
+newtab C /bin/sh
+say C claude --session-id lost-c
+expect@10 C.state=idle
+newtab D fake:claude agent --session-id s-d
+newtab S /bin/sh
+phrun R rename-tab 1 apples
+phrun R rename-tab 2 berries
+phrun R rename-tab 3 cherries
+write wait.sh "echo '{\"hook_event_name\":\"'$2'\"}' | $PH_BIN phantom-wait 2> woke$1; echo \"code $?\"; grep ' cut: ' woke$1; echo end"
+write lines.sh "echo \"$(wc -l < working.jsonl | tr -d ' ') lines\""
+phrun P phantom
+expect@15 phantom.state=working
+say phantom finish
+expect phantom.state=done
+phrun O about A round 3, ends at the tag
+phrun O about B the bench
+phrun O about C the page
+say A work
+say B work
+say C work
+expect A.state=working B.state=working C.state=working D.state=idle
+say S sh lines.sh
+expect S.text~="\n3 lines"
+restart
+expect@20 A.state=working B.state=working C.text~="No conversation found" D.state=idle
+expect A.text~="took 1 lines: From ph: ph stopped at " B.text~="took 1 lines: From ph: ph stopped at " D.text!~="From ph"
+focus S
+say S clear; $PH_FAKE as phantom sh wait.sh 1 SessionStart
+# So long it may still come back by itself.
+sleep 1500
+expect S.text!~="code"
+advance 31000
+expect@20 S.text~="code 2\n" S.text~="\nend" S.text~=" C \"cherries\" cut: by a restart of ph at " S.text~=", was: the page\n" S.text!~=" A " S.text!~=" B " S.text!~=" D "
+# Once: the next wait hears nothing of it. A new one is started there and goes on, so it is no row for him either.
+say S clear; $PH_FAKE as phantom sh wait.sh 2 Stop
+say C claude --session-id s-c
+expect@10 C.state=idle C.text!~="From ph"
+phrun N tell C "go on"
+expect N.code=0 C.state=working
+advance 601000
+sleep 2100
+expect S.text!~="code"
+phrun W waiting
+expect W.out!~="work was running" W.out!~="cut by" unhandled=0

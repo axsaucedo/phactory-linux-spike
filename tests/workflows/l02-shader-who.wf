@@ -1,0 +1,21 @@
+# Only a client whose terminal is Ghostty with our shader gets the numbers.
+# Ghostty without it, tmux started from such a Ghostty (the variable comes
+# along, the numbers would not get through), any other terminal, and a client
+# on one pane get none, and their palette is never touched. Each client is
+# served by its own kind at the same time.
+ref: own
+term P 100 30 +ghostty
+term M 100 30 +tmux
+term O 100 30
+expect clients=3 tabs=1
+term A 100 30 +shader attach p1
+term G 100 30 +shader
+expect clients=5 G.fx=on G.fx.set=240
+expect P.row.0~=" 1 l02" M.row.0~=" 1 l02" O.row.0~=" 1 l02" A.row.0!~=" 1 " P.fx=off M.fx=off O.fx=off A.fx=off P.fx.set=0 M.fx.set=0 O.fx.set=0 A.fx.set=0
+split p1 h W fake agent
+say W work
+expect G.fx.pane.2.state=working P.fx.set=0 M.fx.set=0 O.fx.set=0 A.fx.set=0
+# Another program's colours from 16 on go out as they are, except to the one
+# whose palette carries the numbers: that gets the colour they stand for.
+newtab C /bin/sh -c "printf '\\033[38;5;196mred\\033[0m \\033[31mplain\\033[0m\\n'; sleep 100"
+expect C.text~="red plain" G.sgr.1.2~="38;2;255;0;0" G.sgr.5.2~="38;5;1" P.sgr.1.2~="38;5;196" O.sgr.1.2~="38;5;196"

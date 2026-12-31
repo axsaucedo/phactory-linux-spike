@@ -1,0 +1,224 @@
+PASS w01-permission-roundtrip           steps=21  ms=218
+PASS w02-split-sizes                    steps=10  ms=273
+PASS w03-shift-enter-split              steps=13  ms=151
+PASS w04-paste                          steps=9   ms=175
+PASS w05-close-focus                    steps=11  ms=203
+PASS w06-reattach                       steps=15  ms=263
+PASS w07-crash-restore                  steps=10  ms=649
+PASS w08-agent-dies                     steps=9   ms=139
+PASS w09-next-needy-oldest              steps=22  ms=307
+PASS w10-slow-client                    steps=9   ms=112
+PASS w11-query-replies                  steps=10  ms=178
+PASS w12-tabs-keys                      steps=17  ms=347
+PASS f1a-exit-codes                     steps=14  ms=259
+PASS f1b-killed-by-signal               steps=12  ms=149
+PASS f1c-close-ignores-hangup           steps=13  ms=2330
+PASS f2a-move-pane                      steps=16  ms=285
+PASS f2b-reorder-tabs                   steps=14  ms=248
+PASS f2c-move-then-crash                steps=10  ms=625
+PASS f3a-history-read                   steps=11  ms=170
+PASS f3b-history-cap                    steps=12  ms=315
+PASS f4a-stream-backpressure            steps=15  ms=2662
+PASS f4b-stream-per-pane                steps=12  ms=160
+PASS f5a-copy-line                      steps=13  ms=86
+PASS f5b-copy-wrap-wide                 steps=16  ms=164
+PASS f5c-copy-history                   steps=8   ms=109
+PASS h1-exit-focus-and-attention        steps=18  ms=304
+PASS h2-move-last-pane                  steps=16  ms=546
+PASS h3-history-after-resize            steps=16  ms=332
+PASS h4-drop-and-return                 steps=15  ms=1222
+PASS h5-copy-while-printing             steps=22  ms=99
+PASS x1-size-after-crash                steps=6   ms=383
+{
+  "passed": 31,
+  "failed": 0,
+  "total_ms": 33269.143,
+  "results": [
+    {
+      "name": "w01-permission-roundtrip",
+      "ok": true,
+      "steps": 21,
+      "ms": 217.91
+    },
+    {
+      "name": "w02-split-sizes",
+      "ok": true,
+      "steps": 10,
+      "ms": 273.476
+    },
+    {
+      "name": "w03-shift-enter-split",
+      "ok": true,
+      "steps": 13,
+      "ms": 151.432
+    },
+    {
+      "name": "w04-paste",
+      "ok": true,
+      "steps": 9,
+      "ms": 174.908
+    },
+    {
+      "name": "w05-close-focus",
+      "ok": true,
+      "steps": 11,
+      "ms": 202.835
+    },
+    {
+      "name": "w06-reattach",
+      "ok": true,
+      "steps": 15,
+      "ms": 263.345
+    },
+    {
+      "name": "w07-crash-restore",
+      "ok": true,
+      "steps": 10,
+      "ms": 649.172
+    },
+    {
+      "name": "w08-agent-dies",
+      "ok": true,
+      "steps": 9,
+      "ms": 138.532
+    },
+    {
+      "name": "w09-next-needy-oldest",
+      "ok": true,
+      "steps": 22,
+      "ms": 307.183
+    },
+    {
+      "name": "w10-slow-client",
+      "ok": true,
+      "steps": 9,
+      "ms": 111.959
+    },
+    {
+      "name": "w11-query-replies",
+      "ok": true,
+      "steps": 10,
+      "ms": 177.87
+    },
+    {
+      "name": "w12-tabs-keys",
+      "ok": true,
+      "steps": 17,
+      "ms": 346.634
+    },
+    {
+      "name": "f1a-exit-codes",
+      "ok": true,
+      "steps": 14,
+      "ms": 259.116
+    },
+    {
+      "name": "f1b-killed-by-signal",
+      "ok": true,
+      "steps": 12,
+      "ms": 148.682
+    },
+    {
+      "name": "f1c-close-ignores-hangup",
+      "ok": true,
+      "steps": 13,
+      "ms": 2330.023
+    },
+    {
+      "name": "f2a-move-pane",
+      "ok": true,
+      "steps": 16,
+      "ms": 285.298
+    },
+    {
+      "name": "f2b-reorder-tabs",
+      "ok": true,
+      "steps": 14,
+      "ms": 248.156
+    },
+    {
+      "name": "f2c-move-then-crash",
+      "ok": true,
+      "steps": 10,
+      "ms": 624.729
+    },
+    {
+      "name": "f3a-history-read",
+      "ok": true,
+      "steps": 11,
+      "ms": 170.418
+    },
+    {
+      "name": "f3b-history-cap",
+      "ok": true,
+      "steps": 12,
+      "ms": 315.149
+    },
+    {
+      "name": "f4a-stream-backpressure",
+      "ok": true,
+      "steps": 15,
+      "ms": 2661.908
+    },
+    {
+      "name": "f4b-stream-per-pane",
+      "ok": true,
+      "steps": 12,
+      "ms": 160.481
+    },
+    {
+      "name": "f5a-copy-line",
+      "ok": true,
+      "steps": 13,
+      "ms": 85.728
+    },
+    {
+      "name": "f5b-copy-wrap-wide",
+      "ok": true,
+      "steps": 16,
+      "ms": 163.813
+    },
+    {
+      "name": "f5c-copy-history",
+      "ok": true,
+      "steps": 8,
+      "ms": 109.122
+    },
+    {
+      "name": "h1-exit-focus-and-attention",
+      "ok": true,
+      "steps": 18,
+      "ms": 304.058
+    },
+    {
+      "name": "h2-move-last-pane",
+      "ok": true,
+      "steps": 16,
+      "ms": 545.684
+    },
+    {
+      "name": "h3-history-after-resize",
+      "ok": true,
+      "steps": 16,
+      "ms": 332.426
+    },
+    {
+      "name": "h4-drop-and-return",
+      "ok": true,
+      "steps": 15,
+      "ms": 1222.227
+    },
+    {
+      "name": "h5-copy-while-printing",
+      "ok": true,
+      "steps": 22,
+      "ms": 99.196
+    },
+    {
+      "name": "x1-size-after-crash",
+      "ok": true,
+      "steps": 6,
+      "ms": 383.077
+    }
+  ]
+}

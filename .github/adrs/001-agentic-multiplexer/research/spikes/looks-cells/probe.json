@@ -1,0 +1,17 @@
+{
+ "cols": 110,
+ "rows": 32,
+ "cell_px": [
+  16,
+  33
+ ],
+ "da": "b'\\x1bP>|ghostty 1.4.0\\x1b\\\\\\x1b[?62;22;52c'",
+ "query": "b'\\x1b_Gi=9;OK\\x1b\\\\\\x1b[?62;22;52c'",
+ "query_ms": 0.21,
+ "2026": "b'\\x1b[?2026;2$y'",
+ "moves_per_s": 406248,
+ "bytes_per_move": 46,
+ "upload_6MB_ms_d": 18.4,
+ "upload_6MB_ms_s": 112.5,
+ "shm_ok": "b'\\x1b_Gi=61;ENOENT: image not found\\x1b\\\\\\x1b[?62;22;52c'"
+}

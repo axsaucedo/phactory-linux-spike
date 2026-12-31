@@ -1,0 +1,43 @@
+# With his words the phantom hears one line with the numbers and under it only what is new since it was last told: a session
+# that changed, one that closed, a new yes. A session that is not named is as before. The whole state, what it may approve first and then the
+# sessions, comes at a start and after a compaction. A wait is a time and no count of minutes, so a line with nothing new
+# is the same text a minute later. Each copy stays in its talk and is read again with every call, so the whole state with
+# every message was a large part of all that it read.
+# Here ph's own command is run as Claude Code runs it.
+ref: the owner, 27 December 2026: "ok" to "the phantom hears only what is new" (simplify ph, outside.md, state-delta)
+size 130 50
+newtab S /bin/sh
+newtab A fake:claude agent
+newtab B fake:claude agent
+expect A.state=idle B.state=idle
+write hook.sh "jq -nc --arg e \"$1\" --arg s \"$3\" '{hook_event_name:$e,source:$s,prompt:\"hello\"}' | $PH_BIN phantom-state --hook > $2"
+say S $PH_BIN setup --phantom > /dev/null; echo '- small commits' >> $PH_DIR/phantom/rules.md; sh hook.sh SessionStart one startup; grep -c '^# How things stand, from ph at .* UTC. Now: sessions 2, need the host user 0, at work 0' one; grep -c '^- A ' one; grep -c '^- B ' one; grep -c 'small commits' one; grep -n '^## ' one | cut -d: -f2 | tr '\n' ' '
+expect@10 S.text~="1\n1\n1\n0\n## Yes in the name of the host user ## At rest (idle) ## The last of your log.md"
+# Nothing is new: the one line stands, and nothing under it.
+say S clear; sh hook.sh UserPromptSubmit two; wc -l < two | tr -d ' '; grep -c '^# Only what is new, the rest is as before (ph ls --screens), from ph at .* UTC. Now: sessions 2, need the host user 0, at work 0' two; echo end-$((1+0))
+expect@10 S.text~="1\n1\nend-1"
+# One session changes: its line arrives, and not the other's, nor the rules.
+say A work
+expect A.state=working
+say S clear; sh hook.sh UserPromptSubmit three; grep -c '^- At work (working): A ' three; grep -c '^- .*: B ' three; grep -c 'at work 1' three; grep -c 'small commits' three; echo end-$((2+0))
+expect@10 S.text~="1\n0\n1\n0\nend-2"
+# It is told once.
+say S clear; sh hook.sh UserPromptSubmit four; grep -c '^- ' four; echo end-$((3+0))
+expect@10 S.text~="0\nend-3"
+# A need has the time since when and no count of minutes, so its line is no news later. (`advance` moves only the clock of ph and
+# not that of the Mac, and so moves that time, which does not happen to him.)
+say B needs 4 downloads
+expect B.kind=needs
+say S clear; sh hook.sh UserPromptSubmit five; grep -c '^- Needs the host user: B .*waits since [0-9][0-9]:[0-9][0-9] UTC): 4 downloads$' five; grep -c 'need the host user 1' five; echo end-$((4+0))
+expect@10 S.text~="1\n1\nend-4"
+sleep 1500
+say S clear; sh hook.sh UserPromptSubmit six; grep -c '^- ' six; echo end-$((5+0))
+expect@10 S.text~="0\nend-5"
+# One that is closed is said, and a new yes in his name.
+phrun K close B
+gone B
+say S clear; echo '2026-12-27 01:00 UTC, line 2: MARK-YES' >> $PH_DIR/mandate-ledger.md; sh hook.sh UserPromptSubmit seven; grep -c '^- B: closed' seven; grep -c '^- Yes in the name of the host user: .*MARK-YES' seven; grep -c '^- ' seven; echo end-$((6+0))
+expect@10 S.text~="1\n1\n2\nend-6"
+# After a compaction the whole state again, with the session that had not changed.
+say S clear; sh hook.sh SessionStart eight compact; grep -c '^# How things stand' eight; grep -c '^- A ' eight; grep -c 'MARK-YES' eight; echo end-$((7+0))
+expect@10 S.text~="1\n1\n1\nend-7"

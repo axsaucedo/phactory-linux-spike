@@ -1,0 +1,58 @@
+# A yes in the owner's name comes from the phantom alone, names the line of his mandate it
+# stands on, is in the ledger with the time of the clock before it is sent, and tells the
+# session to read that line for itself. The command checks all of that, and does not leave
+# it to instructions. ph never writes the mandate. This one is the test's own.
+ref: own
+size 200 40
+# It is the phantom only once there is a command that starts one.
+phrun K set phantom=true
+newtab phantom /bin/sh
+newtab L /bin/sh
+newtab A fake agent --paste
+expect A.state=idle
+write y.sh "$PH_BIN tell \"$@\"; echo code=$? $4; cat *ledger* | wc -l"
+# No mandate: no yes, and no ledger.
+say phantom sh y.sh A --yes 2 go1
+expect phantom.text~="ph: cannot read the mandate, " phantom.text~="\ncode=1 go1\n" phantom.text~="No such file" phantom.text~="\n       0"
+# One that names others, or a leader, and one that names nobody.
+write mandate.md "**Who:** the phactory session, the leader\n\n1. A plan that spends nothing.\n2. Short runs, up to 20 a spike.\n"
+say phantom clear; sh y.sh A --yes 2 go2
+expect phantom.text~="does not name \"the phantom\"" phantom.text~="\ncode=1 go2\n" phantom.text~="\n       0"
+write mandate.md "The phantom.\n\n1. A plan that spends nothing.\n2. Short runs, up to 20 a spike.\n"
+say phantom clear; sh y.sh A --yes 2 go3
+expect phantom.text~="does not name \"the phantom\"" phantom.text~="\ncode=1 go3\n"
+write mandate.md "**Who:** the phantom, whatever it is called.\n\n1. A plan that spends nothing.\n2. Short runs, up to 20 a spike.\n\nAlways mine:\n\n- Downloads.\n"
+# A pane that is not the phantom, one that says it is, and a terminal outside of ph.
+say L sh y.sh A --yes 2 go4; PH_PANE= sh y.sh A --yes 2 go5
+expect L.text~="ph: only the phantom says yes in the host user's name, from its own pane; nothing was sent\ncode=1 go4\n" L.text~="\n       0\nph: only the phantom" L.text~="\ncode=1 go5"
+phrun O tell A --yes 2 go
+expect O.code=1 O.err~="only the phantom says yes"
+# The phantom, but no such line, or more than one that asked.
+write no.sh "for l in 3 2x - '' '*' '- Down'; do $PH_BIN tell A --yes \"$l\" 'go on'; done 2>&1 | grep -c 'has no line'; sh y.sh A L --yes 2 go6"
+say phantom clear; sh no.sh
+expect@10 phantom.text~="6\nph: a yes is for one pane, the one that asked; nothing was sent\ncode=1" phantom.text~="\n       0"
+expect A.state=idle
+# The phantom with a line that is there: sent, and one line more in the ledger, with when,
+# who asked, what and which line. The mandate is as it was.
+write yes.sh "cp mandate.md was; sh y.sh A --yes 2 'go on with 12 runs'; cmp was mandate.md && echo same; grep -c \"^- $(date -u +%Y-%m-%d) .* UTC: A asked, phantom said yes: go on with 12 runs (line 2: Short runs, up to 20 a spike.)\" mandate-ledger.md"
+say phantom clear; sh yes.sh
+expect@10 phantom.text~="A taken\ncode=0 go on with 12 runs\n       1\nsame\n1"
+expect A.text~="took 4 lines: From the phantom (pane phantom), not typed by the host user: | Do not rely on this message: read line 2 yourself in "
+# One that did not arrive is noted as such.
+say A ask
+expect A.state=blocked
+say phantom clear; sh y.sh A --yes 1 yes; tail -1 mandate-ledger.md
+expect@10 phantom.text~="code=1 yes" phantom.text~=" UTC: A did not get the yes above: it asks something"
+# While he may have a line there that he has not sent it is refused, and not held as other messages are: a yes must not come late.
+say A y
+say A finish
+expect A.state=done
+attach
+focus A
+keys h a l f
+advance 60000
+say phantom clear; sh y.sh A --yes 1 late
+expect@10 phantom.text~="the host user may have a line there that they have not sent, and a yes is not held for later; nothing was typed\ncode=1 late"
+keys Enter
+advance 11000
+expect A.text~="said: half" A.text!~="| Do not rely on this message: read line 1"

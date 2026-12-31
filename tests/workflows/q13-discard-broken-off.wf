@@ -1,0 +1,24 @@
+# Discarding a temporary session breaks off halfway: what its agent kept is aside already, and its folder is not. ph tmp clean
+# then discards it a second time, and ph tmp restore still has all of it back, also what the first time had put aside.
+ref: own
+size 160 40
+term T 160 40
+newtab S /bin/sh
+phrun A quick "the basket id=tmp-1"
+expect@10 A.code=0 A.out=p3 p3.session=tmp-1 p3.temporary~="-the-basket-id"
+write halfway.sh "for f in $(find claude/projects -name tmp-1.jsonl); do echo '{\"mine\":1}' >> $f; done\nmkdir -p held/\"$(cd tmp; echo *-the-basket-id*/)\"files/in-the-way; echo half-$((1+1))"
+say S sh halfway.sh
+expect S.text~="half-2"
+kill p3
+gone p3
+say S clear; echo mine-$(grep -c mine held/*/0); ls -d tmp/*-the-basket-id*/
+expect S.text~="mine-1" S.text~="tmp/"
+say S clear; rm -r held/*/files; echo a''way
+expect S.text~="away"
+phrun C tmp clean --older-than 0d
+expect C.code=0 C.out="discarded 1 folder, held for a day"
+phrun R tmp restore the-basket-id-tmp-1
+expect@5 R.code=0
+# Only the name of the file: the folder above it has the word that must not be in the list of held ones.
+say S clear; grep -rl mine claude/projects | sed 's@.*/@@'; ls held; echo lo''oked
+expect S.text~="looked" S.text~="tmp-1.jsonl" S.text!~="the-basket-id"

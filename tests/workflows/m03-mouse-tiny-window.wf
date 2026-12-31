@@ -1,0 +1,25 @@
+# A window too small for its panes leaves some of them no rows. The wheel, a
+# drag and copy mode over such a pane do nothing, and the daemon lives. A
+# program in a pane makes the window small and puts it back, because the
+# rules checked after every step do not hold while a pane has no rows.
+ref: own
+size 80 24
+newtab A fake mouse
+split A v B fake mouse
+newtab C fake mouse
+split C v D
+newtab S /bin/sh
+term T 80 24
+expect clients=1 A.text~="mouse ready" B.text~="mouse ready" D.pid>=1
+write tiny.sh "size() { $PH_BIN do $PH_SOCK '{\"op\":\"ui-size\",\"cols\":80,\"rows\":'$1'}'; }\ninput() { $PH_BIN do $PH_SOCK '{\"op\":\"input\",\"data\":\"'$(printf \"$1\" | base64)'\"}'; }\ntab() { $PH_BIN do $PH_SOCK '{\"op\":\"tab\",\"a\":'$1'}'; }\nwheel() { for y in 2 3 4; do input \"\\\\033[<64;10;${y}M\"; done; }\ntab 1; size 5; wheel; size 24\ntab 2; input '\\033[<0;5;15M\\033[<32;9;16M'; size 5; input '\\033[<32;12;3M\\033[<32;14;4M\\033[<0;14;4m'; wheel; size 24\ninput q; tab 3"
+say S sh tiny.sh > tiny.out; echo made-$((1+1))
+expect@10 S.text~="made-2" tabs=3 active=3 A.size=78x9 B.size=78x9
+# Nothing went wrong inside either: the daemon caught no panic.
+say S grep -c "panicked" daemon.stderr | sed 's/^/panics: /'
+expect S.text~="panics: 0"
+say S grep -c 'ok.:true' tiny.out | sed 's/^/replies: /'
+expect S.text~="replies: 16"
+# And it still works: the wheel over A reaches A's program.
+keys M-1
+termraw T "\x1b[<64;9;8M"
+expect active=1 A.text~="\\x1b[<64;"

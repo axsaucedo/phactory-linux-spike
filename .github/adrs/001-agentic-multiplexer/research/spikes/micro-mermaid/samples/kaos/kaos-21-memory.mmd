@@ -1,0 +1,6 @@
+graph LR
+    U1[Session 1: user message] --> A[Agent]
+    A -->|automatic flush| M[(MemoryStore)]
+    U2[Session 2: new session] --> A
+    A -->|separate window| M
+    M --> R[Raw turns stay isolated ✓]

@@ -1,0 +1,30 @@
+# A yes with a comment on a card, by keys: the phantom has both, once, and the Floor says how far the answer is. The phantom is a stand-in.
+ref: own
+size 200 45
+newtab S /bin/sh
+term T 200 45 +shader
+expect clients=1
+phrun P set panel=floor
+termkeys T C-a g
+write add.sh "echo 'The shop needs a second lamp.' | $HOME/.local/share/ph/shipped/floor/bin/board add lamp --title 'Which lamp comes next?' --project shop --kind decision --summary 'The shop has room for one more lamp. A yes costs an hour, a no costs nothing.' --yes 'It is bought.' --no 'The place stays empty.'; f=phantom/board/.shown.txt; until grep -q 'Which lamp' $f; do sleep 0.2; done; echo there-$((1+1))"
+say S clear; sh add.sh
+expect@30 S.text~="there-2"
+focus p3
+termkeys T g
+sleep 700
+termkeys T Enter
+sleep 1500
+termkeys T y
+sleep 700
+termkeys T C
+sleep 700
+termkeys T t h e Space g r e e n Space o n e
+sleep 700
+termkeys T Enter
+sleep 1200
+termkeys T o
+phbg W phantom-wait
+expect@25 W.code=2 W.err~="Yes: It is bought." W.err~="the green one" W.err~="ph saw their keys"
+write far.sh "f=phantom/board/.shown.txt; until grep 'Which lamp' $f | grep -q 'the phantom has it'; do sleep 0.2; done; cp $f $HOME/seen-3; grep 'Which lamp' $f; cat phantom/page-comments.txt; echo $(grep -c 'the green one' phantom/page-comments.txt) time, far-$((1+1))"
+say S clear; sh far.sh
+expect@20 S.text~="1 time, far-2"

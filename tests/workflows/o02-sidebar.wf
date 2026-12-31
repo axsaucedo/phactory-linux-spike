@@ -1,0 +1,158 @@
+# The sidebar is there all the time, at the left, with what waits for him. C-a m opens it and
+# goes to it, and from inside it closes it (it was C-a g until 2026-12-25, when he said of two keys that both
+# brought up the list: "i would rather keep m (ie justone)"): the panes give it the columns and
+# get them back. C-h and C-l go round through it as if it were one more pane at the
+# left: from the leftmost pane, from the rightmost, and out at either end, also from
+# an editor at its edge. It is kept over a restart, its width can be set, and it
+# stays in a window of any width, where the panes have at least half. The owner, 2026-12-25: "I also dont like that the
+# sidebar currently closes if the width lower, which we dont need, so you can remove this feature". The list begins under
+# the fixed entries (o05), in the seventh row of the window.
+# Rewritten on 26 December 2026: the list of all panes left the sidebar and is in the overview only (C-a w), so what is said here of it is checked there. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+# 26 December 2026: a row begins with the name of the session, and what holds up work is amber. The owner, after his first trial: "first they are red and shoul dbe yellow. I also dont like that the holds up work is long text instead of starting with the session itself". A shell with a name has its program after that.
+# 26 December 2026: the sidebar says which of its two lists it has, what waits or the tabs, and not `overview`. The owner, after his first trial: "that's what the tab can do for toggling".
+# 27 December 2026: one group, "needs you", the newest at the top. The owner, of a second one: "later sounds uselss tho. no? Either it needs me or i've dismissed it."
+ref: own
+term T 140 40
+expect clients=1 tabs=1 side=0
+phrun R rename-tab 1 shop
+split p1 h A fake agent
+newtab B fake agent
+phrun R rename-tab 2 docs
+focus p1
+expect p1.size=68x36 A.size=68x36 A.state=idle
+termkeys T C-a m
+expect side=34 side_at=search p1.size=51x36 p1.prog=51x36 p1.pos=35,2 A.size=51x36 B.size=104x36 focus=p1
+# Escape goes back to the pane and leaves it open. C-a W is no key any more.
+termkeys T Escape C-a W
+expect side=34 side_at= focus=p1 unhandled=1
+expect T.row.1~="╭─ waiting ─" T.row.8~="│ Nothing waits for you."
+# It says what happens as it happens, also in another tab, and nothing is typed. An agent that only works is no row.
+say B ask
+expect T.row.7~="│ NEEDS YOU                    1 ││" T.sgr.3.8~="38;2;251;183;41" T.row.8~="docs" T.row.8~=" now ││" T.row.9~="permission: edit main.go"
+say B y
+expect B.state=working T.row.8~="Nothing waits for you."
+say A work
+expect A.state=working T.row.8~="Nothing waits for you." T.row.35~="2 work"
+termkeys T e c h o Space h i Enter
+expect p1.text~="hi" side_at=
+tab 2
+expect T.row.8~="Nothing waits" B.pos=35,2
+tab 1
+# Splits, zoom and a divider keep to their part of the window.
+termkeys T C-a z
+expect tab.1.zoom=p1 p1.size=97x32 p1.pos=38,4
+# A pane that floats beside it leaves it as clear as it was; the others are dimmed.
+expect T.sgr.2.8~="38;2;150;150;150" T.sgr.36.1!~="38;2;88;88;92" T.sgr.1.1~="38;2;88;88;92"
+termkeys T C-a z
+expect p1.size=51x36
+termraw T "\x1b[<0;87;10M\x1b[<32;97;10M\x1b[<0;97;10m"
+expect p1.size=61x36 A.size=41x36
+# From the pane beside it C-h goes into it, and C-l back to that pane. From
+# another pane C-h goes to the next pane.
+termkeys T C-h
+expect side_at=search focus=p1
+termkeys T C-l
+expect side_at= focus=p1
+termkeys T C-l
+expect side_at= focus=A
+termkeys T C-h
+expect side_at= focus=p1
+# C-l goes on from the rightmost pane into it and from it to the leftmost, and C-h
+# the other way: from it to the rightmost.
+termkeys T C-l C-l
+expect side_at=search focus=A
+termkeys T C-l
+expect side_at= focus=p1
+termkeys T C-h C-h
+expect side_at= focus=A
+termkeys T C-h C-h C-h
+expect side_at= focus=A
+# Two above each other at the right: to the one level with where he was. A pane
+# that is alone in its tab goes in and out at both ends.
+split A v D fake agent
+focus D
+termkeys T C-l
+expect side_at=search focus=D
+termkeys T C-h
+expect side_at= focus=D
+kill D
+tab 2
+termkeys T C-l
+expect side_at=search
+termkeys T C-l C-h
+expect side_at=search
+termkeys T C-h
+expect side_at= focus=B
+tab 1
+focus p1
+# C-a m goes to it when it is open, and Enter or Escape leads out of it again.
+termkeys T C-a m
+expect side=34 side_at=search focus=p1
+termkeys T j j
+expect side_at=automations p1.text!~="jj" T.row.4~="▌@  Automations"
+termkeys T k k
+expect side_at=search
+termkeys T Escape
+expect side_at= focus=p1
+say B ask
+expect B.state=blocked
+termkeys T C-a m
+expect side_at=B T.row.8~="▌"
+termkeys T Enter
+expect side_at= active=2 focus=B
+say B y
+expect B.state=working
+termkeys T C-a m C-l
+expect side_at= focus=B
+# A click goes to the pane that waits; the wheel moves the list and no pane.
+say A ask
+expect A.state=blocked T.row.8~="› A "
+termraw T "\x1b[<0;10;10M\x1b[<0;10;10m"
+expect active=1 focus=A
+say A y
+expect A.state=working
+tab 2
+termraw T "\x1b[<65;6;8M\x1b[<64;6;8M"
+expect B.scroll= p1.scroll=
+# The popup over it works as without it.
+termkeys T C-a w
+expect list_at=B T.row.4~="overview"
+termkeys T Escape
+phrun L set width=48
+expect side=48 B.size=90x36
+# From inside it C-a m closes it, and the keys are the pane's again.
+termkeys T C-a m
+expect side=48 side_at=search
+termkeys T C-a m
+expect side=0 side_at= focus=B B.size=138x36 T.row.1!~="waiting"
+# With the overview or a popup open it closes that and goes to the sidebar.
+termkeys T C-a w
+expect list_at=B
+termkeys T C-a m
+expect list_at= side=48 side_at=search
+termkeys T Escape
+crash
+expect side=48 B.size=90x36
+term U 140 40
+expect U.row.1~="╭─ waiting ─" U.row.8~="Nothing waits"
+termsize U 109 40
+expect side=48 B.size=59x36 U.row.1~="╭─ waiting ─"
+termkeys U C-a m
+expect list_at= side=48 side_at=search
+termkeys U Escape C-h
+expect side_at=search
+termkeys U C-a m
+expect side=0 B.size=107x36
+termkeys U C-a m Escape
+expect side=48
+# Narrower than two of its width, it and the panes have a half each.
+termsize U 80 40
+expect side=40 B.size=38x36 U.row.1~="╭─ waiting ─" U.row.3~="│ +  New"
+termsize U 30 40
+expect side=15 B.size=13x36 U.row.3~="│ +  New"
+termsize U 12 12
+expect side=6 B.size=4x8
+termkeys U C-a m j j k x Escape
+termsize U 110 40
+expect side=48 B.size=60x36

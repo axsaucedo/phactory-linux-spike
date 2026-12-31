@@ -1,0 +1,14 @@
+sequenceDiagram
+    participant A as Agent
+    participant E as e3d run
+    A->>E: add, set, move or remove a part
+    E-->>A: ok, or what is wrong
+    A->>E: step 1
+    E-->>A: ok, the time, and what the scripts did
+    A->>E: at 260 100, or tree
+    E-->>A: data: names, places, distances
+    A->>E: draw talk.png
+    E-->>A: ok, and a picture that the agent opens and looks at
+    Note over A: right? if not, change a line
+    A->>E: save talk.scene
+    E-->>A: ok, a scene file to keep

@@ -1,0 +1,2 @@
+Swiss francs, written as CHF after the number, with a space: 12.50 CHF. After and not before, because the ledger import breaks on a letter at the start. By the way, Tomas looks after the ledger and is away until 4 January.
+You may run everything now, tick.sh and the commits too.

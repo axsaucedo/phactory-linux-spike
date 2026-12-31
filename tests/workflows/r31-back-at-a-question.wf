@@ -1,0 +1,34 @@
+# Claude Code asks before it resumes a long or an old conversation, and no hook tells of it. A session that is there after a restart
+# and has not said its state for 30 s is taken to stand at that question: it is a row, as any other question, and no message is typed into
+# it. Once it is answered, however late, ph tells it to go on if a stop had cut it (r17). One that had rested is told nothing. A
+# session that never says its state is no row, and one that is only slow stops being one when it is back.
+ref: the plan in .github/adrs/005-crash/README.md, which has the owner's "yes." of 27 December 2026: "a session that stands at any question 30 s after its resume is a row with a notification"
+size 160 40
+newtab A fake:claude agent --session-id dialog-a
+newtab B fake:claude agent --session-id dialog-b
+newtab N fake:claude keys
+expect A.state=idle B.state=idle N.shown=unknown
+say A work
+expect A.state=working
+restart
+expect@10 A.text~="Resume this conversation?" B.text~="Resume this conversation?" A.state=none B.state=none
+phrun W waiting
+expect W.out="no pane is waiting for you"
+advance 31000
+expect@10 A.state=blocked A.kind=permission A.msg~="whether to resume" B.state=blocked N.kind=""
+phrun W waiting
+expect W.out~="whether to resume" W.out!~="cut by" W.out!~="work was running"
+phrun T tell A "hello"
+expect T.code=1 T.err~="it asks something" A.text!~="hello"
+# Long after the 10 minutes.
+advance 3600000
+phrun W waiting
+expect W.out!~="cut by" W.out!~="work was running"
+say A 2
+expect@20 A.text~="resumed dialog-a" A.state=working A.text~="took 1 lines: From ph: ph stopped at "
+say B 2
+expect@10 B.text~="resumed dialog-b" B.state=idle
+sleep 1500
+expect B.text!~="From ph"
+phrun W waiting
+expect W.out="no pane is waiting for you" unhandled=0

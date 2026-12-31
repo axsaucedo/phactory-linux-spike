@@ -1,0 +1,73 @@
+16:10:33.743 -                pid=34179 ppid=1 pgid=34179 sid=1 responsible=34179 coalition=13631/13632 /Applications/Ghostty.app/Contents/MacOS/ghostty
+16:10:33.744 -                pid=34214 ppid=34213 pgid=34209 sid=34209 responsible=34179 coalition=13631/13632 /bin/bash
+16:10:33.772 plain            pid=34258 ppid=1 pgid=34257 sid=34257 responsible=34179 coalition=13631/13632 ./tmp/sigwatch
+16:10:33.786 disclaim         pid=34263 ppid=1 pgid=34262 sid=34262 responsible=34263 coalition=13631/13632 ./tmp/sigwatch
+16:10:33.788 plain            tcc: kTCCServiceSystemPolicyAllFiles = 1 (denied)
+16:10:33.799 plain            tcc: kTCCServiceSystemPolicyDocumentsFolder = 0 (granted)
+16:10:33.807 plain            tcc: kTCCServiceSystemPolicyDesktopFolder = 0 (granted)
+16:10:33.813 plain            tcc: kTCCServiceSystemPolicyDownloadsFolder = 0 (granted)
+16:10:33.824 disclaim         tcc: kTCCServiceSystemPolicyAllFiles = 1 (denied)
+16:10:33.826 disclaim         tcc: kTCCServiceSystemPolicyDocumentsFolder = 2 (not decided)
+16:10:33.829 disclaim         tcc: kTCCServiceSystemPolicyDesktopFolder = 2 (not decided)
+16:10:33.831 disclaim         tcc: kTCCServiceSystemPolicyDownloadsFolder = 2 (not decided)
+16:10:33.841 plain.pane       pid=34271 ppid=34258 pgid=34271 sid=34271 responsible=34179 coalition=13631/13632 ./tmp/sigwatch
+16:10:33.845 disclaim.pane    pid=34272 ppid=34263 pgid=34272 sid=34272 responsible=34263 coalition=13631/13632 ./tmp/sigwatch
+16:10:33.856 submit           pid=34268 ppid=1 pgid=34268 sid=1 responsible=34268 coalition=13635/13636 ./tmp/sigwatch
+16:10:33.878 submit           tcc: kTCCServiceSystemPolicyAllFiles = 1 (denied)
+16:10:33.880 submit           tcc: kTCCServiceSystemPolicyDocumentsFolder = 2 (not decided)
+16:10:33.883 submit           tcc: kTCCServiceSystemPolicyDesktopFolder = 2 (not decided)
+16:10:33.884 submit           tcc: kTCCServiceSystemPolicyDownloadsFolder = 2 (not decided)
+16:10:33.894 submit.pane      pid=34275 ppid=34268 pgid=34275 sid=34275 responsible=34268 coalition=13635/13636 ./tmp/sigwatch
+bootstrap bootstrap: 0
+16:10:37.001 bootstrap        pid=35524 ppid=1 pgid=35524 sid=1 responsible=35524 coalition=13639/13640 ./tmp/sigwatch
+16:10:37.022 bootstrap        tcc: kTCCServiceSystemPolicyAllFiles = 1 (denied)
+16:10:37.027 bootstrap        tcc: kTCCServiceSystemPolicyDocumentsFolder = 2 (not decided)
+16:10:37.032 bootstrap        tcc: kTCCServiceSystemPolicyDesktopFolder = 2 (not decided)
+16:10:37.035 bootstrap        tcc: kTCCServiceSystemPolicyDownloadsFolder = 2 (not decided)
+16:10:37.050 bootstrap.pane   pid=35575 ppid=35524 pgid=35575 sid=35575 responsible=35524 coalition=13639/13640 ./tmp/sigwatch
+16:10:39.650 plain.pane       ghostty 34179 is gone
+16:10:39.650 disclaim         ghostty 34179 is gone
+16:10:39.650 disclaim.pane    ghostty 34179 is gone
+16:10:39.650 plain            ghostty 34179 is gone
+16:10:39.661 submit.pane      ghostty 34179 is gone
+16:10:39.662 bootstrap.pane   ghostty 34179 is gone
+16:10:39.663 submit           ghostty 34179 is gone
+16:10:39.668 bootstrap        ghostty 34179 is gone
+16:10:40.816 bootstrap        pid=35524 ppid=1 pgid=35524 sid=1 responsible=35524 coalition=13639/13640 ./tmp/sigwatch
+16:10:40.817 submit           pid=34268 ppid=1 pgid=34268 sid=1 responsible=34268 coalition=13635/13636 ./tmp/sigwatch
+16:10:40.818 bootstrap        SIGNAL 15 (Terminated: 15) from pid=1 uid=0 code=0 /sbin/launchd
+16:10:40.819 bootstrap        pid=35524 ppid=1 pgid=35524 sid=1 responsible=35524 coalition=13639/13640 ./tmp/sigwatch
+16:10:40.819 submit           SIGNAL 15 (Terminated: 15) from pid=1 uid=0 code=0 /sbin/launchd
+16:10:40.819 submit           pid=34268 ppid=1 pgid=34268 sid=1 responsible=34268 coalition=13635/13636 ./tmp/sigwatch
+16:10:40.819 plain            pid=34258 ppid=1 pgid=34257 sid=34257 responsible=34258 coalition=13631/13632 ./tmp/sigwatch
+16:10:40.820 disclaim         pid=34263 ppid=1 pgid=34262 sid=34262 responsible=34263 coalition=13631/13632 ./tmp/sigwatch
+16:10:40.825 plain            SIGNAL 15 (Terminated: 15) from pid=497 uid=0 code=0 /System/Library/CoreServices/loginwindow.app/Contents/MacOS/loginwindow
+16:10:40.826 plain            pid=34258 ppid=1 pgid=34257 sid=34257 responsible=34258 coalition=13631/13632 ./tmp/sigwatch
+16:10:40.832 disclaim         SIGNAL 15 (Terminated: 15) from pid=497 uid=0 code=0 /System/Library/CoreServices/loginwindow.app/Contents/MacOS/loginwindow
+16:10:40.832 disclaim         pid=34263 ppid=1 pgid=34262 sid=34262 responsible=34263 coalition=13631/13632 ./tmp/sigwatch
+16:10:40.834 plain.pane       SIGNAL 15 (Terminated: 15) from pid=497 uid=0 code=0 /System/Library/CoreServices/loginwindow.app/Contents/MacOS/loginwindow
+16:10:40.834 plain.pane       pid=34271 ppid=34258 pgid=34271 sid=34271 responsible=34271 coalition=13631/13632 ./tmp/sigwatch
+16:10:40.834 disclaim.pane    SIGNAL 15 (Terminated: 15) from pid=497 uid=0 code=0 /System/Library/CoreServices/loginwindow.app/Contents/MacOS/loginwindow
+16:10:40.834 disclaim.pane    pid=34272 ppid=34263 pgid=34272 sid=34272 responsible=34263 coalition=13631/13632 ./tmp/sigwatch
+16:10:40.848 bootstrap        tcc: kTCCServiceSystemPolicyAllFiles = 1 (denied)
+16:10:40.855 disclaim         tcc: kTCCServiceSystemPolicyAllFiles = 1 (denied)
+16:10:40.857 submit           tcc: kTCCServiceSystemPolicyAllFiles = 1 (denied)
+16:10:40.857 disclaim         tcc: kTCCServiceSystemPolicyDocumentsFolder = 2 (not decided)
+16:10:40.858 plain            tcc: kTCCServiceSystemPolicyAllFiles = 1 (denied)
+16:10:40.864 disclaim         tcc: kTCCServiceSystemPolicyDesktopFolder = 2 (not decided)
+16:10:40.866 bootstrap        tcc: kTCCServiceSystemPolicyDocumentsFolder = 2 (not decided)
+16:10:40.867 disclaim         tcc: kTCCServiceSystemPolicyDownloadsFolder = 2 (not decided)
+16:10:40.874 plain            tcc: kTCCServiceSystemPolicyDocumentsFolder = 0 (granted)
+16:10:40.877 submit           tcc: kTCCServiceSystemPolicyDocumentsFolder = 2 (not decided)
+16:10:40.882 bootstrap        tcc: kTCCServiceSystemPolicyDesktopFolder = 2 (not decided)
+16:10:40.883 plain            tcc: kTCCServiceSystemPolicyDesktopFolder = 0 (granted)
+16:10:40.884 submit           tcc: kTCCServiceSystemPolicyDesktopFolder = 2 (not decided)
+16:10:40.886 bootstrap        tcc: kTCCServiceSystemPolicyDownloadsFolder = 2 (not decided)
+16:10:40.888 submit           tcc: kTCCServiceSystemPolicyDownloadsFolder = 2 (not decided)
+16:10:40.894 plain            tcc: kTCCServiceSystemPolicyDownloadsFolder = 0 (granted)
+16:11:18.684 submit.pane      ends
+16:11:18.826 plain            ends
+16:11:18.833 disclaim         ends
+16:11:18.835 plain.pane       ends
+16:11:18.837 disclaim.pane    ends
+16:11:22.668 bootstrap.pane   ends

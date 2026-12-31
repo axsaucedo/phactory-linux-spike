@@ -1,0 +1,14 @@
+sequenceDiagram
+    participant User
+    participant Agent
+    participant ModelAPI
+    participant MCPServer
+    
+    User->>Agent: "What's the weather in Paris?"
+    Agent->>ModelAPI: Generate response
+    ModelAPI-->>Agent: Use get_weather tool
+    Agent->>MCPServer: Call get_weather("Paris")
+    MCPServer-->>Agent: "Weather in Paris: 22°C, sunny"
+    Agent->>ModelAPI: Continue with tool result
+    ModelAPI-->>Agent: Final response
+    Agent-->>User: "The weather in Paris is 22°C and sunny."

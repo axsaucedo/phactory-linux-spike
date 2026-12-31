@@ -1,0 +1,31 @@
+# A page of Markdown is shown by a plugin that comes with ph: a folder with a plugin.conf and a program, which is told where the
+# comments go, those of before, the line, the colours, how the page is edited and what runs a block. A change of it counts at the next
+# opening, without a restart of ph. A plugin of the host user's own that opens Markdown goes before it. Without a window that shows
+# pictures the page is there as it is written.
+ref: the host user, 28 December 2026, on "Shall the editor be built first, and then the Floor?": "yea"
+newtab S /bin/sh
+say S mkdir -p shipped/editor plugins/mine; echo ma''de
+expect S.text~="made"
+write shipped/editor/plugin.conf "view = /bin/sh ./show\nopens = md markdown"
+write shipped/editor/show "echo THE FIRST; env | grep '^VIEW_' | sed \"s@$PWD@HERE@g; s@$PH_DIR@HERE@g\"; echo plugin ${PH_PLUGIN:-none}, file ${1##*/}; printf 'page.md:3: more cake\\n' >> \"$VIEW_NOTES\"; read x"
+write page.md "# The shop\n\nBread.\n"
+phrun V view page.md --json
+expect V.code=0 V.err~="no window that shows pictures"
+phrun C close p2
+term T 160 44 +shader
+expect clients=1
+phrun V view page.md --split --line 3 --json
+expect V.code=0 T.screen~="THE FIRST" T.screen~="VIEW_NOTES=HERE/notes/open/page-2.txt" T.screen~="VIEW_LINE=3" T.screen~="VIEW_EDIT=ph edit page.md" T.screen~="VIEW_RUN=" T.screen~="VIEW_THEME=" T.screen~="plugin none, file page.md"
+phrun C close p3
+write notes.sh "cat notes/page-2.txt; echo read-$((1+1))"
+say S clear; sh notes.sh
+expect S.text~="page.md:3: more cake" S.text~="read-2"
+# Its program changes, and ph goes on.
+write shipped/editor/show "echo THE SECOND; cat \"$VIEW_SENT\"; read x"
+phrun V view page.md --split
+expect V.code=0 V.out~="the comments left on it" T.screen~="THE SECOND" T.screen~="more cake"
+phrun C close p4
+# The host user's own.
+write plugins/mine/plugin.conf "view = /bin/cat\nopens = md"
+phrun V view page.md --split
+expect V.code=0 V.out~="takes none" T.screen!~="THE SECOND"

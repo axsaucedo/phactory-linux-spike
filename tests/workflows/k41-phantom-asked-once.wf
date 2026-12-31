@@ -1,0 +1,50 @@
+# "How do things stand?" is asked when the phantom's talk begins and never again in it: not when ph starts again, not when
+# ph close starts it anew, not when it was killed, not when he only looks at it. Until 26 December 2026 each start asked it, so
+# after a few restarts and closes it stood in his chat every few seconds. ph waits behind such a start all the same, though no
+# turn has begun, and what was before it is no news.
+ref: the owner, 26 December 2026: "why do i see a message being sent every couple of secs [...] is that supposed to be the timed cron?"
+ref: the host user, 27 December 2026: "neither the phantom session can be quit nor the panel completely closed", and of the build that had it "it's looking good [...] we can just upgrade to it"
+write phantom/.transcript "/an-older-talk"
+size 130 40
+term T 130 40
+newtab A fake:claude agent
+newtab S /bin/sh
+# What Claude Code runs at its start, which the stand-in does not: from it ph knows where the talk is.
+write hook.sh "t=$(ls $PWD/claude/projects/*/$(cat phantom/.session).jsonl); jq -nc --arg t \"$t\" '{hook_event_name:\"SessionStart\",source:\"startup\",transcript_path:$t}' | $PH_BIN phantom-state --hook > state; echo hooked"
+write asked.sh "echo \"asked $(cat claude/projects/*/$(cat phantom/.session).jsonl | grep -c 'How do things stand?') times\""
+termkeys T C-a g
+expect@15 focus=phantom phantom.text~="How do things stand?"
+termkeys T C-a g
+say S sh hook.sh; sh asked.sh
+expect S.text~="\nhooked\nasked 1 times"
+# He looks at it, and a second pane is opened beside it.
+termkeys T C-a g
+expect focus=phantom
+phrun N new --right phantom -n beside -- /bin/sh
+expect N.code=0
+kill beside
+# ph starts again.
+restart
+expect@15 phantom.text~="resumed"
+say S clear; sh asked.sh; echo anew-$((1+1))
+expect S.text~="anew-2" S.text~="asked 1 times"
+# ph close starts it anew.
+kill phantom
+term U 130 40
+expect@15 focus=phantom phantom.text~="resumed"
+say S clear; sh asked.sh; echo closed-$((1+1))
+expect S.text~="closed-2" S.text~="asked 1 times"
+# It is killed and ph starts it again in its pane.
+write kill.sh "p() { $PH_BIN do $PH_SOCK '{\"op\":\"state\"}' | jq '.text | fromjson | .tabs[].panes[] | select(.name == \"phantom\") | .pid'; }\none() { ps -axo pid=,ppid= | awk -v p=$(p) '$2 == p { print $1 }'; }\nc=$(one); [ $c -gt 1 ] || exit\nkill -9 $c; for i in 1 2 3 4 5 6 7 8 9 10; do sleep 0.5; n=$(one); [ -n \"$n\" ] && [ \"$n\" != $c ] && echo again && exit; done"
+say S clear; sh kill.sh; sleep 1; sh asked.sh
+expect@15 S.text~="again\nasked 1 times"
+# Its settings have ph wait at such a start, and at no other. An old need is no news then, a new one wakes it.
+say A ask
+expect A.state=blocked
+write wait.sh "jq -c '[.hooks.SessionStart[] | select(.hooks[0].asyncRewake) | .matcher]' phantom/.claude/settings.json; echo '{\"hook_event_name\":\"SessionStart\"}' | $PH_BIN phantom-wait 2> woke; echo \"code $?\"; grep -c blocked woke; grep -c '4 downloads' woke"
+say S clear; sh wait.sh
+expect S.text~="[\"resume\"]" waits>=1
+say A y
+expect A.state=working
+say A needs 4 downloads
+expect@15 S.text~="code 2\n0\n1"

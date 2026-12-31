@@ -1,0 +1,21 @@
+# Feature 4. A client stream of one pane's output starts with a full redraw
+# (an R frame). A client that reads late is not dropped while under its
+# budget (PH_CLIENT_BUFFER, 8 MiB from the runner) and loses nothing. A client
+# that never reads is dropped once over budget. The daemon keeps answering
+# requests throughout.
+ref: own
+size 120 40
+attach
+newtab A
+expect A.text~="$"
+stream late A 1500
+stream stuck A stall
+say A flood 40000
+responsive 250
+expect@20 late.end=true late.last=39999 late.gaps=0 late.closed=false late.first=R
+expect stuck.closed=false
+say A flood 100000
+responsive 250
+expect@30 stuck.closed=true drops>=1 late.last=99999 late.closed=false
+stream back A 0
+expect back.first=R back.redraw~="END"

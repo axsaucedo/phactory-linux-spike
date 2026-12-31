@@ -1,0 +1,73 @@
+# With a page of `ph view` in the popup, C-a s and C-a i take that page out into a split,
+# C-a c and C-a ! into a tab of its own, and C-a z gives it the whole window and back. It is
+# the same reader all the while: at the same place, with the notes so far, and with the note
+# that he is writing. The page only ends when he closes it, and only then its notes are there.
+# The owner, 2026-12-26: "when the popup is open if i hit c-a s/i etc i would expect that the
+# preview goes into a pane split", and "I pressed zoom to see if i can minimise or something
+# else". All of these keys had ended the page, and whoever waited for it took that for done.
+# Restated 2026-12-27 for md-editor, which took the place of ph's own reader. The host user: "yes", to replacing ph view "as
+# soon as it can do all that ph view does".
+ref: own
+newtab S /bin/sh
+newtab T /bin/sh
+tab 1
+write doc.md "# Plan\n\nFirst we build it.\n\none\n\ntwo\n\nthree\n\nfour\n\nfive\n\nsix\n\nseven\n\neight\n\nnine\n\nten\n\n## 2. How it fits\n\nThen we sell it.\n\n1\n\n2\n\n3\n\n4\n\n5\n\n6\n\n7\n\n8\n\n9\n\n10\n\n11\n\n12\n\n13\n\n14\n\n15\n\n16\n\n17\n\n18\n\n19\n\n20"
+term G 120 40 +shader
+expect clients=1 tabs=2 active=1
+phrun V view --full doc.md --line 25
+expect popup=p3 G.screen~="q closes" G.screen~="C-a s i c takes it out" G.screen!~=" 1/" p3.size=106x32
+phbg W wait p3 --state closed
+type p3 "/sell\r\rfirst of all\r"
+expect G.screen~="kept in"
+# Zoom: the whole window, and back, in the middle of a note.
+type p3 "/fits\r\rand the"
+expect G.screen~="COMMENT"
+termkeys G C-a z
+expect popup=p3 focus=p3 p3.size=118x36 G.screen~="COMMENT" W.code=
+termkeys G C-a z
+expect popup=p3 p3.size=106x32 G.screen~="COMMENT"
+phrun Z zoom p3
+expect Z.code=0 popup=p3 p3.size=118x36
+# To the right, with that note still open.
+termkeys G C-a s
+expect popup= tab.1.panes=S,p3 focus=p3 p3.size=58x36 G.screen~="COMMENT" G.screen!~=" 1/" W.code=
+termkeys G Space s e c o n d Enter
+expect G.screen~="kept in"
+# From here it is a pane like any other: he goes away and comes back.
+termkeys G C-backslash
+expect focus=S
+say S clear; cat notes/doc-1.txt; echo looked-$((1+1))
+expect S.text~="No such file" S.text~="looked-2" p3.state=none W.code=
+focus p3
+termkeys G q
+expect W.code=0 tab.1.panes=S
+say S clear; cat notes/doc-1.txt; echo looked-$((1+2))
+expect S.text~="doc.md:25: and the second\n    > 2. How it fits\ndoc.md:27: first of all\n    > Then we sell it.\nlooked-3"
+# Below, and to a tab of its own, by either key.
+phrun V view --full doc.md
+expect popup=p4 G.screen~="q closes"
+termkeys G C-a i
+expect popup= tab.1.panes=S,p4 focus=p4 p4.size=118x17
+termkeys G q
+expect tab.1.panes=S
+phrun V view --full doc.md
+expect popup=p5 G.screen~="q closes"
+termkeys G C-a c
+expect popup= tabs=3 active=3 tab.3.panes=p5 focus=p5
+termkeys G M-1
+expect active=1 tabs=3
+termkeys G M-3 q
+expect tabs=2
+# The commands do the same.
+tab 1
+phrun V view --full doc.md
+expect popup=p6 G.screen~="q closes"
+phrun M move-pane p6
+expect M.code=0 popup= tabs=3 tab.3.panes=p6
+kill p6
+# Any other popup is as it was: these keys close it.
+tab 1
+phrun P popup fake sh
+expect popup=p7
+termkeys G C-a z
+expect popup= tab.1.panes=S

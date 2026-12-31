@@ -1,0 +1,13 @@
+{"mode": "off", "panes": 1, "echo_ms_p50": 1.28, "p95": 2.4, "p99": 3.26, "max": 6.67, "pictures": 0, "idle_bytes_s": 0, "idle_daemon_cpu": 0.0, "idle_client_cpu": 0.0}
+{"mode": "rest", "panes": 1, "echo_ms_p50": 1.16, "p95": 2.03, "p99": 2.77, "max": 3.31, "pictures": 49, "idle_bytes_s": 0, "idle_daemon_cpu": 0.0, "idle_client_cpu": 0.0}
+{"mode": "loop", "panes": 1, "echo_ms_p50": 1.04, "p95": 2.23, "p99": 3.41, "max": 5.74, "pictures": 49, "idle_bytes_s": 79168, "idle_daemon_cpu": 0.83, "idle_client_cpu": 0.83}
+{"mode": "off", "panes": 22, "echo_ms_p50": 1.49, "p95": 2.88, "p99": 4.31, "max": 20.28, "pictures": 0, "idle_bytes_s": 0, "idle_daemon_cpu": 0.0, "idle_client_cpu": 0.0}
+{"mode": "rest", "panes": 22, "echo_ms_p50": 1.21, "p95": 3.02, "p99": 4.06, "max": 4.78, "pictures": 49, "idle_bytes_s": 0, "idle_daemon_cpu": 0.0, "idle_client_cpu": 0.0}
+{"mode": "loop", "panes": 22, "echo_ms_p50": 1.06, "p95": 2.65, "p99": 2.9, "max": 3.78, "pictures": 49, "idle_bytes_s": 97350, "idle_daemon_cpu": 0.67, "idle_client_cpu": 1.0}
+{"mode": "off", "panes": 1, "echo_ms_p50": 1.07, "p95": 1.59, "p99": 3.11, "max": 3.53, "pictures": 0, "idle_bytes_s": 0, "idle_daemon_cpu": 0.0, "idle_client_cpu": 0.0}
+{"mode": "rest", "panes": 1, "echo_ms_p50": 1.0, "p95": 1.46, "p99": 1.99, "max": 2.35, "pictures": 49, "idle_bytes_s": 0, "idle_daemon_cpu": 0.0, "idle_client_cpu": 0.0}
+{"mode": "loop", "panes": 1, "echo_ms_p50": 1.05, "p95": 2.37, "p99": 2.6, "max": 2.91, "pictures": 49, "idle_bytes_s": 78485, "idle_daemon_cpu": 0.67, "idle_client_cpu": 1.0}
+{"mode": "off", "panes": 22, "echo_ms_p50": 1.3, "p95": 2.64, "p99": 3.89, "max": 6.53, "pictures": 0, "idle_bytes_s": 0, "idle_daemon_cpu": 0.0, "idle_client_cpu": 0.0}
+{"mode": "rest", "panes": 22, "echo_ms_p50": 1.62, "p95": 2.66, "p99": 3.57, "max": 6.76, "pictures": 49, "idle_bytes_s": 0, "idle_daemon_cpu": 0.0, "idle_client_cpu": 0.0}
+{"mode": "loop", "panes": 22, "echo_ms_p50": 1.43, "p95": 2.31, "p99": 3.05, "max": 3.8, "pictures": 49, "idle_bytes_s": 80580, "idle_daemon_cpu": 0.67, "idle_client_cpu": 0.83}
+{"mode": "loop", "panes": 1, "echo_ms_p50": 0.97, "p95": 1.66, "p99": 1.79, "max": 3.38, "pictures": 49, "idle_bytes_s": 77016, "idle_daemon_cpu": 0.67, "idle_client_cpu": 0.83, "bytes_after_3s_stall": 13490}

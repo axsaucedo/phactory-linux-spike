@@ -1,0 +1,30 @@
+# The staging copy has a look of its own, and a window of its own: `ph --dev` with
+# nothing after it opens a second Ghostty with the owner's config and after it one
+# file, which `make dev-reinstall` has ph-dev write. In a test PH_DEV_DRY has it
+# print the command and open nothing. Everything here is typed as in a pane of the
+# real ph, whose PH_DIR and PH_SOCK are set, and HOME is a folder of the test.
+#
+#   bare     before it is set up it says how to
+#   setup    writes the shader, the file for Ghostty and the prompt in ~/.ph-dev
+#   only     whatever setup is asked, not a byte changes outside ~/.ph-dev, no app is
+#            installed and no notifications are turned on
+#   any      the same for a ph in any other folder than ~/.ph
+#   conf     what the file says: his shaders off, the staging one with its number,
+#            and the staging copy as the command, so no shell of his starts; ctrl+tab and
+#            ctrl+shift+tab are ph's (w12). They were `unbind` until he pressed them on
+#            2026-12-25, "ctrl+tab doesnt work at all, (+ shift neither)": what Ghostty has
+#            no use for, macOS takes, so they are bound to nothing much and sent on
+#   real     the file of the real ph has none of that
+#   opens    ph --dev would open that file, and starts nothing
+#   args     ph --dev ls opens nothing; ph-dev alone means the staging copy as well
+#   look     ph --dev look names the staging shader
+#   log      its notifications are only written down
+#   app      and if he turns them on, the app of the real ph shows them
+ref: own
+size 140 60
+newtab S /bin/sh
+write try.sh "H=$PH_RUN_DIR/devw-$$; D=$H/.ph-dev; c=$H/.config/ghostty/config; dry=1; helper=$PH_NOTIFY_HELPER; unset PH_NOTIFY_HELPER\nmkdir -p $H/bin $H/.config/ghostty $H/.ph $H/.claude; for p in ph ph-dev; do cp $PH_BIN $H/bin/$p; done\nprintf 'font-size = 14\\nconfig-file = ?~/.ph/ghostty.conf\\n' > $c; echo 'custom-shader = real.glsl' > $H/.ph/ghostty.conf; echo 'A=1' > $H/.zshrc; echo '{}' > $H/.claude/settings.json\n# As typed in a pane of the real ph, whose socket and folder are in its environment.\nph() { b=$1; shift; env -u ZDOTDIR -u XDG_CONFIG_HOME -u CLAUDE_CONFIG_DIR HOME=$H SHELL=/bin/zsh PATH=$H/bin:$PATH PH_DEFAULT_CMD=/bin/sh PH_PANE=p1 PH_DIR=$H/.ph PH_SOCK=$H/.ph/ph.sock PH_DEV_DRY=$dry $H/bin/$b \"$@\" > out 2>&1; }\nsaid() { grep -qF -- \"$1\" out; }\nrest() { (cd $H && find . -type f ! -path './.ph-dev/*' | sort | xargs shasum); }\nrest > before; same() { rest | cmp -s - before; }\nbare() { ! ph ph --dev && said 'make dev-reinstall writes it' && [ ! -e $D ]; }\nsetup() { ph ph-dev setup --shader --prompt && said 'wrote ~/.ph-dev/ghostty.conf' && said 'wrote ~/.ph-dev/prompt.zsh' && said 'ph --dev opens a window' && same; }\nonly() { ph ph --dev setup full && said 'this ph lives in ~/.ph-dev and sets up nothing outside it' && ph ph --dev setup --all --hook && ph ph --dev setup --notify && ph ph --dev setup --undo ghostty zshrc neovim notify hook && same && [ ! -e $D/ph.sock ]; }\nany() { cp -R $H/.ph-dev x; ! env HOME=$H PH_DIR=$PWD/x $PH_BIN setup --ghostty --zshrc 2>&1 | grep -qF 'added' && same; }\nconf() { id=$(crc32 $D/phactory-????????.glsl | cut -c1-8); [ \"$(grep -v '^#' $D/ghostty.conf)\" = \"custom-shader =\ncustom-shader = $D/phactory-$id.glsl\ncustom-shader = $D/phactory-$id-bars.glsl\ncustom-shader-animation = false\nkeybind = unconsumed:ctrl+tab=scroll_to_bottom\nkeybind = unconsumed:ctrl+shift+tab=scroll_to_bottom\nenv = PH_SHADER=$id\nenv = PH_DIR=$D\ninitial-command =\ncommand = direct:$H/bin/ph-dev attach\nwindow-save-state = never\nquit-after-last-window-closed = true\" ]; }\nreal() { env -u PH_DIR HOME=$H $H/bin/ph setup --shader > out 2>&1; [ \"$(grep -c '' $H/.ph/ghostty.conf)\" = 7 ] && ! grep -q 'command\\|PH_DIR' $H/.ph/ghostty.conf; }\nopens() { ph ph --dev && [ \"$(cat out)\" = \"open -n -a Ghostty --args --config-file=$D/ghostty.conf\" ] && ph ph-dev --dev && said 'open -n -a Ghostty' && [ ! -e $D/ph.sock ]; }\nargs() { ! ph ph --dev ls && said \"no daemon on $D/ph.sock\" && ! said open && ! ph ph-dev ls && said \"no daemon on $D/ph.sock\"; }\nlook() { (HOME=$H PH_DIR=$D PH_DEFAULT_CMD=/bin/sh $H/bin/ph-dev daemon $D/ph.sock $D/layout.json $D/log.jsonl > d.txt 2>&1 &); for i in $(seq 100); do [ -S $D/ph.sock ] && break; sleep 0.1; done; ph ph --dev look && said \"staging shader: $id\"; }\nlog() { ph ph --dev notify && said 'only written down, not sent'; }\napp() { a=$H/.ph/φactory.app/Contents/MacOS; mkdir -p $a; printf '#!/bin/sh\\necho allowed\\n' > $a/phactory-notify; chmod +x $a/phactory-notify; ph ph --dev notify && said 'app: installed, and macOS says: allowed'; }\nfor t in bare setup only any conf real opens args look log app; do $t && echo \"$t: ok\" || { echo \"$t: BAD\"; cat out; }; done\nph ph --dev kill-server; sleep 1; rm -rf $H; echo end"
+say S clear; sh try.sh
+expect@30 S.text~="\nend"
+expect S.text~="bare: ok" S.text~="setup: ok" S.text~="only: ok" S.text~="any: ok" S.text~="conf: ok"
+expect S.text~="real: ok" S.text~="opens: ok" S.text~="args: ok" S.text~="look: ok" S.text~="log: ok" S.text~="app: ok"

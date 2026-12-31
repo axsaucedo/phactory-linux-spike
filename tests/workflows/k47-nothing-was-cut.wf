@@ -1,0 +1,42 @@
+# Nothing was in a turn when ph stopped: nobody wakes the phantom, and nothing is a row.
+ref: the owner, 26 December 2026, of what a restart cut, that checking it and resuming it is the phantom's job, and their ok to "what a restart cut goes on again" on 27 December 2026 (briefs of the phantom)
+write phantom/.transcript "/an-older-talk"
+size 200 40
+newtab A fake:claude agent --session-id s-a
+newtab B fake:claude agent --session-id s-b
+newtab C fake:claude agent --session-id s-c
+newtab D fake:claude agent --session-id s-d
+newtab S /bin/sh
+phrun R rename-tab 1 apples
+phrun R rename-tab 2 berries
+phrun R rename-tab 3 cherries
+write wait.sh "echo '{\"hook_event_name\":\"'$2'\"}' | $PH_BIN phantom-wait 2> woke$1; echo \"code $?\"; grep ' cut: ' woke$1; echo end"
+write lines.sh "echo \"$(wc -l < working.jsonl | tr -d ' ') lines\""
+phrun P phantom
+expect@15 phantom.state=working
+say phantom finish
+expect phantom.state=done
+phrun O about A round 3, ends at the tag
+phrun O about B the bench
+say A work
+say B work
+say C work
+expect A.state=working B.state=working C.state=working D.state=idle
+say A finish
+say B finish
+say C finish
+expect A.state=done B.state=done C.state=done
+focus A
+focus B
+focus C
+focus S
+say S sh lines.sh
+expect S.text~="\n0 lines"
+restart
+expect@15 A.state=idle B.state=idle C.state=idle D.state=idle
+say S clear; $PH_FAKE as phantom sh wait.sh 1 SessionStart
+sleep 2400
+expect S.text!~="code"
+advance 601000
+phrun W waiting
+expect W.out!~="work was running" W.out!~="cut by" S.text!~="code" unhandled=0

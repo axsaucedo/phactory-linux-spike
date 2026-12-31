@@ -1,0 +1,47 @@
+# A tab past the ninth, which no key goes to, is found by its number in the overview and in the sidebar. The owner,
+# 2026-12-25: "on ctrl+a w we should also be able to search by number btw, same on the sidebar". A digit begins the
+# search, since digits do nothing else there. The tab with just that number is first and its pane in front selected,
+# then the others that have it somewhere, by project and by tab.
+# Rewritten on 26 December 2026: the list of all panes left the sidebar and is in the overview only (C-a w), so what is said here of it is checked there. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+ref: own
+term T 140 60
+expect clients=1 tabs=1
+newtab M /bin/sh
+say M mkdir -p shop/.git; cd shop; for n in B C D E F G H I J K L; do $PH_BIN new -n $n -c $(test $n = K && echo /usr || pwd) /bin/sh; done; exit
+expect@10 tabs=12 tab.12.panes=L
+phrun N new --right L -n L2 -c /usr /bin/sh
+expect tab.12.panes=L,L2
+focus L2
+phrun R rename-tab 3 room12
+tab 1
+# The overview. 12 is the tab, before the name with 12 in it.
+termkeys T C-a w 1
+expect T.screen~="/  1 " list_at=p1
+termkeys T 2
+expect T.screen~="/  12 " list_at=L2 T.screen~="room12"
+termkeys T Enter
+expect view= active=12 focus=L2
+# 1 is tab 1, and 11 is in the group of what has no project, which is first then.
+tab 5
+termkeys T C-a w 1 1
+expect list_at=K
+termkeys T C-u 1 Enter
+expect active=1 focus=p1
+# From the sidebar a digit does the same, in the overview; and there by tab.
+phrun L set sidebar=on
+termkeys T C-a m 1 2
+expect view=overview T.screen~="/  12 " list_at=L2 T.screen~="│ misc " T.screen~="tab 12"
+termkeys T Down
+expect list_at=L
+termkeys T Escape Tab
+termkeys T 1
+expect list_at=p1
+termkeys T 2
+expect list_at=L2 T.screen~="│ 12 " T.screen~="│ 3 room12"
+termkeys T Enter
+expect view= active=12 focus=L2
+# / and a number is the same.
+termkeys T C-a m / 7 Enter
+expect active=7 focus=G
+expect unhandled=0

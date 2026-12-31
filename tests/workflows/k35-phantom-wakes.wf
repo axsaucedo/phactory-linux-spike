@@ -1,0 +1,69 @@
+# What begins a turn of the phantom. A hook of Claude Code's waits on ph behind each turn, not the model: it ends with 2, which
+# wakes it, only for what needs him or stands still, several at once in one turn. What has merely ended wakes nobody and is
+# told once, with the next of those or with his next words. A question that he answers at once is none. A later wait takes the
+# place of the one before, so that nothing is told twice.
+# Here ph's own command is run as Claude Code runs it. What Claude Code makes of it was tried with the real one.
+ref: the owner, 26 December 2026: "we also dont want to deal with a session which just has mostly idle ping / monitor alerts for miles and miles. Instead of my actual actionable chat", and of this hook "ok let's test it"
+size 130 50
+# In ph's own repository a commit of this minute would count as a step (j19).
+write .git "none"
+newtab S /bin/sh
+newtab A fake:claude agent
+newtab B fake:claude agent
+phrun R rename-tab 2 shop
+phrun R rename-tab 3 docs
+expect A.state=idle B.state=idle
+write hook.sh "jq -nc --arg e \"$1\" --arg p \"$2\" '{hook_event_name:$e,prompt:$p}' | $PH_BIN phantom-state --hook > $3"
+write t.sh "f=phantom/.claude/settings.json; $PH_BIN setup --phantom > /dev/null; echo \"hooks $(jq -c '[.hooks[][].hooks[] | select(.asyncRewake) | .timeout]' $f)\"; echo end"
+say S sh t.sh
+expect@10 S.text~="hooks [2000000,2000000,2000000]\nend"
+# What stood when it was told how things stand is no news.
+say A ask
+expect A.state=blocked
+say S clear; sh hook.sh SessionStart '' one; grep -c 'Needs the host user' one; grep -c 'ph wait --any' one
+expect@10 S.text~="1\n0\n"
+say A y
+say B work
+expect A.state=working B.state=working
+phbg W phantom-wait
+expect@10 waits>=1
+say B finish
+expect B.state=done
+sleep 1900
+expect W.code=
+# A question that is answered at once.
+say A ask
+expect A.state=blocked
+say A y
+expect A.state=working
+sleep 1900
+expect W.code=
+# The need wakes it, and brings what has ended.
+say A needs 4 downloads
+expect@15 W.code=2 W.out= W.err~="ph woke you: this needs the host user or stands still.\n- " W.err~=" A \"shop\" needs: 4 downloads\n\nEnded meanwhile, which needs no turn of its own:\n- " W.err~=" B \"docs\" done"
+expect W.err!~="blocked"
+# Two at once are one turn, and what was told is not told again.
+say B work
+expect B.state=working
+phbg W phantom-wait
+say B fail
+say A ask
+expect@15 W.code=2 W.err~=" B \"docs\" failed" W.err~=" A \"shop\" blocked: permission: edit main.go" W.err!~="downloads" W.err!~="Ended"
+# What has ended is there for his next words, once.
+say A y
+say B work
+expect A.state=working B.state=working
+phbg W phantom-wait
+expect@10 waits>=1
+say B finish
+expect B.state=done
+sleep 1800
+say S clear; sh hook.sh UserPromptSubmit 'how is it?' two; grep -c 'Ended since you last heard' two; grep -c ' B .* done' two; sh hook.sh UserPromptSubmit 'and now?' three; grep -c 'Ended since' three; echo end
+expect@10 S.text~="1\n1\n0\nend"
+expect W.code=
+# The one of the next turn takes over.
+phbg X phantom-wait
+expect@10 W.code=0 W.err= X.code=
+# One that gets nowhere.
+advance 1801000
+expect@15 X.code=2 X.err~=" A \"shop\" stalled: works for 30 minutes"

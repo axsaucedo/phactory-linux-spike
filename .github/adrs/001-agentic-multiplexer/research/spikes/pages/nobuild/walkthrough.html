@@ -1,0 +1,50 @@
+<!doctype html><meta charset="utf-8"><title>When the state is saved</title><link rel="stylesheet" href="../shared/pages.css"><script src="marked.umd.js"></script><script src="markdown.js"></script><script src="../shared/pages.js"></script>
+<script type="text/markdown">
+# When the state is saved
+
+`save` runs after every request except those that only read, after every batch of typing, and after a pane exits. Most of these change nothing, so it checks before it writes. Hover a marked line to read what it does, or click it to keep the note open.
+
+<code-notes src="src/core/saved.rs" item="Core::save">
+
+```rust
+/// Write the state file atomically if anything changed. A failure is said
+/// on stderr once and shown in the snapshot until a save works again.
+pub(super) fn save(&mut self) {
+    if self.cfg.state_path.is_empty() || self.shutting.is_some() {
+        return;
+    }
+    let Ok(b) = serde_json::to_vec(&self.saved()) else { return };
+    if b == self.last_saved && self.save_err.is_empty() {
+        return;
+    }
+    let tmp = format!("{}.tmp", self.cfg.state_path);
+    let res = std::fs::write(&tmp, &b).and_then(|_| std::fs::rename(&tmp, &self.cfg.state_path));
+    match res {
+        Ok(()) => {
+            if !self.save_err.is_empty() {
+                eprintln!("ph: saving state works again");
+            }
+            self.save_err.clear();
+            self.last_saved = b;
+        }
+        Err(e) => {
+            let msg = format!("cannot save state to {}: {e}", self.cfg.state_path);
+            if msg != self.save_err {
+                eprintln!("ph: {msg}");
+            }
+            self.save_err = msg;
+        }
+    }
+}
+```
+
+- `if self.cfg.state_path` During a shutdown the panes are closing. Saving now would forget them.
+- `let Ok(b) = serde_json` Turn the whole state into bytes and compare with the last save. The same bytes mean nothing to do.
+- `let tmp = format!(` Write to a temporary file, then rename it over the old one. A rename happens in a single step, so a crash never leaves half a file.
+- `Ok(()) => {` It worked. Say so if it had failed before.
+- `Err(e) => {` It failed, for example because the disk is full. Report it once on the error output. The snapshot shows it as `save_error`.
+
+</code-notes>
+
+The cost is that every batch of typing turns the whole state into JSON, only to find that nothing changed.
+</script>

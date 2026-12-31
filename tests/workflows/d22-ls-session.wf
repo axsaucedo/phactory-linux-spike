@@ -1,0 +1,33 @@
+# ph ls reads as one session that holds tabs that hold panes, not as a flat
+# list of separate things. ph ls --json, for agents, is the flat list.
+ref: own
+size 120 40
+newtab A
+say A cd /usr
+expect A.cwd=/usr
+phrun N1 rename-tab 1 usr
+phrun L1 ls
+expect L1.code=0 L1.out="session: 1 tab, 1 pane (not attached)\n 1 usr                   none\n   * A      phfake       none     /usr"
+split A h W fake agent
+say W cd /
+newtab B
+say B cd /usr/bin
+say W ask
+expect B.cwd=/usr/bin W.state=blocked
+phrun N2 rename-tab 2 bin
+attach
+focus A
+# The tab takes the most urgent state of its panes, and what a blocked agent
+# asks stands under its pane.
+phrun L2 ls
+expect L2.out~="session: 2 tabs, 3 panes (attached)\n 1 usr                   blocked\n   * A      phfake       none     /usr\n     W      phfake       blocked  "
+expect L2.out~="\n            permission: edit main.go\n 2 bin                   none\n     B      phfake       none     /usr/bin"
+# A long folder keeps its end, so a line fits 80 columns.
+kill W
+newtab S /bin/sh
+say S mkdir -p a-rather-long-folder-name-for-a-project/and-another-one-inside-it/src; cd a-rather-long-folder-name-for-a-project/and-another-one-inside-it/src
+expect S.cwd~="inside-it/src"
+phrun L3 ls
+expect L3.out~="none     ...for-a-project/and-another-one-inside-it/src" L3.out!~="a-rather-long"
+phrun J ls --json
+expect J.out~="\"command\":[\"/bin/sh\"],\"exit\":\"\"" J.out~="[{\"" J.out~="\"pane\":\"S\"" J.out~="a-rather-long-folder-name-for-a-project/and-another-one-inside-it/src" J.out!~="session:"

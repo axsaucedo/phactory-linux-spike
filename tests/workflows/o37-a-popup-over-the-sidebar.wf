@@ -1,0 +1,25 @@
+# A popup that a command opens while the sidebar has the keys takes them, and its border is lit. When it closes, the keys are in the
+# sidebar again, where they were. They had stayed there, so that what one typed into the popup moved the list below it.
+ref: own
+size 120 40
+newtab B fake agent
+newtab C fake agent
+term T 120 40
+expect clients=1
+phrun L set sidebar=on
+expect L.code=0
+say C ask
+expect C.state=blocked
+termkeys T C-a m
+expect side_at=C
+phrun P popup --title over /bin/cat
+expect@5 P.code=0 T.screen~="over" side_at=
+termkeys T h e l l o Enter
+expect@5 T.screen~="hello" C.state=blocked
+termkeys T C-d
+expect@5 T.screen!~="hello" side_at=C
+# So too when a key of ph closes it.
+phrun Q popup --title over /bin/cat
+expect@5 Q.code=0 side_at=
+termkeys T C-a x
+expect@5 side_at=C

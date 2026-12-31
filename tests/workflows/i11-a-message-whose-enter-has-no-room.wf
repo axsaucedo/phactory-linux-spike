@@ -1,0 +1,23 @@
+# The text of ph tell had room, and in the moment before its Enter another session took the rest. The sender hears that the text stands
+# there and was not submitted, and the next message is not joined to it.
+ref: own
+size 200 40
+write fill.sh "x=$(head -c 900000 /dev/zero | tr '\\0' '\\1'); for i in 1 2 3 4; do $PH_BIN send A \"$x\"; done; $PH_BIN send A \"$(head -c 590304 /dev/zero | tr '\\0' '\\1')\"; echo \"filled code $?\""
+# What is too long has no room and says how much waits, so the first message, with room for all, shows how much one takes with its Enter. Then,
+# in the 300 ms between a text and its Enter, the rest is filled to the last byte. On a busy Mac the Enter can be faster: then one byte
+# more waits, or that rest has no room either, and nothing is filled. That message was submitted, and the next one is tried.
+write race.sh "b=$(head -c 5000 /dev/zero | tr '\\0' '\\1')\nwaits() { o=$($PH_BIN send A \"$b\" 2>&1); o=${o%% bytes wait*}; w=${o##* }; }\nwaits; was=$w; $PH_BIN tell A 'the first' > told 2>&1; waits; one=$((w-was)); tries=0\nwhile [ $tries -lt 30 ] && ! grep -q 'bytes wait' told; do\ntries=$((tries+1)); waits; was=$w; looks=0\n$PH_BIN tell A 'the first' > told 2>&1 & t=$!\nwhile [ $w = $was ] && [ $looks -lt 500 ]; do looks=$((looks+1)); waits; done\n[ $((w-was)) = $((one-1)) ] && $PH_BIN send A \"${b:0:$((4194304-w))}\" 2> /dev/null\nwait $t; code=$?\ndone\necho $tries > tries; echo \"told code $code\"; cat told"
+newtab A fake agent --paste
+newtab S /bin/sh
+expect A.state=idle
+write deaf ""
+say S clear; sh fill.sh
+expect@20 S.text~="filled code 0"
+say S clear; sh race.sh
+expect@120 S.text~="told code"
+expect S.text~="told code 1" S.text~="the text was typed, but not submitted, since its Enter was not" S.text~="4194304 bytes" S.text!~="nothing"
+write hears ""
+expect@10 A.text~="the first"
+advance 60000
+phrun P tell A "the second"
+expect@10 P.code=0 P.out="A held" A.text!~="the second"

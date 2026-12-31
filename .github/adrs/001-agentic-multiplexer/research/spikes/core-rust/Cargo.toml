@@ -1,0 +1,22 @@
+[package]
+name = "core-rust"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# libghostty-vt is linked from the signed prebuilt vt-1.1.0 xcframework:
+# GHOSTTY_LIB_DIR / GHOSTTY_INCLUDE_DIR point at it (see build.sh).
+[dependencies]
+libghostty-vt = { git = "https://github.com/Uzaaft/libghostty-rs", rev = "2ebb50de3415da4fe3c473f3a10951347a268c87", default-features = false }
+libc = "0.2"
+serde_json = "1"
+base64 = "0.22"
+
+[profile.release]
+strip = true
+
+# Our rustc is 1.95; the binding needs 1.96 for one line (Infallible coercion in error.rs).
+# build.sh points this patch at a local checkout of the same rev with that line written as `match nope {}`.
+[patch."https://github.com/Uzaaft/libghostty-rs"]
+libghostty-vt = { path = "../../../../../../tmp/clones/libghostty-rs/crates/libghostty-vt" }
+libghostty-vt-sys = { path = "../../../../../../tmp/clones/libghostty-rs/crates/libghostty-vt-sys" }

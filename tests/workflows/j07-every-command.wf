@@ -1,0 +1,24 @@
+# Every key has a command that does the same, every command is in ph help, and none can be
+# run that is not: that is one table, in src/rows.rs. The skill names ph help for the rest. Each is
+# told by --help without being run, and one that is called wrongly answers with one
+# line and does not do anything.
+#
+#   keys      each row of the list of keys names a command of ph's
+#   help      the skill sends to ph help for what is in none of its jobs, and ph help has each command
+#             in full. Until 26 December 2026 the skill had them all, and Claude Code cut it off, so
+#             it is also short enough here: a third of what it was
+#   table     ph help, with ph help person and ph help scripts, has every command of that table, rows::COMMANDS, and no other
+#   short     ph help is one line for each command, and only names those of the person and of scripts
+#   jobs      ph skill GUIDE is that guide, each in src/texts, and another word is refused
+#   each      ph COMMAND --help and ph help COMMAND are the same, and exit with 0
+#   wrong     without what they need: one line on stderr, nothing on stdout, exit 1 or 2
+#   prose     each command that the skill's own text and examples use is one of them
+#   json      what takes --json prints JSON
+#   unknown   anything else is refused
+ref: own
+size 100 60
+newtab S /bin/sh
+write t.sh "ph=$PH_BIN\n{ $ph help; $ph help person; $ph help scripts; } | sed -n 's/^  ph \\([a-z-]*\\).*/\\1/p' | sort -u > names\nis() { grep -qx -- \"$1\" names; }\nkeys() { $ph keys --json | jq -r '.[].command' > cmds; [ $(wc -l < cmds) -gt 30 ] && while read -r p c rest; do [ \"$p\" = ph ] && is \"$c\" || { echo \"no command: $p $c\"; return 1; }; done < cmds; }\nhelp() { [ $(wc -l < names) -gt 25 ] && $ph skill > skill && grep -q 'ph help COMMAND' skill && [ $(wc -c < skill) -lt 13000 ] && while read -r c; do $ph help $c | grep -q \"^  ph $c\" || { echo \"not in ph help: $c\"; return 1; }; done < names; }\ntable() { sed -n 's/^    c([A-Z]*, \"\\([a-z-]*\\).*/\\1/p' ${PH_BIN%/target/*}/src/rows.rs | sort -u > table; [ $(wc -l < table) -gt 40 ] && diff table names; }\neach() { while read -r c; do $ph $c --help > a 2>&1 && $ph help $c > b && cmp -s a b && grep -q \"^  ph $c\" a || { echo \"no help: $c\"; return 1; }; done < names; }\nwrong() { for c in send needs read wait close close-tab focus move zoom resize move-pane move-tab rename-tab press show open 'tmp what' 'help what' 'find --what' 'open x --what' 'quick --what'; do $ph $c > a 2> b; r=$?; { [ $r = 1 ] || [ $r = 2 ]; } && [ ! -s a ] && [ $(wc -l < b) = 1 ] || { echo \"wrong: $c\"; cat a b; return 1; }; done; }\nprose() { $ph skill | grep -o '\\bph [a-z][a-z-]*' | sort -u > used; [ $(wc -l < used) -gt 8 ] && while read -r p c; do is $c || [ \"$c\" = gives ] || { echo \"not a command: ph $c\"; return 1; }; done < used; }\njson() { for c in ls waiting 'tmp list' keys set notify 'notify log' 'find' 'setup --check' 'read S' 'new -n x cat' 'move-pane x' 'focus S'; do set -- $c; if [ $1 = new ]; then $ph new --json -n x cat > a; else $ph $c --json > a; fi && jq -e . a > /dev/null || { echo \"not JSON: $c\"; return 1; }; done; $ph close x; }\nunknown() { ! $ph split > a 2> b && [ \"$(cat b)\" = 'ph: unknown command \"split\"; ph help lists them' ] && ! $ph ls-panes 2> b; }\njobs() { [ $($ph skill | grep -c '`ph skill ') = 2 ] && for j in $(ls ${ph%/target/*}/src/texts/3-guides | sed 's/.md$//'); do $ph skill $j > one && [ -s one ] && [ $(wc -c < one) -lt 6500 ] || { echo \"job: $j\"; return 1; }; done; ! $ph skill nosuch > a 2> b && grep -q 'no guide \"nosuch\"; there is sessions' b; }\nshort() { [ $($ph help | wc -c) -lt 6500 ] && ! { $ph help; $ph help person; $ph help scripts; } | grep '^  ph .\\{110\\}' && for n in finder zoom; do $ph help | grep -q \"\\b$n\\b\" && ! $ph help | grep -q \"^  ph $n\" || return 1; done; }\nfor t; do (mkdir -p of-$t; cp names of-$t; cd of-$t; if $t; then echo \"$t: ok\"; else echo \"$t: FAILED\"; fi) & done; wait; echo end"
+say S clear; sh t.sh keys help table each wrong prose json unknown short jobs
+expect@30 S.text~="\nend"
+expect S.text~="keys: ok" S.text~="help: ok" S.text~="table: ok" S.text~="each: ok" S.text~="wrong: ok" S.text~="prose: ok" S.text~="json: ok" S.text~="unknown: ok" S.text~="short: ok" S.text~="jobs: ok" tabs=1

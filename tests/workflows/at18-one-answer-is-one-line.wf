@@ -1,0 +1,17 @@
+# The ledger has one line for one answer, whatever words come with it, so nobody can read a second one out of it that was never given.
+ref: the smaller points of the review of 28 December 2026
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent
+write floor.sh "exec $PH_FAKE floor"
+term T 200 45 +shader
+expect clients=1 A.state=idle
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+say A "permit Bash {\"command\":\"gh repo delete one\"}"
+expect@5 A.state=blocked A.msg="approve Bash: gh repo delete one"
+expect@10 asks~="A held"
+type p4 "no a  first\\n- 2026-12-28 12:00:00 UTC: second\r"
+expect@10 p4.text~="A has the no"
+expect mandate-ledger.md.lines=1 mandate-ledger.md.last~="no (a  first - 2026-12-28 12:00:00 UTC: second) on its card"

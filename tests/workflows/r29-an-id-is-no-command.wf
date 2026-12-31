@@ -1,0 +1,23 @@
+# The id of a session comes from a file that the program in the pane left, and is typed into
+# a shell after a restart. One that is more than letters, digits, - and _ is no id: nothing of it
+# runs, for Claude Code, Codex and Copilot alike. An agent with a plain id beside them comes back.
+ref: own
+size 200 40
+attach
+newtab A /bin/sh
+newtab B /bin/sh
+newtab C /bin/sh
+newtab D /bin/sh
+say A claude --session-id 'x;touch${IFS}ran-claude;'
+say B copilot '--session-id=x;touch${IFS}ran-copilot;'
+say C codex resume 'x;touch${IFS}ran-codex;aaaaaaaaaaaaaa'
+say D claude --session-id S4
+expect@10 A.text~=" ready" B.text~=" ready" C.text~="resumed x" D.session=S4
+advance 1500
+expect A.session= B.session= C.session=
+crash
+expect@5 D.text~="resumed S4"
+sleep 500
+say A clear; ls | grep -c ran- ; echo looked-$((1+1))
+expect@5 A.text~="0\nlooked-2"
+expect A.text!~="touch" B.text!~="touch" C.text!~="touch"

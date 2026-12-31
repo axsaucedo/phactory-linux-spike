@@ -1,0 +1,11 @@
+# Resizing the owner's terminal resizes the layout: the client tells the
+# daemon, every pane and its program get their new size, and the frame is
+# drawn at the new size with the status line on the new last row.
+ref: tmux
+term T 100 30
+expect clients=1 tabs=1
+termkeys T C-a s
+expect p1.size=48x26 p2.size=48x26
+termsize T 80 24
+expect cols=80 rows=24 p1.size=38x20 p2.size=38x20 p2.pos=41,2
+expect T.row.23= T.row.22~="╰──" T.row.1~="╭─ phfake"

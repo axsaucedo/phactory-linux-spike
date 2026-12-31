@@ -1,0 +1,22 @@
+# The owner's terminal's colours reach programs in panes. The client asks
+# its terminal once on attach (the runner's terminal answers with colours of
+# its own); the daemon answers pane programs with them, exactly once per
+# question, and keeps them after the client leaves and across a restart.
+# The fake reports one second after it starts, to catch a second answer. The
+# first start of a newly built program can take over a second more (macOS
+# checks it), so the reports get 10 s to come instead of 2.
+ref: own
+newtab A fake colours
+expect@10 A.text~="osc11=" A.text!~="osc11=rgb:1010/2020/3030"
+term T 120 40
+expect clients=1
+newtab B fake colours
+expect@10 B.text~="osc11=rgb:1010/2020/3030 n=1" B.text~="osc10=rgb:c0c0/c0c0/c0c0 n=1" B.text~="osc12=rgb:ffff/cccc/0000 n=1"
+expect B.text~="osc4;1=rgb:d6d6/3232/3232 n=1" B.text~="cell=\"33;16\" n=1"
+termkeys T C-a d
+expect T.alive=false clients=0
+newtab C fake colours
+expect@10 C.text~="osc11=rgb:1010/2020/3030 n=1"
+crash
+newtab D fake colours
+expect@10 D.text~="osc11=rgb:1010/2020/3030 n=1" D.text~="cell=\"33;16\" n=1"

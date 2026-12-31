@@ -1,0 +1,33 @@
+# Selected text has the theme's colours on a dim wash of it. The clipboard
+# has the text at the release; the light that says so comes after, starting
+# where the drag ended, and takes the wash along. The shader is told where
+# and since when, and its cells are the program's own again at once. The
+# keyboard's selection looks the same, and one let go without copying fades.
+ref: own
+term G 100 30 +shader
+term T 100 30
+expect clients=2 tabs=1 G.fx.pick=none p1.text~="$"
+say p1 echo alpha beta gamma
+expect p1.text~="alpha beta gamma"
+termraw G "\x1b[<0;2;4M\x1b[<32;11;4M"
+expect G.fx.pick="selecting 1,3 to 10,3 within 1,98 from its end"
+expect T.sgr.1.3~="48;2;50;34;77" T.sgr.10.3~="48;2;50;34;77" T.sgr.11.3!~="48;2" G.sgr.1.3="\x1b[0;38;2;255;255;255m"
+termraw G "\x1b[<0;11;4m"
+expect G.clip="alpha beta" T.clip="alpha beta" G.sgr.1.3="\x1b[0m"
+expect G.fx.pick=none T.sgr.1.3!~="48;2" T.sgr.10.3!~="48;2"
+# Backwards: the light starts at the other end.
+termraw G "\x1b[<0;11;4M\x1b[<32;2;4M"
+expect G.fx.pick="selecting 1,3 to 10,3 within 1,98 from its start"
+termraw G "\x1b[<0;2;4m"
+expect G.clip="alpha beta" G.fx.pick=none
+# From the keyboard, over two rows; only what is in view is told.
+termkeys G C-a [ k v k
+expect p1.mode=copy G.fx.pick~="selecting " G.fx.pick~=" within 1,98 from its start"
+termkeys G Escape
+expect p1.mode=copy G.fx.pick=none
+termkeys G v l l y
+expect p1.mode= G.fx.pick=none
+# Without motion the wash stays for the moment, and no light runs.
+phrun L set motion=off
+termraw G "\x1b[<0;2;4M\x1b[<32;11;4M\x1b[<0;11;4m"
+expect G.clip="alpha beta" T.sgr.1.3!~="48;2" G.fx.pick=none G.fx.still=1

@@ -1,0 +1,47 @@
+# ph plugins says what each plugin has, and what is wrong with its manifest, its programs, its key or its kinds of file,
+# in words that can be acted on. It runs nothing. A plugin with a problem still has the rest.
+ref: own
+size 200 50
+phrun E plugins
+expect E.code=0 E.out~="no plugins in /" E.out~="/plugins"
+phrun E plugins --json
+expect E.code=0 E.out=[]
+newtab S /bin/sh
+write make.sh "cd plugins 2> /dev/null || { mkdir plugins; cd plugins; }; mkdir -p good late ls typo gone empty 'no word' bare odd plain; printf '#!/bin/sh\\necho ran > ran\\n' > good/go; chmod +x good/go; echo ma''de"
+say S /bin/sh make.sh
+expect S.text~="made"
+write plugins/good/plugin.conf "about = all is well\nrun = ./go\nview = ./go\nkey = t\nopens = gltf .GLB\nsize = 60x60\nplace = tab"
+write plugins/late/plugin.conf "about = wants the same\nrun = /bin/cat\nview = /bin/cat\nkey = t\nopens = stl gltf"
+write plugins/ls/plugin.conf "run = /bin/cat"
+write plugins/typo/plugin.conf "veiw = /bin/cat\nkey = v\nsome words"
+write plugins/gone/plugin.conf "run = no-such-program\nview = ./missing\nkey = s"
+write plugins/bare/plugin.conf ""
+write plugins/odd/plugin.conf "view = /bin/cat\nkey = ctrl+t\nplace = moon\nsize = big"
+write plugins/plain/plugin.conf "\xff\xfe"
+phrun P plugins
+expect P.code=0 P.out~="good: all is well\n    ph good, C-a t, gltf glb\nlate: wants the same\n    ph late, stl gltf\n    problem: the plugin good has C-a t; choose another key\n    problem: the plugin good opens gltf files\nls:"
+expect P.out~="problem: ph ls is ph's own command; rename the folder"
+expect P.out~="problem: the line \"veiw\" is ignored: ph knows about, run, view, key, place, size, opens" P.out~="problem: the line \"some words\" is ignored" P.out~="problem: key needs a line view = COMMAND"
+expect P.out~="problem: run: no program no-such-program on the PATH (" P.out~="problem: view: not there, or not executable: /" P.out~="/plugins/gone/missing" P.out~="problem: C-a s is ph's own (split right); choose another key"
+expect P.out~="problem: there is no file /" P.out~="/plugins/empty/plugin.conf" P.out~="no word: \n    problem: its name is not made of letters, digits, - and _; rename the folder"
+expect P.out~="problem: it has no line run = COMMAND and no line view = COMMAND, so it does nothing" P.out~="problem: key = ctrl+t is not one character" P.out~="problem: place = moon is not popup, right, below or tab" P.out~="problem: size: \"big\" is not two shares" P.out~="problem: cannot read /"
+phrun J plugins --json
+expect J.code=0 J.out~="\"command\":\"ph good\"" J.out~="\"key\":\"C-a t\"" J.out~="\"opens\":[\"gltf\",\"glb\"]" J.out~="\"problems\":[]" J.out~="\"name\":\"no word\""
+say S clear; $PH_BIN plugins --json | jq -r '.[4].problems[0]'; ls plugins/good
+expect S.text~="the plugin good has C-a t; choose another key\ngo " S.text!~="ran"
+phrun K set prefix=C-b
+phrun P plugins
+expect P.out~="ph good, C-b t" P.out~="problem: C-b s is ph's own"
+# What a plugin.conf is when it is no file, lines that are empty or there twice, and no control character on his terminal.
+write more.sh "cd plugins; mkdir -p folder/plugin.conf link pipe shut twice; ln -s nowhere link/plugin.conf; mkfifo pipe/plugin.conf; echo 'run = /bin/cat' > shut/plugin.conf; chmod 000 shut/plugin.conf; echo rea''dy"
+say S clear; /bin/sh more.sh
+expect S.text~="ready"
+write plugins/twice/plugin.conf "about = \x1b[31mred\x07\nrun = /bin/echo one\nrun = /bin/echo two\nview = /bin/cat\nkey ="
+phrun P plugins
+expect P.out~="/plugins/folder/plugin.conf is not a file" P.out~="/plugins/pipe/plugin.conf is not a file" P.out~="/plugins/link/plugin.conf is a link that leads to no file" P.out~="problem: cannot read /" P.out~="/plugins/shut/plugin.conf: Permission denied"
+expect P.out~="problem: the line key is empty; say what, or take it out" P.out~="problem: there is more than one line run, and only the first counts" P.out~="[31mred" P.out!~="\x1b" P.out!~="\x07"
+phrun H help
+expect H.out~="[31mred" H.out!~="\x1b"
+# Its folder is `ls`, which the disk of a Mac also finds as `LS`.
+phrun L LS
+expect L.code=2 L.err~="unknown command \"LS\""

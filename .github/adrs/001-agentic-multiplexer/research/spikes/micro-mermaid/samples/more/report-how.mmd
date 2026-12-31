@@ -1,0 +1,13 @@
+flowchart LR
+    source["Mermaid source"]
+    subgraph engine["the engine"]
+        read["read<br/>boxes, arrows, rows"]
+        place["place<br/>layers, or columns"]
+    end
+    caller["the caller<br/>its fonts and colours"]
+    page["the page"]
+    source --> read
+    read --> place
+    caller -->|how large words are| place
+    place -->|plain shapes| caller
+    caller --> page

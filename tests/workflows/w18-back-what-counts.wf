@@ -1,0 +1,88 @@
+# What C-a o goes back to (w17). Every pane that he jumps from, and of those that he only steps through with C-h/j/k/l
+# the ones where he stayed for half a second or typed. The owner, 2026-12-26: "ideally moving around is not as important
+# as jumping across panes. but pressing it is probably quite cheap so not bad options." A move by an agent counts as his
+# own, a page over a pane is no place of its own, and from the sidebar or the overview the key goes on from the pane
+# under it. `advance` is how he stays in a pane.
+# Rewritten on 26 December 2026: with no pane in the sidebar, C-a m is on the first row that waits, or on the search when none does. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+ref: own
+term T 160 40
+expect clients=1 tabs=1 focus=p1
+newtab A /bin/sh
+newtab W fake keys
+split W h X fake keys
+split X h Y fake keys
+split Y h Z fake keys
+expect W.text~="keys ready" X.text~="keys ready" Y.text~="keys ready" Z.text~="keys ready" tab.3.panes=W,X,Y,Z
+focus W
+focus A
+# A jump to a tab and a few quick steps there: back is where he jumped from, forward is where the steps ended.
+termkeys T M-3 C-l C-l C-l
+expect focus=Z
+termkeys T C-a o
+expect focus=A active=2
+termkeys T C-a O
+expect focus=Z active=3
+# Jumps count however quick they are.
+termkeys T M-1 M-2 M-3
+expect focus=Z
+termkeys T C-a o
+expect focus=A
+termkeys T C-a o
+expect focus=p1
+termkeys T C-a O C-a O
+expect focus=Z
+# A step from a pane where he stayed, and from one where he typed. He only went by Y.
+advance 1000
+termkeys T C-h C-h
+expect focus=X
+termkeys T x C-h
+expect focus=W X.text~="got x"
+termkeys T C-a o
+expect focus=X
+termkeys T C-a o
+expect focus=Z
+termkeys T C-a o
+expect focus=A
+# Two panes that he goes between are each there once: after them comes what was before.
+focus p1
+focus A
+focus W
+focus A
+focus W
+termkeys T C-a o
+expect focus=A
+termkeys T C-a o
+expect focus=p1
+termkeys T C-a O C-a O
+expect focus=W
+# An agent takes him elsewhere, and he gets back.
+phrun F focus p1
+expect F.code=0 focus=p1
+termkeys T C-a o
+expect focus=W
+# The overview and the sidebar: they go, and it is the pane before W.
+focus A
+focus W
+termkeys T C-a w
+expect view=overview
+termkeys T C-a o
+expect view= focus=A
+termkeys T C-a O
+expect focus=W
+termkeys T C-a m
+expect side_at=search
+termkeys T C-a o
+expect side_at= focus=A
+focus p1
+focus A
+# A page stands over A: back to A is back to the page, and the page is there once.
+write doc.md "# Plan\n\nFirst we build it."
+say A "$PH_BIN view doc.md"
+expect p7.over=A focus=p7
+termkeys T M-3
+expect focus=W
+termkeys T C-a o
+expect focus=p7 p7.over=A
+termkeys T C-a o
+expect focus=p1 unhandled=0

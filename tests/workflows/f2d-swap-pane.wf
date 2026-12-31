@@ -1,0 +1,35 @@
+# A pane changes places with the next pane of its tab, or with the one before,
+# as tmux's C-a } and C-a { (swap-pane -D and -U) do
+# (the owner, 24 December 2026: "i dont have an easy way of moving panes ... I
+# need to bring it back"). The pane keeps its program and the focus, takes the
+# other's box and is told its size, and the order goes round at the ends.
+ref: tmux
+term T 120 40
+expect clients=1 tabs=1
+termkeys T C-a s
+termkeys T C-a i
+expect tab.1.panes=p1,p2,p3 focus=p3 p1.size=58x36 p3.size=58x17 p3.pos=61,21
+say p3 echo mark-three
+expect p3.text~="mark-three"
+termkeys T C-a {
+expect tab.1.panes=p1,p3,p2 focus=p3 p3.pos=61,2 p2.pos=61,21 p3.text~="mark-three"
+termkeys T C-a {
+expect tab.1.panes=p3,p1,p2 focus=p3 p3.size=58x36 p3.pos=1,2 p1.size=58x17 p3.text~="mark-three"
+termkeys T C-a {
+expect tab.1.panes=p2,p1,p3 focus=p3 p3.pos=61,21 p2.size=58x36
+termkeys T C-a }
+expect tab.1.panes=p3,p1,p2 focus=p3
+termkeys T C-a }
+expect tab.1.panes=p1,p3,p2 focus=p3
+phrun A swap-pane p1
+expect A.code=0 tab.1.panes=p3,p1,p2 focus=p3
+phrun B swap-pane p1 --back
+expect B.code=0 tab.1.panes=p1,p3,p2 focus=p3
+phrun C swap-pane p9
+expect C.code=1 C.err~="no such pane"
+termkeys T C-a c
+expect tabs=2 focus=p4 tab.2.panes=p4
+termkeys T C-a }
+expect tab.2.panes=p4 focus=p4
+phrun D swap-pane p4
+expect D.code=1 D.err~="only pane"

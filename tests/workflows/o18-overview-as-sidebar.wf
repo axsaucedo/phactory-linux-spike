@@ -1,0 +1,56 @@
+# The overview has every pane, by project or by tab, with the selected pane's screen beside the list. What is closed in it
+# is still closed when it opens again.
+# Rewritten on 26 December 2026: the list of all panes left the sidebar and is in the overview only (C-a w), so what is said here of it is checked there. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+# 26 December 2026: C-a w opens with the cursor in the search now, so an arrow comes first here, which leads into the list, where
+# letters are keys. The owner, after his first trial: "when i press c-a w, itshould autmoatically be on the search, unlike the sidebar".
+# 26 December 2026: a row begins with the name of the session, and what holds up work is amber. The owner, after his first trial: "first they are red and shoul dbe yellow. I also dont like that the holds up work is long text instead of starting with the session itself". A shell with a name has its program after that.
+ref: own
+term T 200 40
+expect clients=1 tabs=1
+newtab M /bin/sh
+say M mkdir -p shop/.git docs/.git; cd shop; $PH_BIN new -n S /bin/sh; exit
+expect@5 tab.2.panes=S tabs=2
+phrun R rename-tab 2 desk
+say S $PH_BIN new -n A $PH_FAKE agent; $PH_BIN new -n D -c ../docs $PH_FAKE agent; $PH_BIN new -n U -c /usr /bin/sh; $PH_BIN set pin=../docs; clear
+expect@5 tabs=5 A.state=idle D.state=idle
+tab 2
+termkeys T C-a w
+expect view=overview list_at=S T.screen~="│ docs * " T.screen~="phfake · tab 4 ← desk" T.screen~="│ shop " T.screen~="bash · tab 2 " T.screen~="phfake · tab 3 ← desk" T.screen~="│ misc · temporary, loose" T.screen~="│    U · bash · tab 5 ← desk · usr"
+expect T.row.4~="╭─ overview ─" T.row.5~="/  search" T.row.7~="docs *" T.row.8~="phfake · tab 4 ← desk" T.row.13~="shop " T.row.14~="▌   S · bash · tab 2"
+# Its keys: h out to the heading and closed, l in again, Tab the other grouping, p a pin, and no letter searches.
+termkeys T Down Up h
+expect list_at="heading shop"
+termkeys T Enter
+expect list_at="heading shop" T.row.13~="▌shop " T.row.13~=" 2 ▸ "
+termkeys T Escape
+expect view= focus=S
+termkeys T C-a w
+expect list_at="heading shop"
+termkeys T Down Up l l
+expect list_at=S T.row.13~=" ▾ "
+termkeys T p
+expect T.row.8~="phfake · tab 4" T.row.10~="shop * "
+termkeys T p x
+expect T.row.13~="shop " T.row.5~="/  search"
+termkeys T Tab
+expect list_at=S T.screen~="│ 2 desk " T.screen~="│ 5 usr"
+termkeys T Tab
+expect list_at=S T.screen!~="│ 2 desk "
+# A search, and Escape from it, which leaves the overview open. Then Escape closes it.
+termkeys T / d e s k
+expect T.row.5~="/  desk " list_at=S
+termkeys T Escape
+expect view=overview list_at=S T.row.5~="/  search"
+# A click on its first row searches, one on a heading closes it, and one on a pane goes there.
+termraw T "\x1b[<0;20;6M\x1b[<0;20;6m"
+termkeys T u s r
+expect T.row.5~="/  usr " list_at=U
+termkeys T Escape
+termraw T "\x1b[<0;20;8M\x1b[<0;20;8m"
+expect view=overview T.row.7~="docs * " T.row.7~=" 1 ▸"
+termraw T "\x1b[<0;20;8M\x1b[<0;20;8m"
+expect T.row.7~=" ▾ "
+termraw T "\x1b[<0;20;9M\x1b[<0;20;9m"
+expect view= focus=D active=4
+expect unhandled=0

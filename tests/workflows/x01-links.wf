@@ -1,0 +1,40 @@
+# A link that a program prints (OSC 8) is a link in his terminal too, over the
+# same cells and no others: not the border, nor the pane beside it. A link over
+# two rows is one link. The same letters with another link are sent again. The
+# runner checks after each step that the client's cells have the links that the
+# daemon thinks they have.
+ref: own
+write links.sh "stty -echo raw; o() { printf '\\033]8;%s\\033\\\\' \"$1\"; }\nstep() { head -c1 >/dev/null; }\nprintf 'see '; o 'id=x;https://example.com/a'; printf 'here'; o ';'; printf ' now\\r\\n'\nstep; o ';file:///tmp/wrapped'; printf 'abcdefghijklmnopqrstuvwxyz0123456789'; o ';'; printf '.'\nstep; printf '\\033[1;5H'; o ';https://example.com/b'; printf 'here'; o ';'\nstep; printf '\\033[1;5Hhere'\nstep; printf '\\033[1;5H'; o ';https://example.com/c'; printf 'he'; o ';https://example.com/d'; printf 're'; o ';'; printf '\\033[6;1H'; o ';https://example.com/wide'; printf '漢字⚛️ 1'; o ';'\nexec cat"
+write same.sh "printf '\\033]8;id=x;https://example.com/a\\033\\\\here\\033]8;;\\033\\\\'; exec cat"
+size 60 18
+newtab A /bin/sh links.sh
+split A h B fake
+term T 60 18
+expect clients=1 T.row.2~="│see here now " T.links="5-8,2 https://example.com/a" T.links.ids=1
+# To the edge of its pane, on to the next row, and one link in both.
+type A 1
+expect T.row.3~="│abcdefghijklmnopqrstuvwxyz01││" T.row.4~="│23456789." T.links="5-8,2 https://example.com/a, 1-28,3 file:///tmp/wrapped, 1-8,4 file:///tmp/wrapped" T.links.ids=2
+# Only the link changes, then it goes, then the letters have two.
+type A 2
+expect T.links="5-8,2 https://example.com/b, 1-28,3 file:///tmp/wrapped, 1-8,4 file:///tmp/wrapped"
+type A 3
+expect T.links="1-28,3 file:///tmp/wrapped, 1-8,4 file:///tmp/wrapped" T.row.2~="│see here now "
+type A 4
+expect T.links="5-6,2 https://example.com/c, 7-8,2 https://example.com/d, 1-28,3 file:///tmp/wrapped, 1-8,4 file:///tmp/wrapped, 1-8,7 https://example.com/wide"
+# A client that comes later has the same.
+term U 60 18
+samescreen T U
+termclose U
+reattach
+# Two programs with one id for one address are two links: a pane is not another.
+newtab C /bin/sh same.sh
+split C h D /bin/sh same.sh
+expect tabs=2
+term V 60 18
+expect V.links="1-4,2 https://example.com/a, 31-34,2 https://example.com/a" V.links.ids=2
+# One that is not in front, and one that is zoomed.
+focus C
+expect T.links="1-4,2 https://example.com/a, 31-34,2 https://example.com/a"
+termkeys T C-a z
+expect T.links="3-6,3 https://example.com/a"
+samescreen T V

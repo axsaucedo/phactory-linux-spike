@@ -1,0 +1,15 @@
+# A stop that is cut short keeps the layout: after signal 15 the daemon ends its panes, and is
+# killed before it is done. All panes come back, since nothing is saved once the stop has
+# begun (Core::save). How panes are lost when their shells are ended first is in r12.
+#
+# The programs ignore the hangup, so the stop takes half a second. In it comes a request, after
+# which ph saves otherwise, and then the kill. On a very busy Mac the stop can be over by then
+# (it says cut:0), which is no failure: all panes come back then too.
+# The daemon is one of the script's own, stopped by the pid that $! gave.
+ref: own
+size 150 40
+newtab S /bin/sh
+write cut.sh "export PH_SOCK=$PH_RUN_DIR/cut-$$.sock PH_DIR=$PWD/cut PH_DEFAULT_CMD=/bin/sh; unset PH_PANE; mkdir -p cut\nstart() { $PH_BIN daemon $PH_SOCK cut/layout.json cut/log restore 2>> cut/err & d=$!; for i in $(seq 100); do $PH_BIN ls >/dev/null 2>&1 && break; sleep 0.05; done; }\nstart; for n in A B C D; do $PH_BIN new -n $n claude hupless >/dev/null; $PH_BIN wait $n --text ready --timeout 9; done\nkill -15 $d; for i in $(seq 500); do grep -q stopping cut/err && break; sleep 0.01; done; $PH_BIN ls >/dev/null 2>&1; kill -9 $d 2>/dev/null; wait $d 2>/dev/null\necho cut:$(grep -c 'ph: stopped' cut/err | tr 01 10); start\necho back:$($PH_BIN ls --json | grep -o '\"pane\": *\"[A-D]\"' | sort -u | grep -c .)\n$PH_BIN kill-server; wait; rm -f $PH_SOCK*; echo over\n"
+say S clear; sh cut.sh
+expect@30 S.text~="over"
+expect S.text~="back:4"

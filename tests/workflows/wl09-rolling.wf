@@ -1,0 +1,62 @@
+# Where there is no room the list goes on out of view, and nothing leaves it: neither what is unread nor what is read. Until later on 27
+# December 2026 the oldest of what was read went. The owner, after his trial: "all notifications are just a notification list, whether they are seen or not seen. [...] The history is just going down."
+# 27 December 2026: one group, "needs you", the newest at the top. The owner, of a second one: "later sounds uselss tho. no? Either it needs me or i've dismissed it."
+ref: the brief of 2026-12-27: "when there is no room, the oldest read rows fall off the bottom, and are in the history. An unread row never falls off."
+size 140 26
+newtab S /bin/sh
+newtab A fake:claude agent --session-id s-a
+newtab B fake:claude agent --session-id s-b
+term T 140 26
+phrun L set sidebar=on
+focus S
+write cue.sh "to=$1; shift; PH_PANE=B $PH_BIN send $to \"$*\" --enter"
+say S sh cue.sh A "needs the first"
+expect@5 A.msg="the first"
+advance 60000
+say S sh cue.sh B "needs the second"
+expect@5 B.msg="the second"
+say S sh cue.sh B "needs --done"
+expect@5 B.kind= T.screen~="the second"
+advance 60000
+say S sh cue.sh B "needs the third"
+expect@5 B.msg="the third"
+say S sh cue.sh B "needs --done"
+expect@5 B.kind= T.screen~="the third"
+advance 60000
+say S sh cue.sh B "needs the fourth"
+expect@5 B.msg="the fourth"
+say S sh cue.sh B "needs --done"
+expect@5 B.kind= T.screen~="the fourth"
+advance 60000
+say S sh cue.sh B "needs the fifth"
+expect@5 B.msg="the fifth"
+say S sh cue.sh B "needs --done"
+expect@5 B.kind= T.screen~="the fifth"
+advance 60000
+say S sh cue.sh B "needs the sixth"
+expect@5 B.msg="the sixth"
+say S sh cue.sh B "needs --done"
+expect@5 B.kind= T.screen~="the sixth"
+advance 60000
+say S sh cue.sh B "needs the seventh"
+expect@5 B.msg="the seventh"
+say S sh cue.sh B "needs --done"
+expect@5 B.kind= T.screen~="the seventh"
+advance 60000
+# The unread one is the oldest of all, and the last in the list.
+expect T.row.7~="NEEDS YOU                    1" T.row.9~="the seventh" T.row.11~="the sixth" T.screen~=" more below" T.screen!~="│   the second" T.screen!~="│   the first"
+termkeys T C-a m
+expect side_at=A T.screen~="▌  the first" T.screen~="│   the second" T.screen~="│   the third" T.screen~=" more above" T.screen!~=" more below"
+termkeys T Escape
+phrun H waiting --history the second
+expect H.out~="settled" H.out~="the second"
+# With more room all are in view, and Backspace on the last unread one leaves it in its place.
+term U 140 40
+termclose T
+expect@5 U.screen~="│   the second" U.screen~="the first"
+termclose U
+term V 140 26
+termkeys V C-a m Backspace
+expect V.screen~="▌  the first" V.screen!~="NEEDS YOU"
+termkeys V Escape
+expect V.row.8~="Nothing waits for you." V.screen~="│   the seventh" unhandled=0

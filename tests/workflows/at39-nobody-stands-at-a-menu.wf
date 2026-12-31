@@ -1,0 +1,54 @@
+# A session that works for another one, or for an automation, has nobody who sees a menu of Claude Code. So ph starts it with settings by which
+# Claude Code says no at once where a menu would come, and the session goes on. They stand in the command itself, so no file can be missing or
+# another one. A session that the host user starts keeps its menus. Each stays what it was started as: from a script in a shell of a session, after a
+# restart, where ph types the command into a shell, after a run that went well, and when it is opened again. What gets no settings is said to whoever
+# starts it. What the real Claude Code makes of them is tried in make agents-real.
+ref: own, 30 December 2026
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab B fake:claude agent
+write new.sh "f=\"$PH_FAKE as B $PH_BIN new --no-focus\"; $f -n W claude --session-id kid-1; $f -n O claude --settings mine --session-id kid-2; $f -n P claude --append-system-prompt mine --session-id kid-3; $f -n C claude /review id=kid-4; $f -n E env X=1 claude --session-id kid-5; $f -n Q claude continue; $f -n X /bin/sh; echo made-$((1+1))"
+term T 200 45 +shader
+expect clients=1 B.state=idle
+say S sh new.sh
+expect@10 S.text~="made-2" W.session=kid-1 O.session=kid-2 P.session=kid-3
+expect@5 told-args-W~="\"permissions\":{\"denyInsteadOfPrompting\":true}" told-args-W~="UserPromptSubmit" told-args-P~="denyInsteadOfPrompting" told-args-C~="denyInsteadOfPrompting" told-args-C~="/review"
+# Settings of its own stay alone, since Claude Code takes one.
+expect told-args-O~="--settings|mine" told-args-O!~="denyInsteadOfPrompting"
+expect S.text~="this session has settings of its own" S.text~="Claude Code stands behind env here" S.text~="ph takes continue for a command of Claude Code"
+# A script in a shell that a session opened.
+write start.sh "$PH_BIN new --no-focus -n V claude --session-id kid-6"
+say X sh start.sh
+expect@10 V.session=kid-6 told-args-V~="denyInsteadOfPrompting"
+say S clear; $PH_BIN new --no-focus -n H claude --session-id his-1; echo mine-$((1+1))
+expect@5 S.text~="mine-2" H.session=his-1
+expect told-args-H!~="denyInsteadOfPrompting"
+# The command of an automation.
+write auto.sh "$PH_BIN new --no-focus -n M claude --session-id kid-7"
+phrun U auto add go --when "weekly sat 09:00" --cmd "sh $PH_DIR/auto.sh"
+phrun U auto run go
+expect@10 M.session=kid-7 told-args-M~="denyInsteadOfPrompting"
+# An automation, whose run ends well.
+write now "2026-12-24 15:00"
+phrun U auto add scan --when "daily 07:00" "look for dead links id=a-1"
+phrun U auto run scan
+expect@8 scan.session=a-1 told-args-scan~="denyInsteadOfPrompting"
+write auto/runs/scan-20261224-1500/outcome "ok"
+say scan finish
+advance 2700
+expect@6 auto/runs.jsonl.last~="\"outcome\":\"ok\""
+write told-args-W "nothing"
+write told-args-H "nothing"
+write told-args-O "nothing"
+write told-args-scan "nothing"
+restart
+expect@10 W.session=kid-1 H.session=his-1 O.session=kid-2 scan.session=a-1
+expect@5 told-args-W~="denyInsteadOfPrompting" told-args-H!~="denyInsteadOfPrompting" told-args-O~="--settings|mine" told-args-O!~="denyInsteadOfPrompting" told-args-scan~="denyInsteadOfPrompting"
+phrun K close W
+phrun O open kid-1
+expect@10 O.code=0
+newtab Z /bin/sh
+write opened.sh "for i in 1 2 3 4 5 6 7 8 9 10; do grep -l denyInsteadOfPrompting told-args-p* 2> null && break; sleep 0.5; done; ls told-args-*; echo open-$((1+1))"
+say Z sh opened.sh
+expect@10 Z.text~="told-args-p" Z.text~="open-2"

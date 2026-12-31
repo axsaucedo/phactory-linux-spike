@@ -1,0 +1,53 @@
+# The list is its own history: a row that is seen goes dim and stays, for good, and the list is as long as it is. The newest is at the
+# top, older ones further down: C-d and C-u go half a page, j and k a row, the wheel a line. There is no entry History under it.
+# A click on a row marks it seen and goes there, as Enter does. When he leaves the list the newest are in view again.
+ref: the owner, 2026-12-27: "all notifications are just a notification list, whether they are seen or not seen. If i open / click on one it gets marked as seen. and gets dimmed down. if i dont then they are still bright. The history is just going down. I can then use c-u and c-d to scroll up or down fast."
+size 140 26
+newtab S /bin/sh
+newtab A fake:claude agent --session-id s-a
+newtab B fake:claude agent --session-id s-b
+term T 140 26
+phrun L set sidebar=on
+focus S
+write cue.sh "clear; to=$1; shift; PH_PANE=B $PH_BIN send $to \"$*\" --enter"
+write many.sh "clear; for i in 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16; do PH_PANE=B $PH_BIN needs number $i; PH_PANE=B $PH_BIN needs --done; done; echo do''ne"
+say S sh cue.sh A "needs the oldest"
+expect@5 A.kind=needs
+advance 2000
+say S sh many.sh
+expect@20 S.text~="done"
+expect T.row.7~="NEEDS YOU                    1" T.row.9~="number 16" T.row.11~="number 15" T.screen~=" more below" T.screen!~="History" T.screen!~="the oldest"
+# To the one that is not seen, wherever it is: the list opens there.
+termkeys T C-a m
+expect side_at=A T.screen~="the oldest" T.screen~=" more above"
+termkeys T C-u
+expect side_at=B T.screen!~="the oldest" T.screen!~="number 16"
+termkeys T C-u C-u C-u C-u
+expect T.row.9~="number 16" T.screen!~=" more above"
+termkeys T C-d
+expect T.screen~=" more above" T.screen!~="number 16"
+termkeys T C-d C-d C-d C-d
+expect side_at=A T.screen~="the oldest" T.screen!~=" more below"
+termkeys T k
+expect side_at=B T.screen~="number 01"
+termkeys T Escape
+expect side_at= T.row.9~="number 16"
+# The wheel, without the keys being in it.
+termraw T "\x1b[<65;6;10M\x1b[<65;6;10M\x1b[<65;6;10M\x1b[<65;6;10M"
+expect T.screen~=" more above" T.screen!~="number 16"
+termraw T "\x1b[<64;6;10M\x1b[<64;6;10M\x1b[<64;6;10M\x1b[<64;6;10M"
+expect T.row.9~="number 16"
+# A click on one that is not seen.
+advance 2000
+say S sh cue.sh A "needs --done"
+expect@5 A.kind=
+say S sh cue.sh A "needs a colour"
+expect@5 T.row.7~="NEEDS YOU                    1" T.row.9~="a colour" T.sgr.4.8~="38;2;230;230;230"
+termraw T "\x1b[<0;6;10M\x1b[<0;6;10m"
+expect focus=A A.kind=needs T.row.8~="Nothing waits for you." T.row.11~="a colour" T.sgr.4.10~="38;2;150;150;150"
+# It is all there after ph was killed too.
+crash
+term U 140 26
+expect U.row.11~="a colour" U.row.13~="number 16"
+termkeys U C-a m j j j j C-d C-d C-d C-d C-d
+expect U.screen~="the oldest" U.screen~="number 01" unhandled=0

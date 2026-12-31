@@ -1,0 +1,17 @@
+# Detach with C-a d, kill a second client outright, attach again: the new
+# client draws exactly the screen the killed one last showed, cell for
+# cell, an editor on its alternate screen included.
+ref: tmux
+term T 100 30
+term V 100 30
+expect clients=2
+termkeys T C-a s
+say p2 edit
+expect p2.text~="line five" V.screen~="line five"
+termkeys T C-a d
+expect T.alive=false T.code=0 clients=1 tabs=1
+termkill V 9
+expect V.alive=false clients=0
+term U 100 30
+expect clients=1 U.screen~="line five"
+samescreen V U

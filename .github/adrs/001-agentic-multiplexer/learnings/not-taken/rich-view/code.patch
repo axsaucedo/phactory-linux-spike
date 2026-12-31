@@ -1,0 +1,3123 @@
+diff --git a/Makefile b/Makefile
+index bc5b4dd..be5efde 100644
+--- a/Makefile
++++ b/Makefile
+@@ -30,7 +30,7 @@ export PH_BIN := $(CURDIR)/$(PH)
+ export PH_NOTIFY_HELPER := $(CURDIR)/target/helper/release/phactory-notify
+ 
+ .DEFAULT_GOAL := help
+-.PHONY: help setup build install reinstall dev-reinstall helper tools test lint shader-check battery battery-quick bench bench-update run clean ffi modgraph skill skill-check skill-eval walkthrough review review-test start serve tests
++.PHONY: help setup build view install reinstall dev-reinstall helper tools test lint shader-check battery battery-quick bench bench-update run clean ffi modgraph skill skill-check skill-eval walkthrough review review-test start serve tests
+ 
+ # Aliases, so the usual names work too. `install` is not one: here it puts
+ # the built ph on your PATH.
+@@ -85,10 +85,11 @@ reinstall: install ## Install, then stop the running daemon (layout kept); run p
+ 	@echo "then: ph setup --again does what you chose before, for this version (ph setup, if you have chosen nothing yet)"
+ 
+ # The staging copy sets itself up, and only in its own folder: ph-dev knows no other.
+-dev-reinstall: build ## Put this build beside ph as ph-dev, with its shader and prompt, and stop the staging copy; ph --dev opens it in a window of its own
++dev-reinstall: build view ## Put this build beside ph as ph-dev, with its shader and prompt, and stop the staging copy; ph --dev opens it in a window of its own
+ 	cp $(PH) $(HOME)/.local/bin/ph-dev.new && mv $(HOME)/.local/bin/ph-dev.new $(HOME)/.local/bin/ph-dev
+ 	@pkill -TERM -f "ph-dev daemon $(HOME)/.ph-dev/ph.sock" && echo "stopped the staging copy" || true
+ 	$(HOME)/.local/bin/ph-dev setup --shader --prompt
++	@mkdir -p $(HOME)/.ph-dev && cp target/view/release/ph-view $(HOME)/.ph-dev/ph-view.new && mv $(HOME)/.ph-dev/ph-view.new $(HOME)/.ph-dev/ph-view
+ 	@[ ! -d $(HOME)/.ph/logos ] || cp -R $(HOME)/.ph/logos $(HOME)/.ph-dev/
+ 	@echo "run: ph --dev   (its folder is ~/.ph-dev; the real ph is not touched)"
+ 
+@@ -97,6 +98,9 @@ helper: ## Build φactory.app, which shows the notifications (target/helper), si
+ 	@helper/bundle.sh target/helper/release/phactory-notify target/helper
+ 	@echo "ph setup --notify signs and installs it"
+ 
++view: ## Build ph-view, which draws the pages of ph view --rich (target/view)
++	cargo build --release --locked --manifest-path view/Cargo.toml --target-dir target/view
++
+ tools: ## Build the test runner and the fake programs (target/tools)
+ 	cargo build --release --locked $(TOOLS) --target-dir target/tools
+ 	cargo build --release --locked $(HELPER)
+diff --git a/adrs/README.md b/adrs/README.md
+index 46b2296..0cf2b97 100644
+--- a/adrs/README.md
++++ b/adrs/README.md
+@@ -64,12 +64,12 @@ The block is written by `make modgraph` from the paths in `src/`, and `make lint
+ <!-- modgraph: written by `make modgraph`, do not edit by hand -->
+ ```mermaid
+ flowchart TD
+-  main --> client & find & input & notify & quick & rows & screen & server & setup
++  main --> client & find & input & notify & quick & rows & screen & server & setup & view
+   agents --> proc
+   client --> fx & proto
+   copy --> input & screen & vt
+-  core --> agents & copy & draw & fx & input & layout & look & marks & notify & proc & proto & pty & rows & screen & stream & temp & vt
+-  draw --> fx & layout & look & marks & pty & rows & screen & vt
++  core --> agents & copy & draw & fx & input & layout & look & marks & notify & pictures & proc & proto & pty & rows & screen & stream & temp & vt
++  draw --> fx & layout & look & marks & pictures & pty & rows & screen & vt
+   find --> agents & client & draw & index & look & proc & rows & temp
+   fx --> draw & layout & look
+   index --> agents & client & temp
+@@ -78,6 +78,7 @@ flowchart TD
+   look
+   marks --> look
+   notify --> client & layout
++  pictures --> draw & marks & vt
+   proc
+   proto
+   pty
+@@ -88,6 +89,7 @@ flowchart TD
+   setup --> client & fx & marks & notify
+   stream --> layout
+   temp --> agents & client
++  view --> client & find & look
+   vt
+ ```
+ <!-- /modgraph -->
+diff --git a/skills/ph/SKILL.md b/skills/ph/SKILL.md
+index 2da49d1..87bc92c 100644
+--- a/skills/ph/SKILL.md
++++ b/skills/ph/SKILL.md
+@@ -94,6 +94,7 @@ Wait with `ph wait`, never with `sleep` and `ph read` in a loop. Give it a `--ti
+ 
+ - `ph new [--right [PANE] | --below [PANE]] [-c DIR] [-n NAME] [COMMAND ARGS...]`: a pane in DIR (default: here) running COMMAND (default: your shell), in a new tab, or right of or below PANE (default: this one). Its own options come before COMMAND; -- ends them. Prints the pane's name. `--json`: `{"pane":"p5"}`
+ - `ph popup [--size 80x80] [--at 50x50] [--title TEXT] [-c DIR] [COMMAND ARGS...]`: a pane that floats over the tab in front and takes the keys until COMMAND ends (default: your shell) or Escape closes it. Size and place in percent. One at a time. Prints the pane's name. `--json`: `{"pane":"p5"}`
++- `ph view --rich FILE [--wait]`: a Markdown or HTML file as a page, in a popup over what is in front, for him to read. With --wait it returns when he closes it. Needs Ghostty. Prints the pane's name; with --wait the notes he left, each with its line.
+ 
+ ### Type, wait, read
+ 
+diff --git a/src/client.rs b/src/client.rs
+index 0f1b1dc..f767f59 100644
+--- a/src/client.rs
++++ b/src/client.rs
+@@ -192,7 +192,7 @@ static SHADER: OnceLock<bool> = OnceLock::new();
+ static SIG_W: AtomicI32 = AtomicI32::new(-1);
+ 
+ const SETUP: &str = "\x1b[?1049h\x1b[?2004h\x1b[?1000h\x1b[?1002h\x1b[?1006h\x1b[?1004h\x1b[H\x1b[2J";
+-const TEARDOWN: &str = "\x1b[?1004l\x1b[?1006l\x1b[?1002l\x1b[?1000l\x1b[?2004l\x1b[0 q\x1b[?25h\x1b[0m\x1b[?1049l";
++const TEARDOWN: &str = "\x1b[?1004l\x1b[?1016l\x1b[?1006l\x1b[?1002l\x1b[?1000l\x1b[?2004l\x1b[0 q\x1b[?25h\x1b[0m\x1b[?1049l";
+ 
+ /// Put the terminal back as we found it. Safe to call twice, and from a
+ /// panic or a signal path.
+diff --git a/src/core.rs b/src/core.rs
+index 3d05e1a..658c6df 100644
+--- a/src/core.rs
++++ b/src/core.rs
+@@ -518,7 +518,16 @@ impl Core {
+     fn client_input(&mut self, id: u64, decode: impl FnOnce(&mut Decoder) -> Vec<Ev>) {
+         let watched = self.watched();
+         let Some(c) = self.ui.iter_mut().find(|c| c.sub.id == id) else { return };
+-        let evs = decode(&mut c.dec);
++        let mut evs = decode(&mut c.dec);
++        if c.pixels {
++            for e in &mut evs {
++                if let Ev::Mouse(m) = e {
++                    let at = (m.x + 1, m.y + 1); // pixels count from 0, cells from 1
++                    m.px = Some(at);
++                    (m.x, m.y) = (at.0.div_euclid(c.win.cell.0.max(1) as i32), at.1.div_euclid(c.win.cell.1.max(1) as i32));
++                }
++            }
++        }
+         // Leaving the window is not doing something in it.
+         if evs.iter().any(|e| !matches!(e, Ev::Focus(false))) {
+             c.used = Instant::now();
+diff --git a/src/core/keys.rs b/src/core/keys.rs
+index 862aefa..f4520b2 100644
+--- a/src/core/keys.rs
++++ b/src/core/keys.rs
+@@ -647,6 +647,15 @@ impl Core {
+                 return;
+             }
+             let (x, y) = ((m.x - r.x).clamp(0, r.w - 1), (m.y - r.y).clamp(0, r.h - 1));
++            let cell = (self.facts.cell_w as i32, self.facts.cell_h as i32);
++            if cell.0 > 0 && cell.1 > 0 && t.mode(Mode::MOUSE_PIXELS).unwrap_or(false) {
++                // The middle of the cell, where the terminal says no more.
++                let px = m.px.unwrap_or((m.x * cell.0 + cell.0 / 2, m.y * cell.1 + cell.1 / 2));
++                let at = |v: i32, from: i32, n: i32, c: i32| (v - from * c).clamp(0, n * c - 1);
++                let (x, y) = (at(px.0, r.x, r.w, cell.0), at(px.1, r.y, r.h, cell.1));
++                p.input.send(format!("\x1b[<{};{x};{y}{}", m.b, if m.press { 'M' } else { 'm' }).into_bytes());
++                return;
++            }
+             p.input.send(mouse_bytes(t.mode(Mode::MOUSE_SGR).unwrap_or(false), m.b, x, y, m.press));
+         } else if wheel && t.alt_screen().unwrap_or(false) && t.mode(Mode::ALT_SCROLL).unwrap_or(false) {
+             let key = if m.b & 1 == 0 { Key::ArrowUp } else { Key::ArrowDown };
+diff --git a/src/core/pane.rs b/src/core/pane.rs
+index 849eb55..71312dd 100644
+--- a/src/core/pane.rs
++++ b/src/core/pane.rs
+@@ -7,6 +7,7 @@ use crate::agents::{self, Session};
+ use crate::copy::Copy;
+ use crate::draw::{self, Drawn};
+ use crate::layout::PaneId;
++use crate::pictures::Pictures;
+ use crate::proc;
+ use crate::pty;
+ use crate::vt::{self, Coordinate, Point, StatusKind, StatusState, Terminal};
+@@ -178,6 +179,7 @@ pub struct Pane {
+     /// What the mouse is selecting, or has just copied. Not a mode: no key
+     /// goes to it.
+     pub(super) sel: Option<Copy>,
++    pub(super) pics: Pictures,
+     /// The first row shown while the view is not live (scrolled back, in
+     /// copy mode or while the mouse selects), followed by the library as output scrolls and old rows
+     /// are trimmed, so new output never moves what the owner is reading.
+@@ -230,6 +232,7 @@ impl Pane {
+     /// pane, so the last frame it finished is kept if another has begun.
+     pub(super) fn output(&mut self, b: &[u8], shown: bool) {
+         self.input.ready.set(true);
++        self.pics.feed(b);
+         // One read of the pty often has the end of a frame and the start of
+         // the next: that is the moment to look, or a program that draws all
+         // the time would be seen only when a hold runs out.
+@@ -357,6 +360,7 @@ impl Core {
+     pub(super) fn start_pane(&mut self, id: PaneId, name: String, argv: Vec<String>, run: Vec<String>, cwd: String, (cols, rows): (u16, u16)) -> Result<(), String> {
+         let mut term = Terminal::new(cols, rows).map_err(|e| format!("terminal: {e:?}"))?;
+         let _ = term.set_scrollback_max_lines(None);
++        let _ = term.no_pictures(); // ours go past it (pictures.rs)
+         let _ = term.set_scrollback_max_bytes(Some(self.cfg.scrollback_bytes));
+         // Every pane knows its own name and the socket, and says it can do
+         // 256 colours and true colour however the daemon was started.
+@@ -449,6 +453,7 @@ impl Core {
+                 exit: String::new(),
+                 copy: None,
+                 sel: None,
++                pics: Pictures::default(),
+                 hold: None,
+                 held_alt: false,
+                 msg: String::new(),
+diff --git a/src/core/render.rs b/src/core/render.rs
+index 2a58abb..512d983 100644
+--- a/src/core/render.rs
++++ b/src/core/render.rs
+@@ -11,8 +11,10 @@ use crate::input::Decoder;
+ use crate::layout::{self, PaneId};
+ use crate::look;
+ use crate::marks::Mark;
++use crate::pictures;
+ use crate::proto::frame;
+ use crate::stream::Sub;
++use crate::vt::Mode;
+ use std::time::{Duration, Instant};
+ 
+ /// Over this many bytes not yet read by a client, frames wait: the client
+@@ -63,6 +65,10 @@ pub(super) struct Client {
+     /// which colour of the line under the tabs.
+     pub(super) pictures: bool,
+     pub(super) logos: ((u32, u32), look::Rgb, Vec<Mark>),
++    /// The pictures of programs it has, by our number, and how much of each.
++    pub(super) pics: Vec<(u32, usize)>,
++    /// Its terminal says where the mouse is in pixels.
++    pub(super) pixels: bool,
+     /// Its own window, and the numbers last sent to it for the shader.
+     pub(super) win: fx::Win,
+     pub(super) sent: Vec<u32>,
+@@ -189,6 +195,36 @@ impl Core {
+                     cl.logos.2.push(m);
+                 }
+             }
++            // A program's picture goes out before the first frame that can show it
++            // and is taken back after the first that cannot.
++            if pictures {
++                let mut new = Vec::new();
++                for p in self.panes.values().filter(|p| p.drawn.is_some()).flat_map(|p| &p.pics.all) {
++                    let had = cl.pics.iter().position(|h| h.0 == p.ours);
++                    new.extend_from_slice(p.rest(had.map_or(0, |i| cl.pics[i].1)));
++                    match had {
++                        Some(i) => cl.pics[i].1 = p.ready(),
++                        None => cl.pics.push((p.ours, p.ready())),
++                    }
++                }
++                if !new.is_empty() {
++                    bytes = [new, bytes].concat();
++                }
++                cl.pics.retain(|h| {
++                    let there = self.panes.values().any(|p| p.pics.all.iter().any(|p| p.ours == h.0));
++                    if !there {
++                        bytes.extend_from_slice(pictures::delete(h.0).as_bytes());
++                    }
++                    there
++                });
++            }
++            // Only while a program in front asks for it: what is not finer than a
++            // cell stays as it always was. The second one brings cells back.
++            let fine = pictures && self.panes.values().any(|p| p.drawn.is_some() && p.term.mode(Mode::MOUSE_PIXELS).unwrap_or(false));
++            if fine != cl.pixels {
++                cl.pixels = fine;
++                bytes.extend_from_slice(if fine { b"\x1b[?1016h" } else { b"\x1b[?1016l\x1b[?1006h" });
++            }
+             // The window title names the tab in front; ST, not BEL, ends it.
+             if cl.title != title {
+                 bytes.extend_from_slice(format!("\x1b]2;{title}\x1b\\").as_bytes());
+@@ -506,7 +542,11 @@ impl Core {
+                 // The shader puts it to rest with the window too.
+                 let awake = if shader && !self.term_focus { 0.0 } else { lit };
+                 views.push(draw::PaneView { bx, focused, lit, awake, state, agent: agent_of(fg), prog, folder, msg, mode, exit, matches, picked });
+-                contents.push(p.drawn.as_ref().map(|d| d.cells.clone()).unwrap_or_default());
++                let mut rows = p.drawn.as_ref().map(|d| d.cells.clone()).unwrap_or_default();
++                if !p.pics.all.is_empty() {
++                    p.pics.place(&mut rows);
++                }
++                contents.push(rows);
+                 ids.push((id, bx, state, t.zoom == Some(id), p.drawn.as_ref().is_some_and(|d| d.neon())));
+                 if focused {
+                     scene.active = id;
+diff --git a/src/core/requests.rs b/src/core/requests.rs
+index d228bf4..d423d3a 100644
+--- a/src/core/requests.rs
++++ b/src/core/requests.rs
+@@ -382,7 +382,7 @@ impl Core {
+                 }
+                 let cell = r.facts.as_ref().map_or((0, 0), |f| (f.cell_w, f.cell_h));
+                 let win = Win { cols: r.cols.clamp(1, 1000) as u16, rows: r.rows.clamp(1, 1000) as u16, cell };
+-                self.ui.push(Client { sub, tty: r.tty.clone(), used: Instant::now(), dec, ascii: r.ascii, pane, prev: Vec::new(), cursor: None, title: String::new(), shader: r.shader, other_shader: r.other_shader, pictures: r.pictures, logos: Default::default(), win, sent: Vec::new(), drew: None });
++                self.ui.push(Client { sub, tty: r.tty.clone(), used: Instant::now(), dec, ascii: r.ascii, pane, prev: Vec::new(), cursor: None, title: String::new(), shader: r.shader, other_shader: r.other_shader, pictures: r.pictures, logos: Default::default(), pics: Vec::new(), pixels: false, win, sent: Vec::new(), drew: None });
+                 self.clients += 1;
+                 if pane.is_none() && self.tabs.is_empty() {
+                     let _ = self.open(None, Dir::H, "", Vec::new(), &r.cwd); // a first tab, where ph was run
+diff --git a/src/draw.rs b/src/draw.rs
+index c3be38c..802c6a9 100644
+--- a/src/draw.rs
++++ b/src/draw.rs
+@@ -19,6 +19,7 @@ use crate::fx;
+ use crate::layout::{self, Rect};
+ use crate::look::{self, Look, Rgb, bright, cycle, mix};
+ use crate::marks::{self, Mark};
++use crate::pictures;
+ use crate::rows;
+ use std::rc::Rc;
+ use crate::screen::sgr;
+@@ -168,14 +169,16 @@ pub fn read_pane(d: &mut Option<Drawn>, t: &mut Terminal) {
+                 continue;
+             }
+             let mut c = Cell { st: from.style(x), ..Default::default() };
+-            c.st.fg_color = sanitise(c.st.fg_color);
+-            c.st.bg_color = sanitise(c.st.bg_color);
+-            neon |= is_neon(c.st.fg_color) || is_neon(c.st.bg_color);
+             let wide = from.wide(x);
+             if matches!(wide, CellWide::Narrow | CellWide::Wide) {
+                 c.wide = wide == CellWide::Wide;
+                 (c.ch, c.more) = from.text(x);
+             }
++            if c.ch != marks::PLACE {
++                c.st.fg_color = sanitise(c.st.fg_color); // else it is the number of a picture
++            }
++            c.st.bg_color = sanitise(c.st.bg_color);
++            neon |= is_neon(c.st.fg_color) || is_neon(c.st.bg_color);
+             row.push(c);
+         }
+         if let Some(n) = d.neon.get_mut(y) {
+@@ -256,6 +259,9 @@ impl Rest {
+             c.st.fg_color = rgb(Mark { rest: true, ..m }.number());
+             return;
+         }
++        if is_picture(c) {
++            return;
++        }
+         let st = &mut c.st;
+         let less = |c: Rgb| rgb(mix((0, 0, 0), c, self.part));
+         let dim = |c: StyleColor| match c {
+@@ -443,6 +449,15 @@ fn logo_in(c: &Cell) -> Option<Mark> {
+     }
+ }
+ 
++pub fn is_logo(c: &Cell) -> bool {
++    logo_in(c).is_some()
++}
++
++/// Part of a picture that a program sent.
++fn is_picture(c: &Cell) -> bool {
++    matches!(c.st.fg_color, StyleColor::Rgb(r, g, b) if c.ch == marks::PLACE && pictures::is_ours((r, g, b)))
++}
++
+ /// Its colour. A grey logo is lighter than a grey word: it has less to show.
+ pub fn logo_ink(m: Mark) -> Rgb {
+     let state = STATES[m.state];
+@@ -614,6 +629,9 @@ fn dimmed(c: &Cell) -> Cell {
+         c => c,
+     };
+     let fg_color = logo_in(c).map_or_else(|| half(c.st.fg_color), |m| rgb(Mark { under: true, ..m }.number()));
++    if is_picture(c) {
++        return c.clone(); // its colour is its number, so a picture stays as bright as it is
++    }
+     let bg_color = half(c.st.bg_color);
+     let faint = c.st.faint || !matches!(fg_color, StyleColor::Rgb(..));
+     Cell { st: Style { fg_color, bg_color, faint, ..c.st }, ..c.clone() }
+@@ -1087,6 +1105,7 @@ pub fn diff(prev: &Grid, next: &Grid, pc: Option<&Cursor>, c: &Cursor, numbers:
+                         other = logo_char(cell, m);
+                         cell = &other;
+                     }
++                    (None, Some(_)) if is_picture(cell) => {}
+                     // Selected, or some program's: there is no such picture.
+                     (None, _) => {
+                         other = Cell { st: cell.st, ..Default::default() };
+diff --git a/src/input.rs b/src/input.rs
+index 4d859a0..4d83252 100644
+--- a/src/input.rs
++++ b/src/input.rs
+@@ -21,6 +21,8 @@ pub struct MouseEv {
+     pub b: u32,
+     pub x: i32,
+     pub y: i32,
++    /// Where in the window in pixels, if the client's terminal was asked for that.
++    pub px: Option<(i32, i32)>,
+     pub press: bool,
+ }
+ 
+@@ -332,7 +334,7 @@ impl Decoder {
+             if n.len() != 3 {
+                 return Some(vec![Ev::Other]);
+             }
+-            return Some(vec![Ev::Mouse(MouseEv { b: n[0].max(0) as u32, x: n[1] - 1, y: n[2] - 1, press: fin == b'M' })]);
++            return Some(vec![Ev::Mouse(MouseEv { b: n[0].max(0) as u32, x: n[1] - 1, y: n[2] - 1, px: None, press: fin == b'M' })]);
+         }
+         if params.is_empty() && (fin == b'I' || fin == b'O') {
+             return Some(vec![Ev::Focus(fin == b'I')]);
+diff --git a/src/main.rs b/src/main.rs
+index 385af04..6750922 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -13,6 +13,7 @@ mod layout;
+ mod look;
+ mod marks;
+ mod notify;
++mod pictures;
+ mod proc;
+ mod proto;
+ mod pty;
+@@ -23,6 +24,7 @@ mod server;
+ mod setup;
+ mod stream;
+ mod temp;
++mod view;
+ mod vt;
+ 
+ use serde_json::{Value, json};
+@@ -295,6 +297,7 @@ fn main() {
+         "notify" => say(notify::cli::run(&a[1..])),
+         "close" if a.len() > 1 => a[1..].iter().map(|p| quiet(json!({"op": "kill", "pane": client::pane(p)}))).max().unwrap_or(0),
+         "keep" => say(find::keep(&a[1..])),
++        "view" if a.len() > 1 => say(view::view(&a[1..])),
+         "tmp" => match (arg(1).as_str(), &a[a.len().min(2)..]) {
+             ("" | "list", rest) => say(find::tmp_list(rest)),
+             ("restore", rest) => told(find::tmp_restore(&without_json(rest)), json, "pane"),
+diff --git a/src/pictures.rs b/src/pictures.rs
+new file mode 100644
+index 0000000..8184561
+--- /dev/null
++++ b/src/pictures.rs
+@@ -0,0 +1,171 @@
++// Pictures that the programs in panes send by the kitty graphics protocol, kept
++// for the terminals of those who watch. Only pictures that placeholder
++// characters stand for: ph moves, covers and clips those like text, while any
++// other lands where the cursor of the whole window is, so it is dropped. Not
++// here: ph's own logos (marks.rs), and which client has got what (render.rs).
++use crate::marks::PLACE;
++use std::sync::atomic::{AtomicU32, Ordering};
++
++/// The longest command: the protocol has 4096 bytes of data in one at most.
++const LONGEST: usize = 8 << 10;
++/// Most that one pane may have kept, so that no program can fill the daemon.
++/// What it names by a file counts as the name.
++const MOST: usize = 64 << 20;
++/// Our numbers are 0x60_0000 to 0x7f_ffff. None is a logo's, whose red is 80.
++const FIRST: u32 = 0x60_0000;
++static NEXT: AtomicU32 = AtomicU32::new(0);
++
++pub struct Picture {
++    /// The number the program gave it, and ours, which no other pane has.
++    theirs: u32,
++    pub ours: u32,
++    /// The commands that make a terminal show it, whole ones up to `ready`.
++    bytes: Vec<u8>,
++    ready: usize,
++}
++
++impl Picture {
++    /// What a terminal that has the first `had` bytes still lacks.
++    pub fn rest(&self, had: usize) -> &[u8] {
++        &self.bytes[had.min(self.ready)..self.ready]
++    }
++    pub fn ready(&self) -> usize {
++        self.ready
++    }
++}
++
++#[derive(Default)]
++pub struct Pictures {
++    /// A command that is still coming in: one can take many reads.
++    apc: Vec<u8>,
++    /// Pieces of the last picture follow.
++    open: bool,
++    pub all: Vec<Picture>,
++}
++
++impl Pictures {
++    /// Look for commands in what a program prints. Nearly nothing for one that
++    /// sends none.
++    pub fn feed(&mut self, mut b: &[u8]) {
++        while let Some(&c) = b.first() {
++            if self.apc.is_empty() {
++                let Some(at) = b.iter().position(|c| *c == 0x1b) else { return };
++                b = &b[at..];
++            } else if self.apc.len() < 3 && c != b"\x1b_G"[self.apc.len()] {
++                self.apc.clear();
++                continue;
++            }
++            self.apc.push(b[0]);
++            b = &b[1..];
++            if self.apc.ends_with(b"\x1b\\") {
++                let apc = std::mem::take(&mut self.apc);
++                self.command(&apc[3..apc.len() - 2]);
++            } else if self.apc.len() > LONGEST {
++                self.apc.clear();
++                self.open = false;
++            }
++        }
++    }
++
++    fn command(&mut self, c: &[u8]) {
++        let end = c.iter().position(|c| *c == b';').unwrap_or(c.len());
++        let Ok(head) = std::str::from_utf8(&c[..end]) else { return };
++        let keys: Vec<(&str, &str)> = head.split(',').filter_map(|k| k.split_once('=')).collect();
++        let key = |k: &str| keys.iter().find(|x| x.0 == k).map(|x| x.1);
++        let more = key("m") == Some("1");
++        let id = key("i").and_then(|i| i.parse::<u32>().ok()).filter(|i| *i > 0);
++        if self.open && id.is_none() && key("a").is_none() {
++            if let Some(p) = self.all.last_mut() {
++                p.add(&format!("q=2,m={}", more as u8), &c[end..], !more);
++            }
++            self.open = more;
++            self.limit();
++            return;
++        }
++        let placed = key("U") == Some("1");
++        match (key("a").unwrap_or("t"), id) {
++            ("t", Some(id)) => self.new_picture(id, &keys, &c[end..], more),
++            ("T", Some(id)) if placed => self.new_picture(id, &keys, &c[end..], more),
++            ("p", Some(id)) if placed => {
++                if let Some(p) = self.all.iter_mut().find(|p| p.theirs == id) {
++                    p.add(&p.named(&keys), b"", true);
++                }
++            }
++            ("d", id) => match (key("d").unwrap_or("a"), id) {
++                ("a" | "A", _) => self.all.clear(),
++                ("i" | "I", Some(id)) => self.all.retain(|p| p.theirs != id),
++                _ => {}
++            },
++            _ => {}
++        }
++    }
++
++    fn new_picture(&mut self, theirs: u32, keys: &[(&str, &str)], data: &[u8], more: bool) {
++        self.all.retain(|p| p.theirs != theirs);
++        let ours = FIRST + NEXT.fetch_add(1, Ordering::Relaxed) % FIRST_TO_LAST;
++        let mut p = Picture { theirs, ours, bytes: Vec::new(), ready: 0 };
++        p.add(&p.named(keys), data, !more);
++        self.all.push(p);
++        self.open = more;
++        self.limit();
++    }
++
++    fn limit(&mut self) {
++        while self.all.iter().map(|p| p.bytes.len()).sum::<usize>() > MOST {
++            self.all.remove(0);
++            self.open &= !self.all.is_empty();
++        }
++    }
++
++    /// Give the placeholders in a pane's rows our numbers. One that names no
++    /// picture is a blank, or it could show that of another pane.
++    pub fn place(&self, rows: &mut crate::draw::Grid) {
++        use crate::vt::StyleColor;
++        for row in rows.iter_mut().filter(|r| r.iter().any(|c| c.ch == PLACE)) {
++            for c in std::rc::Rc::make_mut(row).iter_mut().filter(|c| c.ch == PLACE && !crate::draw::is_logo(c)) {
++                let id = match c.st.fg_color {
++                    StyleColor::Rgb(r, g, b) => u32::from_be_bytes([0, r, g, b]),
++                    StyleColor::Palette(i) => i as u32,
++                    StyleColor::None => 0,
++                };
++                match self.all.iter().find(|p| p.theirs == id) {
++                    Some(p) => {
++                        let [_, r, g, b] = p.ours.to_be_bytes();
++                        (c.st.fg_color, c.st.underline) = (StyleColor::Rgb(r, g, b), false);
++                    }
++                    None => (c.ch, c.more) = ('\0', None),
++                }
++            }
++        }
++    }
++}
++
++const FIRST_TO_LAST: u32 = 0x20_0000;
++
++/// Whether a colour is one of our numbers.
++pub fn is_ours(c: (u8, u8, u8)) -> bool {
++    (FIRST..FIRST + FIRST_TO_LAST).contains(&u32::from_be_bytes([0, c.0, c.1, c.2]))
++}
++
++/// Take a picture away from a terminal.
++pub fn delete(ours: u32) -> String {
++    format!("\x1b_Ga=d,d=I,i={ours},q=2\x1b\\")
++}
++
++impl Picture {
++    /// The program's keys with our number, and no answer asked for: it would
++    /// come to the client, as typing.
++    fn named(&self, keys: &[(&str, &str)]) -> String {
++        let rest: String = keys.iter().filter(|k| !matches!(k.0, "i" | "I" | "q" | "p")).map(|(k, v)| format!(",{k}={v}")).collect();
++        format!("i={},q=2{rest}", self.ours)
++    }
++
++    fn add(&mut self, keys: &str, data: &[u8], whole: bool) {
++        for part in [b"\x1b_G", keys.as_bytes(), data, b"\x1b\\"] {
++            self.bytes.extend_from_slice(part);
++        }
++        if whole {
++            self.ready = self.bytes.len();
++        }
++    }
++}
+diff --git a/src/rows.rs b/src/rows.rs
+index cafbcd2..f98464f 100644
+--- a/src/rows.rs
++++ b/src/rows.rs
+@@ -199,6 +199,7 @@ pub const COMMANDS: &[Command] = &[
+     c(LOOK, "ls", "the tabs and their panes, laid out for a person", r#"[{"pane":"p2","tab":1,"tab_name":"shop","program":"claude","shell":false,"folder":"/path","state":"blocked","kind":"permission","message":"Bash: make","session":"<id>","parent":"p1","focused":false,"zoomed":false,"temporary":false}]"#, "every pane: its tab, program, folder, state, and what its agent asks or does. With --json also the pane whose command opened it (parent, empty if that was none), and whether its shell waits for a command (shell)"),
+     c(OPEN, "new [--right [PANE] | --below [PANE]] [-c DIR] [-n NAME] [COMMAND ARGS...]", PANE, PANE_JSON, "a pane in DIR (default: here) running COMMAND (default: your shell), in a new tab, or right of or below PANE (default: this one). Its own options come before COMMAND; -- ends them"),
+     c(OPEN, "popup [--size 80x80] [--at 50x50] [--title TEXT] [-c DIR] [COMMAND ARGS...]", PANE, PANE_JSON, "a pane that floats over the tab in front and takes the keys until COMMAND ends (default: your shell) or Escape closes it. Size and place in percent. One at a time"),
++    c(OPEN, "view --rich FILE [--wait]", "the pane's name; with --wait the notes he left, each with its line", "", "a Markdown or HTML file as a page, in a popup over what is in front, for him to read. With --wait it returns when he closes it. Needs Ghostty"),
+     c(TYPE, "send <pane> [TEXT] [--key KEY]... [--enter]", "", "", "type TEXT into a pane, then press the keys, then Enter with --enter. KEY is Enter, Escape, Tab, Space, Backspace, Up, Down, Left, Right, Home, End, PageUp, PageDown or a character, with C-, M- or S- before it: C-c, S-Tab"),
+     c(TYPE, "read <pane> [--history]", "the text", r#"{"text":"..."}"#, "the pane's visible text (--history: scrollback too)"),
+     c(TYPE, "wait <pane>... [--state S[,S2]] [--text TEXT] [--any | --all] [--timeout SECS]", "the state or the text that ended it; with several panes a line for each, its name first", r#"[{"pane":"p5","state":"done","text":false,"ok":true}]"#, "wait until one of the panes (--all: every one) is in one of the states (default: done,blocked,error), or has TEXT on its screen. The states are those of ph ls: working blocked done idle error unknown none. After ph send it waits for what comes of that, not for the state from before. It ends at once, with exit 1, if a pane is closed, its agent quit or its program failed; and on the timeout"),
+diff --git a/src/view.rs b/src/view.rs
+new file mode 100644
+index 0000000..6524251
+--- /dev/null
++++ b/src/view.rs
+@@ -0,0 +1,44 @@
++// `ph view`: a file to read over what is in front, in a popup. What draws the
++// page is a program of its own, ph-view (the crate in view/), so that neither ph
++// nor its daemon has WebKit or a layout of text in it. Not here: passing its
++// pictures on (pictures.rs).
++use crate::{client, look};
++use serde_json::json;
++use std::path::PathBuf;
++
++/// In ph's own folder, where `make dev-reinstall` puts it, or beside ph.
++fn viewer() -> Option<PathBuf> {
++    let beside = std::env::current_exe().ok().map(|e| e.with_file_name("ph-view"));
++    std::env::var_os("PH_VIEW_BIN").map(PathBuf::from).into_iter().chain([PathBuf::from(client::dir()).join("ph-view")]).chain(beside).find(|p| p.is_file())
++}
++
++pub fn view(a: &[String]) -> Result<String, String> {
++    let flag = |f: &str| a.iter().any(|w| w == f);
++    let file = a.iter().find(|w| !w.starts_with("--")).ok_or("which file?")?;
++    if !flag("--rich") {
++        return Err("only ph view --rich FILE is built (a spike)".into());
++    }
++    let path = std::fs::canonicalize(file).map_err(|e| format!("{file}: {e}"))?;
++    let viewer = viewer().ok_or("no ph-view in ph's folder or beside ph; make dev-reinstall puts it there")?;
++    let mut l = look::Look::default();
++    let _ = l.change(&format!("theme={}", crate::find::theme()));
++    let theme: Vec<String> = l.theme().iter().map(|c| format!("{:02x}{:02x}{:02x}", c.0, c.1, c.2)).collect();
++    let notes = std::env::temp_dir().join(format!("ph-notes-{}", std::process::id()));
++    let mut argv = vec!["env".to_string(), format!("PH_VIEW_THEME={}", theme.join(",")), format!("PH_VIEW_NOTES={}", notes.display())];
++    // The daemon has not the environment of this shell.
++    argv.extend(["PH_VIEW_LOG", "PH_VIEW_OPEN"].iter().filter_map(|k| Some(format!("{k}={}", std::env::var(k).ok()?))));
++    argv.push(viewer.display().to_string());
++    argv.extend(flag("--webkit").then(|| "--webkit".to_string()));
++    argv.push(path.display().to_string());
++    let cwd = std::env::current_dir().map_or(String::new(), |d| d.display().to_string());
++    let me = client::my_pane();
++    let pane = client::ask(&me, json!({"op": "popup", "cwd": cwd, "size": "90x92", "title": file, "argv": argv}))?;
++    if !flag("--wait") {
++        return Ok(pane);
++    }
++    // It ends when the pane is closed, however that is: an error, for ph wait.
++    let _ = client::ask(&me, json!({"op": "wait", "panes": [pane], "state": "closed", "text": ""}));
++    let said = std::fs::read_to_string(&notes).unwrap_or_else(|_| "closed without notes".into());
++    let _ = std::fs::remove_file(&notes);
++    Ok(said.trim_end().into())
++}
+diff --git a/src/vt.rs b/src/vt.rs
+index e3efc91..a551be8 100644
+--- a/src/vt.rs
++++ b/src/vt.rs
+@@ -277,6 +277,7 @@ impl Mode {
+     pub const BRACKETED_PASTE: Mode = Mode(2004);
+     pub const FOCUS_EVENTS: Mode = Mode(1004);
+     pub const MOUSE_SGR: Mode = Mode(1006);
++    pub const MOUSE_PIXELS: Mode = Mode(1016);
+     pub const ALT_SCROLL: Mode = Mode(1007);
+     pub const MOUSE_BUTTON: Mode = Mode(1002);
+     pub const MOUSE_ANY: Mode = Mode(1003);
+@@ -333,6 +334,13 @@ impl Terminal {
+         self.set(ffi::GhosttyTerminalOption::GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_BYTES, &v as *const usize as *const _)
+     }
+ 
++    /// Keep no pictures, and answer no program that sends or asks for one. The
++    /// library would hold a second copy of each, and say yes to a program whose
++    /// pictures need the window's own cursor, which nobody would see.
++    pub fn no_pictures(&mut self) -> Result<()> {
++        self.set(ffi::GhosttyTerminalOption::GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_STORAGE_LIMIT, &0u64 as *const u64 as *const _)
++    }
++
+     /// The default foreground, background and cursor colours and the 256
+     /// colour palette, as programs that ask for them should be told: the
+     /// owner's own terminal's (`None` leaves a colour as it is).
+diff --git a/tests/workflows/i01-pictures.wf b/tests/workflows/i01-pictures.wf
+new file mode 100644
+index 0000000..84dac1f
+--- /dev/null
++++ b/tests/workflows/i01-pictures.wf
+@@ -0,0 +1,40 @@
++# A picture that a program sends for placeholder characters goes to the terminal
++# with a number of ph's own, so two programs that use the same one do not meet.
++# One that would land at the window's cursor is dropped, and so are characters
++# that name no picture of their pane. A window that comes later gets them too, and
++# a pane that closes takes its own away.
++ref: own
++newtab A /bin/sh
++split A h B /bin/sh
++term G 160 40 +shader
++expect clients=1 G.programs= tabs=1
++# Data in two pieces, then its place, and its two characters in the colour 0,1,5.
++write show.sh "printf '\\033_Ga=t,i=261,f=32,s=1,v=1,m=1;%s\\033\\\\' $1; printf '\\033_Gm=0;%s\\033\\\\' $2\nprintf '\\033_Ga=p,U=1,i=261,c=2,r=1\\033\\\\'\nprintf '\\n\\033[38;2;0;1;5m\\364\\216\\273\\256\\314\\205\\314\\205\\364\\216\\273\\256\\314\\205\\314\\215\\033[0m here\\n'"
++write lost.sh "printf '\\033_Ga=T,f=32,s=1,v=1;LOST\\033\\\\'\nprintf '\\033[38;2;0;1;6m\\364\\216\\273\\256\\314\\205\\314\\205\\033[0m none\\n'"
++write bye.sh "printf '\\033_Ga=d,d=I,i=261\\033\\\\'"
++say A sh show.sh AAAA BBBB
++expect A.text~="here" G.programs="AAAABBBB" G.screen~="􎻮"
++say B sh show.sh CCCC DDDD
++expect B.text~="here" G.programs="AAAABBBB, CCCCDDDD"
++say B sh lost.sh
++expect B.text~="none" G.programs="AAAABBBB, CCCCDDDD" G.screen!~="LOST"
++# A window that comes later has them all, one that shows no pictures has none.
++term H 160 40 +shader
++expect clients=2 H.programs="AAAABBBB, CCCCDDDD"
++samescreen G H
++term I 160 40
++expect clients=3 I.programs= I.screen!~="􎻮"
++# Another picture under the same number takes the place of the first.
++say A sh show.sh EEEE FFFF
++expect G.programs="CCCCDDDD, EEEEFFFF" H.programs="CCCCDDDD, EEEEFFFF"
++# Behind another tab they stay, and a pane there sends its own when it comes to the front.
++newtab C /bin/sh
++expect tabs=2 G.programs="CCCCDDDD, EEEEFFFF"
++say C sh show.sh GGGG HHHH
++expect G.programs="CCCCDDDD, EEEEFFFF, GGGGHHHH"
++say C sh bye.sh
++expect G.programs="CCCCDDDD, EEEEFFFF" H.programs="CCCCDDDD, EEEEFFFF"
++kill B
++expect G.programs="EEEEFFFF" H.programs="EEEEFFFF"
++kill A
++expect G.programs= H.programs=
+diff --git a/tests/workflows/i02-mouse-pixels.wf b/tests/workflows/i02-mouse-pixels.wf
+new file mode 100644
+index 0000000..e87b960
+--- /dev/null
++++ b/tests/workflows/i02-mouse-pixels.wf
+@@ -0,0 +1,17 @@
++# A program that asks where the mouse is in pixels (mode 1016) gets that, counted
++# from the corner of its own pane. The terminal is asked for pixels only while
++# such a program is in front, and where a terminal has none the program gets the
++# middle of the cell.
++ref: own
++term G 160 40 +shader
++newtab P /bin/sh
++phrun X popup --title over /bin/sh
++expect clients=1 popup=p3 G.modes!~="1016"
++say p3 stty raw -echo; printf '\033[?1002h\033[?1006h\033[?1016h'; printf ready; cat -v
++expect p3.text~="ready" p3.pos=17,6
++sleep 100
++# The box starts at column 17 and row 6, and a cell here is 16 by 33 pixels.
++termraw G "\x1b[<0;280;205M\x1b[<0;281;207m"
++expect p3.text~="[<0;8;7M" p3.text~="[<0;9;9m"
++kill p3
++expect popup=
+diff --git a/tools/runner/src/bin/runner/term.rs b/tools/runner/src/bin/runner/term.rs
+index 17a8ca4..c084b4c 100644
+--- a/tools/runner/src/bin/runner/term.rs
++++ b/tools/runner/src/bin/runner/term.rs
+@@ -29,13 +29,15 @@
+ // N.clip (the last clipboard write, OSC 52, decoded), N.frames (synchronised updates so far), N.quiet (ms since the
+ // client last wrote anything), N.logos.Y (the logos in a row, as `claude idle,
+ // codex blocked`), N.pictures (those sent to the terminal, and
+-// how many of them more than once) and N.fx.*, what a shader would read in the
++// how many of them more than once), N.programs (the pictures of programs that
++// the terminal has now, each as its data) and N.fx.*, what a shader would read in the
+ // terminal's palette (docs/protocol.md section 10, see fx_keys).
+ use crate::daemon::{Daemon, Keys, Proc, SOCK_N, env_or, sleep_ms, sock_prefix};
+ use crate::proto::Snap;
+ use crate::wf::{Step, outer_key, settle};
+ use ph_tools::{b64_decode, lossy, quote};
+ use serde_json::Value;
++use std::collections::BTreeMap;
+ use std::ffi::CStr;
+ use std::fs::{File, OpenOptions};
+ use std::io::{self, Read, Write};
+@@ -154,20 +156,43 @@ fn logo(n: u32) -> Option<String> {
+ }
+ 
+ /// The logos in a row, from its characters and the colours of its cells.
+-fn logos(row: &str, styles: &[Value]) -> Vec<String> {
++fn logos(row: &str, styles: &[Value], held: &BTreeMap<u32, String>) -> Vec<String> {
+     let (mut out, mut x, mut it) = (Vec::new(), 0, row.chars().peekable());
+     while let Some(c) = it.next() {
+         let marks: String = std::iter::from_fn(|| it.next_if(|c| combines(*c))).collect();
+         if c == '\u{10eeee}' && marks == "\u{305}\u{305}" {
+             let sgr = styles.get(x).and_then(|s| s.as_str()).unwrap_or("");
+             let n = sgr.split("38;2;").nth(1).map(|c| c.split([';', 'm']).take(3).fold(0, |n, v| n << 8 | v.parse::<u32>().unwrap_or(0)));
+-            out.push(n.and_then(logo).unwrap_or("?".into()));
++            let of_program = |n| held.get(&n).map(|d| format!("picture {d}"));
++            out.push(n.and_then(|n| logo(n).or_else(|| of_program(n))).unwrap_or("?".into()));
+         }
+         x += 1 + wide(c) as usize;
+     }
+     out
+ }
+ 
++/// The pictures of programs (src/pictures.rs) that the terminal has now: the
++/// number of each and its data as sent. One that is not in place has a `-` before.
++fn held(out: &[u8]) -> BTreeMap<u32, String> {
++    let (mut all, mut last) = (BTreeMap::new(), 0);
++    for c in lossy(out).split("\x1b_G").skip(1).filter_map(|c| c.split_once("\x1b\\")) {
++        let (head, data) = c.0.split_once(';').unwrap_or((c.0, ""));
++        let key = |k: &str| head.split(',').find_map(|w| w.strip_prefix(k)?.strip_prefix('='));
++        let id = key("i").and_then(|i| i.parse().ok()).unwrap_or(last);
++        last = id;
++        if !(0x60_0000..0x80_0000).contains(&id) {
++            continue;
++        }
++        match key("a") {
++            Some("t") => drop(all.insert(id, format!("-{data}"))),
++            Some("p") => drop(all.entry(id).and_modify(|d| *d = d.trim_start_matches('-').into())),
++            Some("d") => drop(all.remove(&id)),
++            _ => drop(all.entry(id).and_modify(|d| d.push_str(data))),
++        }
++    }
++    all
++}
++
+ /// The pictures that were sent, in their order, each with its size in pixels and
+ /// how much of that is not left clear.
+ fn pictures(out: &[u8]) -> Vec<String> {
+@@ -415,8 +440,10 @@ impl Term {
+         let text = |v: &Value| v.as_str().unwrap_or("").to_string();
+         let rows: Vec<String> = list(&v["rows"]).iter().map(text).collect();
+         m.insert(format!("{name}.screen"), rows.join("\n"));
++        let held = held(&self.seen.lock().unwrap().out);
++        m.insert(format!("{name}.programs"), held.values().cloned().collect::<Vec<_>>().join(", "));
+         for (y, r) in rows.into_iter().enumerate() {
+-            m.insert(format!("{name}.logos.{y}"), logos(&r, &list(&v["styles"][y])).join(", "));
++            m.insert(format!("{name}.logos.{y}"), logos(&r, &list(&v["styles"][y]), &held).join(", "));
+             m.insert(format!("{name}.row.{y}"), r);
+         }
+         for (y, r) in list(&v["styles"]).iter().enumerate() {
+@@ -577,7 +604,7 @@ impl Daemon {
+             t.keys(name, &mut m);
+             let screen: Vec<Vec<char>> = (0..rows).map(|y| m.get(&format!("{name}.row.{y}")).map_or(Vec::new(), |r| r.chars().filter(|c| !combines(*c)).flat_map(|c| [Some(c), wide(c).then_some(' ')]).flatten().collect())).collect();
+             let sent = m.get(&format!("{name}.pictures")).cloned().unwrap_or_default();
+-            for l in (0..rows).filter_map(|y| m.get(&format!("{name}.logos.{y}"))).flat_map(|l| l.split(", ")).filter(|l| !l.is_empty()) {
++            for l in (0..rows).filter_map(|y| m.get(&format!("{name}.logos.{y}"))).flat_map(|l| l.split(", ")).filter(|l| !l.is_empty() && !l.starts_with("picture ")) {
+                 if !sent.split(", ").any(|s| s.rsplit_once(' ').is_some_and(|s| s.0 == l)) {
+                     bad.push(format!("client {name}: the logo {l:?} is shown and its picture was not sent"));
+                 }
+diff --git a/view/Cargo.lock b/view/Cargo.lock
+new file mode 100644
+index 0000000..9eb4600
+--- /dev/null
++++ b/view/Cargo.lock
+@@ -0,0 +1,399 @@
++# This file is automatically @generated by Cargo.
++# It is not intended for manual editing.
++version = 4
++
++[[package]]
++name = "base64"
++version = "0.22.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
++
++[[package]]
++name = "bitflags"
++version = "2.13.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
++
++[[package]]
++name = "block2"
++version = "0.6.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "cdeb9d870516001442e364c5220d3574d2da8dc765554b4a617230d33fa58ef5"
++dependencies = [
++ "objc2",
++]
++
++[[package]]
++name = "dispatch2"
++version = "0.3.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "1e0e367e4e7da84520dedcac1901e4da967309406d1e51017ae1abfb97adbd38"
++dependencies = [
++ "bitflags",
++ "objc2",
++]
++
++[[package]]
++name = "itoa"
++version = "1.0.19"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
++
++[[package]]
++name = "libc"
++version = "0.2.192"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
++
++[[package]]
++name = "memchr"
++version = "2.8.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
++
++[[package]]
++name = "objc2"
++version = "0.6.5"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "08849bbd4767dfae9457696856ae1c84fe4e0281bbe4a7abff2d0e06fb7981f8"
++dependencies = [
++ "objc2-encode",
++]
++
++[[package]]
++name = "objc2-app-kit"
++version = "0.3.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "d49e936b501e5c5bf01fda3a9452ff86dc3ea98ad5f283e1455153142d97518c"
++dependencies = [
++ "bitflags",
++ "block2",
++ "libc",
++ "objc2",
++ "objc2-cloud-kit",
++ "objc2-core-data",
++ "objc2-core-foundation",
++ "objc2-core-graphics",
++ "objc2-core-image",
++ "objc2-core-text",
++ "objc2-core-video",
++ "objc2-foundation",
++ "objc2-quartz-core",
++]
++
++[[package]]
++name = "objc2-cloud-kit"
++version = "0.3.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "73ad74d880bb43877038da939b7427bba67e9dd42004a18b809ba7d87cee241c"
++dependencies = [
++ "bitflags",
++ "objc2",
++ "objc2-foundation",
++]
++
++[[package]]
++name = "objc2-core-data"
++version = "0.3.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "0b402a653efbb5e82ce4df10683b6b28027616a2715e90009947d50b8dd298fa"
++dependencies = [
++ "bitflags",
++ "objc2",
++ "objc2-foundation",
++]
++
++[[package]]
++name = "objc2-core-foundation"
++version = "0.3.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "2a180dd8642fa45cdb7dd721cd4c11b1cadd4929ce112ebd8b9f5803cc79d536"
++dependencies = [
++ "bitflags",
++ "block2",
++ "dispatch2",
++ "libc",
++ "objc2",
++]
++
++[[package]]
++name = "objc2-core-graphics"
++version = "0.3.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "e022c9d066895efa1345f8e33e584b9f958da2fd4cd116792e15e07e4720a807"
++dependencies = [
++ "bitflags",
++ "block2",
++ "dispatch2",
++ "libc",
++ "objc2",
++ "objc2-core-foundation",
++ "objc2-io-surface",
++ "objc2-metal",
++]
++
++[[package]]
++name = "objc2-core-image"
++version = "0.3.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "e5d563b38d2b97209f8e861173de434bd0214cf020e3423a52624cd1d989f006"
++dependencies = [
++ "objc2",
++ "objc2-foundation",
++]
++
++[[package]]
++name = "objc2-core-text"
++version = "0.3.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "0cde0dfb48d25d2b4862161a4d5fcc0e3c24367869ad306b0c9ec0073bfed92d"
++dependencies = [
++ "bitflags",
++ "block2",
++ "libc",
++ "objc2",
++ "objc2-core-foundation",
++ "objc2-core-graphics",
++]
++
++[[package]]
++name = "objc2-core-video"
++version = "0.3.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "d425caf1df73233f29fd8a5c3e5edbc30d2d4307870f802d18f00d83dc5141a6"
++dependencies = [
++ "bitflags",
++ "objc2",
++ "objc2-core-foundation",
++ "objc2-core-graphics",
++ "objc2-io-surface",
++]
++
++[[package]]
++name = "objc2-encode"
++version = "4.1.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "ef25abbcd74fb2609453eb695bd2f860d389e457f67dc17cafc8b8cbc89d0c33"
++
++[[package]]
++name = "objc2-foundation"
++version = "0.3.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "e3e0adef53c21f888deb4fa59fc59f7eb17404926ee8a6f59f5df0fd7f9f3272"
++dependencies = [
++ "bitflags",
++ "block2",
++ "libc",
++ "objc2",
++ "objc2-core-foundation",
++]
++
++[[package]]
++name = "objc2-image-io"
++version = "0.3.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "32b0446e98cf4a784cc7a0177715ff317eeaa8463841c616cfc78aa4f953c4ea"
++dependencies = [
++ "block2",
++ "objc2",
++ "objc2-core-foundation",
++ "objc2-core-graphics",
++]
++
++[[package]]
++name = "objc2-io-surface"
++version = "0.3.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "180788110936d59bab6bd83b6060ffdfffb3b922ba1396b312ae795e1de9d81d"
++dependencies = [
++ "bitflags",
++ "objc2",
++ "objc2-core-foundation",
++]
++
++[[package]]
++name = "objc2-javascript-core"
++version = "0.3.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "2a1e6550c4caed348956ce3370c9ffeca70bb1dbed4fa96112e7c6170e074586"
++dependencies = [
++ "objc2",
++ "objc2-core-foundation",
++]
++
++[[package]]
++name = "objc2-metal"
++version = "0.3.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "a0125f776a10d00af4152d74616409f0d4a2053a6f57fa5b7d6aa2854ac04794"
++dependencies = [
++ "bitflags",
++ "objc2",
++ "objc2-foundation",
++]
++
++[[package]]
++name = "objc2-quartz-core"
++version = "0.3.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "96c1358452b371bf9f104e21ec536d37a650eb10f7ee379fff67d2e08d537f1f"
++dependencies = [
++ "bitflags",
++ "objc2",
++ "objc2-foundation",
++]
++
++[[package]]
++name = "objc2-security"
++version = "0.3.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "709fe137109bd1e8b5a99390f77a7d8b2961dafc1a1c5db8f2e60329ad6d895a"
++dependencies = [
++ "bitflags",
++ "objc2",
++ "objc2-core-foundation",
++]
++
++[[package]]
++name = "objc2-web-kit"
++version = "0.3.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "b2e5aaab980c433cf470df9d7af96a7b46a9d892d521a2cbbb2f8a4c16751e7f"
++dependencies = [
++ "bitflags",
++ "block2",
++ "objc2",
++ "objc2-app-kit",
++ "objc2-core-foundation",
++ "objc2-foundation",
++ "objc2-javascript-core",
++ "objc2-security",
++]
++
++[[package]]
++name = "ph-view"
++version = "0.0.0"
++dependencies = [
++ "base64",
++ "block2",
++ "libc",
++ "objc2",
++ "objc2-app-kit",
++ "objc2-core-foundation",
++ "objc2-core-graphics",
++ "objc2-core-text",
++ "objc2-foundation",
++ "objc2-image-io",
++ "objc2-web-kit",
++ "pulldown-cmark",
++ "serde",
++ "serde_json",
++]
++
++[[package]]
++name = "proc-macro2"
++version = "1.0.107"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
++dependencies = [
++ "unicode-ident",
++]
++
++[[package]]
++name = "pulldown-cmark"
++version = "0.13.6"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "3db2be46835f013dd3f4fa7f5f7402c537787b54ebb6fe2b94bbdd7e2669bb7b"
++dependencies = [
++ "bitflags",
++ "memchr",
++ "pulldown-cmark-escape",
++ "unicase",
++]
++
++[[package]]
++name = "pulldown-cmark-escape"
++version = "0.11.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "007d8adb5ddab6f8e3f491ac63566a7d5002cc7ed73901f72057943fa71ae1ae"
++
++[[package]]
++name = "quote"
++version = "1.0.47"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001"
++dependencies = [
++ "proc-macro2",
++]
++
++[[package]]
++name = "serde"
++version = "1.0.230"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9"
++dependencies = [
++ "serde_core",
++ "serde_derive",
++]
++
++[[package]]
++name = "serde_core"
++version = "1.0.230"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "10d1b8f4d9b0d838d1d99669695e4f1624eee663c864b8082bf19e9ee97d9d28"
++dependencies = [
++ "serde_derive",
++]
++
++[[package]]
++name = "serde_derive"
++version = "1.0.230"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e"
++dependencies = [
++ "proc-macro2",
++ "quote",
++ "syn",
++]
++
++[[package]]
++name = "serde_json"
++version = "1.0.157"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
++dependencies = [
++ "itoa",
++ "memchr",
++ "serde",
++ "serde_core",
++ "zmij",
++]
++
++[[package]]
++name = "syn"
++version = "3.0.10"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "4ae9ccbea3a7b0b09443036490c8f34a8b1b760fd345e5c0dae0aac718faea79"
++dependencies = [
++ "proc-macro2",
++ "quote",
++ "unicode-ident",
++]
++
++[[package]]
++name = "unicase"
++version = "2.10.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "357cc3acc6a036009fd6c973ed009037c732d60d0b4f6c673e9041497482a28f"
++
++[[package]]
++name = "unicode-ident"
++version = "1.0.27"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
++
++[[package]]
++name = "zmij"
++version = "1.0.23"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
+diff --git a/view/Cargo.toml b/view/Cargo.toml
+new file mode 100644
+index 0000000..baf2b7d
+--- /dev/null
++++ b/view/Cargo.toml
+@@ -0,0 +1,29 @@
++[package]
++name = "ph-view"
++version = "0.0.0"
++edition = "2024"
++publish = false
++
++# A spike, and a crate of its own as helper/ is: ph and its daemon have none of
++# this. pulldown-cmark reads Markdown. The rest is one family, generated from
++# Apple's headers, and all it adds is calls into the system: Core Text lays out and
++# draws text (what WebKit uses too), WebKit shows HTML.
++[dependencies]
++pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
++libc = "0.2"
++base64 = "0.22"
++serde = { version = "1", features = ["derive"] }
++serde_json = "1"
++objc2 = "0.6"
++block2 = "0.6"
++objc2-foundation = "0.3"
++objc2-core-foundation = "0.3"
++objc2-core-graphics = "0.3"
++objc2-core-text = "0.3"
++objc2-image-io = "0.3"
++objc2-app-kit = "0.3"
++objc2-web-kit = "0.3"
++
++[profile.release]
++strip = true
++panic = "abort"
+diff --git a/view/src/main.rs b/view/src/main.rs
+new file mode 100644
+index 0000000..b8ba31b
+--- /dev/null
++++ b/view/src/main.rs
+@@ -0,0 +1,760 @@
++// ph-view FILE: read Markdown or HTML as a page, in a pane of ph (or a Ghostty).
++// The page is pictures (kitty graphics, placeholder characters), made only for
++// what is near the view. What the pictures cannot do, selecting, links, search
++// and notes, is done here from the map that the renderer gives of its text.
++//   --webkit   Markdown through WebKit too, to compare
++// PH_VIEW_NOTES: a file for the notes. PH_VIEW_OPEN: what opens a link, for open.
++// PH_VIEW_LOG: a file for times. PH_VIEW_THEME: three colours, rrggbb,rrggbb,rrggbb.
++mod md;
++mod page;
++mod web;
++
++use base64::Engine;
++use page::*;
++use std::collections::BTreeMap;
++use std::io::{Read, Write};
++use std::path::{Path, PathBuf};
++use std::time::{Duration, Instant};
++
++/// The first rows of a picture, by the character that names them.
++const ROW: [char; 8] = ['\u{305}', '\u{30D}', '\u{30E}', '\u{310}', '\u{312}', '\u{33D}', '\u{33E}', '\u{33F}'];
++/// Rows in a strip. Small, since one is made anew for each change of a selection.
++const ROWS: i64 = ROW.len() as i64;
++
++enum Doc {
++    Md(Box<md::Md>),
++    Web(Box<web::Web>),
++}
++
++impl Doc {
++    fn map(&self) -> &Map {
++        match self {
++            Doc::Md(m) => &m.map,
++            Doc::Web(w) => &w.map,
++        }
++    }
++    fn strip(&self, top: f64, height: usize) -> Vec<u8> {
++        match self {
++            Doc::Md(m) => m.strip(top, height),
++            Doc::Web(w) => w.strip(top, height),
++        }
++    }
++}
++
++#[derive(Clone, Copy, PartialEq)]
++struct Tint(f64, f64, f64, f64, Rgb, f32);
++
++struct Strip {
++    id: u32,
++    /// As it was drawn, before any colour was laid over it.
++    base: Vec<u8>,
++    tints: Vec<Tint>,
++}
++
++struct Note {
++    block: u32,
++    line: u32,
++    quote: String,
++    text: String,
++}
++
++enum In {
++    Key(String),
++    Mouse(u32, f64, f64, bool),
++}
++
++struct View {
++    doc: Doc,
++    file: PathBuf,
++    webkit: bool,
++    theme: Theme,
++    cols: usize,
++    rows: i64,
++    cell: (usize, usize),
++    top: i64,
++    strips: BTreeMap<i64, Strip>,
++    next: u32,
++    tmp: PathBuf,
++    /// Files whose picture is gone, once the terminal has surely read them.
++    old: Vec<(Instant, PathBuf)>,
++    /// What goes out after the next frame: pictures that it no longer shows.
++    after: String,
++    sel: Option<(Spot, Spot)>,
++    press: Option<(f64, f64)>,
++    clicked: (Option<Instant>, u32),
++    /// Where he clicked last, on the page.
++    pointed: Option<(f64, f64)>,
++    found: Vec<(Spot, Spot)>,
++    hit: usize,
++    /// What is being typed: `/` a search, `c` a note.
++    ask: Option<(char, String)>,
++    notes: Vec<Note>,
++    back: Vec<(PathBuf, i64)>,
++    says: String,
++    /// The keys go to a box of the page.
++    typing: bool,
++    log: Option<std::fs::File>,
++    began: Instant,
++}
++
++fn b64(s: impl AsRef<[u8]>) -> String {
++    base64::engine::general_purpose::STANDARD.encode(s)
++}
++
++fn out(s: &str) {
++    let mut o = std::io::stdout().lock();
++    let _ = o.write_all(s.as_bytes());
++    let _ = o.flush();
++}
++
++fn open_doc(file: &Path, webkit: bool, theme: Theme, width: usize, height: usize, u: f64) -> Result<Doc, String> {
++    let is = |e: &[&str]| file.extension().is_some_and(|x| e.iter().any(|e| x.eq_ignore_ascii_case(e)));
++    if is(&["html", "htm"]) {
++        return Ok(Doc::Web(Box::new(web::Web::new(file, None, width, height, u)?)));
++    }
++    let source = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
++    if webkit {
++        return Ok(Doc::Web(Box::new(web::Web::new(file, Some(&web::html(&source)), width, height, u)?)));
++    }
++    let dir = file.parent().unwrap_or(Path::new("/"));
++    md::Md::new(&source, dir, width, u, theme).map(|m| Doc::Md(Box::new(m))).ok_or("no colour space".into())
++}
++
++impl View {
++    fn log(&mut self, what: &str, since: Instant) {
++        if let Some(f) = &mut self.log {
++            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64());
++            let _ = writeln!(f, "{now:.4} {:9.2} {what} {:.2} ms", self.began.elapsed().as_secs_f64() * 1000.0, since.elapsed().as_secs_f64() * 1000.0);
++        }
++    }
++
++    /// Pixels of the screen in a point: the page follows the size of his font.
++    fn unit(cell: (usize, usize)) -> f64 {
++        cell.1 as f64 / 16.5
++    }
++
++    fn load(&mut self, file: &Path, top: i64) -> Result<(), String> {
++        self.doc = open_doc(file, self.webkit, self.theme, self.cols * self.cell.0, self.shown() as usize * self.cell.1, Self::unit(self.cell))?;
++        self.file = file.into();
++        self.forget();
++        (self.sel, self.found, self.typing) = (None, Vec::new(), false);
++        self.go(top);
++        Ok(())
++    }
++
++    /// Every picture is old.
++    fn forget(&mut self) {
++        for (_, s) in std::mem::take(&mut self.strips) {
++            self.drop_strip(s.id);
++        }
++    }
++
++    fn drop_strip(&mut self, id: u32) {
++        self.after += &format!("\x1b_Ga=d,d=I,i={id},q=2\x1b\\");
++        self.old.push((Instant::now(), self.tmp.join(format!("{id}.rgba"))));
++    }
++
++    /// Rows for the page: the last one says where we are.
++    fn shown(&self) -> i64 {
++        (self.rows - 1).max(1)
++    }
++
++    fn total(&self) -> i64 {
++        (self.doc.map().height / self.cell.1 as f64).ceil() as i64
++    }
++
++    fn go(&mut self, to: i64) {
++        self.top = to.min(self.total() - self.shown()).max(0);
++    }
++
++    /// Bring a place of the page into view, a third down if it is not.
++    fn reveal(&mut self, y: f64) {
++        let row = (y / self.cell.1 as f64) as i64;
++        if row < self.top + 1 || row >= self.top + self.shown() - 2 {
++            self.go(row - self.shown() / 3);
++        }
++    }
++
++    /// The colours that lie over a strip.
++    fn tints(&self, n: i64) -> Vec<Tint> {
++        let (from, high) = (n as f64 * (ROWS as usize * self.cell.1) as f64, (ROWS as usize * self.cell.1) as f64);
++        let map = self.doc.map();
++        let mut all = Vec::new();
++        let mut add = |r: Rect, c: Rgb, a: f32| {
++            if r.y < from + high && r.y + r.h > from {
++                all.push(Tint(r.x, r.y, r.w, r.h, c, a));
++            }
++        };
++        for n in &self.notes {
++            for r in map.runs.iter().filter(|r| r.block == n.block) {
++                add(r.at, self.theme.lead[2], 0.16);
++                add(Rect { x: r.at.x - 10.0, w: 4.0, ..r.at }, self.theme.lead[2], 1.0);
++            }
++        }
++        for (i, f) in self.found.iter().enumerate() {
++            for r in map.rects(f.0, f.1) {
++                add(r, (240, 200, 90), if i == self.hit { 0.55 } else { 0.25 });
++            }
++        }
++        if let Some((a, b)) = self.sel {
++            for r in map.rects(a, b) {
++                add(r, self.theme.lead[0], 0.40);
++            }
++        }
++        all
++    }
++
++    /// Have a strip as it should look now. What to send for it, if anything.
++    fn strip(&mut self, n: i64) -> String {
++        let high = ROWS as usize * self.cell.1;
++        let wide = self.cols * self.cell.0;
++        let tints = self.tints(n);
++        if self.strips.get(&n).is_some_and(|s| s.tints == tints) {
++            return String::new();
++        }
++        let t = Instant::now();
++        let base = match self.strips.remove(&n) {
++            Some(s) => {
++                self.drop_strip(s.id);
++                s.base
++            }
++            None => {
++                let b = self.doc.strip(n as f64 * high as f64, high);
++                self.log("drew a strip in", t);
++                b
++            }
++        };
++        let id = self.next;
++        self.next += 1;
++        let file = self.tmp.join(format!("{id}.rgba"));
++        let ok = if tints.is_empty() {
++            std::fs::write(&file, &base)
++        } else {
++            let mut px = base.clone();
++            for t in &tints {
++                tint(&mut px, wide, n as f64 * high as f64, &Rect { x: t.0, y: t.1, w: t.2, h: t.3 }, t.4, t.5);
++            }
++            std::fs::write(&file, px)
++        };
++        if let Err(e) = ok {
++            self.says = format!("cannot write a picture: {e}");
++        }
++        self.strips.insert(n, Strip { id, base, tints });
++        format!("\x1b_Ga=t,t=f,f=32,s={wide},v={high},i={id},q=2;{}\x1b\\\x1b_Ga=p,U=1,i={id},c={},r={ROWS},q=2\x1b\\", b64(file.to_string_lossy().as_bytes()), self.cols)
++    }
++
++    fn draw(&mut self) {
++        let t = Instant::now();
++        let mut s = String::new();
++        for n in self.top.div_euclid(ROWS)..=(self.top + self.shown() - 1).div_euclid(ROWS) {
++            s += &self.strip(n);
++        }
++        s += "\x1b[?2026h\x1b[?25l";
++        for y in 0..self.shown() {
++            let (n, r) = ((self.top + y).div_euclid(ROWS), (self.top + y).rem_euclid(ROWS));
++            let id = self.strips.get(&n).map_or(0, |s| s.id);
++            s += &format!("\x1b[{};1H\x1b[38;2;{};{};{}m\u{10EEEE}{}\u{305}{}", y + 1, id >> 16 & 255, id >> 8 & 255, id & 255, ROW[r as usize], "\u{10EEEE}".repeat(self.cols - 1));
++        }
++        s += &self.status();
++        s += "\x1b[?2026l";
++        s += &std::mem::take(&mut self.after);
++        out(&s);
++        self.log("frame", t);
++        let now = Instant::now();
++        self.old.retain(|(at, f)| {
++            let keep = now.duration_since(*at) < Duration::from_secs(2);
++            if !keep {
++                let _ = std::fs::remove_file(f);
++            }
++            keep
++        });
++    }
++
++    fn status(&self) -> String {
++        let mut left = String::new();
++        let mut cursor = String::new();
++        if let Some((k, t)) = &self.ask {
++            let what: String = self.about().map_or(String::new(), |a| a.1.chars().take(30).collect());
++            left = if *k == '/' { format!("/ {t}") } else { format!("note on \"{what}\": {t}") };
++            cursor = format!("\x1b[{};{}H\x1b[?25h", self.rows, left.chars().count() + 2);
++        } else if self.typing {
++            left += "typing into the page, esc stops";
++        } else if !self.says.is_empty() {
++            left += &self.says;
++        } else {
++            left += "/ search  ] [ heading  c note  drag copies  q close";
++        }
++        let part = (self.top * 100 / (self.total() - self.shown()).max(1)).min(100);
++        let right = format!("{part}% ");
++        let left: String = left.chars().take(self.cols.saturating_sub(right.len() + 2)).collect();
++        let gap = self.cols.saturating_sub(left.chars().count() + right.len() + 1);
++        format!("\x1b[{};1H\x1b[0m\x1b[38;2;143;138;163m {left}{}{right}\x1b[0m{cursor}", self.rows, " ".repeat(gap))
++    }
++
++    /// With nothing to do: make a strip that is about to be needed, and let go
++    /// of those far away. False if there was nothing to make.
++    fn ahead(&mut self) -> bool {
++        let (a, b) = (self.top.div_euclid(ROWS), (self.top + self.shown() - 1).div_euclid(ROWS));
++        let page = b - a + 1;
++        let far: Vec<i64> = self.strips.keys().copied().filter(|n| *n < a - 2 * page || *n > b + 2 * page).collect();
++        for n in far {
++            if let Some(s) = self.strips.remove(&n) {
++                self.drop_strip(s.id);
++            }
++        }
++        let last = (self.total() - 1).div_euclid(ROWS);
++        let want = (1..=page).flat_map(|i| [b + i, a - i]).find(|n| (0..=last).contains(n) && !self.strips.contains_key(n));
++        let s = want.map_or(String::new(), |n| self.strip(n)) + &std::mem::take(&mut self.after);
++        if !s.is_empty() {
++            out(&s);
++        }
++        want.is_some()
++    }
++
++    // ---- what he does ----
++
++    fn copy(&mut self) {
++        if let Some((a, b)) = self.sel {
++            let t = self.doc.map().text(a, b);
++            if !t.is_empty() {
++                out(&format!("\x1b]52;c;{}\x1b\\", b64(&t)));
++                self.says = format!("copied {} characters", t.chars().count());
++                self.log(&format!("copied {t:?}"), Instant::now());
++            }
++        }
++    }
++
++    fn search(&mut self, what: &str) {
++        self.found = self.doc.map().find(what);
++        let y = self.top as f64 * self.cell.1 as f64;
++        let runs = &self.doc.map().runs;
++        self.hit = self.found.iter().position(|f| runs[f.0.0].at.y >= y).unwrap_or(0);
++        self.show_hit();
++    }
++
++    fn show_hit(&mut self) {
++        let Some(f) = self.found.get(self.hit) else {
++            self.says = "not found".into();
++            return;
++        };
++        self.says = format!("{} of {}  n next  N previous", self.hit + 1, self.found.len());
++        let y = self.doc.map().runs[f.0.0].at.y;
++        self.reveal(y);
++    }
++
++    fn follow(&mut self, to: &str) {
++        let (path, name) = to.split_once('#').unwrap_or((to, ""));
++        if path.contains("://") || path.starts_with("mailto:") {
++            self.outside(to);
++            return;
++        }
++        let from = (self.file.clone(), self.top);
++        if !path.is_empty() {
++            let next = self.file.parent().unwrap_or(Path::new("/")).join(path.replace("%20", " "));
++            if !next.extension().is_some_and(|e| ["md", "html", "htm", "markdown"].iter().any(|x| e == *x)) {
++                self.outside(&next.to_string_lossy());
++                return;
++            }
++            if let Err(e) = self.load(&next, 0) {
++                self.says = e;
++                return;
++            }
++            self.says = format!("{}  backspace goes back", next.file_name().unwrap_or_default().to_string_lossy());
++        }
++        self.back.push(from);
++        if let Some(y) = self.doc.map().anchors.iter().find(|a| a.0 == name).map(|a| a.1).filter(|_| !name.is_empty()) {
++            self.go((y / self.cell.1 as f64) as i64 - 1);
++        }
++    }
++
++    fn outside(&mut self, what: &str) {
++        let with = std::env::var("PH_VIEW_OPEN").unwrap_or("open".into());
++        let ok = std::process::Command::new(&with).arg(what).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
++        self.says = match ok {
++            Ok(_) => format!("opened {what}"),
++            Err(e) => format!("cannot run {with}: {e}"),
++        };
++    }
++
++    fn heading(&mut self, on: bool) {
++        let h = self.cell.1 as f64;
++        let here = (self.top + 1) as f64 * h;
++        let all = &self.doc.map().headings;
++        let to = if on { all.iter().find(|y| **y > here + h) } else { all.iter().rev().find(|y| **y < here - h) };
++        if let Some(y) = to.copied() {
++            self.go((y / h) as i64 - 1);
++        }
++    }
++
++    /// What a note is about: what is selected, else the block he clicked last,
++    /// else what the search is at, else the first in view. The run, and its text.
++    fn about(&self) -> Option<(usize, String)> {
++        let map = self.doc.map();
++        if let Some((a, b)) = self.sel {
++            return Some((a.0.min(b.0), map.text(a, b)));
++        }
++        let top = self.top as f64 * self.cell.1 as f64;
++        let seen = |y: f64| y >= top && y < top + (self.shown() * self.cell.1 as i64) as f64;
++        let clicked = self.pointed.filter(|p| seen(p.1)).and_then(|p| map.spot(p.0, p.1));
++        let found = || self.found.get(self.hit).map(|f| f.0).filter(|f| seen(map.runs[f.0].at.y));
++        let i = clicked.or_else(found).or_else(|| map.spot(0.0, top))?.0;
++        let of = |r: &Run| r.block == map.runs[i].block;
++        let (a, b) = (map.runs.iter().position(of)?, map.runs.iter().rposition(of)?);
++        Some((i, map.text((a, 0), (b, map.runs[b].text.len()))))
++    }
++
++    fn note(&mut self, text: String) {
++        let Some((i, quote)) = self.about() else { return };
++        let run = &self.doc.map().runs[i];
++        self.says = if run.line > 0 { format!("noted at line {}", run.line) } else { "noted".into() };
++        self.notes.push(Note { block: run.block, line: run.line, quote, text });
++        self.sel = None;
++    }
++
++    fn mouse(&mut self, b: u32, x: f64, y: f64, press: bool) {
++        if b & 64 != 0 {
++            self.go(self.top + if b & 1 == 0 { -2 } else { 2 });
++            return;
++        }
++        let page_y = y + self.top as f64 * self.cell.1 as f64;
++        if b & 3 != 0 {
++            return;
++        }
++        if b & 32 != 0 {
++            let Some(from) = self.press else { return };
++            // Past the edge the page goes on.
++            let end = (self.shown() * self.cell.1 as i64) as f64;
++            if y < 2.0 {
++                self.go(self.top - 1);
++            } else if y >= end - 2.0 {
++                self.go(self.top + 1);
++            }
++            if self.sel.is_none() && (x - from.0).hypot(page_y - from.1) < 6.0 {
++                return;
++            }
++            let map = self.doc.map();
++            self.sel = map.spot(from.0, from.1).zip(map.spot(x, page_y));
++            return;
++        }
++        if press {
++            self.press = Some((x, page_y));
++            let again = self.clicked.0.is_some_and(|t| t.elapsed() < Duration::from_millis(400));
++            self.clicked = (Some(Instant::now()), if again { self.clicked.1 + 1 } else { 1 });
++            (self.sel, self.says) = (None, String::new());
++            return;
++        }
++        let Some(from) = self.press.take() else { return };
++        self.pointed = Some(from);
++        if self.sel.is_some() {
++            self.copy();
++            return;
++        }
++        if self.clicked.1 > 1 {
++            // Two clicks take a word, three the line.
++            if let Some((i, c)) = self.doc.map().spot(from.0, from.1) {
++                let t = &self.doc.map().runs[i].text;
++                let (mut a, mut b) = (0, t.len());
++                if self.clicked.1 == 2 {
++                    a = t[..c].iter().rposition(|c| c.is_whitespace()).map_or(0, |i| i + 1);
++                    b = c + t[c..].iter().position(|c| c.is_whitespace()).unwrap_or(t.len() - c);
++                }
++                self.sel = Some(((i, a), (i, b)));
++                self.copy();
++            }
++            return;
++        }
++        if let Some(to) = self.doc.map().link(from.0, from.1).map(String::from) {
++            self.follow(&to);
++        } else if let Doc::Web(w) = &mut self.doc {
++            let t = Instant::now();
++            let did = w.click(from.0, from.1);
++            self.typing = did == "edit";
++            self.changed();
++            self.log("a click in the page took", t);
++        }
++    }
++
++    /// The page may look different now.
++    fn changed(&mut self) {
++        if let Doc::Web(w) = &mut self.doc {
++            let copied = w.changed();
++            if !copied.is_empty() {
++                out(&format!("\x1b]52;c;{}\x1b\\", b64(&copied)));
++                self.says = format!("the page copied {} characters", copied.chars().count());
++            }
++        }
++        self.forget();
++        (self.found, self.sel) = (Vec::new(), None);
++        self.go(self.top);
++    }
++
++    /// False when he is done.
++    fn key(&mut self, k: &str) -> bool {
++        if self.typing {
++            if k == "\x1b" {
++                self.typing = false;
++            } else if let Doc::Web(w) = &self.doc {
++                let t = Instant::now();
++                w.key(k);
++                self.changed();
++                self.log("a key in the page took", t);
++            }
++            return true;
++        }
++        if let Some((what, mut text)) = self.ask.take() {
++            match k {
++                "\x1b" => self.found.clear(),
++                "\r" if what == 'c' => {
++                    if !text.trim().is_empty() {
++                        self.note(text);
++                    }
++                    return true;
++                }
++                "\r" => {}
++                "\x7f" => {
++                    text.pop();
++                    self.ask = Some((what, text.clone()));
++                }
++                k if !k.starts_with(|c: char| c.is_control()) => {
++                    text += k;
++                    self.ask = Some((what, text.clone()));
++                }
++                _ => self.ask = Some((what, text.clone())),
++            }
++            if what == '/' && k != "\x1b" {
++                let t = Instant::now();
++                if text.is_empty() { self.found.clear() } else { self.search(&text) }
++                self.log("search took", t);
++            }
++            return true;
++        }
++        self.says.clear();
++        let page = self.shown() - 2;
++        match k {
++            "q" | "\x03" => return false,
++            "\x1b" => (self.sel, self.found) = (None, Vec::new()),
++            "j" | "\x1b[B" => self.go(self.top + 2),
++            "k" | "\x1b[A" => self.go(self.top - 2),
++            " " | "f" | "\x1b[6~" => self.go(self.top + page),
++            "b" | "\x1b[5~" => self.go(self.top - page),
++            "d" => self.go(self.top + page / 2),
++            "u" => self.go(self.top - page / 2),
++            "g" | "\x1b[H" => self.go(0),
++            "G" | "\x1b[F" => self.go(i64::MAX / 2),
++            "]" => self.heading(true),
++            "[" => self.heading(false),
++            "/" => self.ask = Some(('/', String::new())),
++            "c" => self.ask = Some(('c', String::new())),
++            "y" => self.copy(),
++            "n" | "N" if !self.found.is_empty() => {
++                let n = self.found.len();
++                self.hit = (self.hit + if k == "n" { 1 } else { n - 1 }) % n;
++                self.show_hit();
++            }
++            "\x7f" => {
++                if let Some((f, top)) = self.back.pop() {
++                    if f != self.file && let Err(e) = self.load(&f, 0) {
++                        self.says = e;
++                    }
++                    self.go(top);
++                }
++            }
++            _ => {}
++        }
++        true
++    }
++}
++
++/// Keys and mouse out of what the terminal sends; what is not whole yet stays.
++fn events(buf: &mut Vec<u8>) -> Vec<In> {
++    let mut all = Vec::new();
++    while !buf.is_empty() {
++        let n = if buf[0] != 0x1b {
++            let n = match buf[0] {
++                0xf0.. => 4,
++                0xe0.. => 3,
++                0xc0.. => 2,
++                _ => 1,
++            };
++            if buf.len() < n {
++                break;
++            }
++            all.push(In::Key(String::from_utf8_lossy(&buf[..n]).into_owned()));
++            n
++        } else if buf.get(1) == Some(&b'[') {
++            let Some(end) = buf[2..].iter().position(|c| (0x40..=0x7e).contains(c)) else { break };
++            let s = String::from_utf8_lossy(&buf[..end + 3]).into_owned();
++            match s.strip_prefix("\x1b[<") {
++                Some(m) => {
++                    let v: Vec<f64> = m[..m.len() - 1].split(';').filter_map(|v| v.parse().ok()).collect();
++                    if let [b, x, y] = v[..] {
++                        all.push(In::Mouse(b as u32, x, y, m.ends_with('M')));
++                    }
++                }
++                None => all.push(In::Key(s)),
++            }
++            end + 3
++        } else {
++            all.push(In::Key("\x1b".into()));
++            1
++        };
++        buf.drain(..n);
++    }
++    all
++}
++
++/// What came in within this time.
++fn read(ms: i32) -> Option<Vec<u8>> {
++    let mut p = libc::pollfd { fd: 0, events: libc::POLLIN, revents: 0 };
++    // SAFETY: one valid pollfd.
++    if unsafe { libc::poll(&mut p, 1, ms) } <= 0 {
++        return Some(Vec::new());
++    }
++    let mut b = [0u8; 4096];
++    match std::io::stdin().lock().read(&mut b) {
++        Ok(0) | Err(_) => None,
++        Ok(n) => Some(b[..n].to_vec()),
++    }
++}
++
++/// The window in cells, and a cell in pixels as the terminal says it.
++fn size() -> (usize, i64, (usize, usize)) {
++    // SAFETY: a winsize is plain data that the call fills.
++    let mut w: libc::winsize = unsafe { std::mem::zeroed() };
++    unsafe { libc::ioctl(1, libc::TIOCGWINSZ, &mut w) };
++    out("\x1b[16t");
++    let mut got = Vec::new();
++    let until = Instant::now() + Duration::from_millis(300);
++    let mut cell = (16, 33);
++    while Instant::now() < until {
++        got.extend(read(20).unwrap_or_default());
++        let s = String::from_utf8_lossy(&got);
++        if let Some((h, w)) = s.find("\x1b[6;").and_then(|i| s[i + 4..].split_once('t')).and_then(|t| t.0.split_once(';')) {
++            cell = (w.parse().unwrap_or(16), h.parse().unwrap_or(33));
++            break;
++        }
++    }
++    (w.ws_col.max(20) as usize, w.ws_row.max(3) as i64, cell)
++}
++
++static RESIZED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
++static STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
++
++extern "C" fn on_signal(s: libc::c_int) {
++    let what = if s == libc::SIGWINCH { &RESIZED } else { &STOP };
++    what.store(true, std::sync::atomic::Ordering::Relaxed);
++}
++
++fn theme() -> Theme {
++    let mut lead = [(176, 112, 255), (0, 176, 255), (255, 94, 135)];
++    for (c, h) in lead.iter_mut().zip(std::env::var("PH_VIEW_THEME").unwrap_or_default().split(',')) {
++        if let Ok(v) = u32::from_str_radix(h, 16) {
++            *c = ((v >> 16) as u8, (v >> 8) as u8, v as u8);
++        }
++    }
++    Theme { lead }
++}
++
++fn main() {
++    let began = Instant::now();
++    let args: Vec<String> = std::env::args().skip(1).collect();
++    let webkit = args.iter().any(|a| a == "--webkit");
++    let Some(file) = args.iter().find(|a| !a.starts_with("--")) else { return eprintln!("usage: ph-view [--webkit] FILE") };
++    let file = match std::fs::canonicalize(file) {
++        Ok(f) => f,
++        Err(e) => {
++            eprintln!("ph-view: {file}: {e}");
++            std::process::exit(1);
++        }
++    };
++    // SAFETY: plain calls on our own terminal, and handlers that only set a flag.
++    let saved = unsafe {
++        let mut t: libc::termios = std::mem::zeroed();
++        libc::tcgetattr(0, &mut t);
++        let mut raw = t;
++        libc::cfmakeraw(&mut raw);
++        libc::tcsetattr(0, libc::TCSANOW, &raw);
++        for s in [libc::SIGWINCH, libc::SIGHUP, libc::SIGTERM] {
++            libc::signal(s, on_signal as *const () as libc::sighandler_t);
++        }
++        t
++    };
++    out("\x1b[?1049h\x1b[?25l\x1b[?1002h\x1b[?1006h\x1b[?1016h");
++    let r = run(&file, webkit, began);
++    out("\x1b[?1016l\x1b[?1006l\x1b[?1002l\x1b[?25h\x1b[?1049l");
++    // SAFETY: as it was before.
++    unsafe { libc::tcsetattr(0, libc::TCSANOW, &saved) };
++    if let Err(e) = r {
++        eprintln!("ph-view: {e}");
++        std::process::exit(1);
++    }
++}
++
++fn run(file: &Path, webkit: bool, began: Instant) -> Result<(), String> {
++    let (cols, rows, cell) = size();
++    let theme = theme();
++    let tmp = std::env::temp_dir().join(format!("ph-view-{}", std::process::id()));
++    std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
++    let log = std::env::var("PH_VIEW_LOG").ok().and_then(|f| std::fs::OpenOptions::new().create(true).append(true).open(f).ok());
++    let doc = open_doc(file, webkit, theme, cols * cell.0, (rows - 1).max(1) as usize * cell.1, View::unit(cell));
++    let doc = match doc {
++        Ok(d) => d,
++        Err(e) => {
++            let _ = std::fs::remove_dir_all(&tmp);
++            return Err(e);
++        }
++    };
++    let mut v = View {
++        doc, file: file.into(), webkit, theme, cols, rows, cell, top: 0, strips: BTreeMap::new(), next: 1, tmp, old: Vec::new(), after: String::new(), sel: None, press: None,
++        clicked: (None, 0), pointed: None, found: Vec::new(), hit: 0, ask: None, notes: Vec::new(), back: Vec::new(), says: String::new(), typing: false, log, began,
++    };
++    v.log("opened", began);
++    v.draw();
++    v.log("first picture", began);
++    let mut buf = Vec::new();
++    let mut ahead = true;
++    use std::sync::atomic::Ordering::Relaxed;
++    while !STOP.load(Relaxed) {
++        // WebKit still looks for the text of the page.
++        let looking = if let Doc::Web(w) = &mut v.doc { w.looking() } else { false };
++        let Some(b) = read(if ahead { 0 } else if looking { 5 } else { 500 }) else { break };
++        if RESIZED.swap(false, Relaxed) {
++            let at = v.top as f64 / v.total().max(1) as f64;
++            (v.cols, v.rows, v.cell) = size();
++            let f = v.file.clone();
++            v.load(&f, 0)?;
++            v.go((at * v.total() as f64) as i64);
++            v.draw();
++            ahead = true;
++            continue;
++        }
++        if b.is_empty() {
++            ahead = ahead && v.ahead();
++            continue;
++        }
++        let t = Instant::now();
++        buf.extend(b);
++        let mut on = true;
++        for e in events(&mut buf) {
++            match e {
++                In::Key(k) => on = on && v.key(&k),
++                In::Mouse(b, x, y, p) => v.mouse(b, x, y, p),
++            }
++        }
++        if !on {
++            break;
++        }
++        v.draw();
++        v.log("an event was drawn after", t);
++        ahead = true;
++    }
++    if let Some(f) = std::env::var_os("PH_VIEW_NOTES").filter(|_| !v.notes.is_empty()) {
++        let name = std::env::current_dir().ok().and_then(|d| v.file.strip_prefix(d).ok().map(PathBuf::from)).unwrap_or(v.file.clone());
++        let text: String = v.notes.iter().map(|n| format!("{}{}: {}\n    > {}\n", name.display(), if n.line > 0 { format!(":{}", n.line) } else { String::new() }, n.text, n.quote.replace('\n', "\n    > "))).collect();
++        let _ = std::fs::write(f, text);
++    }
++    v.forget();
++    out(&v.after);
++    let _ = std::fs::remove_dir_all(&v.tmp);
++    Ok(())
++}
+diff --git a/view/src/map.js b/view/src/map.js
+new file mode 100644
+index 0000000..2f623e7
+--- /dev/null
++++ b/view/src/map.js
+@@ -0,0 +1,69 @@
++// Where the text and the links are, in pixels of the page (CSS). For each line of
++// each text its characters' left edges, so that the pager can select by letter.
++(() => {
++  const runs = [], blocks = new Map(), range = document.createRange();
++  const blockOf = (e) => {
++    while (e.parentElement && getComputedStyle(e).display.startsWith('inline')) e = e.parentElement;
++    if (!blocks.has(e)) blocks.set(e, blocks.size + 1);
++    return blocks.get(e);
++  };
++  const pen = document.createElement('canvas').getContext('2d'), fonts = new Map();
++  const lettersOf = (font) => {
++    if (!fonts.has(font)) fonts.set(font, new Map());
++    const known = fonts.get(font);
++    return (c) => {
++      if (!known.has(c)) { pen.font = font; known.set(c, pen.measureText(c).width); }
++      return known.get(c);
++    };
++  };
++  const sx = scrollX, sy = scrollY;
++  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
++  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
++    const p = n.parentElement;
++    if (!n.data.trim() || /^(SCRIPT|STYLE|TEXTAREA|NOSCRIPT)$/.test(p.tagName)) continue;
++    range.selectNodeContents(n);
++    const all = range.getClientRects();
++    if (!all.length || getComputedStyle(p).visibility === 'hidden') continue;
++    const block = blockOf(p);
++    let run = null;
++    const add = (c, from, to, r) => {
++      if (!run || Math.abs(run.y - r.top - sy) > 2 || from + sx < run.xs[run.xs.length - 1] - 1) {
++        run = { y: r.top + sy, h: r.height, text: '', xs: [from + sx], block };
++        runs.push(run);
++      }
++      run.text += c;
++      run.xs.push(to + sx);
++    };
++    // Asking for a letter costs 20 us, so we ask for words, and share the width of
++    // one among its letters by how wide the font has them.
++    const letters = lettersOf(getComputedStyle(p).font);
++    for (const m of n.data.matchAll(/\s+|\S+/g)) {
++      range.setStart(n, m.index); range.setEnd(n, m.index + m[0].length);
++      const rects = range.getClientRects();
++      if (!rects.length || !rects[0].width) continue;
++      const word = /\s/.test(m[0]) ? [' '] : [...m[0]], r = rects[0];
++      if (rects.length > 1) { // broken inside: letter by letter
++        let i = m.index;
++        for (const c of word) {
++          range.setStart(n, i); range.setEnd(n, i += c.length);
++          const r = range.getClientRects()[0];
++          if (r && r.width) add(c, r.left, r.right, r);
++        }
++        continue;
++      }
++      const wide = word.map(letters), all = wide.reduce((a, w) => a + w, 0) || 1;
++      let x = r.left;
++      word.forEach((c, i) => add(c, x, x += r.width * wide[i] / all, r));
++    }
++  }
++  const links = [];
++  for (const a of document.querySelectorAll('a[href]'))
++    for (const r of a.getClientRects()) links.push([r.left + sx, r.top + sy, r.width, r.height, a.getAttribute('href')]);
++  const top = (e) => e.getBoundingClientRect().top + sy, anchors = [], headings = [];
++  for (const h of document.querySelectorAll('h1,h2,h3,h4')) if (h.getClientRects().length) {
++    headings.push(top(h));
++    if (!h.id) anchors.push([h.textContent.toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, '').replace(/ /g, '-'), top(h)]);
++  }
++  for (const e of document.querySelectorAll('[id]')) anchors.push([e.id, top(e)]);
++  return JSON.stringify({ runs, links, anchors, headings, height: document.documentElement.scrollHeight });
++})()
+diff --git a/view/src/md.rs b/view/src/md.rs
+new file mode 100644
+index 0000000..ccbae96
+--- /dev/null
++++ b/view/src/md.rs
+@@ -0,0 +1,573 @@
++// Our own renderer: Markdown laid out into a picture, with no browser and no
++// HTML. pulldown-cmark reads it, Core Text measures, breaks and draws the lines,
++// Core Graphics the boxes. It makes a list of things to draw once, and any strip
++// of it on demand. Not here: HTML, styles of the author, syntax colours, maths.
++use crate::page::*;
++use objc2_core_foundation::*;
++use objc2_core_graphics::*;
++use objc2_core_text::*;
++use pulldown_cmark::{Alignment, CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
++use std::path::{Path, PathBuf};
++use std::ptr;
++
++#[derive(Clone, Copy, PartialEq, Default)]
++struct Style {
++    bold: bool,
++    italic: bool,
++    code: bool,
++    strike: bool,
++    dim: bool,
++    link: Option<usize>,
++}
++
++type Text = Vec<(String, Style)>;
++/// A row of a table: its line in the source, and its cells.
++type Row = (u32, Vec<Text>);
++/// Size, bold, italic, code.
++type Face = (u32, bool, bool, bool);
++
++/// A line that has been broken and measured: its text, height above and below
++/// the base line, and where the pieces with a style of their own are.
++struct Line {
++    ct: CFRetained<CTLine>,
++    text: Vec<char>,
++    xs: Vec<f64>,
++    styles: Vec<Style>,
++    up: f64,
++    down: f64,
++}
++
++enum Draw {
++    /// A line of text; `rainbow` for the title.
++    Text(CFRetained<CTLine>, f64, f64, bool),
++    Fill(Rect, Rgb, f64),
++    Frame(Rect, Rgb, f64),
++    Image(CFRetained<CGImage>, Rect),
++}
++
++pub struct Md {
++    draws: Vec<(f64, f64, Draw)>,
++    pub map: Map,
++    width: usize,
++    theme: Theme,
++    /// Pixels of the screen in one of the numbers below, 2 on a Retina display.
++    u: f64,
++    y: f64,
++    block: u32,
++    line: u32,
++    fonts: Vec<(Face, CFRetained<CTFont>)>,
++    dir: PathBuf,
++    space: CFRetained<CGColorSpace>,
++}
++
++const SIZE: f64 = 15.0;
++
++impl Md {
++    pub fn new(source: &str, dir: &Path, width: usize, u: f64, theme: Theme) -> Option<Md> {
++        let space = CGColorSpace::new_device_rgb()?;
++        let mut m = Md { draws: Vec::new(), map: Map::default(), width, theme, u, y: 18.0 * u, block: 0, line: 0, fonts: Vec::new(), dir: dir.into(), space };
++        m.read(source);
++        m.map.height = m.y + 24.0 * u;
++        Some(m)
++    }
++
++    // ---- reading ----
++
++    fn read(&mut self, source: &str) {
++        let starts: Vec<usize> = std::iter::once(0).chain(source.match_indices('\n').map(|n| n.0 + 1)).collect();
++        let line_of = |at: usize| starts.partition_point(|s| *s <= at) as u32;
++        let options = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
++        let mut st = Style::default();
++        let mut text: Text = Vec::new();
++        let (left, right) = (30.0 * self.u, self.width as f64 - 30.0 * self.u);
++        // How far in, the numbers of the lists we are in, and what stands before
++        // the next block: a point, a number, a tick.
++        let (mut x, mut lists, mut mark): (f64, Vec<Option<u64>>, Option<String>) = (left, Vec::new(), None);
++        let mut quotes: Vec<f64> = Vec::new();
++        let mut code: Option<String> = None;
++        let mut table: Option<(Vec<Alignment>, Vec<Row>)> = None;
++        let mut image: Option<(String, usize)> = None;
++        for (e, at) in Parser::new_ext(source, options).into_offset_iter() {
++            let line = line_of(at.start);
++            if table.is_none() {
++                self.line = line;
++            }
++            match e {
++                Event::Start(t) => match t {
++                    Tag::Strong => st.bold = true,
++                    Tag::Emphasis => st.italic = true,
++                    Tag::Strikethrough => st.strike = true,
++                    Tag::Link { dest_url, .. } => {
++                        self.map.links.push((Rect::default(), dest_url.to_string()));
++                        st.link = Some(self.map.links.len() - 1);
++                    }
++                    Tag::Image { dest_url, .. } => image = Some((dest_url.to_string(), text.len())),
++                    // An item's own words come before a list inside of it.
++                    Tag::List(first) => {
++                        self.paragraph(&mut text, x, right, &mut mark, 0.35);
++                        lists.push(first);
++                        x += 26.0 * self.u;
++                    }
++                    Tag::Item => {
++                        mark = Some(match lists.last_mut() {
++                            Some(Some(n)) => {
++                                *n += 1;
++                                format!("{}.", *n - 1)
++                            }
++                            _ => ["•", "◦", "▪"][(lists.len() - 1).min(2)].into(),
++                        });
++                    }
++                    Tag::BlockQuote(_) => {
++                        quotes.push(self.y);
++                        x += 18.0 * self.u;
++                        st.dim = true;
++                    }
++                    Tag::CodeBlock(CodeBlockKind::Fenced(_) | CodeBlockKind::Indented) => {
++                        self.paragraph(&mut text, x, right, &mut mark, 0.35);
++                        code = Some(String::new());
++                    }
++                    Tag::Table(a) => table = Some((a, Vec::new())),
++                    Tag::TableHead | Tag::TableRow => table.iter_mut().for_each(|t| t.1.push((line, Vec::new()))),
++                    _ => {}
++                },
++                Event::End(t) => match t {
++                    TagEnd::Strong => st.bold = false,
++                    TagEnd::Emphasis => st.italic = false,
++                    TagEnd::Strikethrough => st.strike = false,
++                    TagEnd::Link => st.link = None,
++                    TagEnd::Image => {
++                        if let Some((src, from)) = image.take() {
++                            let alt: Text = text.drain(from..).collect();
++                            if table.is_some() || !self.image(&src, x, right) {
++                                text.push(("[picture: ".into(), Style { dim: true, ..st }));
++                                text.extend(alt);
++                                text.push(("]".into(), Style { dim: true, ..st }));
++                            }
++                        }
++                    }
++                    TagEnd::Paragraph => self.paragraph(&mut text, x, right, &mut mark, if lists.is_empty() { 1.0 } else { 0.35 }),
++                    TagEnd::Item => {
++                        self.paragraph(&mut text, x, right, &mut mark, 0.35);
++                        mark = None;
++                    }
++                    TagEnd::List(_) => {
++                        lists.pop();
++                        x -= 26.0 * self.u;
++                        if lists.is_empty() {
++                            self.y += 9.0 * self.u;
++                        }
++                    }
++                    TagEnd::BlockQuote(_) => {
++                        x -= 18.0 * self.u;
++                        st.dim = false;
++                        if let Some(from) = quotes.pop() {
++                            let bar = Rect { x: x + 2.0 * self.u, y: from, w: 3.0 * self.u, h: self.y - from - 12.0 * self.u };
++                            self.fill(bar, self.theme.lead[0], 1.5 * self.u);
++                        }
++                    }
++                    TagEnd::Heading(level) => self.heading(std::mem::take(&mut text), level, x, right),
++                    TagEnd::CodeBlock => {
++                        if let Some(c) = code.take() {
++                            self.code(&c, x, right);
++                        }
++                    }
++                    TagEnd::TableCell => {
++                        if let Some(row) = table.as_mut().and_then(|t| t.1.last_mut()) {
++                            row.1.push(std::mem::take(&mut text));
++                        }
++                    }
++                    TagEnd::Table => {
++                        if let Some((a, rows)) = table.take() {
++                            self.table(&a, &rows, x, right);
++                        }
++                    }
++                    _ => {}
++                },
++                Event::Text(t) => match &mut code {
++                    Some(c) => c.push_str(&t),
++                    None => text.push((t.to_string(), st)),
++                },
++                Event::Code(t) => text.push((t.to_string(), Style { code: true, ..st })),
++                Event::SoftBreak => text.push((" ".into(), st)),
++                Event::HardBreak => text.push(("\u{2028}".into(), st)),
++                // We do not know HTML, so we show it as it stands, but for a break.
++                Event::InlineHtml(t) if t.starts_with("<br") => text.push(("\u{2028}".into(), st)),
++                Event::Html(t) | Event::InlineHtml(t) => text.push((t.trim_end().to_string(), Style { dim: true, ..st })),
++                Event::Rule => {
++                    self.fill(Rect { x, y: self.y + 6.0 * self.u, w: right - x, h: self.u }, LINE, 0.0);
++                    self.y += 24.0 * self.u;
++                }
++                Event::TaskListMarker(done) => mark = Some(if done { "☑" } else { "☐" }.into()),
++                _ => {}
++            }
++        }
++        self.paragraph(&mut text, x, right, &mut mark, 1.0);
++    }
++
++    // ---- text ----
++
++    fn font(&mut self, size: f64, s: Style) -> CFRetained<CTFont> {
++        let key = ((size * 10.0) as u32, s.bold, s.italic, s.code);
++        if let Some(f) = self.fonts.iter().find(|f| f.0 == key) {
++            return f.1.clone();
++        }
++        let traits = |b: bool, i: bool| {
++            let mut t = CTFontSymbolicTraits::empty();
++            t.set(CTFontSymbolicTraits::TraitBold, b);
++            t.set(CTFontSymbolicTraits::TraitItalic, i);
++            t
++        };
++        // SAFETY: plain calls with valid arguments; a null matrix is none.
++        let f = unsafe {
++            let plain = if s.code {
++                CTFont::with_name(&CFString::from_static_str("Menlo"), size * 0.84, ptr::null())
++            } else {
++                CTFont::new_ui_font_for_language(CTFontUIFontType::System, size, None).unwrap_or_else(|| CTFont::with_name(&CFString::from_static_str("Helvetica Neue"), size, ptr::null()))
++            };
++            let all = CTFontSymbolicTraits::TraitBold | CTFontSymbolicTraits::TraitItalic;
++            if s.bold || s.italic { plain.copy_with_symbolic_traits(0.0, ptr::null(), traits(s.bold, s.italic), all).unwrap_or(plain) } else { plain }
++        };
++        self.fonts.push((key, f.clone()));
++        f
++    }
++
++    fn colour(&self, c: Rgb) -> CFRetained<CGColor> {
++        CGColor::new_generic_rgb(c.0 as f64 / 255.0, c.1 as f64 / 255.0, c.2 as f64 / 255.0, 1.0)
++    }
++
++    /// Break a text into lines of a width, at any character if `hard`.
++    fn lines(&mut self, text: &Text, size: f64, ink: Rgb, width: f64, hard: bool) -> Vec<Line> {
++        let all: String = text.iter().map(|t| t.0.as_str()).collect();
++        if all.is_empty() {
++            return Vec::new();
++        }
++        let Some(s) = CFMutableAttributedString::new(None, 0) else { return Vec::new() };
++        // One for each unit of UTF-16, which is what Core Text counts in.
++        let (mut chars, mut styles): (Vec<(char, isize)>, Vec<Style>) = (Vec::new(), Vec::new());
++        let mut n = 0;
++        // SAFETY: every range is inside the string, and each attribute has the
++        // type its name asks for.
++        unsafe {
++            CFMutableAttributedString::replace_string(Some(&s), CFRange { location: 0, length: 0 }, Some(&CFString::from_str(&all)));
++            for (t, st) in text {
++                let from = n;
++                for c in t.chars() {
++                    chars.push((c, n));
++                    styles.push(*st);
++                    n += c.len_utf16() as isize;
++                }
++                let range = CFRange { location: from, length: n - from };
++                if range.length == 0 {
++                    continue;
++                }
++                let ink = match st {
++                    Style { link: Some(_), .. } => self.theme.lead[1],
++                    Style { code: true, .. } => (217, 184, 255),
++                    Style { dim: true, .. } => DIM,
++                    Style { bold: true, .. } => (255, 255, 255),
++                    _ => ink,
++                };
++                let font = self.font(size, *st);
++                let set = |k: &CFString, v: &CFType| CFMutableAttributedString::set_attribute(Some(&s), range, Some(k), Some(v));
++                set(kCTFontAttributeName, &font);
++                set(kCTForegroundColorAttributeName, &self.colour(ink));
++                // Room for the box behind code, on both its sides.
++                if st.code && !hard {
++                    let (before, after) = (CFNumber::new_f64(3.5 * self.u), CFNumber::new_f64(3.0 * self.u));
++                    for (at, kern) in [(from - 1, &before), (n - 1, &after)] {
++                        if at >= 0 {
++                            CFMutableAttributedString::set_attribute(Some(&s), CFRange { location: at, length: 1 }, Some(kCTKernAttributeName), Some(kern));
++                        }
++                    }
++                }
++            }
++            let setter = CTTypesetter::with_attributed_string(&s);
++            let (mut at, mut c, mut out) = (0, 0, Vec::new());
++            while at < n {
++                let mut len = if hard { setter.suggest_cluster_break(at, width) } else { setter.suggest_line_break(at, width) };
++                len = len.clamp(1, n - at);
++                let ct = setter.line(CFRange { location: at, length: len });
++                let (mut up, mut down, mut lead) = (0.0, 0.0, 0.0);
++                ct.typographic_bounds(&mut up, &mut down, &mut lead);
++                let to = c + chars[c..].iter().take_while(|x| x.1 < at + len).count();
++                let mut xs: Vec<f64> = chars[c..to].iter().map(|x| ct.offset_for_string_index(x.1, ptr::null_mut())).collect();
++                xs.push(ct.offset_for_string_index(at + len, ptr::null_mut()));
++                out.push(Line { ct, text: chars[c..to].iter().map(|x| if x.0 == '\u{2028}' { ' ' } else { x.0 }).collect(), xs, styles: styles[c..to].to_vec(), up, down });
++                (at, c) = (at + len, to);
++            }
++            out
++        }
++    }
++
++    /// Put lines on the page, and into the map. Where the last one ends.
++    fn set(&mut self, lines: Vec<Line>, x: f64, y: f64, height: f64, rainbow: bool) -> f64 {
++        let mut y = y;
++        for l in lines {
++            let base = y + (height + l.up - l.down) / 2.0;
++            // Pieces of one style, for the box of code, the line of a link.
++            let mut i = 0;
++            while i < l.styles.len() {
++                let st = l.styles[i];
++                let n = l.styles[i..].iter().take_while(|s| **s == st).count();
++                // Without the blank at the end of a broken line.
++                let end = if i + n == l.text.len() && l.text[i + n - 1] == ' ' { i + n - 1 } else { i + n };
++                let (a, mut b) = (x + l.xs[i], x + l.xs[end]);
++                if st.code && i + n < l.text.len() {
++                    b -= 3.0 * self.u; // the room after its last character
++                }
++                let r = Rect { x: a, y, w: b - a, h: height };
++                if st.code {
++                    let pad = 3.0 * self.u;
++                    let r = Rect { x: a - pad, y: base - l.up - 1.0 * self.u, w: b - a + 2.0 * pad, h: l.up + l.down + 2.0 * self.u };
++                    self.fill(r, (27, 21, 48), 5.0 * self.u);
++                    self.frame(r, LINE, 5.0 * self.u);
++                }
++                if let Some(link) = st.link {
++                    let to = self.map.links[link].1.clone();
++                    self.map.links.push((r, to));
++                    self.fill(Rect { y: base + 3.0 * self.u, h: self.u.max(1.0) / 2.0, ..r }, self.theme.lead[1], 0.0);
++                }
++                if st.strike {
++                    self.fill(Rect { y: base - 5.0 * self.u, h: self.u, ..r }, DIM, 0.0);
++                }
++                i += n;
++            }
++            let at = Rect { x, y, w: *l.xs.last().unwrap_or(&0.0), h: height };
++            self.map.runs.push(Run { at, text: l.text, xs: l.xs.iter().map(|v| v + x).collect(), block: self.block, line: self.line });
++            self.draws.push((y - height, y + height * 2.0, Draw::Text(l.ct, x, base, rainbow)));
++            y += height;
++        }
++        y
++    }
++
++    // ---- blocks ----
++
++    fn paragraph(&mut self, text: &mut Text, x: f64, right: f64, mark: &mut Option<String>, after: f64) {
++        if text.is_empty() {
++            return;
++        }
++        let text = std::mem::take(text);
++        let height = 23.0 * self.u;
++        if let Some(m) = mark.take() {
++            let l = self.lines(&vec![(m, Style { dim: true, ..Default::default() })], SIZE * self.u, DIM, 1000.0, false);
++            if let Some(l) = l.into_iter().next() {
++                let at = x - 8.0 * self.u - l.xs.last().unwrap_or(&0.0);
++                self.draws.push((self.y, self.y + height, Draw::Text(l.ct, at, self.y + (height + l.up - l.down) / 2.0, false)));
++            }
++        }
++        self.block += 1;
++        let lines = self.lines(&text, SIZE * self.u, INK, right - x, false);
++        self.y = self.set(lines, x, self.y, height, false) + 13.0 * self.u * after;
++    }
++
++    fn heading(&mut self, text: Text, level: HeadingLevel, x: f64, right: f64) {
++        let (size, before) = match level {
++            HeadingLevel::H1 => (30.0, 4.0),
++            HeadingLevel::H2 => (20.0, 22.0),
++            HeadingLevel::H3 => (17.0, 14.0),
++            _ => (15.0, 10.0),
++        };
++        self.y += before * self.u;
++        let words: String = text.iter().map(|t| t.0.as_str()).collect();
++        let name: String = words.to_lowercase().chars().filter(|c| c.is_alphanumeric() || " -_".contains(*c)).map(|c| if c == ' ' { '-' } else { c }).collect();
++        self.map.anchors.push((name, self.y));
++        self.map.headings.push(self.y);
++        self.block += 1;
++        let bold: Text = text.into_iter().map(|(t, s)| (t, Style { bold: true, ..s })).collect();
++        let lines = self.lines(&bold, size * self.u, (255, 255, 255), right - x, false);
++        let first = level == HeadingLevel::H1;
++        self.y = self.set(lines, x, self.y, size * 1.4 * self.u, first);
++        if level == HeadingLevel::H2 {
++            self.fill(Rect { x, y: self.y + 5.0 * self.u, w: right - x, h: self.u }, LINE, 0.0);
++            self.y += 5.0 * self.u;
++        }
++        self.y += if first { 16.0 } else { 11.0 } * self.u;
++    }
++
++    fn code(&mut self, code: &str, x: f64, right: f64) {
++        let pad = 13.0 * self.u;
++        let (top, line) = (self.y, self.line);
++        let slot = self.draws.len();
++        let mut y = top + pad * 0.8;
++        for (i, l) in code.trim_end_matches('\n').split('\n').enumerate() {
++            self.block += 1;
++            self.line = line + 1 + i as u32;
++            let text = vec![(if l.is_empty() { " ".into() } else { l.replace('\t', "    ") }, Style { code: true, ..Default::default() })];
++            let lines = self.lines(&text, SIZE * self.u, INK, right - x - 2.0 * pad, true);
++            // The box is that of the block, so none behind each line.
++            let lines = lines.into_iter().map(|l| Line { styles: vec![Style::default(); l.styles.len()], ..l }).collect();
++            y = self.set(lines, x + pad, y, 19.0 * self.u, false);
++        }
++        let r = Rect { x, y: top, w: right - x, h: y - top + pad * 0.8 };
++        // Under the text, which is on the page already.
++        self.draws.insert(slot, (r.y, r.y + r.h, Draw::Frame(r, LINE, 8.0 * self.u)));
++        self.draws.insert(slot, (r.y, r.y + r.h, Draw::Fill(r, (21, 16, 36), 8.0 * self.u)));
++        self.y = r.y + r.h + 14.0 * self.u;
++    }
++
++    fn table(&mut self, align: &[Alignment], rows: &[Row], x: f64, right: f64) {
++        let (n, pad, height) = (align.len(), 13.0 * self.u, 21.0 * self.u);
++        if n == 0 {
++            return;
++        }
++        // A column wants its longest cell and needs its longest word. What is
++        // left after the needs goes to each by how much more it wants.
++        let (mut need, mut want) = (vec![0f64; n], vec![0f64; n]);
++        for (r, (_, row)) in rows.iter().enumerate() {
++            for (c, cell) in row.iter().enumerate().take(n) {
++                let size = if r == 0 { 12.0 } else { 14.0 } * self.u;
++                for l in self.lines(cell, size, INK, 1e6, false) {
++                    // Core Text does not count the room after code at the end.
++                    let spare = 4.0 * self.u;
++                    want[c] = want[c].max(l.xs.last().unwrap_or(&0.0) + spare);
++                    let mut from = 0.0;
++                    for (i, ch) in l.text.iter().chain(&[' ']).enumerate() {
++                        if *ch == ' ' {
++                            need[c] = need[c].max(l.xs[i] - from + spare);
++                            from = l.xs[(i + 1).min(l.xs.len() - 1)];
++                        }
++                    }
++                }
++            }
++        }
++        let room = right - x - 2.0 * pad * n as f64;
++        let least = room / n as f64 / 2.0;
++        need.iter_mut().zip(&want).for_each(|(a, w)| *a = a.min(least.max(room / 3.0)).min(*w));
++        let (needs, wants): (f64, f64) = (need.iter().sum(), want.iter().sum());
++        let widths: Vec<f64> = if wants <= room {
++            want.iter().map(|w| w + (room - wants) * if wants > 0.0 { w / wants } else { 1.0 / n as f64 }).collect()
++        } else {
++            let more: f64 = need.iter().zip(&want).map(|(a, w)| (w - a).max(0.0)).sum();
++            need.iter().zip(&want).map(|(a, w)| a + (room - needs).max(0.0) * (w - a).max(0.0) / more.max(1.0)).collect()
++        };
++        let top = self.y;
++        let slot = self.draws.len();
++        let mut grounds = Vec::new();
++        for (r, (line, row)) in rows.iter().enumerate() {
++            self.line = *line;
++            let (from, mut end) = (self.y, self.y);
++            let mut cx = x;
++            for (c, cell) in row.iter().enumerate().take(n) {
++                self.block += 1;
++                let cell: Text = if r == 0 { cell.iter().map(|(t, s)| (t.clone(), Style { bold: true, dim: true, ..*s })).collect() } else { cell.clone() };
++                let lines = self.lines(&cell, if r == 0 { 12.0 } else { 14.0 } * self.u, INK, widths[c] + self.u, false);
++                let wide = lines.iter().map(|l| *l.xs.last().unwrap_or(&0.0)).fold(0.0, f64::max);
++                let shift = match align[c] {
++                    Alignment::Right => widths[c] - wide,
++                    Alignment::Center => (widths[c] - wide) / 2.0,
++                    _ => 0.0,
++                };
++                end = end.max(self.set(lines, cx + pad + shift.max(0.0), from + 8.0 * self.u, height, false));
++                cx += widths[c] + 2.0 * pad;
++            }
++            end = end.max(from + 8.0 * self.u + height) + 8.0 * self.u;
++            let ground = Rect { x, y: from, w: right - x, h: end - from };
++            if r == 0 {
++                grounds.push(Draw::Fill(ground, (23, 17, 40), 9.0 * self.u));
++            } else if r % 2 == 0 {
++                grounds.push(Draw::Fill(ground, (15, 12, 25), 0.0));
++            }
++            if r > 0 {
++                grounds.push(Draw::Fill(Rect { h: self.u, ..ground }, (28, 23, 48), 0.0));
++            }
++            self.y = end;
++        }
++        let r = Rect { x, y: top, w: right - x, h: self.y - top };
++        grounds.push(Draw::Frame(r, LINE, 9.0 * self.u));
++        let grounds: Vec<_> = grounds.into_iter().map(|d| match &d {
++            Draw::Fill(r, ..) | Draw::Frame(r, ..) => (r.y, r.y + r.h, d),
++            _ => (0.0, f64::MAX, d),
++        }).collect();
++        self.draws.splice(slot..slot, grounds);
++        self.y += 20.0 * self.u;
++    }
++
++    /// A picture from a file beside the document, no wider than the text.
++    fn image(&mut self, src: &str, x: f64, right: f64) -> bool {
++        let Ok(b) = std::fs::read(self.dir.join(src)) else { return false };
++        // SAFETY: the data is copied, and there are no options.
++        let image = unsafe { objc2_image_io::CGImageSource::with_data(&CFData::from_bytes(&b), None).and_then(|s| s.image_at_index(0, None)) };
++        let Some(image) = image else { return false };
++        let (w, h) = (CGImage::width(Some(&image)) as f64, CGImage::height(Some(&image)) as f64);
++        let k = ((right - x) / w).min(self.u);
++        let r = Rect { x, y: self.y, w: w * k, h: h * k };
++        self.draws.push((r.y, r.y + r.h, Draw::Image(image, r)));
++        self.y += r.h + 14.0 * self.u;
++        true
++    }
++
++    // ---- drawing ----
++
++    fn fill(&mut self, r: Rect, c: Rgb, round: f64) {
++        self.draws.push((r.y, r.y + r.h, Draw::Fill(r, c, round)));
++    }
++
++    fn frame(&mut self, r: Rect, c: Rgb, round: f64) {
++        self.draws.push((r.y, r.y + r.h, Draw::Frame(r, c, round)));
++    }
++
++    /// The page from `top` on, `height` high, as red, green, blue and alpha.
++    pub fn strip(&self, top: f64, height: usize) -> Vec<u8> {
++        let (w, h) = (self.width, height as f64);
++        let mut px = vec![0u8; w * height * 4];
++        // SAFETY: the context writes into `px`, which is that large and lives longer.
++        let ctx = unsafe { CGBitmapContextCreate(px.as_mut_ptr().cast(), w, height, 8, w * 4, Some(&self.space), CGImageAlphaInfo::PremultipliedLast.0) };
++        let Some(ctx) = ctx else { return px };
++        let c = Some(&*ctx);
++        let ink = |k: Rgb| CGContext::set_rgb_fill_color(c, k.0 as f64 / 255.0, k.1 as f64 / 255.0, k.2 as f64 / 255.0, 1.0);
++        // Core Graphics counts from the bottom.
++        let rect = |r: &Rect| CGRect { origin: CGPoint { x: r.x, y: h - (r.y - top) - r.h }, size: CGSize { width: r.w, height: r.h } };
++        ink(BG);
++        CGContext::fill_rect(c, CGRect { origin: CGPoint { x: 0.0, y: 0.0 }, size: CGSize { width: w as f64, height: h } });
++        for (_, _, d) in self.draws.iter().filter(|d| d.1 > top && d.0 < top + h) {
++            match d {
++                Draw::Text(l, x, base, rainbow) => {
++                    if *rainbow {
++                        CGContext::save_g_state(c);
++                        CGContext::set_text_drawing_mode(c, CGTextDrawingMode::Clip);
++                    }
++                    CGContext::set_text_position(c, *x, h - (base - top));
++                    // SAFETY: a line and a context, both alive.
++                    unsafe { l.draw(&ctx) };
++                    if *rainbow {
++                        let wide = unsafe { l.typographic_bounds(ptr::null_mut(), ptr::null_mut(), ptr::null_mut()) };
++                        self.rainbow(&ctx, *x, wide);
++                        CGContext::restore_g_state(c);
++                    }
++                }
++                Draw::Fill(r, k, round) => {
++                    ink(*k);
++                    self.path(&ctx, rect(r), *round);
++                    CGContext::fill_path(c);
++                }
++                Draw::Frame(r, k, round) => {
++                    CGContext::set_rgb_stroke_color(c, k.0 as f64 / 255.0, k.1 as f64 / 255.0, k.2 as f64 / 255.0, 1.0);
++                    CGContext::set_line_width(c, self.u / 2.0 + 0.5);
++                    self.path(&ctx, rect(r), *round);
++                    CGContext::stroke_path(c);
++                }
++                Draw::Image(i, r) => CGContext::draw_image(c, rect(r), Some(i)),
++            }
++        }
++        drop(ctx);
++        px
++    }
++
++    fn path(&self, c: &CGContext, r: CGRect, round: f64) {
++        let round = round.min(r.size.width / 2.0).min(r.size.height / 2.0).max(0.0);
++        // SAFETY: no transform.
++        let p = unsafe { CGPath::with_rounded_rect(r, round, round, ptr::null()) };
++        CGContext::begin_path(Some(c));
++        CGContext::add_path(Some(c), Some(&p));
++    }
++
++    /// The three colours of the theme from left to right, where the clip is.
++    fn rainbow(&self, c: &CGContext, x: f64, wide: f64) {
++        let k: Vec<f64> = self.theme.lead.iter().flat_map(|c| [c.0 as f64 / 255.0, c.1 as f64 / 255.0, c.2 as f64 / 255.0, 1.0]).collect();
++        let at = [0.0, 0.4, 0.8];
++        // SAFETY: three colours of four numbers, and three places.
++        let g = unsafe { CGGradient::with_color_components(Some(&self.space), k.as_ptr(), at.as_ptr(), 3) };
++        let all = CGGradientDrawingOptions::DrawsBeforeStartLocation | CGGradientDrawingOptions::DrawsAfterEndLocation;
++        CGContext::draw_linear_gradient(Some(c), g.as_deref(), CGPoint { x, y: 0.0 }, CGPoint { x: x + wide, y: 0.0 }, all);
++    }
++}
+diff --git a/view/src/page.js b/view/src/page.js
+new file mode 100644
+index 0000000..26d40d7
+--- /dev/null
++++ b/view/src/page.js
+@@ -0,0 +1,24 @@
++// Runs before the page's own scripts: what the pager needs to hand a click or a key
++// on. The page is in no window, so real events of the system do not reach it.
++var phText = '';
++function phClick(x, y) {
++  const e = document.elementFromPoint(x, y);
++  if (!e) return '';
++  const box = e.closest('textarea,[contenteditable],input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit])');
++  if (box) { box.focus(); return 'edit'; }
++  (e.closest('button,summary,label,input') || e).click();
++  return 'click';
++}
++function phKey(k) {
++  const e = document.activeElement;
++  if (!e || e.value === undefined) return '';
++  let a = e.selectionStart, b = e.selectionEnd, t = k === '\r' ? '\n' : k;
++  if (k === '\x7f') { t = ''; if (a === b) a = Math.max(0, a - 1); }
++  else if (k < ' ' && k !== '\r') return '';
++  e.setRangeText(t, a, b, 'end');
++  e.dispatchEvent(new InputEvent('input', { bubbles: true, data: t }));
++  return '';
++}
++// A page with no window may not write to the clipboard: the pager does it.
++Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { phText = t; } } });
++function phCopied() { const t = phText; phText = ''; return t; }
+diff --git a/view/src/page.rs b/view/src/page.rs
+new file mode 100644
+index 0000000..702078e
+--- /dev/null
++++ b/view/src/page.rs
+@@ -0,0 +1,156 @@
++// What both renderers give the pager: strips of pixels, and a map that says
++// where the text and the links in them are. With the map the pager can select,
++// copy, search and follow links without knowing who drew the picture. All
++// numbers are pixels of the screen, from the top left of the page.
++
++/// Red, green, blue.
++pub type Rgb = (u8, u8, u8);
++
++/// The theme of ph: the three colours that turn, and the grounds under them.
++#[derive(Clone, Copy)]
++pub struct Theme {
++    pub lead: [Rgb; 3],
++}
++
++pub const BG: Rgb = (11, 9, 18);
++pub const INK: Rgb = (220, 217, 230);
++pub const DIM: Rgb = (143, 138, 163);
++pub const LINE: Rgb = (42, 35, 64);
++
++#[derive(Clone, Copy, Default, Debug)]
++pub struct Rect {
++    pub x: f64,
++    pub y: f64,
++    pub w: f64,
++    pub h: f64,
++}
++
++impl Rect {
++    pub fn has(&self, x: f64, y: f64) -> bool {
++        x >= self.x && x < self.x + self.w && y >= self.y && y < self.y + self.h
++    }
++}
++
++/// One line of text as it stands on the page.
++#[derive(Default)]
++pub struct Run {
++    pub at: Rect,
++    pub text: Vec<char>,
++    /// Where each character starts, and where the last one ends.
++    pub xs: Vec<f64>,
++    /// Lines of the same block are one text, broken only to fit.
++    pub block: u32,
++    /// The line of the source its block starts at, 0 if not known.
++    pub line: u32,
++}
++
++impl Run {
++    /// It goes on where another one ends, in the same line: only its style is new.
++    fn beside(&self, other: &Run) -> bool {
++        self.at.y < other.at.y + other.at.h * 0.7 && other.at.y < self.at.y + self.at.h * 0.7
++    }
++}
++
++#[derive(Default)]
++pub struct Map {
++    pub runs: Vec<Run>,
++    pub links: Vec<(Rect, String)>,
++    /// Places that `#name` leads to, and the headings.
++    pub anchors: Vec<(String, f64)>,
++    pub headings: Vec<f64>,
++    pub height: f64,
++}
++
++/// A place in the text: a run and a character of it.
++pub type Spot = (usize, usize);
++
++impl Map {
++    /// The character nearest to a point, for a selection.
++    pub fn spot(&self, x: f64, y: f64) -> Option<Spot> {
++        let far = |r: &Rect| {
++            let dy = if y < r.y { r.y - y } else { (y - r.y - r.h).max(0.0) };
++            let dx = if x < r.x { r.x - x } else { (x - r.x - r.w).max(0.0) };
++            dy * 1000.0 + dx
++        };
++        let (i, run) = self.runs.iter().enumerate().min_by(|a, b| far(&a.1.at).total_cmp(&far(&b.1.at)))?;
++        let c = run.xs.windows(2).position(|w| x < (w[0] + w[1]) / 2.0).unwrap_or(run.text.len());
++        Some((i, c))
++    }
++
++    pub fn link(&self, x: f64, y: f64) -> Option<&str> {
++        self.links.iter().find(|l| l.0.has(x, y)).map(|l| l.1.as_str())
++    }
++
++    /// The parts of each run between two places, in order.
++    fn parts(&self, a: Spot, b: Spot) -> impl Iterator<Item = (&Run, usize, usize)> {
++        let (a, b) = if a <= b { (a, b) } else { (b, a) };
++        self.runs.iter().enumerate().skip(a.0).take((b.0 + 1).saturating_sub(a.0)).map(move |(i, r)| (r, if i == a.0 { a.1 } else { 0 }, if i == b.0 { b.1 } else { r.text.len() }))
++    }
++
++    pub fn rects(&self, a: Spot, b: Spot) -> Vec<Rect> {
++        self.parts(a, b).filter(|p| p.2 > p.1).map(|(r, from, to)| Rect { x: r.xs[from], w: r.xs[to] - r.xs[from], ..r.at }).collect()
++    }
++
++    /// The text as it reads: lines that were broken to fit are one again, a
++    /// blank line between blocks is one, and cells of a row stand in a row.
++    pub fn text(&self, a: Spot, b: Spot) -> String {
++        let mut out = String::new();
++        let mut last: Option<&Run> = None;
++        for (r, from, to) in self.parts(a, b) {
++            if let Some(l) = last {
++                let row = r.block != l.block && r.at.x > l.at.x + l.at.w && r.at.y < l.at.y + l.at.h;
++                out.push_str(if row { "\t" } else if r.block != l.block { "\n" } else if out.ends_with(' ') || r.beside(l) { "" } else { " " });
++            }
++            out.extend(&r.text[from..to.max(from)]);
++            last = Some(r);
++        }
++        out.trim_end().to_string()
++    }
++
++    /// Every place where the words are, whatever the case, also over the end of
++    /// a line. Each as its first and last place.
++    pub fn find(&self, what: &str) -> Vec<(Spot, Spot)> {
++        let low = |c: char| c.to_lowercase().next().unwrap_or(c);
++        let what: Vec<char> = what.chars().map(low).collect();
++        let mut out = Vec::new();
++        let mut i = 0;
++        while i < self.runs.len() && !what.is_empty() {
++            let n = self.runs[i..].iter().take_while(|r| r.block == self.runs[i].block).count();
++            let (mut text, mut at) = (Vec::new(), Vec::new());
++            for (j, r) in self.runs[i..i + n].iter().enumerate() {
++                if j > 0 && text.last().is_some_and(|c| *c != ' ') && !r.beside(&self.runs[i + j - 1]) {
++                    text.push(' ');
++                    at.push((i + j, 0));
++                }
++                text.extend(r.text.iter().map(|c| low(*c)));
++                at.extend((0..r.text.len()).map(|c| (i + j, c)));
++            }
++            let mut k = 0;
++            while k + what.len() <= text.len() {
++                if text[k..k + what.len()] == what[..] {
++                    let end = at[k + what.len() - 1];
++                    out.push((at[k], (end.0, end.1 + 1)));
++                    k += what.len();
++                } else {
++                    k += 1;
++                }
++            }
++            i += n;
++        }
++        out
++    }
++}
++
++/// Lay a colour over part of a strip, `alpha` of 1.
++pub fn tint(px: &mut [u8], width: usize, top: f64, r: &Rect, c: Rgb, alpha: f32) {
++    let height = px.len() / 4 / width.max(1);
++    let clip = |v: f64, max: usize| (v.round().max(0.0) as usize).min(max);
++    let (x0, x1) = (clip(r.x, width), clip(r.x + r.w, width));
++    for y in clip(r.y - top, height)..clip(r.y + r.h - top, height) {
++        for p in px[(y * width + x0) * 4..(y * width + x1) * 4].chunks_exact_mut(4) {
++            for (v, c) in p.iter_mut().zip([c.0, c.1, c.2]) {
++                *v = (*v as f32 * (1.0 - alpha) + c as f32 * alpha) as u8;
++            }
++        }
++    }
++}
+diff --git a/view/src/style.css b/view/src/style.css
+new file mode 100644
+index 0000000..b8f733d
+--- /dev/null
++++ b/view/src/style.css
+@@ -0,0 +1,10 @@
++:root{--bg:#0b0912;--ink:#dcd9e6;--dim:#8f8aa3;--line:#2a2340;--a:#b070ff;--b:#00b0ff;--c:#ff5e87}
++*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;padding:22px 30px;color:var(--ink);font:15px/1.55 -apple-system,"SF Pro Text",sans-serif}
++h1{font-size:30px;margin:.2em 0 .6em;background:linear-gradient(90deg,var(--a),var(--b) 35%,var(--c) 70%);-webkit-background-clip:text;background-clip:text;color:transparent;width:max-content}
++h2{font-size:20px;margin:1.8em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line);color:#fff}
++a{color:var(--b);text-decoration:none}strong{color:#fff}
++code{font:12.5px Menlo,monospace;background:#1b1530;color:#d9b8ff;padding:.12em .42em;border-radius:5px;border:1px solid var(--line)}
++table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:14px;margin:.6em 0 1.4em}
++th{text-align:left;background:#171128;color:var(--dim);font-weight:600;font-size:12px;letter-spacing:.03em}
++th,td{padding:9px 13px;vertical-align:top;border-bottom:1px solid #1c1730}tr:last-child td{border-bottom:0}tr:nth-child(even) td{background:#0f0c19}
++td:nth-child(1){width:44%}td:nth-child(2){width:26%}
+diff --git a/view/src/web.rs b/view/src/web.rs
+new file mode 100644
+index 0000000..8adb9dd
+--- /dev/null
++++ b/view/src/web.rs
+@@ -0,0 +1,229 @@
++// HTML through the system's WebKit, with no window: a view that is never on a
++// screen, asked for a picture of one part at a time, and by JavaScript for where
++// its text and links are. WebKit starts processes of its own for this, which end
++// with ours. Not here: anything that Markdown needs.
++use crate::page::*;
++use block2::RcBlock;
++use objc2::rc::{Retained, autoreleasepool};
++use objc2::runtime::AnyObject;
++use objc2::{MainThreadMarker, MainThreadOnly};
++use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSImage};
++use objc2_core_foundation::*;
++use objc2_core_graphics::*;
++use objc2_foundation::{NSError, NSNumber, NSString, NSURL};
++use objc2_web_kit::*;
++use serde::Deserialize;
++use std::cell::RefCell;
++use std::path::Path;
++use std::ptr;
++use std::rc::Rc;
++
++type Answer = Rc<RefCell<Option<Result<String, String>>>>;
++use std::time::{Duration, Instant};
++
++pub struct Web {
++    view: Retained<WKWebView>,
++    pub map: Map,
++    width: usize,
++    u: f64,
++    mtm: MainThreadMarker,
++    /// The map that was asked for and has not come.
++    asked: Option<Answer>,
++    /// When to ask for it: a picture goes first, and the next key if he types.
++    stale: Option<Instant>,
++}
++
++#[derive(Deserialize)]
++struct Found {
++    runs: Vec<FoundRun>,
++    links: Vec<(f64, f64, f64, f64, String)>,
++    anchors: Vec<(String, f64)>,
++    headings: Vec<f64>,
++    height: f64,
++}
++
++#[derive(Deserialize)]
++struct FoundRun {
++    y: f64,
++    h: f64,
++    text: String,
++    xs: Vec<f64>,
++    block: u32,
++}
++
++/// Let WebKit work until `done`, for at most this long.
++fn wait(most: Duration, done: impl Fn() -> bool) -> bool {
++    let until = Instant::now() + most;
++    while !done() && Instant::now() < until {
++        // SAFETY: the name of the mode is a constant of the system.
++        CFRunLoop::run_in_mode(unsafe { kCFRunLoopDefaultMode }, 0.02, true);
++    }
++    done()
++}
++
++const LONG: Duration = Duration::from_secs(10);
++
++impl Web {
++    /// `source` is a whole page, or none to read the file itself.
++    pub fn new(file: &Path, source: Option<&str>, width: usize, rows: usize, u: f64) -> Result<Web, String> {
++        let mtm = MainThreadMarker::new().ok_or("not on the main thread")?;
++        // Neither in the Dock nor ever in front.
++        NSApplication::sharedApplication(mtm).setActivationPolicy(NSApplicationActivationPolicy::Prohibited);
++        let url = |p: &Path| NSURL::fileURLWithPath(&NSString::from_str(&p.to_string_lossy()));
++        let dir = file.parent().unwrap_or(Path::new("/"));
++        // SAFETY: plain messages to objects made here, on the main thread.
++        let view = unsafe {
++            let conf = WKWebViewConfiguration::new(mtm);
++            // Nothing is kept on the disk, and nothing of his browser is read.
++            conf.setWebsiteDataStore(&WKWebsiteDataStore::nonPersistentDataStore(mtm));
++            let ours = NSString::from_str(include_str!("page.js"));
++            let script = WKUserScript::initWithSource_injectionTime_forMainFrameOnly(WKUserScript::alloc(mtm), &ours, WKUserScriptInjectionTime::AtDocumentStart, true);
++            conf.userContentController().addUserScript(&script);
++            let frame = CGRect { origin: CGPoint { x: 0.0, y: 0.0 }, size: CGSize { width: width as f64, height: rows as f64 } };
++            let view = WKWebView::initWithFrame_configuration(WKWebView::alloc(mtm), frame, &conf);
++            // With no window a point is a pixel, so the zoom makes it sharp.
++            view.setPageZoom(u);
++            match source {
++                Some(s) => view.loadHTMLString_baseURL(&NSString::from_str(s), Some(&url(file))),
++                None => view.loadFileURL_allowingReadAccessToURL(&url(file), &url(dir)),
++            };
++            view
++        };
++        // SAFETY: as above.
++        if !wait(LONG, || unsafe { !view.isLoading() }) {
++            return Err("WebKit did not load it in 10 s".into());
++        }
++        let mut w = Web { view, map: Map::default(), width, u, mtm, asked: None, stale: None };
++        w.look()?;
++        w.stale = Some(Instant::now());
++        Ok(w)
++    }
++
++    /// The page may have changed: how high it is now. Where all is takes WebKit
++    /// 0.2 s or so to say, so `looking` asks for that when there is time.
++    fn look(&mut self) -> Result<(), String> {
++        let high: f64 = self.js("String(document.documentElement.scrollHeight)")?.parse().unwrap_or(0.0);
++        self.map.height = high * self.u;
++        // As high as the page, so that any part of it can be asked for.
++        self.view.setFrameSize(CGSize { width: self.width as f64, height: self.map.height });
++        (self.asked, self.stale) = (None, Some(Instant::now() + Duration::from_millis(300)));
++        Ok(())
++    }
++
++    fn ask(&self, code: &str) -> Answer {
++        let got: Answer = Rc::default();
++        let to = got.clone();
++        let done = RcBlock::new(move |v: *mut AnyObject, e: *mut NSError| {
++            // SAFETY: WebKit gives one of them, alive for the length of the call.
++            let r = unsafe {
++                match (v.as_ref(), e.as_ref()) {
++                    (_, Some(e)) => Err(e.to_string()),
++                    (Some(v), _) => Ok(v.downcast_ref::<NSString>().map(|s| s.to_string()).unwrap_or_default()),
++                    _ => Ok(String::new()),
++                }
++            };
++            *to.borrow_mut() = Some(r);
++        });
++        // SAFETY: WebKit copies the block and calls it once.
++        unsafe { self.view.evaluateJavaScript_completionHandler(&NSString::from_str(code), Some(&done)) };
++        got
++    }
++
++    pub fn js(&self, code: &str) -> Result<String, String> {
++        let got = self.ask(code);
++        wait(LONG, || got.borrow().is_some());
++        got.borrow_mut().take().unwrap_or(Err("WebKit does not answer".into()))
++    }
++
++    /// Whether the map is still to come. Takes it if it is there.
++    pub fn looking(&mut self) -> bool {
++        if self.stale.is_some_and(|t| t > Instant::now()) {
++            return true;
++        }
++        if self.stale.take().is_some() {
++            self.asked = Some(self.ask(include_str!("map.js")));
++        }
++        let Some(asked) = &self.asked else { return false };
++        wait(Duration::from_millis(3), || asked.borrow().is_some());
++        let Some(got) = asked.borrow_mut().take() else { return true };
++        self.asked = None;
++        let Some(f) = got.ok().and_then(|t| serde_json::from_str::<Found>(&t).ok()) else { return false };
++        let u = self.u;
++        let run = |r: FoundRun| {
++            let xs: Vec<f64> = r.xs.iter().map(|x| x * u).collect();
++            let (x, end) = (xs[0], *xs.last().unwrap_or(&0.0));
++            Run { at: Rect { x, y: r.y * u, w: end - x, h: r.h * u }, text: r.text.chars().collect(), xs, block: r.block, line: 0 }
++        };
++        self.map = Map {
++            runs: f.runs.into_iter().map(run).collect(),
++            links: f.links.into_iter().map(|l| (Rect { x: l.0 * u, y: l.1 * u, w: l.2 * u, h: l.3 * u }, l.4)).collect(),
++            anchors: f.anchors.into_iter().map(|a| (a.0, a.1 * u)).collect(),
++            headings: f.headings.into_iter().map(|h| h * u).collect(),
++            height: f.height * u,
++        };
++        false
++    }
++
++    /// A click in the page, as its own scripts would see one. `edit` if there is
++    /// a box to type in.
++    pub fn click(&self, x: f64, y: f64) -> String {
++        self.js(&format!("phClick({},{})", x / self.u, y / self.u)).unwrap_or_default()
++    }
++
++    /// A key for the box that has the keys.
++    pub fn key(&self, k: &str) {
++        let _ = self.js(&format!("phKey({})", serde_json::json!(k)));
++    }
++
++    /// After either: look at the page anew, and what it put on the clipboard.
++    pub fn changed(&mut self) -> String {
++        let _ = self.look();
++        // The first picture after a change is still the one from before it.
++        autoreleasepool(|_| self.picture(0.0, 1).is_some());
++        self.js("phCopied()").unwrap_or_default()
++    }
++
++    /// What WebKit draws of the page there.
++    fn picture(&self, top: f64, height: usize) -> Option<Retained<NSImage>> {
++        let got: Rc<RefCell<Option<Option<Retained<NSImage>>>>> = Rc::default();
++        let to = got.clone();
++        // SAFETY: the picture is kept beyond the call by a count of its own.
++        let done = RcBlock::new(move |i: *mut NSImage, _: *mut NSError| *to.borrow_mut() = Some(unsafe { Retained::retain(i) }));
++        let size = CGSize { width: self.width as f64, height: height as f64 };
++        // SAFETY: plain messages on the main thread.
++        unsafe {
++            let conf = WKSnapshotConfiguration::new(self.mtm);
++            conf.setRect(CGRect { origin: CGPoint { x: 0.0, y: top }, size });
++            conf.setSnapshotWidth(Some(&NSNumber::new_f64(size.width)));
++            self.view.takeSnapshotWithConfiguration_completionHandler(Some(&conf), &done);
++        }
++        wait(LONG, || got.borrow().is_some());
++        got.borrow_mut().take().flatten()
++    }
++
++    pub fn strip(&self, top: f64, height: usize) -> Vec<u8> {
++        // The page can end inside of the strip.
++        let mut px = [BG.0, BG.1, BG.2, 255].repeat(self.width * height);
++        let height_seen = (self.map.height - top).clamp(1.0, height as f64).round();
++        let size = CGSize { width: self.width as f64, height: height_seen };
++        // Nobody else empties the pool: without one of our own every picture stays.
++        // SAFETY: the context writes into `px`, which is that large and lives longer.
++        autoreleasepool(|_| unsafe {
++            let image = self.picture(top, height_seen as usize);
++            let space = CGColorSpace::new_device_rgb();
++            let c = CGBitmapContextCreate(px.as_mut_ptr().cast(), self.width, height, 8, self.width * 4, space.as_deref(), CGImageAlphaInfo::PremultipliedLast.0);
++            if let Some(i) = image.and_then(|i| i.CGImageForProposedRect_context_hints(ptr::null_mut(), None, None)) {
++                CGContext::draw_image(c.as_deref(), CGRect { origin: CGPoint { x: 0.0, y: height as f64 - height_seen }, size }, Some(&i));
++            }
++        });
++        px
++    }
++}
++
++/// Markdown for WebKit, to compare it with our own.
++pub fn html(source: &str) -> String {
++    use pulldown_cmark::{Options, Parser, html};
++    let mut out = format!("<!doctype html><meta charset=utf-8><style>{}</style>", include_str!("style.css"));
++    html::push_html(&mut out, Parser::new_ext(source, Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS));
++    out
++}

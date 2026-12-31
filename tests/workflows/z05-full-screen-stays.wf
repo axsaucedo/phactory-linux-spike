@@ -1,0 +1,20 @@
+# A session that opens a pane beside its own, or moves one there, leaves what is in front as it is, also in full screen:
+# the pane keeps the whole window, over the sidebar too, and doesn't fall back to the zoom.
+ref: own
+newtab O /bin/sh
+newtab A /bin/sh
+newtab C /bin/sh
+focus A
+term G 160 40 +shader
+phrun R set group=tabs sidebar=on width=30
+expect side=30 A.box=30,1,130,38
+termkeys G C-a Z
+expect tab.2.zoom=A A.box=0,1,160,38 A.size=158x36
+say A $PH_BIN new --right -n B /bin/sh
+expect tab.2.panes=A,B
+expect focus=A tab.2.zoom=A A.box=0,1,160,38 A.size=158x36 G.screen!~="Automations"
+say A $PH_BIN move-pane C 2; echo mo''ved
+expect A.text~="moved" tabs=2 tab.2.panes=A,C,B
+expect focus=A tab.2.zoom=A A.box=0,1,160,38 A.size=158x36 G.screen!~="Automations"
+termkeys G C-a Z
+expect tab.2.zoom= G.screen~="Automations"

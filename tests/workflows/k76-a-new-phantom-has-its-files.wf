@@ -1,0 +1,14 @@
+# What the phantom's page names as a file of its folder is there at the first start, for somebody who has just installed ph: the
+# page told it to read kb/index.md at each start, and ph made no kb/. In a
+# folder that is in use each note stays as it is, byte for byte, also in a kb/ of its own, and only what is missing comes.
+ref: .github/adrs/005-share-the-phantom, step 1
+size 130 50
+newtab S /bin/sh
+write new.sh "d=$PH_DIR/phantom; $PH_BIN setup --phantom > out; n=0; for f in $(grep -oE '`[a-z][a-z/]*\\.md`' $PH_DIR/instructions/phantom.md | tr -d '`' | sort -u); do n=$((n+1)); [ -s $d/$f ] || echo missing $f; done; [ $n -ge 1 ] && echo named; head -1 $d/kb/index.md $d/kb/log.md; $PH_BIN phantom-state | grep -c 'Your kb/index.md'; echo end"
+say S sh new.sh
+expect@15 S.text~="\nend"
+expect S.text!~="missing" S.text~="named" S.text~="# Knowledge base" S.text~="# Log" S.text~="\n1\nend"
+# One in use, with a kb/ of its own that has no log yet.
+write old.sh "cd $PH_DIR/phantom; rm kb/log.md; for f in tasks.md backlog.md log.md kb/index.md kb/shop.md; do printf \"mine, $f, and no end\" > $f; done; sum() { cksum tasks.md backlog.md log.md kb/index.md kb/shop.md; }; sum > ../was; $PH_BIN setup --phantom > ../out; sum | cmp - ../was && echo same; head -1 kb/log.md; echo end"
+say S clear; sh old.sh
+expect@15 S.text~="same\n# Log\nend"

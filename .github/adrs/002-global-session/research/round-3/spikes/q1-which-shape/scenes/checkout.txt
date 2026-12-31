@@ -1,0 +1,12 @@
+state=working|msg=5 of 7 pages work
+state=working|id=a1f0|title=price tests
+state=working|id=a2f0|title=migration review
+
+* 5 of 7 pages of the checkout work. The refund page is next, then the receipt.
+  Two helpers run beside me since {-25}:
+    price tests        writes tests for rounding and vouchers
+    migration review   reads the 3 database migrations for mistakes
+  The parser is in, committed at {-52}. The load test I gave to its own session
+  at {-190}, no word from it yet.
+
+* Editing pages/refund.tsx

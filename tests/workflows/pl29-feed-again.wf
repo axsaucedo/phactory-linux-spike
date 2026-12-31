@@ -1,0 +1,53 @@
+# A feed that ends is started once more, a minute later: one that fell over at night is there in the morning. If it ends again it
+# stays ended, so a broken one cannot loop. ph plugins restart gives it that one more start again. Its errors of both times
+# are in its log. One that ends well is treated the same, since what it showed is gone all the same.
+ref: the owner, 2026-12-26, on "Shall ph restart a plugin's background program once, a minute after it ends?": "i dont see why not"
+size 160 50
+newtab S /bin/sh
+say S mkdir -p plugins/falls plugins/taken; echo ma''de
+expect S.text~="made"
+write plugins/falls/plugin.conf "feed = ./go"
+write plugins/falls/go "#!/bin/sh\necho x >> starts\necho fell $(grep -c x starts) >&2\nexit 3\n"
+write plugins/taken/plugin.conf "feed = ./go"
+write plugins/taken/go "#!/bin/sh\necho x >> starts\n"
+say S chmod +x plugins/falls/go plugins/taken/go; echo re''ady
+expect S.text~="ready"
+# Until ph says of so many feeds that they ended, start once more, and run, or 10 seconds are over.
+write until.sh "now() { $PH_BIN plugins > seen; echo $(grep -c 'feed: ended' seen) $(grep -c 'once more' seen) $(grep -c 'feed: running$' seen); }; i=0; while [ $i -lt 100 ] && [ \"$(now)\" != \"$1\" ]; do sleep 0.1; i=$((i+1)); done; echo \"feeds $(now)\""
+phrun R plugins restart falls
+phrun R plugins restart taken
+say S clear; sh until.sh '2 2 0'
+expect@15 S.text~="feeds 2 2 0"
+phrun P plugins
+expect P.out~="falls: \n    feed: ended with 3\n    ph plugins restart falls starts it; its errors are in /" P.out~="ph starts it once more, a minute after it ended"
+phrun J plugins --json
+expect J.out~="\"again\":true"
+# Somebody has its name by hand meanwhile: that one stays.
+newtab H /bin/sh -c "stty -echo; exec $PH_BIN feed taken > /dev/null"
+say S clear; sh until.sh '1 1 1'
+expect@15 S.text~="feeds 1 1 1"
+advance 50000
+say S clear; grep -c x plugins/*/starts
+expect S.text~="falls/starts:1" S.text~="taken/starts:1"
+advance 15000
+say S clear; sh until.sh '1 0 1'
+expect@15 S.text~="feeds 1 0 1"
+say S clear; grep -c x plugins/*/starts; cat plugins-data/falls/feed.log
+expect S.text~="falls/starts:2" S.text~="taken/starts:1" S.text~="fell 1\nfell 2"
+phrun P plugins
+expect P.out~="feed: ended with 3" P.out!~="once more" P.out~="taken: \n    feed: running"
+advance 200000
+sleep 300
+say S clear; grep -c x plugins/*/starts; echo later-$((1+1))
+expect S.text~="later-2" S.text~="falls/starts:2"
+phrun R plugins restart falls
+say S clear; sh until.sh '1 1 1'
+expect@15 S.text~="feeds 1 1 1"
+phrun P plugins
+expect P.out~="ph starts it once more"
+# Its folder is gone when the minute is over.
+say S rm -r plugins/falls; clear; echo go''ne
+expect S.text~="gone"
+advance 65000
+phrun P plugins
+expect P.code=0 P.out~="falls: \n    feed: ended with 3"

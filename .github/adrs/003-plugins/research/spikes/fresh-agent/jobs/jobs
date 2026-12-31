@@ -1,0 +1,253 @@
+#!/usr/bin/env python3
+"""ph plugin: the background jobs described in a jobs.json."""
+import json
+import os
+import queue
+import select
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+
+USAGE = "usage: ph jobs PATH/jobs.json | ph jobs feed PATH/jobs.json"
+# job state -> row state of ph
+STATES = {"running": "working", "asking": "blocked", "finished": "done", "failed": "error"}
+# which jobs get a row first, as ph takes at most 100
+ORDER = {"asking": 0, "running": 1, "failed": 2, "finished": 3}
+MAX_ROWS = 100
+POLL = 0.5
+
+
+def clean(value):
+    """One line without control characters."""
+    text = "" if value is None else str(value)
+    return " ".join("".join(c if c.isprintable() else " " for c in text).split())
+
+
+def load(path):
+    """The jobs by id, or None if the file is missing, half written or not a job list."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        jobs = {}
+        for item in data:
+            if item["state"] not in STATES:
+                return None
+            jobs[str(item["id"])] = {
+                "name": clean(item.get("name")) or str(item["id"]),
+                "state": item["state"],
+                "question": clean(item.get("question")),
+                "log": str(item.get("log") or ""),
+            }
+        return jobs
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError):
+        return None
+
+
+def load_patiently(path, seconds=2.0):
+    end = time.monotonic() + seconds
+    while True:
+        jobs = load(path)
+        if jobs is not None or time.monotonic() > end:
+            return jobs
+        time.sleep(0.1)
+
+
+def line(job_id, job):
+    text = "%s  %-8s  %s" % (clean(job_id), job["state"], job["name"])
+    if job["state"] == "asking" and job["question"]:
+        text += "  -- " + job["question"]
+    return text
+
+
+def data_file():
+    base = os.environ.get("PH_DIR") or os.path.expanduser("~/.ph")
+    return os.path.join(base, "plugins-data", "jobs", "path")
+
+
+def row(job_id, job, folder):
+    message = {"op": "row", "pane": "job-" + job_id, "name": job["name"],
+               "state": STATES[job["state"]], "cwd": folder}
+    if job["state"] == "asking":
+        message["kind"] = "question"
+        message["text"] = job["question"]
+    if job["log"]:
+        log = os.path.normpath(os.path.join(folder, job["log"]))
+        message["cwd"] = os.path.dirname(log)
+        message["argv"] = ["/usr/bin/tail", "-n", "100", "-F", log]
+    else:
+        message["argv"] = ["/bin/sh", "-c", "echo this job has no log; exec cat"]
+    return message
+
+
+def close_opened(removed):
+    """An opened row is a pane, which "closed" leaves alone: close its tail too."""
+    try:
+        out = subprocess.run([os.environ["PH_BIN"], "ls", "--json"],
+                             capture_output=True, check=True, timeout=5).stdout
+        for pane in json.loads(out):
+            message = removed.get(pane["pane"])
+            # only our own: the same name and the same command
+            if message and pane["tab"] and pane["command"] == message["argv"]:
+                subprocess.run([os.environ["PH_BIN"], "close", pane["pane"]],
+                               capture_output=True, timeout=5)
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+        print("jobs: cannot close an opened row: %s" % error, file=sys.stderr, flush=True)
+
+
+def feed(path):
+    path = os.path.abspath(path)
+    folder = os.path.dirname(path)
+    os.makedirs(os.path.dirname(data_file()), exist_ok=True)
+
+    ph = subprocess.Popen([os.environ["PH_BIN"], "feed", "jobs"],
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          # C-c must not end it before the rows are taken away
+                          start_new_session=True)
+    events = queue.Queue()
+
+    def read():
+        for raw in ph.stdout:
+            events.put(raw)
+        events.put(None)
+
+    threading.Thread(target=read, daemon=True).start()
+
+    def send(message):
+        ph.stdin.write((json.dumps(message) + "\n").encode())
+        ph.stdin.flush()
+
+    def stop(*_):
+        sys.exit(0)
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGHUP, stop)
+
+    sent = {}     # row key -> the message ph has
+    entry = None
+    saved = False
+    print("feeding %s to ph; C-c ends it" % path, flush=True)
+    if load(path) is None:
+        print("waiting for a readable job list", flush=True)
+    next_read = 0.0
+    try:
+        while True:
+            if time.monotonic() >= next_read:
+                next_read = time.monotonic() + POLL
+                jobs = load(path)
+                if jobs is not None:
+                    shown = sorted(jobs, key=lambda i: ORDER[jobs[i]["state"]])[:MAX_ROWS]
+                    wanted = {"job-" + i: row(i, jobs[i], folder) for i in shown}
+                    removed = {k: sent.pop(k) for k in list(sent) if k not in wanted}
+                    for key in removed:
+                        send({"op": "row", "pane": key, "state": "closed"})
+                    # a job over the limit of rows is still there: keep its tab
+                    left = {k: m for k, m in removed.items() if k[4:] not in jobs}
+                    if left:
+                        close_opened(left)
+                    for key, message in wanted.items():
+                        if sent.get(key) != message:
+                            send(message)
+                            sent[key] = message
+                    running = sum(j["state"] == "running" for j in jobs.values())
+                    text = "%d running" % running
+                    if text != entry:
+                        send({"op": "entry", "text": text})
+                        entry = text
+            try:
+                raw = events.get(timeout=max(0.01, next_read - time.monotonic()))
+            except queue.Empty:
+                continue
+            if raw is None:
+                break
+            try:
+                event = json.loads(raw)
+            except ValueError:
+                continue
+            if event.get("event") == "closed":
+                # the person closed an opened row: its job is still there
+                sent.pop(event.get("pane"), None)
+            if event.get("ok") is False:
+                print("ph: %s" % event.get("err"), file=sys.stderr, flush=True)
+            elif not saved and "event" in event:
+                # ph has taken this feed: the view reads the same file
+                with open(data_file(), "w", encoding="utf-8") as f:
+                    f.write(path)
+                saved = True
+    except (KeyboardInterrupt, SystemExit):
+        # asked to end: take the rows away, or ph keeps them as "jobs is gone"
+        try:
+            for key in sent:
+                send({"op": "row", "pane": key, "state": "closed"})
+            ph.stdin.close()
+            ph.wait(timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        return 0
+    except BrokenPipeError:
+        pass
+    status = ph.wait()
+    return status if status >= 0 else 1
+
+
+def view():
+    import termios
+    import tty
+
+    fd = sys.stdin.fileno()
+    old = termios.tcgetattr(fd)
+    jobs, path = None, ""
+    sys.stdout.write("\x1b[?1049h\x1b[?25l")
+    try:
+        tty.setcbreak(fd)
+        while True:
+            try:
+                with open(data_file(), encoding="utf-8") as f:
+                    path = f.read()
+            except OSError:
+                path = ""
+            new = load(path) if path else None
+            jobs = new if new is not None else jobs
+            width, height = shutil.get_terminal_size()
+            if not path:
+                lines = ["no feed has run yet:", "ph jobs feed PATH/jobs.json"]
+            elif jobs is None:
+                lines = ["cannot read " + path]
+            else:
+                lines = [line(i, j) for i, j in jobs.items()] or ["no jobs"]
+            lines = lines[:max(1, height - 2)] + ["", "q closes"]
+            sys.stdout.write("\x1b[H\x1b[2J" + "\r\n".join(s[:width - 1] for s in lines[:height]))
+            sys.stdout.flush()
+            if select.select([fd], [], [], 1.0)[0]:
+                key = os.read(fd, 32)
+                if key in (b"q", b"\x1b", b""):
+                    return 0
+    except KeyboardInterrupt:
+        return 0
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+        sys.stdout.write("\x1b[?25h\x1b[?1049l")
+        sys.stdout.flush()
+
+
+def main(args):
+    if args == ["--view"]:
+        return view()
+    if len(args) == 2 and args[0] == "feed":
+        return feed(args[1])
+    if len(args) == 1 and args[0] != "feed" and not args[0].startswith("-"):
+        jobs = load_patiently(args[0])
+        if jobs is None:
+            print("jobs: cannot read a job list from " + args[0], file=sys.stderr)
+            return 1
+        for job_id, job in jobs.items():
+            print(line(job_id, job))
+        return 0
+    print(USAGE, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

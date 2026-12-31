@@ -1,0 +1,10 @@
+# The work that is not started stands in one file among the phantom's notes, backlog.md. ph makes it with 2 lines of comment that
+# say its form. What is in it stays, and it is no part of the
+# state that the phantom is given at each start: that is read each time, and this only when something has ended or he asks.
+ref: the owner, 26 December 2026, of the backlog as one file: "ok lets start with this for now."
+size 130 50
+newtab S /bin/sh
+say S $PH_BIN setup --phantom > made; wc -l < phantom/backlog.md; grep -c '^<!-- .* -->$' phantom/backlog.md; grep -c backlog.md made
+expect@10 S.text~="2\n2\n1\n"
+say S clear; echo '- go ph hide' >> phantom/backlog.md; $PH_BIN setup --phantom > made; tail -1 phantom/backlog.md; $PH_BIN phantom-state > state; grep -c 'ph hide' state
+expect@10 S.text~="- go ph hide\n0\n"

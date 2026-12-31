@@ -1,0 +1,30 @@
+# At the end of each turn of the phantom ph saves its notes in phantom.git, beside its folder: rules, tasks, backlog and kb, each an
+# ordinary .md file. What looks like a secret holds that file back, and its last good version stays; the phantom is told the file and
+# the line once, and never the text. Links, log.md and briefs are in no commit. git runs with no settings of the person and none of the folder.
+ref: .github/adrs/005-share-the-phantom
+size 180 50
+newtab S /bin/sh
+write stop.sh "echo '{\"hook_event_name\":\"Stop\"}' | $PH_BIN phantom-state --hook"
+write g.sh "git --no-pager --git-dir=$PH_DIR/phantom.git \"$@\""
+# Settings of the person that would sign, run a hook and name them, and a folder that says how git is to change its files.
+write person "[user]\nname = Somebody\nemail = somebody@example.org\n[commit]\ngpgsign = true\n[core]\nhooksPath = /nowhere\n[filter \"x\"]\nclean = touch $PH_DIR/ran; cat\n"
+say S export GIT_CONFIG_GLOBAL=$PWD/person; $PH_BIN setup --phantom > /dev/null; mkdir -p phantom/kb phantom/tasks phantom/briefs; echo '*.md filter=x' > phantom/.gitattributes; echo made
+expect@10 S.text~="\nmade"
+say S clear; echo '- small commits' >> phantom/rules.md; echo 'the shop' > phantom/tasks/shop.md; printf '# Log\n\n' > phantom/kb/log.md; echo private > phantom/briefs/b.md; echo secretword > phantom/log.md; echo no > phantom/kb/x.txt; sh stop.sh; sh g.sh ls-tree -r --name-only main | xargs; sh g.sh log --format='%an %ae %cn %s' main; ls ran
+expect@10 S.text~="backlog.md kb/index.md kb/log.md rules.md tasks.md tasks/shop.md\nph ph@localhost ph backlog.md, kb/index.md, kb/log.md, rules.md, tasks.md, tasks/shop.md\n" S.text~="No such file"
+# Nothing changed: no commit. A line in kb/log.md: it is the first line of the commit.
+say S clear; sh stop.sh; echo '- the shop packs in the morning' >> phantom/kb/log.md; sh stop.sh; sh g.sh log --format=%s main | head -1; sh g.sh rev-list --count main
+expect@10 S.text~="the shop packs in the morning\n2\n"
+# 8 made-up secrets, each in a file of its own, put together here so that no scanner takes this file for one. And one in kb/log.md.
+write plant.sh "cd $PH_DIR/phantom/kb\nr=a1B2c3D4e5F6g7H8i9\necho \"ghp_$r$r\" > s1.md\necho \"api_key = \\\"Zq$r\\\"\" > s2.md\necho \"password: hun\"ter2x > s3.md\necho \"-----BEGIN RSA PRIV\"\"ATE KEY-----\" > s4.md\necho \"https://chat.example.org/v1/messages?key=$r&token=$r\" > s5.md\necho \"the password of the router in the hall is blue\"42fish > s6.md\necho \"fine\nthe token is tok\"77en > s7.md\necho \"postgres://shop:pw\"\"x@db.example.org/shop\" > s8.md\necho \"- the password is red\"42fish >> log.md\necho \"the password is red\"42fish >> ../rules.md\nln -s $PH_DIR/outside.md link.md\nln $PH_DIR/outside.md second.md\nln -s $PH_DIR/briefs dir\n"
+say S clear; echo outside > outside.md; mkdir briefs; echo theirs > briefs/c.md; sh plant.sh; echo '- [a page](2026-12-27-a1b2c3d4e5f6a7b8c9d0e1f2a3b4.md), session 4be67f99-4d14-4220-b47f-5c791e204ec7' > phantom/kb/fine.md; sh stop.sh; sh g.sh ls-tree -r --name-only main | xargs; sh g.sh log -p --all | grep -c 'ghp_\|Zq\|hunter\|PRIVATE\|key=\|42fish\|tok77\|postgres\|outside\|secretword\|private\|theirs'; sh g.sh show main:rules.md | tail -1
+expect@10 S.text~="backlog.md kb/fine.md kb/index.md kb/log.md rules.md tasks.md tasks/shop.md\n0\n- small commits\n"
+# Told once, each with its line, and with no word of the text.
+say S clear; sh stop.sh; jq -r .text phantom/.post | grep -c 'looks like a secret'; grep -c 'kb/s7.md, line 2, looks' phantom/.post; grep -c '42fish\|hunter\|tok77' phantom/.post
+expect@10 S.text~="10\n1\n0\n"
+# The secret is out: saved again.
+say S clear; grep -v 42fish phantom/rules.md > r; cp r phantom/rules.md; echo '- ask first' >> phantom/rules.md; sh stop.sh; sh g.sh show main:rules.md | tail -1
+expect@10 S.text~="- ask first\n"
+# Spoiled, and brought back from the turn before. A file that is gone is gone from the last commit, and not from the history.
+say S clear; echo > phantom/rules.md; rm phantom/tasks/shop.md; sh stop.sh; sh g.sh show main~1:rules.md > phantom/rules.md; tail -1 phantom/rules.md; sh g.sh ls-tree -r --name-only main | grep -c shop; sh g.sh show main~1:tasks/shop.md
+expect@10 S.text~="- ask first\n0\nthe shop\n"

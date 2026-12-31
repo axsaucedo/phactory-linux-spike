@@ -1,0 +1,13 @@
+# In cells the line round the pane in front fades over from the pane before,
+# in 0.2 s. The last step is always drawn, also when the daemon was held up
+# in the middle of it (a busy machine, a laptop lid): here a program stops the
+# daemon 50 ms into the fade and wakes it half a second later, and nothing
+# else gives a reason to draw. After every step the runner checks that one
+# pane has its border in the full colour of the one in front.
+ref: own
+term T 100 30
+expect clients=1 tabs=1
+split p1 h S /bin/sh -c "echo ready; while read x; do $PH_BIN do $PH_SOCK '{\"op\":\"focus\",\"pane\":\"p1\"}' > said; sleep 0.05; kill -STOP $PPID; sleep 0.5; kill -CONT $PPID; done"
+expect S.text~="ready" focus=S T.sgr.50.1~="38;2;43;183;253"
+say S go
+expect focus=p1 T.sgr.0.1~="38;2;43;183;253" T.sgr.50.1!~="38;2;43;183;253"

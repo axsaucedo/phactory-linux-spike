@@ -1,0 +1,20 @@
+flowchart TD
+    change["A change to e3d"]
+    outside["Compared with others<br/>Blender, Godot, the glTF checker"]
+    formula["Compared with the formulas<br/>of the glTF standard"]
+    own["Our own rules<br/>speed, look, errors, the terminal"]
+    twin["The fast renderer against<br/>the exact one, sample by sample"]
+    hidden["Hidden checks<br/>by an agent that did not build it"]
+    faults["Planted faults<br/>do the checks notice?"]
+    stranger["A stranger tries to break it"]
+    good["Merged"]
+    scene["A scene that you or an agent built"]
+    tools["check, tree, at, compare<br/>tools, but no verdict"]
+    eye["Somebody looks"]
+    change --> outside --> twin
+    change --> formula --> twin
+    change --> own --> hidden
+    twin --> hidden
+    hidden --> stranger --> good
+    faults -.->|tests the checks| hidden
+    scene --> tools --> eye

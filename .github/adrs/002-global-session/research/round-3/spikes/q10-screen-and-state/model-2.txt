@@ -1,0 +1,12 @@
+$ ./ph ls --json
+$ cat projects.md; ls
+$ ./ph new -n infra-main -c WORKTREE/tmp/sbx/infra --about "the move to the new cluster" claude --resume s-infra-main
+$ ./ph ls --json
+$ ./ph move-tab 5 4
+$ ./ph move-pane infra-cost
+$ ./ph move-tab 6 5
+$ ./ph focus infra-cost
+I resumed infra's main session and brought last month's cost session to the front; now I'm checking the final tab order.
+$ ./ph ls --json
+$ ./ph rename-tab 5 "infra cost"
+Last month's cost is in front of you, in its own tab "infra cost" next to "infra", where `infra-main` is resumed and idle. Shop, search and docs keep their tabs, and the other sessions are still in `background`, the last tab. `search-main` waits for your permission to edit `main.go`, and `docs-main` waits on 3 decisions (see `plan.md`).

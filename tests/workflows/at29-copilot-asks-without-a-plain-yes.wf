@@ -1,0 +1,43 @@
+# A question of Copilot with no plain Yes, as whether autopilot may allow everything: its card has no key and says in which tab it stands,
+# and a yes of the phantom is refused with the same words. Of one that the phantom has answered the card goes, and the same yes twice
+# presses once: the second finds no question, so it is a message, and there is no line to type it in.
+ref: the real Copilot CLI 1.0.130-15 asks the first in this form, 29 December 2026
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab C fake:copilot agent
+write mandate.md "**Who:** the phantom, whatever it is called.\n\n1. A plan that spends nothing.\n7. Copilot sessions, and answering their permission questions: a folder, a command, a path, an address, an extension.\n"
+write y.sh "$PH_BIN tell \"$@\"; echo code=$? $4"
+write see.sh "until grep -qs code= $1; do sleep 0.1; done; cat $1"
+write floor.sh "exec $PH_FAKE floor"
+write asks.sh "jq -r '.[] | \"card \" + .pane + \" yes=\" + .yes + \" no=\" + .no + \" options=\" + (.options|length|tostring) + \": \" + .text' phantom/asks.json; echo listed-$((1+1))"
+write auto "╭────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ Enable autopilot mode                                                                          │\n│ ────────────────────────────────────────────────────────────────────────────────────────────   │\n│ Autopilot execution works best with the Allow All permission policy.                           │\n│                                                                                                │\n│ ❯ 1. Use Allow All for this session                                                            │\n│   2. Use Assisted Permissions for this session                                                 │\n│   3. Use Manual Approval for this session                                                      │\n│   4. Cancel (Esc)                                                                              │\n│                                                                                                │\n│ ↑/↓ to navigate · enter to select · esc to cancel                                              │\n╰────────────────────────────────────────────────────────────────────────────────────────────────╯\n  claude-opus-5.6 · medium  ctx:0% 0/200K  last:-      shop\n"
+write run "╭────────────────────────────────────────────────────────────────────────────╮\n│ A test                                                                     │\n│ ──────────────────────────────────────────────────────────────────────     │\n│ ╭────────────────────────────────────────────────────────────────────╮     │\n│ │ touch made.txt                                                     │     │\n│ ╰────────────────────────────────────────────────────────────────────╯     │\n│                                                                            │\n│ Do you want to run this command?                                           │\n│                                                                            │\n│ ❯ 1. Yes                                                                   │\n│   2. Yes, and don't ask again for `touch` in this repo (/work/shop)        │\n│   3. No, and tell Copilot what to do differently (Esc to stop)             │\n│                                                                            │\n│ ↑/↓ to navigate · enter to select · esc to cancel                          │\n╰────────────────────────────────────────────────────────────────────────────╯\n  claude-opus-5.6 · medium  ctx:0% 0/200K  last:-      shop\n"
+term T 200 45 +shader
+expect clients=1 C.state=idle
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+say C dialog auto
+expect@5 C.state=blocked
+advance 1500
+expect@10 asks~="C dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="card C yes= no= options=0: " S.text~="Enable autopilot mode" S.text~="listed-2"
+type p4 "yes C\r"
+expect@5 p4.text~="this question is answered in its tab, C; nothing was answered"
+say phantom spawn cd $PH_DIR; sh y.sh C --yes 7 no1 > no1.txt 2>&1
+say S clear; sh see.sh no1.txt
+expect@10 S.text~="this question is answered in its tab, C; nothing was answered\ncode=1 no1" C.text!~="pressed"
+say C finish
+say C dialog run
+expect@5 C.state=blocked
+advance 1500
+expect@10 asks~="C dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="card C yes=Enter no=Escape options=0: " S.text~="listed-2"
+say phantom spawn cd $PH_DIR; $PH_BIN read C > seen.txt; sh y.sh C --yes 7 go1 > go1.txt 2>&1; sh y.sh C --yes 7 go2 > go2.txt 2>&1
+say S clear; sh see.sh go1.txt; sh see.sh go2.txt
+expect@10 S.text~="C has the yes\ncode=0 go1" S.text~="ph: C did not get it: the line to type in is not on its screen" S.text~="code=1 go2" mandate-ledger.md.lines=3 mandate-ledger.md.last~="C did not get the yes above: "
+expect C.text~="pressed \"\\r\"" C.text!~="pressed \"\\r\\r\""
+expect@5 asks!~="C dialog"

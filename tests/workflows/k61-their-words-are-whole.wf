@@ -1,0 +1,32 @@
+# What the host user says to the phantom stands in its log.md whole, however long it is: typed to it, or as an answer on the Phactory
+# Floor. Two answers on one card, the second in place of the first, are two entries. What ph shows of the log at a start is
+# short, and says that it is.
+ref: the coordinator of ph, 28 December 2026: messages of more than 2,000 characters were cut there without a mark
+size 160 45
+newtab S /bin/sh
+write mandate.md "**Who:** the phantom\n\n1. A plan that spends nothing.\n"
+write long.sh "printf \"$1 begins \"; printf 'word %.0s' $(jot ${2:-1000}); printf \"and $1 ends\""
+write hook.sh "jq -nc --arg e \"$1\" --arg p \"$2\" '{hook_event_name:$e,prompt:$p}' | $PH_BIN phantom-state --hook"
+write first.sh "$PH_BIN setup --phantom > /dev/null; sh hook.sh UserPromptSubmit \"$(sh long.sh one; echo; echo a second line of it)\" > /dev/null; sh hook.sh SessionStart > start; grep -c 'one begins word .* word and one ends a second line of it$' phantom/log.md; awk '{ n = length($0) } END { if (n > 5000) print \"long\"; else print \"cut\" }' phantom/log.md; grep -c 'the host user said: one begins .*cut here, whole in log.md' start; echo first-$((1+1))"
+say S clear; sh first.sh
+expect@10 S.text~="1\nlong\n1\nfirst-2"
+# So it does in the log of all that the phantom saw, which is made from the record of the talk.
+write talk.sh "jq -nc --arg p \"$(sh long.sh talk)\" '{type:\"user\",timestamp:\"2026-12-26T10:00:00.000Z\",sessionId:\"s1\",message:{content:$p}}' > talk; jq -nc --arg t \"$PH_DIR/talk\" '{hook_event_name:\"UserPromptSubmit\",prompt:\"more\",transcript_path:$t}' | $PH_BIN phantom-state --hook > /dev/null; jq -nc --arg t \"$PH_DIR/talk\" '{hook_event_name:\"Stop\",transcript_path:$t}' | $PH_BIN phantom-state --hook > /dev/null; grep -c 'talk begins word .* word and talk ends' phantom/log.jsonl; echo talked-$((1+1))"
+say S clear; sh talk.sh
+expect@10 S.text~="1\ntalked-2"
+# On the Floor, a stand-in here: two answers on the same card, before the phantom has read the first one.
+write floor.sh "echo FLOOR; while read -r x; do { printf 'On the Phactory Floor, \"Publish the shop?\" (shop), the owner says:\\n    '; sh $PH_DIR/long.sh $x; echo; } | \"$PH_BIN\" floor; done"
+term T 160 45 +shader
+expect clients=1
+phrun P set "panel=sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+type p3 "yes\r"
+expect@10 p3.text~="yes\ntyped"
+type p3 "later\r"
+expect@10 p3.text~="later\ntyped"
+phbg W phantom-wait
+expect@15 W.code=2 W.err~="and yes ends" W.err~="and later ends"
+write both.sh "for w in yes later; do grep -c \"said: On the Phactory Floor, .Publish the shop?. (shop), the owner says: *$w begins word .* word and $w ends *$\" phantom/log.md; done; echo logged-$((1+1))"
+say S clear; sh both.sh
+expect@5 S.text~="1\n1\nlogged-2"

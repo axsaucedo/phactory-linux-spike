@@ -1,0 +1,13 @@
+# The daemon dies without warning. On restart the layout comes back as it
+# was and each agent is resumed by its session id.
+ref: own
+size 120 40
+attach
+newtab A fake agent --session-id S1
+split A h B
+newtab C fake agent --session-id S3
+split C v D fake agent --session-id S4
+tab 1
+crash
+expect tabs=2 active=1 A.text~="resumed S1" C.text~="resumed S3" D.text~="resumed S4"
+expect A.state=idle C.state=idle

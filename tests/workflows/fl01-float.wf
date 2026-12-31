@@ -1,0 +1,40 @@
+# A feed has one picture floating over the panes, above their text: no letter goes, in the frame or for the program. It is
+# there in every tab and in a zoomed pane, and a window that comes later has it. If one window shows no pictures there is
+# none. It goes when its feed says so, and with its feed.
+# Restated 2026-12-28: until then it stood in cells, and took the letters of each that it touched.
+ref: no letter under what floats is hidden (adrs/client.md, "What floats is a picture above the text")
+term G 120 40 +shader
+write fill.sh "stty -echo; i=0; while [ $i -lt 30 ]; do printf '%0118d' 7 | tr 0 x; i=$((i+1)); done; exec cat"
+newtab F /bin/sh -c "stty -echo; exec $PH_BIN feed ghost"
+newtab T /bin/sh fill.sh
+expect T.text~="x7" G.row.2~="xxxx7│" G.float=
+type F "{\"op\":\"float\",\"picture\":\"iVBORw0KGgoAAAANSUhEUgAAAyAAAADI\",\"shape\":[\"####\",\".##.\"],\"place\":[110,1]}\r"
+expect G.programs="iVBORw0KGgoAAAANSUhEUgAAAyAAAADI" G.float="110,1 4x2" G.row.2~="xxxx7│" G.row.3~="xxxx7│" T.text~="xxxx7"
+# Another place, between two cells, and the same picture without saying it again.
+type F "{\"op\":\"float\",\"shape\":[\"####\",\".##.\"],\"place\":[60.5,20]}\r"
+expect G.float="60,20 4x2" G.programs="iVBORw0KGgoAAAANSUhEUgAAAyAAAADI" G.row.20~="xxxx7│"
+term H 120 40 +shader
+expect clients=2 H.programs="iVBORw0KGgoAAAANSUhEUgAAAyAAAADI" H.float="60,20 4x2"
+samescreen G H
+termclose H
+expect clients=1
+focus F
+expect G.float="60,20 4x2"
+focus T
+split T h U /bin/sh
+expect G.float="60,20 4x2"
+termkeys G C-a z
+expect G.float="60,20 4x2"
+termkeys G C-a z
+kill U
+expect G.float="60,20 4x2"
+term I 120 40
+expect clients=2 G.float= G.programs= I.float=
+termclose I
+expect clients=1 G.float="60,20 4x2"
+type F "{\"op\":\"float\"}\r"
+expect G.programs= G.float=
+type F "{\"op\":\"float\",\"picture\":\"iVBORw0KGgoAAAANSUhEUgAAAyAAAADI\",\"shape\":[\"####\",\".##.\"],\"place\":[110,1]}\r"
+expect G.float="110,1 4x2"
+kill F
+expect G.programs= G.float=

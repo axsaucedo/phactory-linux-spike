@@ -1,0 +1,63 @@
+# What an entry of the sidebar opened leads back to that entry when he closes it. The owner, 2026-12-25: "when i click
+# eg projects, and then esc it goes to the first pane instead of where i was selecting on projects, it should be the
+# latter. same automations, etc." If it led somewhere he goes there, and what he opened from a pane leads back to that.
+# Rewritten on 26 December 2026: the first of the entries at the bottom is the line of the sessions, which opens the overview. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+# 26 December 2026: History is a row over that of the sessions, so the list has one row less and C-j comes to it first. The owner, after his first trial: "we should also have the hidden available somehow or history in the sidebar".
+# 27 December 2026: no entry History any more, so the list has one row more and C-j comes to the sessions first. The owner, after his trial: "the notification list should no longer have a history. [...] The history is just going down."
+ref: own
+term T 140 40
+expect clients=1 tabs=1
+phrun L set sidebar=on
+newtab A fake agent
+tab 1
+# With the keys, a view and Escape, or q.
+termkeys T C-a m j j Enter
+expect side_at= view=automations
+termkeys T Escape
+expect view= side_at=automations focus=p1
+termkeys T Enter q
+expect view= side_at=automations
+# A program in a popup, which ends by itself.
+termkeys T j Enter
+expect@20 popup=p3 side_at= T.screen~="╭─ projects ─" p3.text~="projects>"
+termkeys T Escape
+expect@10 popup= side_at=projects focus=p1
+termkeys T k k Enter
+expect@10 popup=p4 T.screen~="╭─ quick prompt ─"
+termkeys T Escape
+expect@10 popup= side_at=new
+# By a click, from a pane.
+termkeys T Escape
+expect side_at=
+termraw T "\x1b[<0;10;37M\x1b[<0;10;37m"
+expect view=settings side_at=
+termkeys T Escape
+expect view= side_at=settings focus=p1
+termkeys T j Enter
+expect@20 popup=p5 T.screen~="╭─ keys ─"
+termkeys T Escape
+expect@10 popup= side_at=keys
+# From a pane, by a key, it is that pane as before.
+termkeys T Escape C-a a
+expect view=automations
+termkeys T Escape
+expect view= side_at= focus=p1
+# A click beside it is no way back, nor is a key that goes elsewhere.
+termkeys T C-a m C-j C-j j Enter
+expect view=settings
+termraw T "\x1b[<0;60;1M\x1b[<0;60;1m"
+expect view= side_at=
+termkeys T C-a m C-j C-j j Enter
+expect view=settings
+termkeys T M-2
+expect view= active=2 focus=A side_at=
+tab 1
+# It led somewhere: the quick prompt started an agent.
+termkeys T C-a m j Enter
+expect@10 popup=p6 T.screen~="╭─ quick prompt ─"
+termkeys T Tab p w d Enter
+expect@10 popup=p7
+termkeys T C-a x
+expect@10 popup= side_at= focus=p1
+expect unhandled=0

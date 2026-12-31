@@ -1,0 +1,89 @@
+# A hidden session is out of sight and not out of the list: each kind of thing that waits has its row in the sidebar and
+# counts on the status line as for one in a tab. A banner comes for what holds up work or broke off. One that has only
+# finished makes none and is to read. The owner, 26 December 2026: "Also to ensure that relevant notifications are brought up.
+# maybe some are just informational. but let's keep aware of too much noise."
+# 27 December 2026: one group, "needs you", the newest at the top. The owner, of a second one: "later sounds uselss tho. no? Either it needs me or i've dismissed it."
+# 27 December 2026: every row of the list has a notification, and nothing else has one, wherever he is. The owner: "any notifications that i get should get banners. no choosing of one vs other. etc."
+ref: own, after the walk-through of hidden sessions that the owner agreed to on 26 December 2026
+size 88 36
+term T 88 36
+phrun L set sidebar=on width=20
+phrun N set mode=on wait=2 sound=blocked
+newtab boss fake:claude agent --session-id s-boss
+write new.sh "for n in ends asks needs fails dies tab; do $PH_FAKE as boss $PH_BIN new -n $n claude agent --session-id s-$n; done; echo re''ady"
+newtab S /bin/sh
+say S clear; sh new.sh
+expect@20 S.text~="ready" ends.state=idle asks.state=idle needs.state=idle fails.state=idle dies.state=idle tab.state=idle
+say boss rename boss
+say ends rename ends
+say asks rename asks
+say needs rename needs
+say fails rename fails
+say dies rename dies
+say tab rename tabbed
+kill S
+phrun H hide boss ends asks needs fails dies
+expect H.code=0 T.row.30~="│ 6 hidden"
+tab 1
+# 1. It finished: a row, counted, and a banner, as any other row. Until 27 December 2026 it had none.
+say ends work
+say ends report state=done,msg=60 frames
+expect ends.state=done
+advance 30000
+expect T.screen~="│ NEEDS YOU      1 │" T.screen~="ends  " T.screen~="│  60 frames " T.row.35~="● 1 done" banners.lines=1 notify.jsonl.last~="\"decision\":\"sent\""
+# One in a tab that finishes makes one, as before.
+say tab work
+say tab finish
+expect tab.state=done
+advance 30000
+expect@5 banners.lines=2 banners.last~="post	tab	"
+# 2. It asks for a permission, and 3. it says that it needs him.
+say asks work
+say asks ask
+expect asks.state=blocked
+advance 3000
+expect@5 T.screen~="│ NEEDS YOU      3 │" T.screen~="asks  " T.row.35~="▲ 1 blocked" banners.lines=3 banners.last~="post	asks	"
+say needs work
+say needs needs Keep the old one?
+expect needs.kind=needs
+advance 3000
+expect@5 T.screen~="│ NEEDS YOU      4 │" T.screen~="│  Keep the old " T.row.35~="1 needs you" banners.lines=4 banners.last~="post	needs	"
+# 4. It fails, and 5. it is killed while it works.
+say fails work
+say fails fail
+expect fails.state=error
+advance 3000
+expect@5 T.screen~="│ NEEDS YOU      5 │" T.screen~="fails  " banners.lines=5 banners.last~="	fails	"
+say dies work
+expect dies.state=working
+signal dies 9
+gone dies
+expect T.screen~="│ NEEDS YOU      6 │" T.screen~="dies  " T.row.35~="✕ 2 error"
+phrun W waiting --json
+expect W.out~="\"who\":\"ends\"" W.out~="\"who\":\"asks\"" W.out~="\"who\":\"needs\"" W.out~="\"who\":\"fails\"" W.out~="\"hidden\":true"
+# 6. Selected, a row says that it is hidden and who opened it.
+termkeys T C-a m
+expect T.screen~="│▌ hidden, of boss" 
+termkeys T Escape
+# 7. ph focus --waiting goes round them in the order of the sidebar, each as a visit: what holds up work, then what broke off, then what is to read.
+phrun GO focus --waiting
+expect focus=asks T.row.0~="· asks"
+phrun GO focus --waiting
+expect focus=needs T.row.0~="· needs" T.row.0!~="· asks"
+phrun GO focus --waiting
+expect focus=fails T.row.0~="· fails"
+phrun GO focus --waiting
+expect focus=dies
+phrun GO focus --waiting
+expect focus=ends T.row.0~="· ends" T.screen~="│  60 frames "
+# He has read that one, so it is off the list, and the others stay until he deals with them.
+tab 1
+expect T.row.0!~="· ends" T.screen~="│ NEEDS YOU      5 │" T.row.35~="✕ 2 error" T.row.35~="● 1 done"
+# 8. The heading of the overview is over all others while one of them waits, also closed, with the mark of the one that does.
+termkeys T C-a w
+expect T.row.6~="│ hidden  "
+termkeys T Escape
+say asks y
+say needs needs --done
+expect asks.state=working needs.kind=
+expect T.screen~="│ NEEDS YOU      3 │" T.row.35!~="blocked" T.row.35!~="needs you" unhandled=0

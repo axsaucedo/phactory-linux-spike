@@ -1,0 +1,38 @@
+# C-a } and C-a { put a tab back as it was once the pane has gone through it, but never over what somebody made of the tab meanwhile: a
+# divider that was moved or another arrangement stays, less the pane. A window that changes its size is no such change.
+ref: own
+term T 160 40
+expect clients=1 tabs=1
+termkeys T C-a s
+termkeys T C-a c
+termkeys T C-a s
+termkeys T C-a i
+termkeys T C-a c
+termkeys T C-a s
+expect tab.1.panes=p1,p2 tab.2.panes=p3,p4,p5 tab.3.panes=p6,p7 p3.size=78x36 p4.size=78x17 p5.size=78x17
+focus p2
+termkeys T C-a }
+expect tab.2.panes=p2,p3,p4,p5 p2.size=38x36 p3.size=38x36
+# The divider moves as soon as the pane is there, and the same key then leads it on. The steps in the tab don't make it forget the change.
+termkeys T C-a Right
+expect p2.size=43x36 p3.size=33x36
+termkeys T C-a } C-a } C-a }
+expect tab.2.panes=p3,p4,p5,p2 p3.size=43x36 p4.size=33x36
+termkeys T C-a }
+expect tab.2.panes=p3,p4,p5 tab.3.panes=p2,p6,p7 focus=p2 p3.size=43x36 p4.size=33x36 p5.size=78x36
+# The same with another arrangement.
+termkeys T C-a {
+expect tab.2.panes=p3,p4,p5,p2 p3.size=43x36 p2.size=38x36
+termkeys T C-a =
+expect p3.size=38x36 p4.size=38x36 p5.size=38x36 p2.size=38x36
+termkeys T C-a }
+expect tab.2.panes=p3,p4,p5 tab.3.panes=p2,p6,p7 focus=p2 p3.size=38x36 p4.size=38x36 p5.size=78x36
+# Through it from the other side, while the window gets narrower: nobody changed the tab, so it is as it was, in the new size.
+termkeys T C-a {
+expect tab.2.panes=p3,p4,p5,p2
+termsize T 140 40
+expect p3.size=33x36 p4.size=33x36
+termkeys T C-a { C-a { C-a {
+expect tab.2.panes=p2,p3,p4,p5 focus=p2
+termkeys T C-a {
+expect tab.1.panes=p1,p2 tab.2.panes=p3,p4,p5 focus=p2 p3.size=33x36 p4.size=33x36 p5.size=68x36

@@ -1,0 +1,75 @@
+# He opens a page again, and what he said of it before is on it, as sent: the editor gets those comments in a file of their own
+# (--sent), and the new one for his notes is empty. So whoever opened the page is told only of what is new, and nothing is
+# there twice. A comment belongs to the file by its whole path: one of the same name in another folder has its own, and one that
+# he left on a page behind a link is on that page too. ph edit does the same. The answers of before stay as they were.
+ref: the brief of the third round, 27 December 2026, after the host user's trial of the reader: a page that is opened again did not show its earlier comments
+newtab S /bin/sh
+newtab A fake:claude agent
+say S mkdir -p one two; echo made-$((1+1))
+expect S.text~="made-2" A.state=idle
+write one/doc.md "# Plan\n\nFirst we build it.\n\n[the other](other.md)"
+write one/other.md "# Other\n\nOther words."
+write two/doc.md "# Plan\n\nFirst we build it."
+write view.sh "$PH_FAKE as A $PH_BIN view --tab $1"
+term G 160 40 +shader
+expect clients=1 tabs=2
+tab 1
+say S clear; sh view.sh one/doc.md
+expect tabs=3 focus=p3 G.screen~="READING  doc.md"
+say S clear; wc -c < notes/sent/doc-1.txt; echo looked-$((1+1))
+expect S.text~="       0\nlooked-2"
+focus p3
+type p3 "\rone\r"
+type p3 "/build\r\rtwo\r"
+expect G.screen~="kept in doc-1.txt"
+termkeys G Tab Enter
+expect G.screen~="READING  other.md"
+type p3 "\rbehind the link\r"
+expect G.screen~="kept in doc-1.txt"
+type p3 "q"
+expect tabs=2 focus=S
+expect@10 A.text~="They left 3 comments, in "
+# Again, from another folder and by its whole path: both are there, and the notes are empty.
+say S clear; while [ -e notes/owed/doc-1.json ]; do sleep 0.1; done; $PH_FAKE as A $PH_BIN view --tab $PWD/one/doc.md
+expect@10 tabs=3 focus=p4 G.screen~="READING  doc.md"
+say S clear; sed 's,.*/one/,one/,' notes/sent/doc-2.txt; wc -c < notes/open/doc-2.txt; echo looked-$((1+2))
+expect S.text~="one/doc.md:1: one\n    > Plan\none/doc.md:3: two\n    > First we build it.\n       0\nlooked-3"
+focus p4
+type p4 "\rthree\r"
+expect G.screen~="kept in doc-2.txt"
+type p4 "q"
+expect tabs=2 focus=S
+expect@10 A.text~="They left 1 comment, in " A.text~="/notes/doc-2.txt"
+say S clear; cat notes/doc-1.txt; sed 's,.*/one/,one/,' notes/doc-2.txt; ls notes/sent | wc -l; echo looked-$((2+2))
+expect S.text~="one/doc.md:1: one\n    > Plan\none/doc.md:3: two\n    > First we build it.\none/other.md:1: behind the link\n    > Other\none/doc.md:1: three\n    > Plan\n       0\nlooked-4"
+# Its namesake has none of them, and the page behind the link has its own.
+phrun V view --tab two/doc.md
+expect focus=p5 G.screen~="READING  doc.md"
+phrun W view --tab one/other.md
+expect focus=p6 G.screen~="READING  other.md"
+say S clear; wc -c < notes/sent/doc-3.txt; sed 's,.*/one/,one/,' notes/sent/other-1.txt; echo looked-$((2+3))
+expect S.text~="       0\none/other.md:1: behind the link\n    > Other\nlooked-5"
+kill p5
+kill p6
+# To edit it, once its text has changed: all of them are there.
+write one/doc.md "# Plan\n\nThen we sell it."
+phrun X edit --tab one/doc.md
+expect focus=p7 G.screen~="NORMAL  doc.md"
+say S clear; grep -c one/doc.md: notes/sent/doc-4.txt; echo looked-$((3+3))
+expect S.text~="3\nlooked-6"
+focus p7
+type p7 ":q\r"
+expect tabs=2
+# With a comment that he had not finished when the page was closed, and a page that is not there yet, which has none.
+phrun Y view --tab one/doc.md
+expect focus=p8 G.screen~="READING  doc.md"
+type p8 "\rhalf a comm"
+expect G.screen~="COMMENT"
+kill p8
+phrun Z view --tab one/doc.md
+expect focus=p9 G.screen~="READING  doc.md"
+say S clear; grep -c '(unfinished) half a comm' notes/sent/doc-6.txt; echo looked-$((3+4))
+expect S.text~="1\nlooked-7"
+kill p9
+phrun Q edit --tab one/new.md
+expect Q.code=0 focus=p10 G.screen~="NORMAL  new.md"

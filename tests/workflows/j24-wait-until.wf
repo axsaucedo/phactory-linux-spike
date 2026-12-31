@@ -1,0 +1,46 @@
+# A phantom that sleeps until something happens can also be woken at a time: when a plan limit ends, or in the morning. It is
+# the clock of this Mac, and the wait looks at it once a minute, so a Mac that slept meanwhile is not late.
+ref: the primary session, 26 December 2026: "nothing wakes it at a time of day, such as when a plan limit ends"
+size 160 40
+newtab A fake agent
+expect A.state=idle
+write now "2026-12-26 23:50"
+phbg W wait --any --until 07:30
+phbg J wait --any --json --until "2026-12-27 07:30"
+expect@10 waits>=2
+advance 61000
+write now "2026-12-27 07:29"
+advance 61000
+expect W.code= J.code=
+write now "2026-12-27 07:30"
+advance 61000
+expect W.code=0 W.out~="time: 07:30\nsince " J.code=0 J.out~="\"why\":\"time\"" J.out~="\"pane\":\"\"" J.out~="\"message\":\"07:30\"" J.out~="\"since\":"
+# What happens before that ends it as ever.
+phbg W wait --any --until 08:00
+expect@10 waits>=1
+say A work
+say A finish
+expect W.code=0 W.out~="A done" W.out!~="time"
+# Who is woken before its time has to say the time again, or it is lost. So the answer has it, with the day: 08:00 alone
+# would be tomorrow's a minute after it. So with a stall of one's own. Nothing of it once the time has come, and nothing without.
+expect W.out~="\nwith --until \"2026-12-27 08:00\""
+expect W.out!~="stall"
+phbg W wait --any --until 08:00 --stall 600
+expect@10 waits>=1
+say A work
+say A finish
+expect W.code=0 W.out~="\nwith --stall 600 --until \"2026-12-27 08:00\""
+phbg W wait --any
+expect@10 waits>=1
+say A work
+say A finish
+expect W.code=0 W.out~="A done" W.out!~="with"
+# A time that is over, and what is none.
+phrun P wait --any --until "2026-12-27 07:00"
+expect P.code=0 P.out~="time: 07:00" P.out!~="with"
+phrun P wait --any --until 25:00
+expect P.code=1 P.err~="is no time"
+phrun P wait --any --until "2026-13-27 07:00"
+expect P.code=1 P.err~="is no time"
+phrun P wait A --until 08:00
+expect P.code=1 P.err~="--until goes with --any"

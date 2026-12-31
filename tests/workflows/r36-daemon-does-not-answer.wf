@@ -1,0 +1,26 @@
+# A daemon that takes connections and says nothing: held by a signal, or by a disk that hangs. No command sits there for good:
+# after 10 s it says so in one line and ends with 1, and `ph done` says that it is not recorded, since an agent goes on from
+# that. A perl stands in for the daemon: a pane cannot hold the one it runs in. With a protocol as its second word it answers
+# the question whether it is there, and is silent about all else.
+# `ph wait` has its own time and waits on, for as long as the daemon says that it is there.
+ref: finding 2 of the bug hunt of 2026-12-27: "Every ph command hangs for good when the daemon does not answer"
+size 160 40
+newtab S /bin/sh
+newtab N /bin/sh
+write mute.pl "use IO::Socket::UNIX; my ($at, $v) = @ARGV; my $l = IO::Socket::UNIX->new(Local => $at, Listen => 50) or die; print \"in its pl\", \"ace\\n\"; my @kept; while (my $c = $l->accept) { my ($h, $b); sysread $c, $h, 5; sysread $c, $b, unpack('N', substr $h, 1); if ($v && $b =~ /\"version\"/) { my $r = '{\"ok\":true,\"v\":' . $v . '}'; syswrite $c, 'J' . pack('N', length $r) . $r; close $c } else { push @kept, $c } }"
+# Each command with a watch that ends it after 22 s, by its own pid, and how long it took.
+write ask.sh "export PH_SOCK=$PH_RUN_DIR/mute-$1.sock PH_PANE=S; shift; b=$(date +%s); $PH_BIN \"$@\" & p=$!; (sleep 22; kill $p) >/dev/null 2>&1 & g=$!; wait $p; c=$?; kill $g 2>/dev/null; t=$(($(date +%s) - b)); [ $t -lt 20 ] && t=soon; echo \"$1: code $c $t\""
+write both.sh "/usr/bin/perl mute.pl $PH_RUN_DIR/mute-a.sock & a=$!; /usr/bin/perl mute.pl $PH_RUN_DIR/mute-b.sock 5 & b=$!; read x; kill $a $b; echo ov''er"
+say N sh both.sh
+expect N.text~="in its place\nin its place"
+# All at once, since each takes its time.
+say S clear; for a in 'a done tests' 'a ls' 'a wait A --timeout 1' 'b done tests' 'b wait A'; do sh ask.sh $a > out-$(echo $a | cut -c1,3-4) 2>&1 & done; wait; echo all-$((1+1))
+expect@60 S.text~="all-2"
+say S clear; cat out-ado out-als out-awa
+expect S.text~="ph: ph does not answer: count this as NOT RECORDED, though ph may still do it once it goes on; look with ph ls before you run it again;" S.text~="\ndone: code 1 soon" S.text~="ls: code 1 soon" S.text~="wait: code 1 soon"
+say S clear; cat out-bdo; echo; cat out-bwa; echo read-$((1+1))
+expect S.text~="ph: ph does not answer: count this as NOT RECORDED" S.text~="done: code 1 soon" S.text~="wait: code 143 2" S.text!~="\n\nph:" S.text~="read-2"
+say N stop
+expect N.text~="over"
+say S clear; rm -f $PH_RUN_DIR/mute-?.sock; echo go''ne
+expect S.text~="gone"

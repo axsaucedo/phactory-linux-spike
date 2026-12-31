@@ -1,0 +1,30 @@
+# In C-a f the list follows what is typed a moment later. An Enter before that goes to the first hit of what was typed, also if the line under
+# the cursor fits it with gaps, and stays in the list that is open. A line that was chosen with the arrows is kept.
+ref: the second reader of the branch, 30 December 2026: quick typing went to a pane that the letters only fit with gaps
+term T 160 40
+newtab M /bin/sh
+write make.sh "mkdir -p shop/.git; for n in agent-pipeline api; do $PH_BIN new -n $n -c shop $PH_FAKE agent; done >new.txt; $PH_FAKE transcript claude aaa-1 shop sdk-cli 1h 'summarise the Zanzibar notes'; $PH_FAKE transcript claude bbb-2 shop cli 2h 'the zebra crossing'; $PH_BIN index; echo ma''de"
+say M sh make.sh
+expect@15 M.text~="made" tabs=4 api.state=idle
+say M clear
+tab 1
+termkeys T C-a f a
+expect@20 T.screen~="find> a " T.row.10~="agent-pipeline"
+termkeys T p i Enter
+expect@20 popup= focus=api
+# With the arrows the second one, once the list is there: ape fits only what was typed before.
+say M clear; $PH_BIN new -n ape -c shop $PH_FAKE agent
+expect@15 tabs=5 ape.state=idle
+tab 1
+termkeys T C-a f a p i
+expect@20 T.screen~="find> api" T.row.10~=" api " T.row.11~="agent-pipeline" T.screen!~=" ape "
+termkeys T Down Enter
+expect@20 popup= focus=agent-pipeline
+# With what agents ran themselves in the list, one of those.
+tab 1
+termkeys T C-a f C-e
+expect@20 T.screen~="find all>" T.screen~="Zanzibar"
+termkeys T z
+expect@20 T.screen~="find all> z" T.row.10~="Zanzibar"
+termkeys T a n z Enter
+expect@20 popup= tabs=6 unhandled=0

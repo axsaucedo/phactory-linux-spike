@@ -1,0 +1,52 @@
+# Feature 1, how a pane's program ends. A pane opened without a program (a
+# shell) closes on any exit, as in tmux: a shell exits with the status of
+# its last command, so its status says nothing. A pane started with a
+# program closes on a clean exit; a non-zero exit keeps it in place, marked
+# error with the code and saying so on screen, until the owner closes it.
+# No process is left behind in any case.
+ref: own
+size 120 40
+attach
+newtab A
+split A h B
+expect B.pid>=1
+say B exit 0
+expect tab.1.panes=A focus=A A.size=118x36
+gone B
+split A h C
+expect C.pid>=1
+say C exit 3
+expect tab.1.panes=A focus=A A.size=118x36
+gone C
+# The status is not on screen any more, but the log has it.
+readlog
+expect log~="\"exit\":\"3\",\"pane\":\"C\""
+split A h D fake sh
+expect D.pid>=1
+say D exit 0
+expect tab.1.panes=A focus=A A.size=118x36
+gone D
+term T 120 40
+split A h E fake sh
+say E echo last words
+say E exit 3
+expect E.exit=3 E.state=error E.pid=0 tab.1.panes=A,E E.size=58x36 A.size=58x36
+gone E
+# ph ls --json says what each pane was opened with, an array as it was given, and how it ended.
+phrun J ls --json
+expect J.out~="\"command\":[" J.out~="phfake\",\"sh\"],\"exit\":\"3\"" J.out~="\"exit\":\"\""
+# ph draws the line; the program's own screen does not contain it.
+expect T.screen~="ended with status 3, C-a x closes" T.screen~="last words" E.text!~="ended with"
+keys C-a x
+expect tab.1.panes=A focus=A A.size=118x36 T.screen!~="ended with"
+# On a full screen the line covers the last row, and copy mode shows that row.
+split A h F fake sh
+say F flood 100
+say F exit 3
+expect F.exit=3 T.screen~="ended with status 3, C-a x closes"
+keys C-a [
+expect F.mode=copy T.screen!~="ended with"
+keys q
+expect F.mode= T.screen~="ended with status 3, C-a x closes"
+kill F
+expect tab.1.panes=A focus=A A.size=118x36

@@ -1,0 +1,29 @@
+# Copy mode drawn: the border says COPY and how to leave, the cursor is copy mode's own, the selection is painted as it
+# grows, a search shows its prompt and its matches, and y copies the text
+# and goes back to live. Output arriving meanwhile moves nothing.
+ref: own
+term T 100 20
+expect clients=1 tabs=1
+say p1 flood 30
+expect p1.text~="END"
+termkeys T C-a [
+expect p1.mode=copy T.screen~=" COPY · q leaves ─╮" T.row.19= T.cursor="3,17" T.cursor_visible=true
+termkeys T k k 0
+expect T.cursor="1,15" T.row.15~="│line 000029"
+termkeys T v l l l l
+expect T.cursor="5,15" T.sgr.1.15~="48;2;50;34;77" T.sgr.5.15~="48;2;50;34;77" T.sgr.6.15!~="48;2;50;34;77"
+termkeys T k
+expect T.sgr.4.14!~="48;2;50;34;77" T.sgr.5.14~="48;2;50;34;77" T.sgr.98.14~="48;2;50;34;77" T.sgr.1.15~="48;2;50;34;77" T.sgr.2.15!~="48;2;50;34;77"
+say p1 echo printed meanwhile
+expect p1.text~="printed meanwhile" T.screen!~="│printed meanwhile" T.row.15~="│line 000029" T.sgr.5.14~="48;2;50;34;77"
+termkeys T y
+buffer
+expect buffer~=" 000028 xxxxx" buffer~="xxxxx\nl" buffer!~="line 000028" buffer!~="\nli" p1.mode= T.screen~="│printed meanwhile" T.screen!~="COPY"
+termkeys T C-a [ /
+expect T.row.19~="/ _"
+termkeys T 0 0 0 2 5
+expect T.row.19~="/ 00025_"
+termkeys T Enter
+expect T.row.19= T.row.9~="│line 000025" T.sgr.7.9~="48;2;90;190;210" T.sgr.11.9~="48;2;90;190;210" T.sgr.12.9!~="48;2;90;190;210" T.cursor="7,9"
+termkeys T Escape
+expect p1.mode= T.screen!~="COPY"

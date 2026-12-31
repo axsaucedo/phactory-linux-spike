@@ -1,0 +1,105 @@
+# Each form of the five acts comes to the Phactory Floor, also behind another command or a variable, and in both ways to write a
+# push: agents write `git -C FOLDER push` as often as `git push`. An ordinary push and a pull request do not.
+ref: the host user's yes on card v9p, 28 December 2026
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent
+# It is written a moment after the state, longer on a busy Mac.
+write held.sh "i=0; until [ -n \"$(jq -r '.[].asks' phantom/asks.json)\" ] || [ $i -gt 40 ]; do sleep .1; i=$((i+1)); done; jq -r '.[].asks' phantom/asks.json; echo held-$((1+1))"
+term T 200 45 +shader
+expect clients=1 A.state=idle
+write floor.sh "exec $PH_FAKE floor"
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+expect P.code=0
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+say A "permit Bash {\"command\":\"gh repo edit me/shop --visibility public --accept-visibility-change-consequences\"}"
+expect@5 A.state=blocked
+expect@10 asks~="A held"
+say S clear; sh held.sh
+expect@5 S.text~="held-2" S.text~="approve Bash: gh repo edit me/shop --visibility public"
+type p4 "no\r"
+expect@5 A.state=working
+say A "permit Bash {\"command\":\"gh repo create me/shop --source . --public\"}"
+expect@5 A.state=blocked
+expect@10 asks~="A held"
+say S clear; sh held.sh
+expect@5 S.text~="held-2" S.text~="approve Bash: gh repo create me/shop --source . --publ"
+type p4 "no\r"
+expect@5 A.state=working
+say A "permit Bash {\"command\":\"gh repo delete me/shop --yes\"}"
+expect@5 A.state=blocked
+expect@10 asks~="A held"
+say S clear; sh held.sh
+expect@5 S.text~="held-2" S.text~="approve Bash: gh repo delete me/shop --yes"
+type p4 "no\r"
+expect@5 A.state=working
+say A "permit Bash {\"command\":\"gh release create v1 a.tar\"}"
+expect@5 A.state=blocked
+expect@10 asks~="A held"
+say S clear; sh held.sh
+expect@5 S.text~="held-2" S.text~="approve Bash: gh release create v1 a.tar"
+type p4 "no\r"
+expect@5 A.state=working
+say A "permit Bash {\"command\":\"git push --force origin main\"}"
+expect@5 A.state=blocked
+expect@10 asks~="A held"
+say S clear; sh held.sh
+expect@5 S.text~="held-2" S.text~="approve Bash: git push --force origin main"
+type p4 "no\r"
+expect@5 A.state=working
+say A "permit Bash {\"command\":\"git push -f\"}"
+expect@5 A.state=blocked
+expect@10 asks~="A held"
+say S clear; sh held.sh
+expect@5 S.text~="held-2" S.text~="approve Bash: git push -f"
+type p4 "no\r"
+expect@5 A.state=working
+say A "permit Bash {\"command\":\"git push origin main -f\"}"
+expect@5 A.state=blocked
+expect@10 asks~="A held"
+say S clear; sh held.sh
+expect@5 S.text~="held-2" S.text~="approve Bash: git push origin main -f"
+type p4 "no\r"
+expect@5 A.state=working
+say A "permit Bash {\"command\":\"git push origin main --force-with-lease\"}"
+expect@5 A.state=blocked
+expect@10 asks~="A held"
+say S clear; sh held.sh
+expect@5 S.text~="held-2" S.text~="approve Bash: git push origin main --force-with-lease"
+type p4 "no\r"
+expect@5 A.state=working
+say A "permit Bash {\"command\":\"git push origin +main\"}"
+expect@5 A.state=blocked
+expect@10 asks~="A held"
+say S clear; sh held.sh
+expect@5 S.text~="held-2" S.text~="approve Bash: git push origin +main"
+type p4 "no\r"
+expect@5 A.state=working
+say A "permit Bash {\"command\":\"git -C r push --force origin main\"}"
+expect@5 A.state=blocked
+expect@10 asks~="A held"
+say S clear; sh held.sh
+expect@5 S.text~="held-2" S.text~="approve Bash: git -C r push --force origin main"
+type p4 "no\r"
+expect@5 A.state=working
+say A "permit Bash {\"command\":\"cd r && GH_TOKEN=x gh repo delete shop\"}"
+expect@5 A.state=blocked
+expect@10 asks~="A held"
+say S clear; sh held.sh
+expect@5 S.text~="held-2" S.text~="approve Bash: cd r && GH_TOKEN=x gh repo delete shop"
+type p4 "no\r"
+expect@5 A.state=working
+say A "permit Bash {\"command\":\"git push origin main\"}"
+expect@5 A.text~="no word from it: approve Bash: git push origin main"
+say A y
+say A "permit Bash {\"command\":\"git -C r push -u origin fix/a\"}"
+expect@5 A.text~="no word from it: approve Bash: git -C r push -u origin fix/a"
+say A y
+say A "permit Bash {\"command\":\"gh pr create --fill\"}"
+expect@5 A.text~="no word from it: approve Bash: gh pr create --fill"
+say A y
+say A "permit Bash {\"command\":\"gh repo edit shop --description x\"}"
+expect@5 A.text~="no word from it: approve Bash: gh repo edit shop --description x"
+say A y

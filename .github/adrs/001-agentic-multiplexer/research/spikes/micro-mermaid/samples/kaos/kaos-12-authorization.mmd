@@ -1,0 +1,7 @@
+flowchart LR
+  P["alice / an agent"] -->|"request"| GW["Gateway Mesh"]
+  GW -->|"who + what"| AZ["KAOS Authz Service"]
+  AZ -->|"check rules"| GRANTS[("AccessGrants<br/>you declared")]
+  AZ -->|"allow"| GW
+  GW --> DEST["researcher / echo-mcp / model-api"]
+  AZ -.->|"deny / unreachable"| STOP["denied"]

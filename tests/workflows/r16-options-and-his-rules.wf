@@ -1,0 +1,23 @@
+# A rule of the host user in resume.conf is the command, and the options that the agent was started with are added to it.
+# One that the rule names itself stays as the rule has it. A value too long to type is left out: it comes from a function of
+# the shell, which gives it again. What ph started itself keeps its
+# options too.
+ref: own
+size 200 40
+attach
+write resume.conf "claude R1 PROFILE=one claude --permission-mode plan --resume {id}\nclaude R2 PROFILE=two claude --resume {id} && echo went"
+newtab A /bin/sh
+newtab B /bin/sh
+newtab Q fake:claude "a brief for it id=own-2" --permission-mode plan
+newtab E /bin/sh
+say A claude --permission-mode default --model X --session-id R1
+write b.sh "claude --effort high --settings \"{$(printf '%0600d' 7)}\" --session-id R2"
+say B sh b.sh
+expect@5 A.session=R1 B.session=R2 Q.session=own-2
+advance 1500
+crash
+expect@5 A.text~="PROFILE=one claude --permission-mode plan --model X --resume R1" told-args-A="--permission-mode|plan|--model|X|--resume|R1"
+expect@5 B.text~="PROFILE=two claude --effort high --resume R2 && echo went" told-args-B="--effort|high|--resume|R2"
+expect@5 told-args-Q="--permission-mode|plan|--resume|own-2" Q.text~="resumed own-2"
+say E clear; grep 'was started with' daemon.stderr
+expect E.text~="claude R2 was started with a long --settings: not repeated"

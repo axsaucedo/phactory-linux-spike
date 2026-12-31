@@ -1,0 +1,19 @@
+flowchart TD
+  subgraph build["`build: no credentials`"]
+    U["`make test-unit`"] --> C["`make ensure (scripts off), make lint`"]
+    C --> B["`build-site.sh preview: baseURL is the bucket's S3 website`"]
+    B --> SI["`scripts/search/main.js writes search-index.json`"]
+  end
+  subgraph deploy["`deploy: ESC and the testing AWS role`"]
+    S["`sync-and-test-bucket.sh preview: bucket www-testing-pulumi-docs-origin-pr-N-sha, PR comment with the preview URL`"]
+    S --> SU["`upload search-index.json`"]
+    SU --> PV["`run-pulumi.sh preview: shows the infra diff, applies nothing`"]
+    PV --> RD["`make-s3-redirects.sh`"]
+  end
+  subgraph test["`test: no credentials`"]
+    CY["`Cypress against the preview`"] --> LH{"`layouts, theme, assets, static CSS/JS/images, or config changed?`"}
+    LH -->|yes| L["`Lighthouse audit, report uploaded`"]
+  end
+  SI --> S
+  RD --> CY
+  L --> PC["`lighthouse-comment: posts the report as pulumi-bot`"]

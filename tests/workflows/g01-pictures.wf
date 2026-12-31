@@ -1,0 +1,47 @@
+# A picture that a program sends for placeholder characters goes to the terminal
+# with a number of ph's own, so two programs that use the same one do not meet.
+# Characters that name no picture of their pane are blank. Another window gets
+# them too, one that shows no pictures gets none, and a pane that closes takes
+# its own away. The runner checks at every step that no picture is shown that a
+# terminal has not got.
+ref: own
+newtab A fake pictures
+split A h B fake pictures
+term G 160 40 +shader
+expect clients=1 G.programs= tabs=1
+type A "send 261 AAAA BBBB\nshow 261 2 1\n"
+expect A.text~="shown 261" A.text~="got \\x1b_Gi=261;OK" G.programs="AAAABBBB" G.logos.5="picture AAAABBBB"
+type B "send 261 CCCC DDDD\nshow 261 2 1\n"
+expect B.text~="shown 261" G.programs="AAAABBBB, CCCCDDDD" G.logos.5="picture AAAABBBB, picture CCCCDDDD"
+type B "show 262 2 1\n"
+expect B.text~="shown 262" G.programs="AAAABBBB, CCCCDDDD"
+# A window that comes later has them all, one that shows no pictures has none.
+term H 160 40 +shader
+expect clients=2 H.programs="AAAABBBB, CCCCDDDD"
+samescreen G H
+term I 160 40
+expect clients=3 I.programs= I.screen!~="􎻮"
+termclose I
+# Another picture under the same number takes the place of the first.
+type A "send 261 EEEE FFFF\n"
+expect G.programs="CCCCDDDD, EEEEFFFF" H.programs="CCCCDDDD, EEEEFFFF" G.logos.5="picture EEEEFFFF, picture CCCCDDDD"
+# Not in front, and under a popup, each keeps its number. The popup covers B's here.
+# This line wanted both until 25 December 2026, and passed only if it looked before the
+# popup was drawn. The owner that day: "Correct that one line so it checks the picture
+# that is really shown, and both pictures in the program's own list".
+focus A
+phrun X popup --title over /bin/sh
+expect popup=p3 G.logos.5="picture EEEEFFFF" G.programs="CCCCDDDD, EEEEFFFF"
+samescreen G H
+kill p3
+expect popup=
+# Behind another tab they stay, and one there is sent when it comes to the front.
+newtab C fake pictures
+type C "send 5 GGGG HHHH\nshow 5 2 1\n"
+expect tabs=2 G.programs="CCCCDDDD, EEEEFFFF, GGGGHHHH" G.logos.5="picture GGGGHHHH"
+type C "put 5 a=d,d=I\n"
+expect G.programs="CCCCDDDD, EEEEFFFF" H.programs="CCCCDDDD, EEEEFFFF" G.screen!~="􎻮"
+kill B
+expect G.programs="EEEEFFFF" H.programs="EEEEFFFF"
+kill A
+expect G.programs= H.programs=

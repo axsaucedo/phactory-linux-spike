@@ -1,0 +1,27 @@
+[package]
+name = "phwin"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# The spike's native window. It uses phactory's own src/vt.rs and src/proto.rs
+# through symlinks, so the engine binding and the wire format are the real ones.
+[workspace]
+
+[dependencies]
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = "0.3"
+objc2-quartz-core = "0.3"
+objc2-core-foundation = "0.3"
+objc2-core-graphics = "0.3"
+objc2-core-text = "0.3"
+dispatch2 = "0.3"
+block2 = "0.6"
+
+[profile.release]
+strip = true

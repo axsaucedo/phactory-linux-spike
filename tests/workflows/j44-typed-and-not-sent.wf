@@ -1,0 +1,29 @@
+# A message is pasted, and its Enter follows 0.3 s later. If the agent opens a question in between, the Enter would answer it, so it is
+# not sent. A sender who waits hears that. Of a message of ph's own the phantom hears it, with what it says: nobody did, and the text
+# stood there until it went out with the next line.
+ref: own
+size 200 40
+phrun K set phantom=true
+newtab phantom fake:claude agent --paste
+newtab L /bin/sh
+newtab A fake:claude agent --paste
+expect A.state=idle phantom.state=idle
+write start.sh "$PH_FAKE as A $PH_BIN new --hidden -n W claude agent; echo started-$((1+1))"
+write ends.sh "touch asks-at-paste; $PH_FAKE as W $PH_BIN done green-1; echo done-$((1+1))"
+write tell.sh "touch asks-at-paste; $PH_BIN tell A now-1; echo told-$?"
+say L clear; sh start.sh
+expect@10 L.text~="started-2" W.state=idle
+say L clear; sh ends.sh
+expect@10 L.text~="done-2" A.state=blocked A.text~="Allow edit?"
+expect@10 phantom.text~="From ph: a message of mine stands in the box of pane A and is not sent" phantom.text~="is done: green-1"
+expect A.state=blocked A.text!~="took"
+type A "y\r"
+expect@5 A.state=working
+# The host user sends what stands there.
+type A "\r"
+expect@5 A.text~="is done: green-1"
+say A finish
+expect@5 A.state=done
+say L clear; sh tell.sh
+expect@15 L.text~="A did not get it: it asked something just now; the text was typed, but not submitted" L.text~="told-1"
+expect phantom.text!~="now-1"

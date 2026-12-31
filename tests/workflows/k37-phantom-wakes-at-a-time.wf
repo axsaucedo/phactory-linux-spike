@@ -1,0 +1,15 @@
+# The rest of what begins a turn of the phantom (k35): a line under Wake in its tasks.md is a time to be woken at.
+ref: the owner, 26 December 2026, of the hook: "ok let's test it"
+size 130 50
+newtab S /bin/sh
+say S $PH_BIN setup --phantom > made; echo made
+expect@10 S.text~="\nmade"
+# A time. Its line is taken out, and nothing else of the file.
+write now "2026-12-27 07:29"
+write phantom/tasks.md "# Tasks\n\n## Now\n\n- shop\n\n## Wake\n\n- 2026-12-27 07:30 the plan limit ends\n"
+phbg W phantom-wait
+sleep 1000
+expect W.code=
+write now "2026-12-27 07:30"
+expect@15 W.code=2 W.err~="- it is 07:30: the plan limit ends"
+expect phantom/tasks.md~="# Tasks\n\n## Now\n\n- shop\n\n## Wake\n" phantom/tasks.md!~="07:30"

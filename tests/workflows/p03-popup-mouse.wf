@@ -1,0 +1,36 @@
+# The mouse and a popup: inside, a click, the wheel and a selection are the
+# popup's. A click outside closes it and does no more than that, except on a
+# tab, where it goes to the tab. The wheel outside does nothing.
+ref: own
+term T 120 40
+expect clients=1 tabs=1
+say p1 flood 200
+split p1 h M fake mouse
+newtab N
+tab 1
+expect M.text~="mouse ready" p1.text~="END"
+focus M
+phrun P popup fake mouse
+expect popup=p4 p4.text~="mouse ready" p4.pos=13,6
+termraw T "\x1b[<0;14;7M\x1b[<0;14;7m"
+expect p4.text~="<0;1;1" popup=p4
+termraw T "\x1b[<64;3;4M\x1b[<64;110;4M"
+expect p1.scroll= M.text!~="<64" popup=p4
+termraw T "\x1b[<0;3;4M\x1b[<0;3;4m"
+expect popup= focus=M M.text!~="<0;"
+phrun P popup fake sh
+say p5 flood 200
+expect p5.text~="END" p5.pos=13,6
+termraw T "\x1b[<64;40;20M\x1b[<64;40;20M"
+expect p5.scroll~="2/"
+termraw T "\x1b[<65;40;20M\x1b[<65;40;20M"
+expect p5.scroll=
+say p5 clear
+say p5 echo copy-this-word
+expect p5.text~="copy-this-word"
+# Past the popup's edge the pointer selects no more than the popup has.
+termraw T "\x1b[<0;14;34M\x1b[<32;60;34M\x1b[<32;119;34M\x1b[<0;119;34m"
+expect popup=p5 p5.scroll= p1.scroll=
+# On a tab it goes there.
+termraw T "\x1b[<0;24;1M\x1b[<0;24;1m"
+expect popup= 

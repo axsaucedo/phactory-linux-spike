@@ -1,0 +1,23 @@
+# Found in the real run: a resumed Codex appends to its old rollout file,
+# so after one restore its session was lost and a second crash did not
+# resume it; and a resume command that fails once (the agent's binary
+# briefly missing during an update) made the daemon forget the session.
+# Both now survive a second crash.
+ref: own
+size 120 40
+attach
+# The resume command fails until the file "ready" exists.
+write resume.conf "claude * test -e ready && claude --resume {id} || echo no agent yet"
+newtab A /bin/sh
+split A h B /bin/sh
+say A codex --session-id X1
+say B claude --session-id S1
+expect A.session~="X1000" B.session=S1
+crash
+expect A.text~="resumed X1000" B.text~="no agent yet"
+# The daemon looks again a second after output settles.
+advance 1500
+expect A.session~="X1000" B.session=S1
+write ready ""
+crash
+expect A.text~="resumed X1000" B.text~="resumed S1"

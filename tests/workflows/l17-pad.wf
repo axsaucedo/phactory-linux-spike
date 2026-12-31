@@ -1,0 +1,71 @@
+# pad: blank cells inside a pane, its program told the real size. None at 0,
+# the default. At 1 a row under each title and a column inside a pane's left and right
+# line. At 2 a row above each bottom line as well. The boxes are the same at
+# every level: the first starts in row 1, right under the tab bar, and the last
+# ends right above the status line. It changes live, the mouse lands on the
+# right cells, it is kept, and a small pane keeps its cells.
+ref: own
+term G 120 40 +shader
+term T 120 40
+expect clients=2 tabs=1 G.fx.style~="pad=0 " p1.box=0,1,120,38 p1.size=118x36 T.row.1~="╭─" T.row.2~="│$" T.row.38~="╰──"
+phrun L set pad=1
+expect L.code=0 L.out="pad=1" p1.box=0,1,120,38 p1.size=116x35 G.fx.style~="pad=1 "
+expect T.row.1~="╭─ phfake" T.row.2~="│  " T.row.37~="│  " T.row.38~="╰──"
+expect T.row.3~="│ $" G.fx.pane.1=0,1,120,38
+phrun L set pad=0
+expect L.code=0 L.out="pad=0" p1.box=0,1,120,38 p1.size=118x36 T.row.1~="╭─" T.row.2~="│$" T.row.38~="╰──"
+phrun L set pad=2
+expect p1.box=0,1,120,38 p1.size=116x34 p1.prog=116x34 T.row.3~="│ $" T.row.38~="╰──" G.fx.style~="pad=2 "
+# 3 by 2: every program is told the size it has at each level.
+split p1 h B
+split B h C
+split p1 v D
+split B v E
+split C v F
+expect p1.box=0,1,60,19 p1.size=56x15 B.box=60,1,30,19 B.size=26x15 F.box=90,20,30,19 F.size=26x15 F.prog=26x15
+phrun L set pad=1
+expect p1.size=56x16 B.size=26x16 F.size=26x16 F.prog=26x16
+phrun L set pad=0
+expect p1.box=0,1,60,19 p1.size=58x17 B.size=28x17 F.box=90,20,30,19 F.size=28x17 F.prog=28x17
+phrun L set pad=1
+# A click on the padding of a pane belongs to that pane, one in the row under
+# the tab bar to the pane there and not to the tab, and a divider is still
+# where the lines are.
+focus p1
+termraw T "\x1b[<0;92;10M\x1b[<0;92;10m"
+expect focus=C C.mode=
+termraw T "\x1b[<0;60;10M\x1b[<32;50;10M\x1b[<0;50;10m"
+expect p1.box=0,1,50,19 B.box=50,1,35,19 p1.prog=46x16
+# Selecting starts at the text: 3 columns and 3 rows into the box.
+say D echo first line
+expect D.text~="first line"
+newtab W
+say W flood 100
+expect W.text~="END"
+termraw T "\x1b[<64;10;10M"
+expect W.scroll~="1/" T.row.1~="back · esc returns"
+termraw T "\x1b[<0;3;4M\x1b[<32;13;4M\x1b[<0;13;4m"
+expect T.clip~="line 0000" T.clip!~="│" T.clip!~="\n"
+termraw T "\x1b[<0;2;2M\x1b[<0;2;2m"
+expect active=2
+termraw T "\x1b[<0;12;1M\x1b[<0;12;1m"
+expect active=1
+termkeys T C-a z
+expect C.box=4,3,112,34 C.prog=108x31
+termkeys T C-a z
+# Kept with the layout.
+phrun L set pad=2
+restart
+expect C.box~=",1," C.size~="x15"
+# A pane too small keeps its cells.
+kill C
+kill D
+kill E
+kill F
+kill B
+size 100 19
+expect p1.box=0,1,100,17 p1.size=96x13
+size 19 24
+expect p1.box=0,1,19,22 p1.size=17x18
+size 100 9
+expect p1.box=0,1,100,7 p1.size=96x5

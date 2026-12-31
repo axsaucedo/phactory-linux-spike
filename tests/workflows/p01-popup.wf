@@ -1,0 +1,57 @@
+# ph popup opens a pane that floats over the tab in front. It has the keys, and
+# nothing under it is resized or told. It goes when its program ends, with
+# Escape, C-a x or a request, and the focus is where it was. There is one at a
+# time. It is in no tab, is not saved, and does not come back or live on.
+ref: own
+term T 120 40
+expect clients=1 tabs=1
+split p1 h M fake mouse
+split M v W /bin/sh -c "trap 'echo got-a-resize' WINCH; echo ready; while :; do read x && echo \"heard $x\"; done"
+expect W.text~="ready" M.text~="mouse ready" W.size=58x17 p1.size=58x36
+phrun P popup --title "a question" fake sh
+expect P.code=0 P.out=p4 popup=p4 focus=p4 p4.tab=0 p4.box=12,5,96,30 p4.size=94x28 p4.prog=94x28
+expect T.row.5~="╭─ a question ─" T.row.34~="╰──"
+expect tabs=1 tab.1.panes=p1,M,W p1.size=58x36 W.size=58x17
+termkeys T e c h o Space h e l l o Enter
+expect p4.text~="hello" W.text!~="heard" T.screen~="hello"
+phrun L ls
+expect L.out~="session: 1 tab, 4 panes" L.out~="popup" L.out~="* p4"
+phrun J ls --json
+expect J.out~="\"tab\":0,\"tab_name\":\"popup\""
+phrun Q popup fake sh
+expect Q.code=1 Q.err~="a popup is open (p4)" popup=p4
+termkeys T Escape
+expect popup= focus=W T.screen!~="a question"
+gone p4
+termkeys T h i Enter
+expect W.text~="heard hi" W.text!~="got-a-resize" M.text!~="<" M.text!~="[O"
+# At another size and place, in shares of the window; the least is 20 by 5.
+phrun P popup --size 50x40% --at 100,0 /bin/cat
+expect popup=p5 p5.box=60,1,60,15
+termkeys T C-a x
+expect popup= focus=W
+phrun P popup --size 1x1 --at 0x100 -c / /bin/sh
+expect p6.box=0,34,20,5 p6.cwd=/
+termsize T 90 30
+expect p6.box=0,24,20,5 W.size=43x12
+termsize T 120 40
+kill p6
+expect popup= focus=W
+phrun P popup --size big fake sh
+expect P.code=1 P.err~="shares of the window" popup=
+# Without a program it is his shell. Its end closes it, whatever the status.
+phrun P popup
+expect popup=p7
+termkeys T e x i t Space 3 Enter
+expect popup= focus=W
+# A program started by name that fails stays to be read, and Escape closes it.
+phrun P popup /bin/sh -c "echo oh no; exit 4"
+expect popup=p8 p8.exit=4 T.screen~="oh no" T.screen~="ended with status 4"
+termkeys T Escape
+expect popup= focus=W
+# Not saved, and it does not outlive a daemon that dies.
+phrun P popup fake hupless
+expect popup=p9
+crash
+expect popup= tabs=1 tab.1.panes=p1,M,W focus=W
+gone p9

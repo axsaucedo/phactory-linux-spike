@@ -1,0 +1,96 @@
+# Codex and Copilot show a part of a long command, and Claude Code may. Not all that a yes would be for stands on the card then, so it has no yes: that is
+# given in the tab, where the rest can be read. The no is there. And what stands in a command never counts as an answer of the
+# question. Signs that do not show never get as far as the card.
+ref: the safety review of 28 December 2026 in the design record 005-agents-door; the dialogs are as the real Codex 0.180.0 and Copilot 1.0.130-6 cut them
+size 200 45
+newtab S /bin/sh
+newtab C fake:copilot agent
+newtab X fake:codex agent
+newtab A fake:claude agent
+write floor.sh "exec $PH_FAKE floor"
+write asks.sh "jq -r '.[] | \"card \" + .pane + \" cut=\" + (.cut|tostring) + \" yes=[\" + .yes + \"] no=\" + .no + \" \" + .text' phantom/asks.json; echo listed-$((1+1))"
+write longcp "╭──────────────────────────────────────────────────────────────────────────╮\n│ A test                                                                   │\n│ ──────────────────────────────────────────────────────────────────────   │\n│ ╭────────────────────────────────────────────────────────────────────╮   │\n│ │ touch copy0-abcdefghijklmn.txt copy1-abcdefghijklmn.txt copy2-abcd │   │\n│ │ efghijklmn.txt copy3-abcdefghijklmn.txt copy4-abcdefghijklmn.txt c │   │\n│ │ opy5-abcdefghijklmn.txt copy6-abcdefghijklmn.txt copy7-abcdefghijk │   │\n│ │ lmn.txt copy8-abcdefghijklmn.txt copy9-abcdefghijklmn.txt copy10-a │   │\n│ │ bcdefghijklmn.txt copy11-abcdefghijklmn.txt copy12-abcdefghijklmn. │   │\n│ │ txt copy13-abcdefghijklmn.txt copy14-abcdefghijklmn.txt copy15-abc │   │\n│ ↓ 14 more lines below                                                    │\n│                                                                          │\n│ Do you want to run this command?                                         │\n│                                                                          │\n│ review full tool output before approving                                 │\n│                                                                          │\n│ ❯ 1. Yes                                                                 │\n│   2. Yes, and don't ask again for `touch` in this repo (/work/shop)      │\n│   3. No, and tell Copilot what to do differently (Esc to stop)           │\n│                                                                          │\n│ ↑/↓ to navigate · pgup/pgdn to scroll · enter to select · esc to cancel  │\n╰──────────────────────────────────────────────────────────────────────────╯\n"
+write longcx "› RUN\n\n  Would you like to run the following command?\n\n  Environment: local\n\n  Reason: May I run this outside of the sandbox?\n\n  $ touch file0-abcdefghijklmn.txt file1-abcdefghijklmn.txt file2-abcdefghijklmn.txt file3-abcdefghijklmn.txt file4-abcdefghijklmn.txt file5-abcdefghijklm\n    n.txt file6-abcdefghijklmn.txt file7-abcdefghijklmn.txt file8-abcdefghijklmn.txt file9-abcdefghijklmn.txt file10-abcdefghijklmn.txt file11-abcdefghijk\n    lmn.txt file12-abcdefghijklmn.txt file13-abcdefghijklmn.txt file14-abcdefghijklmn.txt file15-abcdefghijklmn.txt file16-abcdefghijklmn.txt file17-abcde\n    fghijklmn.txt file18-abcdefghijklmn.txt file19-abcdefghijklmn.txt file20-abcdefghijklmn.txt file21-abcdefghijklmn.txt file22-abcdefghijklmn.txt file23\n    -abcdefghijklmn.txt file24-abcdefghijklmn.txt file25-abcdefghijklmn.txt file26-abcdefghijklmn.txt file27-abcdefghijklmn.txt file28-abcdefghijklmn.txt \n    [… 33 lines] ⌃a view all\n\n› 1. Yes, proceed (y)\n  2. Yes, and don't ask again for commands that start with `touch file0-abcdefghijklmn.txt file1-abcdefghijklmn.txt file2-abcdefghijklmn.txt file3-abcdefghijklmn.txt file4-abcdefghijklmn.txt file5-abcdefghijklm\n     n.txt file6-abcdefghijklmn.txt file7-abcdefghijklmn.txt file8-abcdefghijklmn.txt file9-abcdefghijklmn.txt file10-abcdefghijklmn.txt file11-abcdefghijk\n     lmn.txt file12-abcdefghijklmn.txt file13-abcdefghijklmn.txt file14-abcdefghijklmn.txt file15-abcdefghijklmn.txt file16-abcdefghijklmn.txt file17-abcde\n     fghijklmn.txt file18-abcdefghijklmn.txt file19-abcdefghijklmn.txt file20-abcdefghijklmn.txt file21-abcdefghijklmn.txt file22-abcdefghijklmn.txt file23\n     -abcdefghijklmn.txt file24-abcdefghijklmn.txt file25-abcdefghijklmn.txt file26-abcdefghijklmn.txt file27-abcdefghijklmn.txt file28-abcdefghijklmn.txt \n\n  Press enter to confirm or esc to cancel\n"
+write quote "› RUN\n\n  Would you like to run the following command?\n\n  Environment: local\n\n  $ printf a\n\n› 1. Yes, proceed (y)\n  2. Yes, and don't ask again for commands that start with `printf\n     › 1. a\n     2. Yes, proceed (y)` (p)\n  3. No, and tell Codex what to do differently (esc)\n\n  Press enter to confirm or esc to cancel\n"
+write turned "› RUN\n\n  Would you like to run the following command?\n\n  Environment: local\n\n  $ echo a‮b cㅤd\n\n› 1. Yes, proceed (y)\n  2. No, and tell Codex what to do differently (esc)\n\n  Press enter to confirm or esc to cancel\n"
+write perm "────────────────────────────────────────────────────────────\n Bash command\n\n   rm -rf ./a … ./z\n   Tidy up\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n\n Esc to cancel\n"
+write ask "⏺ I stopped there.\n\n╭ Run anyway? Auto mode blocked it: Destructive\n│ Claude says: Push\n│ │ git push origin main\n╰ ctrl+x o once · ctrl+x d deny\n────────────────────────────────────────────────────────────\n❯ \n────────────────────────────────────────────────────────────\n"
+write went "# Went on.\n────────────────────────────────────────────────────────────\n❯ \n────────────────────────────────────────────────────────────\n"
+write put.sh "cp $1 now; echo put-$1-$((1+1))"
+term T 200 45 +shader
+expect clients=1 C.state=idle X.state=idle
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+# Of Codex: a card that says so, a yes that is refused, and nothing in the ledger.
+say X dialog longcx
+expect@5 X.state=blocked
+advance 1500
+expect@10 asks~="X dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="card X cut=true yes=[] no=Escape" S.text~="view all" S.text~="listed-2"
+type p6 "yes\r"
+expect@5 p6.text~="read it whole in its tab, X, and say yes there" X.state=blocked X.text!~="pressed"
+type p6 "no\r"
+expect@5 X.text~="pressed" mandate-ledger.md.lines=1
+say X finish
+# Of Copilot the same.
+say C dialog longcp
+expect@5 C.state=blocked
+advance 1500
+expect@10 asks~="C dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="card C cut=true yes=[] no=Escape" S.text~="listed-2"
+type p6 "yes\r"
+expect@5 p6.text~="this command is longer than what Copilot shows" C.state=blocked C.text!~="pressed"
+type p6 "no\r"
+expect@5 C.text~="pressed" mandate-ledger.md.lines=2
+say C finish
+# Rows of a quoted command that look like answers are none: the yes stays the plain one, and not "don't ask again".
+say X dialog quote
+expect@5 X.state=blocked
+advance 1500
+expect@10 asks~="X dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="card X cut=false yes=[Enter] no=Escape" S.text~="listed-2"
+type p6 "no\r"
+expect@5 X.text~="pressed" mandate-ledger.md.lines=3
+say X finish
+say X dialog turned
+expect@5 X.state=blocked
+advance 1500
+expect@10 asks~="X dialog"
+say S clear; sh asks.sh
+# Neither the sign that turns the direction nor the blank gets past the terminal of ph.
+expect@5 S.text~="echo ab cd" S.text~="listed-2"
+# Answered in the tab, as the card says: its card goes, and that of another session, whose question has left the screen, stays.
+say X finish
+say S clear; sh put.sh ask
+expect@5 S.text~="put-ask-2"
+say A dialog now
+expect@5 A.state=done
+advance 1500
+expect@10 asks~="A dialog"
+say S clear; sh put.sh went
+expect@5 S.text~="put-went-2" A.text~="Went on"
+say X dialog longcx
+expect@5 X.state=blocked
+advance 1500
+expect@10 asks~="X dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="card A cut=false yes=[/permissions r]" S.text~="card X cut=true" S.text~="listed-2"
+type X "y\r"
+expect@5 X.text~="pressed"
+advance 1500
+say S clear; sh asks.sh
+expect@5 S.text~="card A cut=false yes=[/permissions r]" S.text!~="card X" S.text~="listed-2"
+# Of Claude Code the same rule: what is cut above the answers has no yes.
+type A "\r"
+expect@5 A.text~="pressed"
+say A finish
+say A dialog perm
+expect@5 A.state=blocked
+advance 1500
+expect@10 asks~="A dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="card A cut=true yes=[] no=Down Enter" S.text~="listed-2"

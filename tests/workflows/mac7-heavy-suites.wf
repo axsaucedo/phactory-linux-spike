@@ -1,0 +1,49 @@
+# Of ph heavy: a whole suite takes two places, begins only below a load of 80, and there is one at a time, known by its name (test-all,
+# battery, crash) or by HEAVY_SUITE=1. It has its turn in the row. What is set from outside makes the rule
+# only stricter. What the Mac says is in a file here, as in mac6.
+ref: the coordinator of ph, 28 December 2026: "three whole suites run side by side through it", and "a suite must not starve behind small jobs"
+size 150 40
+newtab S /bin/sh
+write load "30 50 1"
+# Whatever waits here ends by itself, or a test that fails would leave it waiting for ever: ph heavy by an alarm, a job after a minute.
+write h.sh "exec perl -e 'alarm 90; exec @ARGV' $PH_BIN heavy \"$@\""
+write job.sh "echo $1 >> ran; n=0; while [ -e hold.$2 ] && [ $n -lt 600 ]; do sleep 0.1; n=$((n+1)); done; [ -z \"$HEAVY_SUITE\" ] || echo leaks >> ran"
+# Two suites and two others: one suite and one other begin. The suite is not said to the command.
+write suites.sh "rm -f said; touch hold.suite; : > ran; for i in 1 2; do HEAVY_SUITE=1 sh h.sh sh job.sh suite suite 2>> said & done; sleep 0.7; for i in 1 2; do sh h.sh sh job.sh j suite 2>> said & sleep 0.5; done; sleep 1.5; sort ran | uniq -c | tr -s ' '; cat said"
+say S clear; sh suites.sh
+expect@10 S.text~=" 1 j\n 1 suite\n" S.text~="ph heavy: waiting, another whole suite runs or waits" S.text~="the 3 places at this load are taken"
+say S clear; rm hold.suite; until [ $(grep -c . ran) = 4 ]; do sleep 0.2; done; sort ran | uniq -c | tr -s ' '
+expect@40 S.text~=" 2 j\n 2 suite\n" S.text!~="leaks"
+# A suite of ph by its name, at a load where one other could begin.
+write load "80 50 1"
+write make.sh "rm -f said; ( sh h.sh sh -c 'echo ran the suite' test-all > out 2> said & ); until [ -s said ]; do sleep 0.1; done; cat said out"
+say S clear; sh make.sh
+expect@10 S.text~="ph heavy: waiting, the load is 80, and a whole suite begins below 80" S.text!~="ran the suite"
+write load "79 50 1"
+say S clear; until [ -s out ]; do sleep 0.2; done; cat out
+expect@25 S.text~="ran the suite"
+# HEAVY_LOAD and HEAVY_SLOTS from outside make it stricter and never looser, and the command does not get them.
+write load "125 90 1"
+write strict.sh "rm -f said; ( HEAVY_LOAD=$1 HEAVY_SLOTS=$2 sh h.sh sh -c 'echo ran [$HEAVY_LOAD$HEAVY_SLOTS]' > out 2> said & ); until [ -s said ]; do sleep 0.1; done; cat said out"
+say S clear; sh strict.sh 140 6
+expect@10 S.text~="the load is 125, above 120" S.text!~="ran ["
+write load "50 90 1"
+say S clear; until [ -s out ]; do sleep 0.2; done; cat out; sh strict.sh 45 6
+expect@25 S.text~="ran []" S.text~="the load is 50, above 45"
+write load "30 90 1"
+say S clear; until [ -s out ]; do sleep 0.2; done; echo all we''nt
+expect@25 S.text~="all went"
+# It keeps its rank while too little of the processor is idle, and the one behind it waits too. At 60 there are two places, which the
+# suite takes both: so what the two write is in the order in which ph let them go.
+write load "35 0 1"
+write rank.sh "rm -f said; : > ran; sh h.sh sh -c 'echo suite >> ran' test-all 2>> said & until [ -s said ]; do sleep 0.1; done; sleep 1.1; sh h.sh sh -c 'echo plain >> ran' 2>> said & until [ $(grep -c . said) = 2 ]; do sleep 0.1; done; echo none $(cat ran); echo '60 90 1' > load; wait; cat said; echo rank $(cat ran); echo ran''ked"
+say S clear; sh rank.sh
+expect@40 S.text~="ranked"
+expect S.text~="none\n" S.text~="waiting, 0% of the processor is idle, and it takes 40%\nph heavy: waiting, others came before it\nrank suite plain\n"
+# It stands in the row as the others do. While it is the first one, a place that comes free is kept for it until there is a second, and
+# those that came later go after it. While it runs the load goes up to one place, so of those one begins after the other.
+write load "30 50 1"
+write row.sh "touch hold.a hold.b hold.c; : > ran; for j in a b c; do sh h.sh sh job.sh $j $j & until grep -q $j ran; do sleep 0.1; done; done; rm -f said.*; touch hold.suite; sh h.sh sh -c 'echo suite >> ran; while [ -e hold.suite ]; do sleep 0.1; done' test-all 2> said.s & until [ -s said.s ]; do sleep 0.1; done; sleep 1.1; for j in d e; do sh h.sh sh job.sh $j $j 2> said.$j & until [ -s said.$j ]; do sleep 0.1; done; sleep 1.1; done; rm hold.a; sleep 3; echo kept $(cat ran); rm hold.b; until grep -q suite ran; do sleep 0.1; done; echo '100 50 1' > load; rm hold.suite; until [ $(grep -c . ran) = 6 ]; do sleep 0.2; done; echo order $(cat ran); rm hold.c; wait; echo in-a-r''ow"
+say S clear; sh row.sh
+expect@60 S.text~="in-a-row"
+expect S.text~="kept a b c\n" S.text~="order a b c suite d e\n"

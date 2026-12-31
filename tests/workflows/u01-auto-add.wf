@@ -1,0 +1,67 @@
+# An automation is an agent that ph starts by itself. ph auto add says in words when
+# that will be, and the next time, so that a wrong schedule is seen at once. What it
+# cannot read it refuses, and then nothing is left behind. It is one file of
+# key = value lines, which ph auto edit changes.
+ref: own
+write now "2026-12-24 15:00"
+newtab S
+phrun L auto
+expect L.code=0 L.out~="no automations"
+phrun A auto add hourly --when hourly "Look at the queue"
+expect A.code=0 A.out="hourly: every hour, on the hour, next 2026-12-24 16:00"
+phrun A auto add morning --when "daily 07:00" --agent codex "Sum up the night"
+expect A.out="morning: every day at 07:00, next 2026-12-25 07:00"
+phrun A auto add deps-check --when "weekly sat 09:00" --model claude-opus-5-6 --timeout 2h "Run the weekly dependency check skill"
+expect A.out="deps-check: every Saturday at 09:00, next 2026-12-26 09:00"
+# Of cron's fields nobody is sure, so of those three times. The 25th is a Friday.
+phrun A auto add work --when "30 8 * * mon-fri" --cmd "make report"
+expect A.out="work: cron 30 8 * * mon-fri, next 2026-12-25 08:30, then 2026-12-28 08:30 and 2026-12-29 08:30"
+phrun A auto add leap --when "0 0 29 2 *" "Say hello"
+expect A.out~="next 2028-02-29 00:00, then 2032-02-29 00:00"
+# With both a day of the month and one of the week, either is enough.
+phrun A auto add both --when "0,30 6 1 * 0" "Say hello"
+expect A.out~="next 2026-12-27 06:00, then 2026-12-27 06:30 and 2027-01-01 06:00"
+phrun L auto
+expect L.out~="deps-check  every Saturday at 09:00" L.out~="2026-12-26 09:00" L.out!~="overdue"
+phrun B auto add bad --when "weekly someday 09:00" "x y"
+expect B.code=1 B.err~="is no day of the week"
+phrun B auto add bad --when "daily 25:00" "x y"
+expect B.code=1 B.err~="is no time of the day"
+phrun B auto add bad --when "61 * * * *" "x y"
+expect B.code=1 B.err~="cannot read \"61\" as the minute (0 to 59)"
+phrun B auto add bad --when "0 0 31 2 *" "x y"
+expect B.code=1 B.err~="never comes"
+phrun B auto add bad --when "sometimes" "x y"
+expect B.code=1 B.err~="say hourly, daily 07:00"
+phrun B auto add bad --when hourly
+expect B.code=1 B.err~="neither a prompt nor a command"
+phrun B auto add bad --when hourly --cmd ls "x y"
+expect B.code=1 B.err~="a prompt and a command"
+# opus is another model after an update, and nobody notices.
+phrun B auto add bad --when hourly --model opus "x y"
+expect B.code=1 B.err~="say the whole id"
+phrun B auto add bad --when hourly --agent nobody "x y"
+expect B.code=1 B.err~="is not one of claude, codex, copilot"
+phrun B auto add bad --when hourly --often "x y"
+expect B.code=1 B.err~="unknown option --often"
+phrun B auto add p7 --when hourly "x y"
+expect B.code=1 B.err~="cannot be a name"
+phrun B auto add hourly --when hourly "x y"
+expect B.code=1 B.err~="there is an automation hourly already"
+phrun B auto pause bad
+expect B.code=1 B.err~="there is no automation \"bad\""
+phrun J auto --json
+expect J.out!~="\"name\":\"bad\"" J.out~="\"model\":\"claude-opus-5-6\"" J.out~="\"timeout\":7200" J.out~="\"when\":\"weekly sat 09:00\"" J.out~="\"last\":null" J.out~="\"running\":null" J.out~="\"registered\":false"
+# edit changes what is said and leaves the rest; an empty value takes one out.
+phrun E auto edit deps-check --when "daily 07:00" --model ""
+expect E.code=0 E.out="deps-check: every day at 07:00, next 2026-12-25 07:00"
+phrun E auto edit deps-check --when "never"
+expect E.code=1 E.err~="cannot read the schedule"
+newtab T /bin/sh
+say T cat auto/deps-check.conf
+expect T.text~="when = daily 07:00\n" T.text~="prompt = Run the weekly dependency check skill\n" T.text~="timeout = 2h\n" T.text!~="model"
+phrun R auto rm deps-check
+expect R.code=0 R.out~="its runs are kept"
+phrun L auto
+expect L.out!~="deps-check"
+expect auto/runs.jsonl.lines=0 tabs=2

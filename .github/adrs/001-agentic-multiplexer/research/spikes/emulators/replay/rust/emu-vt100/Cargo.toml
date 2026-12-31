@@ -1,0 +1,8 @@
+[package]
+name = "emu-vt100"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+common = { path = "../common" }
+vt100 = "=0.18.1"

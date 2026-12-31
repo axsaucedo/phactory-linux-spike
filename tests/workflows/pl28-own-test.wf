@@ -1,0 +1,36 @@
+# A plugin carries its own test: a line test = COMMAND, which ph plugins test NAME runs against a ph of its own, with only
+# that plugin in it. So an agent that changed one can prove that it still works, and nothing of it reaches the ph he works
+# in. 0 is a pass. What failed is said, with what the feed wrote to its errors. Afterwards nothing is left, also when the
+# one that tests is killed.
+ref: the owner, 2026-12-26, on "Shall a plugin be able to carry its own test?": "i dont see why not?"
+size 160 50
+newtab S /bin/sh
+say S mkdir -p plugins/count plugins/wrong plugins/none plugins/odd; echo ma''de
+expect S.text~="made"
+write plugins/count/plugin.conf "about = counts\nview = ./view\nkey = t\nfeed = ./feed\ntest = ./check"
+write plugins/count/view "#!/bin/sh\necho three are open; read -r _\n"
+write plugins/count/feed "#!/bin/sh\necho the feed was here >&2\n{ echo '{\"op\":\"entry\",\"text\":\"3 open\"}'; exec sleep 1000; } | $PH_BIN feed count > /dev/null\n"
+write plugins/count/check "#!/bin/sh\necho in ${PWD##*/} as ${PH_PLUGIN:-a person} with ${PH_PANE:-no pane}; echo $PH_DIR > \"$OUT\"\nuntil $PH_BIN plugins | grep -q 'entry: 3 open'; do sleep 0.1; done\n$PH_BIN press 'C-a t' || exit 4\nP=$($PH_BIN ls --json | jq -r '.[] | select(.tab_name == \"popup\") | .pane')\n$PH_BIN wait $P --text 'three are open' --timeout 5\n[ -z \"$BREAK\" ] || exit 3\n"
+write plugins/none/plugin.conf "run = /bin/cat"
+write plugins/wrong/plugin.conf "view = /bin/cat\nkey = ctrl+t\ntest = /usr/bin/true"
+say S chmod +x plugins/count/view plugins/count/feed plugins/count/check; echo re''ady
+expect S.text~="ready"
+write try.sh "export TMPDIR=$(mktemp -d /private/tmp/ph-t-XXXXXX) OUT=$PH_DIR/where; $PH_BIN plugins test count; echo first $?; BREAK=1 $PH_BIN plugins test count; echo second $?; ls $TMPDIR | wc -l; rmdir $TMPDIR; [ -s where ] && [ \"$(cat where)\" != $PH_DIR ] && echo another ph; exec cat"
+newtab T /bin/sh try.sh
+expect@20 T.text~="in count as a person with no pane" T.text~="count: its test passed\nfirst 0"
+expect@20 T.text~="the feed was here" T.text~="ph: the test of count failed: it ended with 3\nsecond 1\n       0\nanother ph"
+phrun L ls
+expect L.out!~="three are open" popup=
+phrun N plugins test none
+expect N.code=1 N.err~="no line test = COMMAND in /"
+phrun N plugins test wrong
+expect N.code=1 N.err~="key = ctrl+t is not one character"
+phrun N plugins test nothing
+expect N.code=1 N.err~="there is no file"
+phrun N plugins test
+expect N.code=1 N.err~="ph plugins test NAME"
+# Killed in the middle of it: its ph and its folder go too.
+write plugins/odd/plugin.conf "run = /bin/cat\ntest = /bin/sleep 30"
+write killed.sh "export TMPDIR=$(mktemp -d /private/tmp/ph-t-XXXXXX); $PH_BIN plugins test odd & sleep 2; ls $TMPDIR | wc -l; ls $TMPDIR/*/s | wc -l; kill -KILL $!; sleep 2; ls $TMPDIR | wc -l; rmdir $TMPDIR && echo no folder; exec cat"
+newtab K /bin/sh killed.sh
+expect@10 K.text~="       1\n       1\n" K.text~="\n       0\nno folder"

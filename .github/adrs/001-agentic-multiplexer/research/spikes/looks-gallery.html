@@ -1,0 +1,183 @@
+<!doctype html><meta charset="utf-8"><title>phactory looks: clips</title>
+<style>
+:root{color-scheme:dark;--bg:#0f1115;--fg:#e6e6e6;--dim:#9aa0aa;--line:#2a2e37;--panel:#171a21;--on:#6cb6ff}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,system-ui,sans-serif}
+header{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 20px;display:flex;gap:8px 14px;align-items:center;z-index:2;flex-wrap:wrap}
+header b{font-size:16px}a.j,button{color:var(--fg);background:none;font:inherit;text-decoration:none;border:1px solid var(--line);border-radius:6px;padding:3px 10px;cursor:pointer}
+button#copy{border-color:var(--on)}label{color:var(--dim)}main{padding:8px 20px 60px}h2{margin:32px 0 2px}h3{margin:26px 0 8px;scroll-margin-top:110px}p.d{color:var(--dim);margin:0 0 12px}
+.grid{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));gap:14px}
+figure{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+figure.all{margin-bottom:14px}figure.picked{border-color:var(--on);box-shadow:0 0 0 1px var(--on)}
+figure video,figure img{display:block;width:100%;background:#000;cursor:zoom-in}
+figcaption{padding:6px 10px;font-weight:600;display:flex;justify-content:space-between;gap:12px}figcaption span{color:var(--dim);font-weight:400}
+figcaption label{color:var(--fg);cursor:pointer;white-space:nowrap}figure p{margin:0;padding:0 10px 8px;color:var(--dim)}figure p a{color:inherit}
+figure.big{position:fixed;inset:3vh 3vw;z-index:5;display:flex;flex-direction:column}figure.big video,figure.big img{flex:1;min-height:0;object-fit:contain;cursor:zoom-out}
+#picks{white-space:pre-wrap;color:var(--dim);margin:0 20px}
+</style>
+<header><b>phactory looks: clips</b>
+<a class=j href="#tabs">tab styles</a>
+<a class=j href="#border">pane line and title</a>
+<a class=j href="#marks">state marks</a>
+<a class=j href="#status">status line</a>
+<a class=j href="#popup">popup</a>
+<a class=j href="#glow">how much glow</a>
+<a class=j href="#title">colours of the name in front</a>
+<a class=j href="#drift">when the colours turn</a>
+<a class=j href="#motion">panes opening</a>
+<a class=j href="#cells">without a shader</a>
+<a class=j href="#looks-shader">round 1</a>
+<a class=j href="#looks-native">native</a>
+<a class=j href="#looks-cells">cells</a>
+<label>columns <input id=c type=range min=1 max=4 value=2></label>
+<label>speed <select id=s><option>0.25<option>0.5<option selected>1<option>2</select></label>
+<label><input id=a type=checkbox checked> play all, looping</label>
+<button id=copy>copy my picks</button><span style="color:var(--dim)">click a clip to enlarge, Esc or a click on its name to close</span></header><pre id=picks></pre><main><h2 id="looks-shader-2">Round 2: every piece in several styles</h2><p class=d>Unmodified Ghostty, one shader steered by ph. Dark only. Pick one in each section, then press 'copy my picks'. Folder: <code>looks-shader-2/</code>, report: <a href="looks-shader-2/REPORT.md" style="color:inherit">REPORT.md</a></p>
+<h3 id="tabs">Tab styles</h3>
+<figure class=all><img src="looks-shader-2/media/still-all-tabs.jpg" loading="lazy"><figcaption>All side by side: tabs</figcaption></figure>
+<div class=grid>
+<figure><video src="looks-shader-2/media/tabs-line.mp4" poster="looks-shader-2/media/still-tabs-line.jpg" muted loop playsinline preload="metadata"></video><figcaption>Tabs: line<label><input type=radio name="Tab styles" value="Tabs: line"> pick</label></figcaption><p>A thin turning line under the tab in front. It stretches to the next tab. From the first mockup. <a href="looks-shader-2/media/still-tabs-line.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/tabs-pill.mp4" poster="looks-shader-2/media/still-tabs-pill.jpg" muted loop playsinline preload="metadata"></video><figcaption>Tabs: pill<label><input type=radio name="Tab styles" value="Tabs: pill"> pick</label></figcaption><p>The turning line goes all round the tab as a capsule. From the first mockup. <a href="looks-shader-2/media/still-tabs-pill.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/tabs-slant.mp4" poster="looks-shader-2/media/still-tabs-slant.jpg" muted loop playsinline preload="metadata"></video><figcaption>Tabs: slant<label><input type=radio name="Tab styles" value="Tabs: slant"> pick</label></figcaption><p>Leaning blocks. From the first mockup. <a href="looks-shader-2/media/still-tabs-slant.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/tabs-wave.mp4" poster="looks-shader-2/media/still-tabs-wave.jpg" muted loop playsinline preload="metadata"></video><figcaption>Tabs: wave<label><input type=radio name="Tab styles" value="Tabs: wave"> pick</label></figcaption><p>One line runs under every tab and rises over the one in front. Switching sends the hill along. <a href="looks-shader-2/media/still-tabs-wave.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/tabs-liquid.mp4" poster="looks-shader-2/media/still-tabs-liquid.jpg" muted loop playsinline preload="metadata"></video><figcaption>Tabs: liquid<label><input type=radio name="Tab styles" value="Tabs: liquid"> pick</label></figcaption><p>A filled drop with dark letters. It thins while it flows and wobbles when it lands. <a href="looks-shader-2/media/still-tabs-liquid.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/tabs-aurora.mp4" poster="looks-shader-2/media/still-tabs-aurora.jpg" muted loop playsinline preload="metadata"></video><figcaption>Tabs: aurora<label><input type=radio name="Tab styles" value="Tabs: aurora"> pick</label></figcaption><p>No shape at all: light stands up from the line behind the name and sways. <a href="looks-shader-2/media/still-tabs-aurora.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/tabs-glass.mp4" poster="looks-shader-2/media/still-tabs-glass.jpg" muted loop playsinline preload="metadata"></video><figcaption>Tabs: glass<label><input type=radio name="Tab styles" value="Tabs: glass"> pick</label></figcaption><p>Tiles with a lit upper edge. A glint crosses the tile you arrive on. <a href="looks-shader-2/media/still-tabs-glass.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/tabs-lamp.mp4" poster="looks-shader-2/media/still-tabs-lamp.jpg" muted loop playsinline preload="metadata"></video><figcaption>Tabs: lamp<label><input type=radio name="Tab styles" value="Tabs: lamp"> pick</label></figcaption><p>A small bar above the tab throws light down on its name. <a href="looks-shader-2/media/still-tabs-lamp.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/tabs-neon.mp4" poster="looks-shader-2/media/still-tabs-neon.jpg" muted loop playsinline preload="metadata"></video><figcaption>Tabs: neon<label><input type=radio name="Tab styles" value="Tabs: neon"> pick</label></figcaption><p>The letters themselves are the light. They catch like a tube when you arrive. <a href="looks-shader-2/media/still-tabs-neon.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/tabs-pixels.mp4" poster="looks-shader-2/media/still-tabs-pixels.jpg" muted loop playsinline preload="metadata"></video><figcaption>Tabs: pixels<label><input type=radio name="Tab styles" value="Tabs: pixels"> pick</label></figcaption><p>Round pixels that twinkle, bright at the foot. They scatter and gather when you switch. <a href="looks-shader-2/media/still-tabs-pixels.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/tabs-island.mp4" poster="looks-shader-2/media/still-tabs-island.jpg" muted loop playsinline preload="metadata"></video><figcaption>Tabs: island<label><input type=radio name="Tab styles" value="Tabs: island"> pick</label></figcaption><p>All tabs in one dark capsule, the one in front a lit key. Needs 2 rows, so it costs you one row of screen. <a href="looks-shader-2/media/still-tabs-island.jpg">still</a></p></figure>
+</div>
+<h3 id="border">Pane line and title</h3>
+<figure class=all><img src="looks-shader-2/media/still-all-border.jpg" loading="lazy"><figcaption>All side by side: border</figcaption></figure>
+<div class=grid>
+<figure><video src="looks-shader-2/media/border-line.mp4" poster="looks-shader-2/media/still-border-line.jpg" muted loop playsinline preload="metadata"></video><figcaption>Pane line: full line<label><input type=radio name="Pane line and title" value="Pane line: full line"> pick</label></figcaption><p>A thin line with a soft glow. It ends before the title and starts again after it. <a href="looks-shader-2/media/still-border-line.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/border-corners.mp4" poster="looks-shader-2/media/still-border-corners.jpg" muted loop playsinline preload="metadata"></video><figcaption>Pane line: corners<label><input type=radio name="Pane line and title" value="Pane line: corners"> pick</label></figcaption><p>Only the 4 corners are drawn. <a href="looks-shader-2/media/still-border-corners.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/border-top.mp4" poster="looks-shader-2/media/still-border-top.jpg" muted loop playsinline preload="metadata"></video><figcaption>Pane line: top edge<label><input type=radio name="Pane line and title" value="Pane line: top edge"> pick</label></figcaption><p>Only the edge with the title is drawn. States have less room to show. <a href="looks-shader-2/media/still-border-top.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/border-tab.mp4" poster="looks-shader-2/media/still-border-tab.jpg" muted loop playsinline preload="metadata"></video><figcaption>Pane line: title tab<label><input type=radio name="Pane line and title" value="Pane line: title tab"> pick</label></figcaption><p>The line climbs over the title, so the title sits in a tab of its own. <a href="looks-shader-2/media/still-border-tab.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/border-hidden.mp4" poster="looks-shader-2/media/still-border-hidden.jpg" muted loop playsinline preload="metadata"></video><figcaption>Pane line: hidden until needed<label><input type=radio name="Pane line and title" value="Pane line: hidden until needed"> pick</label></figcaption><p>No line on a pane unless it has the focus or has news. <a href="looks-shader-2/media/still-border-hidden.jpg">still</a></p></figure>
+</div>
+<h3 id="marks">State marks, and how work moves</h3>
+<figure class=all><img src="looks-shader-2/media/still-all-marks.jpg" loading="lazy"><figcaption>All side by side: marks</figcaption></figure>
+<div class=grid>
+<figure><video src="looks-shader-2/media/marks-orbit.mp4" poster="looks-shader-2/media/still-marks-orbit.jpg" muted loop playsinline preload="metadata"></video><figcaption>Marks: a light round the pane<label><input type=radio name="State marks, and how work moves" value="Marks: a light round the pane"> pick</label></figcaption><p>3 panes work: a light runs round each. Watch 20 s and ask whether it pulls at you. <a href="looks-shader-2/media/still-marks-orbit.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/marks-breathe.mp4" poster="looks-shader-2/media/still-marks-breathe.jpg" muted loop playsinline preload="metadata"></video><figcaption>Marks: dots that breathe<label><input type=radio name="State marks, and how work moves" value="Marks: dots that breathe"> pick</label></figcaption><p>One dot for every state. The dot and the line of a working pane swell every few seconds. <a href="looks-shader-2/media/still-marks-breathe.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/marks-spinner.mp4" poster="looks-shader-2/media/still-marks-spinner.jpg" muted loop playsinline preload="metadata"></video><figcaption>Marks: small turning ring<label><input type=radio name="State marks, and how work moves" value="Marks: small turning ring"> pick</label></figcaption><p>A ring turns next to the word working, on panes and tabs. The lines stand still. <a href="looks-shader-2/media/still-marks-spinner.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/marks-badge.mp4" poster="looks-shader-2/media/still-marks-badge.jpg" muted loop playsinline preload="metadata"></video><figcaption>Marks: badges<label><input type=radio name="State marks, and how work moves" value="Marks: badges"> pick</label></figcaption><p>The state sits in a soft badge in the title. A sheen crosses the badge while it works. <a href="looks-shader-2/media/still-marks-badge.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/marks-tab.mp4" poster="looks-shader-2/media/still-marks-tab.jpg" muted loop playsinline preload="metadata"></video><figcaption>Marks: tab only<label><input type=radio name="State marks, and how work moves" value="Marks: tab only"> pick</label></figcaption><p>Nothing moves in the panes. Only the name of a working tab in the bar shimmers (tab 4). <a href="looks-shader-2/media/still-marks-tab.jpg">still</a></p></figure>
+</div>
+<h3 id="status">Status line</h3>
+<figure class=all><img src="looks-shader-2/media/still-all-status.jpg" loading="lazy"><figcaption>All side by side: status</figcaption></figure>
+<div class=grid>
+<figure><video src="looks-shader-2/media/status-plain.mp4" poster="looks-shader-2/media/still-status-plain.jpg" muted loop playsinline preload="metadata"></video><figcaption>Status line: plain<label><input type=radio name="Status line" value="Status line: plain"> pick</label></figcaption><p>As today, with your usage numbers on the right (invented here). Halfway C-a is pressed. <a href="looks-shader-2/media/still-status-plain.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/status-segments.mp4" poster="looks-shader-2/media/still-status-segments.jpg" muted loop playsinline preload="metadata"></video><figcaption>Status line: segments<label><input type=radio name="Status line" value="Status line: segments"> pick</label></figcaption><p>Keys as key caps, states and usage as capsules. The usage capsule fills up. <a href="looks-shader-2/media/still-status-segments.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/status-hidden.mp4" poster="looks-shader-2/media/still-status-hidden.jpg" muted loop playsinline preload="metadata"></video><figcaption>Status line: almost hidden<label><input type=radio name="Status line" value="Status line: almost hidden"> pick</label></figcaption><p>Only usage, dim, and who needs you. The keys come when you press C-a. <a href="looks-shader-2/media/still-status-hidden.jpg">still</a></p></figure>
+</div>
+<h3 id="popup">Popup</h3>
+<figure class=all><img src="looks-shader-2/media/still-all-popup.jpg" loading="lazy"><figcaption>All side by side: popup</figcaption></figure>
+<div class=grid>
+<figure><video src="looks-shader-2/media/popup-lift.mp4" poster="looks-shader-2/media/still-popup-lift.jpg" muted loop playsinline preload="metadata"></video><figcaption>Popup: lift<label><input type=radio name="Popup" value="Popup: lift"> pick</label></figcaption><p>It rises over a dimmed screen that goes out of focus. <a href="looks-shader-2/media/still-popup-lift.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/popup-sheet.mp4" poster="looks-shader-2/media/still-popup-sheet.jpg" muted loop playsinline preload="metadata"></video><figcaption>Popup: sheet<label><input type=radio name="Popup" value="Popup: sheet"> pick</label></figcaption><p>No backdrop. It unrolls from one bright edge. <a href="looks-shader-2/media/still-popup-sheet.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/popup-spot.mp4" poster="looks-shader-2/media/still-popup-spot.jpg" muted loop playsinline preload="metadata"></video><figcaption>Popup: spot<label><input type=radio name="Popup" value="Popup: spot"> pick</label></figcaption><p>The screen goes dark and a point of light opens into the popup. No line, only its light. <a href="looks-shader-2/media/still-popup-spot.jpg">still</a></p></figure>
+</div>
+<h3 id="glow">How much glow</h3>
+<figure class=all><img src="looks-shader-2/media/still-all-glow.jpg" loading="lazy"><figcaption>All side by side: glow</figcaption></figure>
+<div class=grid>
+<figure><video src="looks-shader-2/media/glow-off.mp4" poster="looks-shader-2/media/still-glow-off.jpg" muted loop playsinline preload="metadata"></video><figcaption>Glow: off<label><input type=radio name="How much glow" value="Glow: off"> pick</label></figcaption><p>Lines and colours only, no light round them. <a href="looks-shader-2/media/still-glow-off.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/glow-low.mp4" poster="looks-shader-2/media/still-glow-low.jpg" muted loop playsinline preload="metadata"></video><figcaption>Glow: low<label><input type=radio name="How much glow" value="Glow: low"> pick</label></figcaption><p>Half the light, close to the line. <a href="looks-shader-2/media/still-glow-low.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/glow-medium.mp4" poster="looks-shader-2/media/still-glow-medium.jpg" muted loop playsinline preload="metadata"></video><figcaption>Glow: medium<label><input type=radio name="How much glow" value="Glow: medium"> pick</label></figcaption><p>The level of all other clips. <a href="looks-shader-2/media/still-glow-medium.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/glow-high.mp4" poster="looks-shader-2/media/still-glow-high.jpg" muted loop playsinline preload="metadata"></video><figcaption>Glow: high<label><input type=radio name="How much glow" value="Glow: high"> pick</label></figcaption><p>Nearly twice the light, and it reaches further in. <a href="looks-shader-2/media/still-glow-high.jpg">still</a></p></figure>
+</div>
+<h3 id="title">Colours of the name in front</h3>
+<figure class=all><img src="looks-shader-2/media/still-all-title.jpg" loading="lazy"><figcaption>All side by side: title</figcaption></figure>
+<div class=grid>
+<figure><video src="looks-shader-2/media/title-three.mp4" poster="looks-shader-2/media/still-title-three.jpg" muted loop playsinline preload="metadata"></video><figcaption>Name in front: your three colours<label><input type=radio name="Colours of the name in front" value="Name in front: your three colours"> pick</label></figcaption><p>The name turns through your blue, pink and purple, like the line. The state before it keeps its own colour. <a href="looks-shader-2/media/still-title-three.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/title-rainbow.mp4" poster="looks-shader-2/media/still-title-rainbow.jpg" muted loop playsinline preload="metadata"></video><figcaption>Name in front: full rainbow<label><input type=radio name="Colours of the name in front" value="Name in front: full rainbow"> pick</label></figcaption><p>The name turns through every hue. It passes amber and green too, which elsewhere mean blocked and done. <a href="looks-shader-2/media/still-title-rainbow.jpg">still</a></p></figure>
+</div>
+<h3 id="drift">When the colours turn</h3>
+<div class=grid>
+<figure><video src="looks-shader-2/media/drift-3.mp4" poster="looks-shader-2/media/still-drift-3.jpg" muted loop playsinline preload="metadata"></video><figcaption>Colours rest after 3 s<label><input type=radio name="When the colours turn" value="Colours rest after 3 s"> pick</label></figcaption><p>Typing for 3 s, then hands off. The colours roll to a stop 3 s after the last key and go on from there at the next one, about 15 s in. <a href="looks-shader-2/media/still-drift-3.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/drift-5.mp4" poster="looks-shader-2/media/still-drift-5.jpg" muted loop playsinline preload="metadata"></video><figcaption>Colours rest after 5 s<label><input type=radio name="When the colours turn" value="Colours rest after 5 s"> pick</label></figcaption><p>The same with 5 s. Proposed. <a href="looks-shader-2/media/still-drift-5.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/drift-8.mp4" poster="looks-shader-2/media/still-drift-8.jpg" muted loop playsinline preload="metadata"></video><figcaption>Colours rest after 8 s<label><input type=radio name="When the colours turn" value="Colours rest after 8 s"> pick</label></figcaption><p>The same with 8 s. <a href="looks-shader-2/media/still-drift-8.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/drift-always.mp4" poster="looks-shader-2/media/still-drift-always.jpg" muted loop playsinline preload="metadata"></video><figcaption>Colours always turn<label><input type=radio name="When the colours turn" value="Colours always turn"> pick</label></figcaption><p>They never stop, and Ghostty never rests. <a href="looks-shader-2/media/still-drift-always.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/drift-off.mp4" poster="looks-shader-2/media/still-drift-off.jpg" muted loop playsinline preload="metadata"></video><figcaption>Colours stand still<label><input type=radio name="When the colours turn" value="Colours stand still"> pick</label></figcaption><p>The battery mode. Light still flies when something changes. <a href="looks-shader-2/media/still-drift-off.jpg">still</a></p></figure>
+</div>
+<h3 id="motion">Panes opening, closing and zooming</h3>
+<div class=grid>
+<figure><video src="looks-shader-2/media/split.mp4" poster="looks-shader-2/media/still-split.jpg" muted loop playsinline preload="metadata"></video><figcaption>Panes open and close</figcaption><p>As in round 1, with the new titles: letters and light travel with the pane. <a href="looks-shader-2/media/still-split.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/zoom.mp4" poster="looks-shader-2/media/still-zoom.jpg" muted loop playsinline preload="metadata"></video><figcaption>Zoom and moving a divider</figcaption><p>A pane fills the tab and goes back over the others. <a href="looks-shader-2/media/still-zoom.jpg">still</a></p></figure>
+</div>
+<h3 id="cells">Without a shader: iTerm2 and other terminals</h3>
+<div class=grid>
+<figure><video src="looks-shader-2/media/iterm-today.mp4" poster="looks-shader-2/media/still-iterm-today.jpg" muted loop playsinline preload="metadata"></video><figcaption>iTerm2: ph as it is today</figcaption><p>Real iTerm2, the same scene. No shaders there, so this is cells only. <a href="looks-shader-2/media/still-iterm-today.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/iterm-best.mp4" poster="looks-shader-2/media/still-iterm-best.jpg" muted loop playsinline preload="metadata"></video><figcaption>iTerm2: the best cells can do</figcaption><p>Real iTerm2: tiles for tabs, the name and the line in your colours standing still, a working mark that turns in 4 steps, blocked and done on the pane&#x27;s line. <a href="looks-shader-2/media/still-iterm-best.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/cells-plain.mp4" poster="looks-shader-2/media/still-cells-plain.jpg" muted loop playsinline preload="metadata"></video><figcaption>No shader: ph as it is today</figcaption><p>The same scene in cells only. <a href="looks-shader-2/media/still-cells-plain.jpg">still</a></p></figure>
+<figure><video src="looks-shader-2/media/cells-best.mp4" poster="looks-shader-2/media/still-cells-best.jpg" muted loop playsinline preload="metadata"></video><figcaption>No shader: the best cells can do</figcaption><p>Colours stand still, the working mark turns in 4 steps, blocked and done colour the pane&#x27;s line. <a href="looks-shader-2/media/still-cells-best.jpg">still</a></p></figure>
+</div>
+<h2 id="looks-shader">Round 1: stock Ghostty with a shader</h2><p class=d>The clips from before your review, for comparison. Folder: <code>looks-shader/</code>, report: <a href="looks-shader/REPORT.md" style="color:inherit">REPORT.md</a></p>
+<div class=grid>
+<figure><video src="looks-shader/media/focus.mp4" muted loop playsinline preload="metadata"></video><figcaption>focus<span>focus.mp4</span></figcaption></figure>
+<figure><video src="looks-shader/media/many.mp4" muted loop playsinline preload="metadata"></video><figcaption>many<span>many.mp4</span></figcaption></figure>
+<figure><video src="looks-shader/media/popup.mp4" muted loop playsinline preload="metadata"></video><figcaption>popup<span>popup.mp4</span></figcaption></figure>
+<figure><video src="looks-shader/media/sidebar.mp4" muted loop playsinline preload="metadata"></video><figcaption>sidebar<span>sidebar.mp4</span></figcaption></figure>
+<figure><video src="looks-shader/media/split.mp4" muted loop playsinline preload="metadata"></video><figcaption>split<span>split.mp4</span></figcaption></figure>
+<figure><video src="looks-shader/media/states.mp4" muted loop playsinline preload="metadata"></video><figcaption>states<span>states.mp4</span></figcaption></figure>
+<figure><video src="looks-shader/media/tabs.mp4" muted loop playsinline preload="metadata"></video><figcaption>tabs<span>tabs.mp4</span></figcaption></figure>
+<figure><video src="looks-shader/media/zoom.mp4" muted loop playsinline preload="metadata"></video><figcaption>zoom<span>zoom.mp4</span></figcaption></figure>
+<figure><img src="looks-shader/media/still-22-panes.jpg" loading="lazy"><figcaption>22 panes<span>still-22-panes.jpg</span></figcaption></figure>
+<figure><img src="looks-shader/media/still-focused-pane.jpg" loading="lazy"><figcaption>focused pane<span>still-focused-pane.jpg</span></figcaption></figure>
+</div>
+<h2 id="looks-native">Our own window</h2><p class=d>A prototype window on the same daemon. Every pane is a layer, moved with springs. Folder: <code>looks-native/</code>, report: <a href="looks-native/REPORT.md" style="color:inherit">REPORT.md</a></p>
+<div class=grid>
+<figure><video src="looks-native/media/focus.mp4" muted loop playsinline preload="metadata"></video><figcaption>focus<span>focus.mp4</span></figcaption></figure>
+<figure><video src="looks-native/media/ghostty-splits.mp4" muted loop playsinline preload="metadata"></video><figcaption>ghostty splits<span>ghostty-splits.mp4</span></figcaption></figure>
+<figure><video src="looks-native/media/panes.mp4" muted loop playsinline preload="metadata"></video><figcaption>panes<span>panes.mp4</span></figcaption></figure>
+<figure><video src="looks-native/media/scroll.mp4" muted loop playsinline preload="metadata"></video><figcaption>scroll<span>scroll.mp4</span></figcaption></figure>
+<figure><video src="looks-native/media/sidebar.mp4" muted loop playsinline preload="metadata"></video><figcaption>sidebar<span>sidebar.mp4</span></figcaption></figure>
+<figure><video src="looks-native/media/states.mp4" muted loop playsinline preload="metadata"></video><figcaption>states<span>states.mp4</span></figcaption></figure>
+<figure><video src="looks-native/media/tabs.mp4" muted loop playsinline preload="metadata"></video><figcaption>tabs<span>tabs.mp4</span></figcaption></figure>
+<figure><video src="looks-native/media/zoom.mp4" muted loop playsinline preload="metadata"></video><figcaption>zoom<span>zoom.mp4</span></figcaption></figure>
+<figure><img src="looks-native/media/strip-panes.jpg" loading="lazy"><figcaption>strip panes<span>strip-panes.jpg</span></figcaption></figure>
+<figure><img src="looks-native/media/strip-pick.jpg" loading="lazy"><figcaption>strip pick<span>strip-pick.jpg</span></figcaption></figure>
+<figure><img src="looks-native/media/strip-tabs.jpg" loading="lazy"><figcaption>strip tabs<span>strip-tabs.jpg</span></figcaption></figure>
+<figure><img src="looks-native/media/strip-zoom.jpg" loading="lazy"><figcaption>strip zoom<span>strip-zoom.jpg</span></figcaption></figure>
+</div>
+<h2 id="looks-cells">Cells and graphics, no shader</h2><p class=d>What the daemon can draw by itself. Folder: <code>looks-cells/</code>, report: <a href="looks-cells/REPORT.md" style="color:inherit">REPORT.md</a></p>
+<div class=grid>
+<figure><video src="looks-cells/media/cells-agent.mp4" muted loop playsinline preload="metadata"></video><figcaption>cells agent<span>cells-agent.mp4</span></figcaption></figure>
+<figure><video src="looks-cells/media/cells-focus.mp4" muted loop playsinline preload="metadata"></video><figcaption>cells focus<span>cells-focus.mp4</span></figcaption></figure>
+<figure><video src="looks-cells/media/cells-move.mp4" muted loop playsinline preload="metadata"></video><figcaption>cells move<span>cells-move.mp4</span></figcaption></figure>
+<figure><video src="looks-cells/media/cells-panes.mp4" muted loop playsinline preload="metadata"></video><figcaption>cells panes<span>cells-panes.mp4</span></figcaption></figure>
+<figure><video src="looks-cells/media/cells-side.mp4" muted loop playsinline preload="metadata"></video><figcaption>cells side<span>cells-side.mp4</span></figcaption></figure>
+<figure><video src="looks-cells/media/cells-tabs.mp4" muted loop playsinline preload="metadata"></video><figcaption>cells tabs<span>cells-tabs.mp4</span></figcaption></figure>
+<figure><video src="looks-cells/media/px-agent.mp4" muted loop playsinline preload="metadata"></video><figcaption>px agent<span>px-agent.mp4</span></figcaption></figure>
+<figure><video src="looks-cells/media/px-focus.mp4" muted loop playsinline preload="metadata"></video><figcaption>px focus<span>px-focus.mp4</span></figcaption></figure>
+<figure><video src="looks-cells/media/px-move.mp4" muted loop playsinline preload="metadata"></video><figcaption>px move<span>px-move.mp4</span></figcaption></figure>
+<figure><video src="looks-cells/media/px-over.mp4" muted loop playsinline preload="metadata"></video><figcaption>px over<span>px-over.mp4</span></figcaption></figure>
+<figure><video src="looks-cells/media/px-panes.mp4" muted loop playsinline preload="metadata"></video><figcaption>px panes<span>px-panes.mp4</span></figcaption></figure>
+<figure><video src="looks-cells/media/px-scroll.mp4" muted loop playsinline preload="metadata"></video><figcaption>px scroll<span>px-scroll.mp4</span></figcaption></figure>
+<figure><video src="looks-cells/media/px-side.mp4" muted loop playsinline preload="metadata"></video><figcaption>px side<span>px-side.mp4</span></figcaption></figure>
+<figure><video src="looks-cells/media/px-tabs.mp4" muted loop playsinline preload="metadata"></video><figcaption>px tabs<span>px-tabs.mp4</span></figcaption></figure>
+<figure><img src="looks-cells/media/limits.jpg" loading="lazy"><figcaption>limits<span>limits.jpg</span></figcaption></figure>
+<figure><img src="looks-cells/media/ph-patched-headless.jpg" loading="lazy"><figcaption>ph patched headless<span>ph-patched-headless.jpg</span></figcaption></figure>
+<figure><img src="looks-cells/media/probe.jpg" loading="lazy"><figcaption>probe<span>probe.jpg</span></figcaption></figure>
+<figure><img src="looks-cells/media/tabs-final-headless.jpg" loading="lazy"><figcaption>tabs final headless<span>tabs-final-headless.jpg</span></figcaption></figure>
+<figure><img src="looks-cells/media/with-owner-shaders.jpg" loading="lazy"><figcaption>with owner shaders<span>with-owner-shaders.jpg</span></figcaption></figure>
+</div></main><script>
+const V=[...document.querySelectorAll('video')],$=i=>document.getElementById(i),c=$('c'),s=$('s'),a=$('a');
+c.oninput=()=>document.documentElement.style.setProperty('--cols',c.value);
+const rate=()=>V.forEach(v=>v.playbackRate=+s.value);s.onchange=rate;
+// Only play what is on screen, so 60 clips do not all decode at once.
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(a.checked&&e.isIntersecting)e.target.play().catch(()=>{});else e.target.pause()}),{threshold:.25});
+V.forEach(v=>io.observe(v));a.onchange=()=>V.forEach(v=>{io.unobserve(v);io.observe(v)});rate();
+// The player's bar covers the status line and swallows clicks, so only an enlarged clip has one.
+const big=(f,on)=>{f.classList.toggle('big',on);const v=f.querySelector('video');if(v)v.controls=on};
+document.querySelectorAll('figure').forEach(f=>f.addEventListener('click',e=>{if(e.target.closest('label,a'))return;if(e.target.matches('video,img')||f.matches('.big'))big(f,!f.matches('.big'))}));
+addEventListener('keydown',e=>{if(e.key=='Escape')document.querySelectorAll('.big').forEach(f=>big(f,false))});
+// Picks: one a section, kept in this browser.
+const R=[...document.querySelectorAll('input[type=radio]')],K='ph-looks-picks';let P={};
+try{P=JSON.parse(localStorage.getItem(K))||{}}catch{}
+const text=()=>{const h=[...new Set(R.map(r=>r.name))];return 'My picks for phactory:\n'+h.map(n=>`- ${n}: ${P[n]||'(none yet)'}`).join('\n')};
+const show=()=>R.forEach(r=>{r.checked=P[r.name]==r.value;r.closest('figure').classList.toggle('picked',r.checked)});show();
+R.forEach(r=>r.onchange=()=>{P[r.name]=r.value;try{localStorage.setItem(K,JSON.stringify(P))}catch{};show()});
+$('copy').onclick=async()=>{const t=text();$('picks').textContent=t;try{await navigator.clipboard.writeText(t);$('copy').textContent='copied'}catch{const r=document.createRange();r.selectNodeContents($('picks'));getSelection().removeAllRanges();getSelection().addRange(r);$('copy').textContent=document.execCommand('copy')?'copied':'select and copy below'}setTimeout(()=>$('copy').textContent='copy my picks',1500)};
+</script>

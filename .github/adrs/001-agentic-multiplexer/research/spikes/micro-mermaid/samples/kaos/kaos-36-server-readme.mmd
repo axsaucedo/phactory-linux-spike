@@ -1,0 +1,16 @@
+graph TD
+    Client([Client]) -->|POST /v1/chat/completions| Server[AgentServer]
+
+    subgraph PAIS["🥧 PAIS"]
+        Server --> Agent[Pydantic AI Agent]
+        Server --> Memory[(Memory<br/>Local / Remote)]
+        Agent --> Delegation[DelegationToolset]
+        Agent --> MCP[MCP Toolsets]
+    end
+
+    Agent -->|LLM calls| ModelAPI[Model API]
+    Delegation -->|HTTP| SubAgent([Sub-Agents])
+    MCP -->|Streamable HTTP| MCPSrv([MCP Tool Servers])
+
+    Server -->|GET /health /ready| K8s([Kubernetes])
+    Server -->|GET /.well-known/agent.json| A2A([A2A Discovery])

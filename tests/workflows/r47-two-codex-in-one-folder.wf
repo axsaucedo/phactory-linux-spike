@@ -1,0 +1,35 @@
+# Two Codex sessions in one folder: each keeps its own conversation. The newest rollout of the folder was taken for both, so
+# once the later one had spoken, the next word of the first one gave it the other's session, and a restart brought that one
+# back twice. phfake keeps the rollout open here, as a Codex without a server would. The real 0.180.0 leaves it to one: r48, r53.
+ref: own
+size 160 40
+attach
+newtab A /bin/sh
+newtab B /bin/sh
+say A codex --session-id aa-1
+expect@5 A.session~="aa-1000"
+advance 1500
+say B codex --session-id bb-1
+expect@5 B.session~="bb-1000"
+advance 1500
+say A one more word
+expect A.text~="said: one more word"
+advance 1500
+expect A.session~="aa-1000" B.session~="bb-1000"
+# /new begins another conversation in the same process, and that one counts.
+say A agent --session-id aa-2
+expect@5 A.session~="aa-2000"
+advance 1500
+say B and one here
+expect B.text~="said: and one here"
+advance 1500
+expect A.session~="aa-2000" B.session~="bb-1000"
+crash
+expect@5 A.text~="resumed aa-2000" B.text~="resumed bb-1000"
+# Also in one that was resumed, whose command line has the first id.
+advance 1500
+say A agent --session-id aa-3
+expect@5 A.session~="aa-3000"
+advance 1500
+crash
+expect@5 A.text~="resumed aa-3000" B.text~="resumed bb-1000"

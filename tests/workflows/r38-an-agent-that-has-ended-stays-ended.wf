@@ -1,0 +1,12 @@
+# ph looks at which agent runs in a pane a second after its output, and ph restart does not wait for that: it looks before it stops. So an
+# agent that the host user has just ended does not come back in their shell, and one that they have just started does.
+# After a signal from outside ph does not look: what ended the agents may have been the same (r12, r35), and a session too many is
+# better than one that is lost.
+# The daemon is one of the script's own, stopped by the pid that $! gave.
+ref: k49 failed once in a run of 28 December 2026: "claude --resume fake-52166" in a plain shell, for a claude that had run there for a moment
+size 150 40
+newtab S /bin/sh
+write own.sh "export PH_SOCK=$PH_RUN_DIR/ended-$$.sock PH_DIR=$PWD/own PH_DEFAULT_CMD=/bin/sh; unset PH_PANE; mkdir -p own\nstart() { $PH_BIN daemon $PH_SOCK own/layout.json own/log restore 2>> own/err & d=$!; for i in $(seq 100); do $PH_BIN ls >/dev/null 2>&1 && break; sleep 0.05; done; }\nof() { $PH_BIN ls --json | jq -r '.[] | select(.pane == \"'$1'\") | .session // \"\"'; }\nstart; $PH_BIN new -n A >/dev/null; $PH_BIN new -n B >/dev/null; $PH_BIN send A 'claude --session-id s-a & echo $! > pid-a; fg' --enter; for i in $(seq 100); do [ \"$(of A)\" = s-a ] && break; sleep 0.05; done; echo \"A had $(of A)\"\n$PH_BIN send B 'claude --session-id s-b' --enter; $PH_BIN wait B --text 's-b ready' --timeout 5 >/dev/null; kill -9 $(cat pid-a); $PH_BIN send A 'echo bye-$((1+1))' --enter; $PH_BIN wait A --text 'bye-2' --timeout 5 >/dev/null; $PH_BIN restart >/dev/null 2>&1; wait $d; start\n$PH_BIN wait B --text 'resumed s-b' --timeout 10 >/dev/null; echo \"B resumed $?\"; sleep 1; echo \"A resumed $($PH_BIN read A | grep -c resume)\"; $PH_BIN kill-server --force; wait; rm -f $PH_SOCK*; echo over"
+say S clear; sh own.sh
+expect@40 S.text~="\nover"
+expect S.text~="A had s-a" S.text~="B resumed 0" S.text~="A resumed 0" unhandled=0

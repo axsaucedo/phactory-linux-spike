@@ -1,0 +1,43 @@
+# An agent is in the project it was started in, also when he starts it by hand in a shell of another one: "all the
+# harness panes actually start with zsh and then open the harness, which means that indeed someone could exit the harness
+# session and open another one" (the owner, 2026-12-25). While it runs the pane's row is there, and when it quits the
+# pane is the shell again, in the project that was opened in. cd alone moves neither (o15). After a restart the agent is
+# back in its folder and in its project. Started in no project it is in misc.
+# Rewritten on 26 December 2026: the list of all panes left the sidebar and is in the overview only (C-a w), so what is said here of it is checked there. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+# 26 December 2026: a row begins with the name of the session, and what holds up work is amber. The owner, after his first trial: "first they are red and shoul dbe yellow. I also dont like that the holds up work is long text instead of starting with the session itself". A shell with a name has its program after that.
+ref: own
+term T 140 40
+expect clients=1 tabs=1
+newtab M /bin/sh
+say M mkdir -p shop/.git docs/.git/worktrees/w tree; echo "gitdir: $PWD/docs/.git/worktrees/w" > tree/.git; cd shop; $PH_BIN new -n S /bin/sh; exit
+expect@5 tab.2.panes=S tabs=2
+tab 2
+termkeys T C-a w
+expect T.row.10~="│ shop " T.row.11~="bash · tab 2"
+expect list_at=S
+say S cd ../tree; pwd
+expect S.cwd~="/tree" T.row.10~="│ shop " T.row.11~="bash · tab 2 · tree"
+# It starts in a worktree of docs. The selection goes with the row.
+say S claude --session-id live-1
+expect@5 S.session=live-1 T.row.10~="│ docs " T.row.11~="✻ S · tab 2 · tree" T.screen!~="│ shop " list_at=S
+phrun J ls --json
+expect J.out~="/docs\",\"session\":\"live-1\""
+crash
+term U 140 40
+termkeys U C-a w
+expect@10 S.text~="resumed live-1" U.row.10~="│ docs " U.row.11~="✻ S · tab 2 · tree"
+phrun J ls --json
+expect J.out~="/docs\",\"session\":\"live-1\""
+# It quits, and the shell is where it was opened.
+say S quit
+expect@5 S.text~="bye" S.state=none U.row.10~="│ shop " U.row.11~="bash · tab 2 · tree" U.screen!~="│ docs "
+phrun J ls --json
+expect J.out~="/shop\",\"session\":"
+# Another one, in no project.
+say S cd /usr
+say S codex --session-id live-2
+expect@5 U.screen~="│ misc " U.screen~="⬢ S · tab 2 · usr" U.screen!~="│ shop "
+say S quit
+expect@5 U.row.10~="│ shop " U.screen!~="│ misc "
+expect unhandled=0

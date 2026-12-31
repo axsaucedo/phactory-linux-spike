@@ -1,0 +1,42 @@
+# Learnings of the research
+
+- 2026-12-25: The desk research missed that herdr has plugins, and so does our own page `kb/projects/herdr.md`. Its documentation describes nearly the design the desk research recommends. Look at the closest relative first.
+- 2026-12-25: herdr needs no plugin for a new agent. A program in a pane reports its own name, state and resume command, and herdr restores it after a restart. Our assumption that new agents are closed to outsiders was wrong for herdr.
+- 2026-12-25: 32 hanging commands of one herdr plugin stop the actions of all plugins, and unlinking the bad one does not free them. A limit without a time limit is a way to lock everybody out.
+- 2026-12-25: A herdr popup that ignores ctrl+c cannot be closed from the keyboard. The prefix key goes to the program too.
+- 2026-12-25: herdr asks again on every update but does not show what changed, and does not notice files that change after the install.
+- 2026-12-25: A plugin's own pane fires the focus event that the plugin listens to. Our todo count jumped to the count of the plugin's own folder.
+- 2026-12-25: One tmux plugin can stop everything. A key command that prints 1 MB of short lines froze the server for more than 45 seconds on 3.4 and on 3.8a, and a plugin that hangs while loading leaves a blank screen and a server that `kill-server` cannot end.
+- 2026-12-25: Removing a tmux plugin leaves its key, hook and status text in the running server, because the plugin set them by commands and nobody noted whose they are. That speaks for declaring them.
+- 2026-12-25: Our tmux todo took prefix T, the key tpm's guide suggests, and so hid tpack's window with the load errors. A plugin must not be able to take the way to the error list.
+- 2026-12-25: gh refuses even `extension install .` and `extension list` without a login, yet runs an extension that lies in its folder.
+- 2026-12-25: git lists, completes and suggests a `git-NAME` with no registration. It also lets it win over the user's alias, silently.
+- 2026-12-25: tmux resolves symlinks in `TMUX_TMPDIR`, so a short symlink does not shorten the socket path there. `-S` with the short path works.
+- 2026-12-25: `insteadOf` changes what `git remote get-url` answers. A tool that identifies plugins by origin sees the stand-in for GitHub, not GitHub.
+- 2026-12-25: DuckDB's stable extension file ran unchanged from 1.5.5 to 2.0.1, because 2.0 serves the old interface beside the new one. Keeping old calls and serving two versions are not alternatives: the first is what the author sees, the second is what the host does.
+- 2026-12-25: DuckDB's new interface changed its function table between 2.0.0 and 2.0.1. With the version check switched off, our extension called another function than it asked for. Calls by name, as over ph's socket, do not have this danger.
+- 2026-12-25: DuckDB keeps extensions in a folder per DuckDB version. After an upgrade even the ones that would work are "not found", and `UPDATE EXTENSIONS` does not mention them.
+- 2026-12-25: DuckDB notices a swapped extension by its version number only. Other code with the same version loads in silence unless signatures are on.
+- 2026-12-25: `tmux send-keys` eats a semicolon at the end of the text, also with `-l`. Our first ctrl+c test looked fine because the loop had never started. Check that the bad thing runs before testing how to stop it.
+- 2026-12-25: Claude Code installs from a root `plugin.json`, which its documentation does not mention, but `claude plugin validate` does not read that file and passes it even when it is not JSON.
+- 2026-12-25: Codex 0.180.0 knows only version 1.0.0 of the Agent Plugins format. The published version is 1.1.0, and Codex answers it with "missing or invalid plugin.json". A shared format is only as new as its slowest reader.
+- 2026-12-25: With a root manifest, Codex saw our hook only when `extensions.com.openai.hooks` named the file. Its documentation says the default place is enough. The install succeeded and nothing said that the hook was missing.
+- 2026-12-25: Codex keeps two hashes per hook: the definition, and every file of the plugin. It checks them when the hook runs. An empty folder ends the trust, a lost execute bit does not.
+- 2026-12-25: Claude Code has no approval of a plugin's hook by hash. A changed script or command runs, also in its own cache.
+- 2026-12-25: Codex clones OpenAI's plugin catalogue, 112 MB, on its first `exec`, with analytics and update checks off. We did not look for a switch. Look at the network use of a tool, not only at its switches.
+- 2026-12-25: Without a model a Codex turn does not end when the server cannot be reached: it retries without limit. A local server that answers 400 ends it at once.
+- 2026-12-25: ph calls every program that ended with 0 in a closed pane stuck, 11 s later, and tells the owner to restart the Mac. The pid was already reaped when it went on the list of dying ones. Also in `main`. Found only because a view that is left with `q` ends with 0.
+- 2026-12-25: `--session-id X` in a pane's command becomes `--resume X` after a restart for any program, not only for known agents. It also keeps an `/usr/bin/env NAME=value` before it.
+- 2026-12-25: ph runs a pane's `/bin/sh -c '...'` again after a restart, because its program is a shell. Any other program is not run again.
+- 2026-12-25: Refused requests are logged too, in `log.jsonl`.
+- 2026-12-25: A plugin that read `log.jsonl` took another plugin's `wait` for `blocked` for a blocked pane. A log of requests and events in one file is no event stream.
+- 2026-12-25: A sandbox below a repository is inside that repository for every tool that looks upwards. `wtt` found the real worktrees above it. Put throwaway repositories, and the folder a tool starts in, outside of any real one.
+- 2026-12-25: A sidebar row for a session without a pane is cheapest as a pane that has not begun: a shell waits in it and becomes the program when he goes there. Everything that ph does for an agent's pane then holds for it.
+- 2026-12-25: OSC 7501 carries `app` and `title`, and ph dropped both. An unknown agent was called `bash` only for that reason.
+- 2026-12-25: On macOS `set_read_timeout` fails on a socket whose peer has closed, though an answer still waits in its buffer. ph's `read_full` gave up there and said "no answer from the daemon" for a refusal. Fixed in patch 03.
+- 2026-12-25: The workflow `d32` fails when the repository's path is long, also without any change. It looks for one line on a screen that a longer path pushes it off.
+- 2026-12-25: 50,000 requests a second on one connection do not slow `ph ls`, since the server waits for the core after each. The state changes they cause still fill `log.jsonl`, up to 2 MB in 5 s.
+- 2026-12-25: A fresh agent believed ph's false "does not end" warning and told the person not to use its own correct plugin. A wrong warning costs more with agents than with people.
+- 2026-12-25: Agents check a plugin by `ph ls --json`, `ph read`, `ph press` and `ph send`. No command prints the sidebar or the status line, so there they work blind.
+- 2026-12-25: Run every command on a page for agents before an agent gets it. Three on ours were wrong, and the agents found a fourth mistake.
+- 2026-12-25: "Turns" of Claude Code are its tool calls, not the model's answers: 54 against 20 in one run. Say which is meant when a cap is agreed.

@@ -1,0 +1,18 @@
+flowchart TD
+    cache["cacheImpl<br/>Channel-owned relay index"]
+    node["nodeState<br/>Persistent known node"]
+    watches["nodeWatchState<br/>Open watch sets indexed by TypeURL"]
+    watch["trackedWatch<br/>One outstanding subscription<br/>Request names and cancellation"]
+    relay["watchRelay<br/>Open watches sharing a response channel"]
+    inner["inner channel<br/>Buffers go-control-plane responses under locks"]
+    outer["outer channel<br/>Delivers responses to the stream after unlocking"]
+
+    cache -->|watchRelays: channel to relay| relay
+    node -->|openWatches| watches
+    watches -.->|sets of watch pointers| watch
+    relay -.->|watches: pointer set| watch
+    watch -.->|state| node
+    watch -.->|relay| relay
+    relay --> inner
+    relay --> outer
+    inner -.->|collected and forwarded after unlocking| outer

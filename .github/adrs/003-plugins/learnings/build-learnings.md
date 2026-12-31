@@ -1,0 +1,84 @@
+# Learnings of the build
+
+Pull request 1, branch `feat/plugins`.
+
+- 2026-12-25. A notice wider than the status line was not drawn at all, so an error with a path in it was silent. It is cut now, and our messages put the reason before the path.
+- 2026-12-25. Reading the folder at each use was enough: no list, no reload, no state. The daemon reads it only at a key after the prefix that ph does not have.
+- 2026-12-25. Two PATHs count. A command has that of the caller, a key and its view that of the shell which started ph. So `ph plugins` can find a program that the key does not. The page says it; the check does not see it.
+- 2026-12-25. `e3d view` without a file ends with an error, so `models` has `opens` and no key. A viewer without a start screen has no use for a key.
+- 2026-12-25. At 60x15 a popup of 80 by 80 percent leaves disk-usage 46 columns, and a split leaves wtt 28, where it shows names and little else. All three stay readable, so a plugin needs no place for small windows.
+- 2026-12-25. A headless tmux shows the pictures of e3d as half blocks. A small stand-in that calls itself Ghostty got one picture for each view, under ph's own number, so the bytes are proven and the look is not.
+- 2026-12-25. Once in a full run a program that failed at once (`ls /no-such-folder`, under load) had its exit code in the pane and none of its text (`pl04`, line 34). 300 tries in a row and 12 runs since did not show it again, and the branch does not change the reader of the terminal. If it returns, look at what macOS keeps of a terminal whose last program has gone.
+- 2026-12-26. ph's keys and commands grow under the plugins. Main took `C-a g` for the lead while a workflow here used `g`. That is right by the rule (ph wins), but a person's plugin loses its key silently at an upgrade: only `ph plugins` and `C-a ?` tell. Capital letters are the safer advice; the page for authors does not give it yet.
+- 2026-12-26. "Fails before" is only a proof against the commit just before the piece. Against plain main the guard's workflow fails at its first key and says nothing of the guard.
+- 2026-12-26. A view that is a script (`view = /bin/sh x.sh`) counts as a shell by its program's name, so without its plugin a restart ran the script again and not a plain shell. Every pane opened with `sh SCRIPT` still does that; for the view of a plugin it is mended.
+- 2026-12-26. A workflow that checks a fix in the `ph` commands is only a proof with the old ph as the runner's own too. With only the daemon old, pl06 passed.
+- 2026-12-26. Two workflows of main fail now and then in a full run under load. `w14-flood-attached` failed once on the branch and once on plain main, and passes alone. `h14-lead-mandate` failed once on the branch: it waits for "Nothing is running", but the lead can draw before the agent has said that it is idle, and then says "1 has not said how it is". It needs a wait for `A.state=idle` before `ph harness`. Not mended here, since it is main's.
+
+Pull request 2, branch `feat/plugins-feed`.
+
+- 2026-12-26. A row as a pane whose program has not begun gave the lists, `C-a N`, `wait` and notifications with little code of their own. The price is one waiting shell for each row.
+- 2026-12-26. A row that he answered stays `blocked` until its source or the program in the pane says otherwise. ph cannot know that the question is over. The real source of `detached` has to be quick here.
+- 2026-12-26. A program can ignore the hangup, so a terminal for each feed would not end it. A small shell whose input only the daemon holds does, also after kill -9 of ph.
+- 2026-12-26. A map kept from the events was wrong in two ways that no workflow had seen: the numbers of tabs after one closed, and a new name an agent gives itself. Only the comparison with `ph ls --json` showed it. Still untold: a shell whose program changes.
+- 2026-12-26. Neither a key's view nor a feed gets the variables of his shell, so `WTT_ROOT` is lost. `/usr/bin/env NAME=VALUE program` in `plugin.conf` is the way.
+- 2026-12-26. macOS refuses to set a read timeout on a socket whose other end has closed, and the last words in it were lost with the error. That error is ignored now.
+- 2026-12-26. Main put the group in which one waits first in the sidebar, and two workflows of this branch that counted presses of `j` broke. A step that finds a row by its name would not.
+- 2026-12-26. A commit here said "all pl passed" while pl13 failed, because the script committed without looking at the result. The next commit says so. A commit step must stop on a failed test by itself.
+- 2026-12-26. "wtt list" on many worktrees takes 3 s and 14 s of processor time. A feed that asks once a minute would take a quarter of a core all day for one small number. Time a feed on the real data before choosing how often it looks: on two throwaway repositories it cost nothing.
+- 2026-12-26. ph with ten plugins, two feeds and three listeners is as fast as plain main: typing (1,500 keys, twice) and printing 400,000 lines (12 times), both phs side by side and in turn.
+- 2026-12-26. Breaking the feed: the states of rows agreed in every list after 840 random changes, and every fault of truth was at an edge that no list covers: a row that ph refused, a row that a feed no longer knows after a restart, a feed that ended before its first line. Test what is not there, not only what is.
+- 2026-12-26. A row of a feed is a pane by name, so a name that ph gives a meaning (`lead`) has it for a row too. A new kind of pane needs a look at every name that is special.
+- 2026-12-26. The four projects of the 2D engine (map of agents, timeline, disk blocks, build monitor) ran as plugins from four files of five lines each, with nothing changed in ph or the engine: by key, in a popup, a tab and a split, and again after a restart of ph. A stand-in for Ghostty kept the 683 pictures that ph sent on, and those looked at were right.
+- 2026-12-26. A view runs again after a restart of ph. For a view that only shows this is right, for one that does something it is not: the monitor started its build a second time. The page must say so.
+- 2026-12-26. ph attach on a row that is not open looked harmless, an empty window, but its first Enter began the row's command. Whatever types into a pane has to ask first whether its program has begun: send, tell and key did, the window did not.
+- 2026-12-26. A 10 second grace for a file that is being written has to begin when the fault changes, not when the file was last good: otherwise a second fault right after a first has no grace. The workflow found it, reading the code did not.
+- 2026-12-26. Three fresh Sonnet agents wrote a file viewer, a listener with a history and jobs as rows from docs/plugins.md alone, in 12 to 14 tool calls and 2 to 3 minutes each, and all three worked when driven by hand. Each asked for the same kind of thing: not how to write a line, but what ph does at the edges (a file that is not there, a row that is open, a name that is taken).
+- 2026-12-26. The 2D map of agents and rows from a feed fit together with no code between them: Tab and Enter in the map goes to a session that has no pane yet, opens it there, and it can be answered.
+- 2026-12-26. A feed does not get the variables of the shell that ph was started from (WTT_ROOT in our test), so its count was 0 without any fault to see. The page says it; a test must set such things in the script.
+- 2026-12-26. Every program that the daemon starts inherits its blocked stop signals, unless that is undone for it. Panes had it undone, feeds and two others did not, and no workflow saw it, since ph itself ends feeds with SIGKILL in the end. The first plugin with a child of its own to end found it. A new place where the daemon starts a person's command needs `pty::take_signals`.
+- 2026-12-26. A test of a plugin must not be held back as a plugin. The first try gave it `PH_PLUGIN`, and then it could not press the plugin's own key. It stands for the person.
+- 2026-12-26. A ph without any tab cannot open a popup, so the ph for a test gets one tab with a shell.
+- 2026-12-26. The workflow clock (`advance`) moves in small steps, and `waiting_since` moved against it by one step each time. A list that is told when it changes was then told 50 times. Times are compared by the daemon's own clock.
+- 2026-12-27: The first start of a program that macOS has not seen took about 40 ms more. A bench that copied the plugin anew each time showed that as the cost of plugins. The true one is 10 ms, for the shell script.
+- 2026-12-27: A lone Escape sent to ph's socket waits for more bytes; `ESC [27u` is the key. And on a Mac with a load of 100 every fixed sleep of a script is too short: wait for the words.
+- 2026-12-27: `ph focus` from a page in a popup changes the tab behind it, and the popup stays in front.
+- 2026-12-27: All plugins measured, each beside the same program without a plugin: no difference in opening. What costs is a program that runs all the time, and `worktrees` most of all, with 14 seconds of processor time for a look at many worktrees. It should look only at what has changed.
+- 2026-12-27: Two rows of a feed, one of them waiting, take ph from 0.1% to 0.4% of a core at rest. The reason is not known.
+- 2026-12-27: A test of the reader depends on the length of its temporary folder's name, since the last line cuts a long path.
+- 2026-12-28: A cell of a terminal holds a letter or a piece of a picture, never both. What floats has to be a picture above the text (`z=1`), or it takes the letters under it away. Only a picture of a real Ghostty window showed that.
+- 2026-12-28: A state does not say whether an agent asks. "Run anyway?" stands there when the pane says done, and Copilot's trust question when it says idle. Whatever covers a pane has to look at its screen too, and must not keep the state together with the screen.
+- 2026-12-28: `$PH_DIR/shipped` was looked at first for the plugins that come with ph. In the real ph any session can make that folder. A reader who had built nothing found it: after a builder's own checks, one fresh reader is worth it.
+- 2026-12-28: A list that names commits breaks when a public repository gets a new history. `make list-check` fetches each one as a stranger does, and `make dist` begins with it.
+- 2026-12-28: A plugin does not stand beside its own repository. The Floor looked for the metrics beside itself and would have lost them without a word. What a plugin needs from another project is asked for by a command.
+- 2026-12-28: The public commit of a program can be older than the one the host user has. Compare the two trees before a switch from a path to a plugin, or the switch takes things away.
+- 2026-12-28: `open -g` makes a window of Ghostty only with a folder to open, since the first one comes when the app gets to the front.
+- 2026-12-28: `HEAVY_LOAD` in the environment of a test run makes the tests of `ph heavy` itself fail.
+- 2026-12-28: make install from a fresh clone without a network replaced the installed Floor with none. It was seen by reading and not by a workflow. An install takes away as well as it puts there, so it is now tried from a clone, twice (tools/try-install.sh).
+- 2026-12-28: A pin has to be a commit of the public repository. Its history is another than the local one, and a commit that is only here builds on this Mac and nowhere else.
+- 2026-12-28: One rule for fetching threw the built editor away whenever any fetch failed. It was only seen because the Floor's repository could not be read then.
+- 2026-12-28: The settings listed the Floor by its plugin.conf also where its program was left out. A file that comes with the source says nothing about whether the program is there.
+- 2026-12-28: A made-up terminal answers no question of a real agent, also not whether to trust a folder: ph drops its keys. The last step, a yes by a person's own keyboard, stays with the person.
+- 2026-12-28: ph heavy makes short waits long, so a check that counts the pictures of a movement fails under it and passes without it. A check of movement does not go through ph heavy.
+- 2026-12-28: The empty work screen of the Floor names ph work add, and that command does not come with ph. What a plugin says of a command has to be true where only the plugin came along.
+- 2026-12-28: Both faults that the first run of tools/try-install.sh showed were in the script: it compared with the wrong build, and its fetch without a network went to a folder on this disk. A check that fails is read before what it checks is changed.
+- 2026-12-29: A right to run a program is no word of it. The phantom might run the Floor's command and was told nowhere which one it is. A test had looked at the right, and only a person who installed by hand looked for the words. Then a real Claude Code with only that page put a card up; without the line it searched and found none.
+- 2026-12-29: What the phantom is told is written at its start. After ph set panel=floor it has to start anew once, ph close phantom, or it knows the old command only.
+- 2026-12-29: A check that waits a fixed 2.5 s is red on a busy Mac with a program that is right. Wait for what is to come, with a limit.
+- 2026-12-29: A right that nobody is told of is none. The phantom might run the Floor's program, and its page said to put cards up and nowhere with what. All workflows were green: they looked at the rule and not at what the model reads. A stranger's install found it.
+- 2026-12-29: The page of the phantom is read anew at each start, also when it goes on in an old talk. So what may change between two starts, as a path, stands there and says that it counts over an older one.
+- 2026-12-29: phrun in a workflow hands $PH_DIR on as it stands. ph then rightly gives no rule for a command with a sign of the shell in it, and the test failed for a reason of its own. A test that fails before is read for why it fails.
+- 2026-12-29: ph kill-server counts the phantom as an agent, so without --force it always refuses while a phantom is there. README and ph setup --undo had named it without.
+- 2026-12-29: A pin can be in main before its checks have run in a fresh clone. The red one was a fixed wait of 2.5 s in the check, but the order was wrong: first the fresh clone, then the pin.
+- 2026-12-29: Two readers of the same change found different faults: one by reading the code, one by using the thing as a stranger. The gap that would have stopped the host user's cards was found only by the second.
+- 2026-12-29: A check of a viewer or a plugin belongs into its own repository, beside the feature. One that needs another project's test tools cannot go out with it, and was written twice.
+- 2026-12-29: A trial that says "it does not work" is first asked whether the trial can do it: the key F1, a page that takes keys only after a moment, and a phantom that had started before the setting were all faults of the trial.
+- 2026-12-29: The time of a hook is that of its shell too. `ph remind` took 0.1 s while `/bin/sh -c` before it took up to 14 s on a full Mac. Measure the empty shell beside the program before mending the program.
+- 2026-12-29: A run that is to repeat a slow spell has to begin from the same state. Builds with full build folders start few new programs, and showed nothing about the builds of an hour before from empty ones.
+- 2026-12-29: A workflow that takes a command out of a file by a pattern can lose its end: j49 cut the hook of Codex at its `||`, and nobody saw it, since the part that was left passed.
+- 2026-12-30: A check that disagrees with a tool is first asked whether it knows the tool's rule. All differences between phorest and git were the script's: phorest asks the main that contains the other, and both only if they have diverged.
+- 2026-12-30: A report can say "no difference left" while its own output still shows 6. Read the output file, not only the report.
+- 2026-12-30: ph never shows a float in the phantom's own tab. A trial "beside the phantom" has to go there and back, and nobody expected that from the words of the question.
+- 2026-12-30: `open -g` opens no window of Ghostty unless it gets a folder too. `ph ls --json` has no place of a pane, so a script that wants to click has to know it otherwise.
+- 2026-12-30: A message to a Copilot that is still loading arrives before its brief. Wait until it works, then tell it.
+- 2026-12-30: A plugin in `ph --dev` that is a link into a worktree freezes that worktree too, for as long as somebody is to try it.

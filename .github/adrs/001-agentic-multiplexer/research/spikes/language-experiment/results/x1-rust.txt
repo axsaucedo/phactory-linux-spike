@@ -1,0 +1,28 @@
+PASS x1-size-after-crash                steps=6   ms=43
+PASS x1-size-after-crash                steps=6   ms=37
+PASS x1-size-after-crash                steps=6   ms=38
+{
+  "passed": 3,
+  "failed": 0,
+  "total_ms": 246.648,
+  "results": [
+    {
+      "name": "x1-size-after-crash",
+      "ok": true,
+      "steps": 6,
+      "ms": 43.425
+    },
+    {
+      "name": "x1-size-after-crash",
+      "ok": true,
+      "steps": 6,
+      "ms": 37.465
+    },
+    {
+      "name": "x1-size-after-crash",
+      "ok": true,
+      "steps": 6,
+      "ms": 37.929
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+# Each session that a stop of ph cut in the middle of a turn is told by ph itself to go on, once it is back: no phantom has to be there
+# and awake for it. Four at a time, since each pays for its whole conversation when it goes on, and the next ones 10 seconds after
+# those, also while the four still work. One that rested is told nothing. Nobody is told twice.
+ref: the owner, 27 December 2026, in the phantom's brief six-rpis.md: "each one that was cut is told to go on", and their "yes." to the plan in .github/adrs/005-crash/README.md, with "4 at a time and the phantom first"
+size 200 40
+newtab A fake:claude agent --session-id s-a
+newtab B fake:claude agent --session-id s-b
+newtab C fake:claude agent --session-id s-c
+newtab D fake:claude agent --session-id s-d
+newtab E fake:claude agent --session-id dialog-e
+newtab F fake:claude agent --session-id dialog-f
+newtab G fake:claude agent --session-id s-g
+say A work
+say B work
+say C work
+say D work
+say E work
+say F work
+expect A.state=working B.state=working C.state=working D.state=working E.state=working F.state=working G.state=idle
+crash
+# Whoever is back first is told first. E and F ask before they resume, so that they are the last ones.
+expect@20 A.state=working B.state=working C.state=working D.state=working G.state=idle E.text~="Resume this conversation?" F.text~="Resume this conversation?"
+say E 2
+say F 2
+expect@20 E.text~="resumed dialog-e" F.text~="resumed dialog-f" E.state=idle F.state=idle
+sleep 1000
+expect E.state=idle F.state=idle
+expect A.text~="took 1 lines: From ph: ph stopped at " A.text~="First look at what your last step did" D.text~="took 1 lines: From ph: ph stopped at "
+expect E.text!~="From ph" F.text!~="From ph" G.text!~="From ph"
+# The next ones, though none of the four has ended its turn.
+advance 11000
+expect@20 E.state=working F.state=working E.text~="took 1 lines: From ph: ph stopped at " F.text~="took 1 lines: From ph: ph stopped at "
+expect A.state=working B.state=working C.state=working D.state=working
+# Not a second time, however long it works.
+advance 40000
+expect A.text!~="queued" E.text!~="queued"
+advance 601000
+expect G.state=idle G.text!~="From ph" A.text!~="queued"
+phrun W waiting
+expect W.out!~="cut by" W.out!~="work was running" unhandled=0

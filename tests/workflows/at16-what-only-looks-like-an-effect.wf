@@ -1,0 +1,212 @@
+# What looks as if something had come of a yes and is none: the same question in rows of another width, one that another screen hides
+# for a moment, a session that works for a line of the host user's own. And a session that hangs gets no second yes on top of the first.
+ref: a yes does what it says, or its card says that it did not (adrs/agents.md, "Something has to come of a yes")
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent
+write floor.sh "exec $PH_FAKE floor"
+write see.sh "jq -r '.answers[] | [.id, .state, .why] | join(\" \") | rtrimstr(\" \")' phantom/answers.json; echo seen-$((1+1))"
+write asks.sh "jq -r '.[] | \"card \" + .pane + \" gone=\" + (.gone|tostring) + \" failed=\" + .failed' phantom/asks.json; echo listed-$((1+1))"
+write told.sh "grep -c 'is stuck' phantom/.post; grep -o 'is stuck.*' phantom/.post | tail -1; echo told-$((1+1))"
+write perm "────────────────────────────────────────────────────────────\n Bash command\n\n   make lamp and shade and bulb\n   Light it\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n\n Esc to cancel\n"
+write narrow "────────────────────────────────────────────────────────────\n Bash command\n\n   make lamp and shade\n   and bulb\n   Light it\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n\n Esc to cancel\n"
+write ask "⏺ I stopped there.\n\n╭ Run anyway? Auto mode blocked it: Destructive or Unwanted Actions\n│ Claude says: Light the lamp\n│ │ make lamp\n╰ ctrl+x o once · ctrl+x d deny · https://code.claude.com/docs/en/permission-modes\n────────────────────────────────────────────────────────────\n❯ \n────────────────────────────────────────────────────────────\n"
+write went "# Went on.\n────────────────────────────────────────────────────────────\n❯ \n────────────────────────────────────────────────────────────\n"
+write recent "[[\"Light the lamp\",\"make lamp\"]]"
+write put.sh "cp $1 now; echo put-$1-$((1+1))"
+term T 200 45 +shader
+expect clients=1 A.state=idle
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR" phantom.state=working
+# The keys are not heard, and the question is broken into other rows. It is the same one, until it has gone.
+say S clear; sh put.sh perm
+expect@5 S.text~="put-perm-2"
+write stays ""
+say A dialog now
+expect@5 A.state=blocked
+advance 1500
+expect@10 asks~="A dialog"
+type p4 "yes@w1\r"
+expect@5 p4.text~="A has the yes"
+say S clear; sh put.sh narrow
+expect@5 S.text~="put-narrow-2" A.text~="make lamp and shade\n"
+advance 1500
+say S clear; sh see.sh; sh asks.sh; sh told.sh
+expect@5 S.text~="told-2"
+expect S.text~="w1 pressed"
+say S clear; rm stays; echo gone-$((1+1))
+expect@5 S.text~="gone-2"
+type A "\r"
+expect@5 A.text~="pressed"
+advance 1500
+say S clear; sh see.sh; sh asks.sh; sh told.sh
+expect@5 S.text~="told-2"
+expect S.text~="w1 done"
+# Another screen hides it for a moment. After 4 seconds it counts as gone, so one script hides it, lets ph look and shows it again.
+write hide.sh "cp went now; n=0; until $PH_BIN read $1 | grep -q 'Went on'; do n=$((n+1)); [ $n -lt 2000 ] || exit 1; done; $PH_BIN do $PH_SOCK '{\"op\":\"advance\",\"a\":'$2'}' > looked; sh see.sh; cp perm now; echo hidden-$((1+1))"
+say A finish
+expect@5 A.state=done
+say S clear; sh put.sh perm
+expect@5 S.text~="put-perm-2"
+write stays ""
+say A dialog now
+expect@5 A.state=blocked
+advance 1500
+expect@10 asks~="A dialog"
+type p4 "yes@h1\r"
+expect@5 p4.text~="A has the yes"
+say S clear; sh hide.sh A 1500
+expect@5 S.text~="hidden-2" A.text~="make lamp" A.text!~="Went on"
+advance 1500
+say S clear; sh see.sh; sh asks.sh; sh told.sh
+expect@5 S.text~="told-2"
+expect S.text~="h1 pressed"
+advance 41000
+say S clear; sh see.sh; sh asks.sh; sh told.sh
+expect@5 S.text~="told-2"
+expect S.text~="h1 not known the keys were pressed, and the question still stands on its screen" S.text~="card A gone=false failed=the keys"
+say S clear; rm stays; echo gone-$((1+1))
+expect@5 S.text~="gone-2"
+type A "\r"
+expect@5 A.text~="pressed"
+# After a refused action the host user enters a line of their own, and the session works for that: nobody knows what came of the yes.
+say A finish
+expect@5 A.state=done
+say S clear; sh put.sh ask
+expect@5 S.text~="put-ask-2"
+write stays ""
+say A dialog now
+advance 1500
+expect@10 asks~="A dialog"
+type p4 "yes@b1\r"
+expect@5 p4.text~="A has the yes"
+say S clear; sh put.sh went
+expect@5 S.text~="put-went-2"
+say S clear; rm stays; echo gone-$((1+1))
+expect@5 S.text~="gone-2"
+type A "\r"
+expect@5 A.text~="pressed"
+expect@5 A.state=working
+advance 1500
+say S clear; sh see.sh; sh asks.sh; sh told.sh
+expect@5 S.text~="told-2"
+expect S.text~="b1 not known the keys were pressed, but something was entered in its tab too"
+# The same if another session enters a line there.
+say A finish
+expect@5 A.state=done
+say S clear; sh put.sh ask
+expect@5 S.text~="put-ask-2"
+write stays ""
+say A dialog now
+advance 1500
+expect@10 asks~="A dialog"
+type p4 "yes@b2\r"
+expect@5 p4.text~="A has the yes"
+say S clear; sh put.sh went
+expect@5 S.text~="put-went-2"
+say S clear; rm stays; echo gone-$((1+1))
+expect@5 S.text~="gone-2"
+say A hello
+expect@5 A.state=working
+advance 1500
+say S clear; sh see.sh; sh asks.sh; sh told.sh
+expect@5 S.text~="told-2"
+expect S.text~="b2 not known the keys were pressed, but something was entered in its tab too"
+# The phantom works for longer than ten minutes and rests without having read an answer: it is told.
+type p4 "send@p1 Light the lamp: yes\r"
+expect@5 p4.text~="sent p1: typed"
+advance 660000
+say phantom finish
+expect@5 phantom.state=done
+advance 41000
+advance 1500
+say S clear; sh see.sh; sh asks.sh; sh told.sh
+expect@5 S.text~="told-2"
+expect S.text~="p1 arrived the phantom is not at work" S.text~="is stuck (arrived): the phantom is not at work"
+# A session that hangs has the first yes in its terminal still. A second one is refused, and it hears one once it goes on.
+say A finish
+expect@5 A.state=done
+say S clear; sh put.sh perm
+expect@5 S.text~="put-perm-2"
+say A dialog now
+expect@5 A.state=blocked
+advance 1500
+expect@10 asks~="A dialog"
+write pid.sh "$PH_BIN do $PH_SOCK '{\"op\":\"state\"}' > st.json; jq -r '.text | fromjson | .tabs[].panes[] | select(.name == \"A\") | .pid' st.json > a.pid; kill -$1 $(cat a.pid); echo sent-$1-$((1+1))"
+say S clear; sh pid.sh STOP
+expect@5 S.text~="sent-STOP-2"
+type p4 "yes@s1\r"
+expect@5 p4.text~="A has the yes"
+advance 41000
+say S clear; sh see.sh; sh asks.sh; sh told.sh
+expect@5 S.text~="told-2"
+expect S.text~="s1 no effect the keys were pressed, but its program hangs and has not read them"
+type p4 "yes@s2\r"
+expect@5 p4.text~="has not read the keys that were typed there before"
+say S clear; sh pid.sh CONT
+expect@5 S.text~="sent-CONT-2" A.text~="pressed" A.text!~="said:"
+# The same is asked twice, one behind the other. The first yes has counted, and ph cannot tell the second question from the first: it says
+# what it sees, presses nothing more, and nobody may be asked to answer again for it (phantom-board, checks/states.py, has the words).
+say A finish
+expect@5 A.state=done
+write again ""
+say A dialog now
+expect@5 A.state=blocked
+advance 1500
+expect@10 asks~="A dialog"
+type p4 "yes@t1\r"
+expect@5 p4.text~="A has the yes"
+advance 41000
+say S clear; sh see.sh; sh asks.sh; sh told.sh
+expect@5 S.text~="told-2"
+expect S.text~="t1 not known the keys were pressed, and the question still stands on its screen" S.text~="Look at its tab first" S.text!~="answer again" S.text!~="once more"
+say S clear; ls ran-once again; echo listed-$((1+1))
+expect@5 S.text~="ran-once" S.text~="listed-2"
+expect A.text!~="pressed"
+type A "\r"
+expect@5 A.text~="pressed"
+# ph holds a question of the same pane, and does not look at its screen meanwhile.
+say A finish
+expect@5 A.state=done
+write stays ""
+say A dialog now
+expect@5 A.state=blocked
+advance 1500
+expect@10 asks~="A dialog"
+type p4 "yes@q1\r"
+expect@5 p4.text~="A has the yes"
+write q.json "{\"hook_event_name\":\"PermissionRequest\",\"cwd\":\"/work/shop\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"gh repo delete me/lamp --yes\"}}"
+write q.sh "$PH_BIN hook --hold < $PH_DIR/q.json"
+say S clear; $PH_FAKE as A sh $PH_DIR/q.sh > q.out 2>&1 & echo asked-$((1+1))
+expect@5 S.text~="asked-2" asks~="A held"
+advance 6000
+say S clear; sh see.sh; sh asks.sh; sh told.sh
+expect@5 S.text~="told-2"
+expect S.text~="q1 pressed"
+advance 36000
+say S clear; sh see.sh; sh asks.sh; sh told.sh
+expect@5 S.text~="told-2"
+expect S.text~="q1 not known the keys were pressed, and ph has not seen its screen since"
+# The question is hidden by another screen as the 40 s are up: that is looked at to its end, and it is back.
+expect S.text!~="q1 done"
+newtab B fake:claude agent
+expect@5 B.state=idle
+say S clear; sh put.sh perm
+expect@5 S.text~="put-perm-2"
+write stays ""
+say B dialog now
+expect@5 B.state=blocked
+advance 1500
+expect@10 asks~="B dialog"
+type p4 "yes@v1 B\r"
+expect@5 p4.text~="B has the yes"
+# 40 s after the yes it has left the screen for 2 s, of the 4 that it takes: so 2 s of real time on either side do no harm.
+advance 38100
+say S clear; sh hide.sh B 2100
+expect@5 S.text~="hidden-2" S.text~="seen-2" S.text~="v1 pressed" B.text~="make lamp" B.text!~="Went on"
+advance 1500
+advance 1500
+say S clear; sh see.sh
+expect@5 S.text~="seen-2" S.text~="v1 not known"

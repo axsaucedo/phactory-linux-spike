@@ -1,0 +1,19 @@
+flowchart TD
+  A["`Author opens PR`"] --> P["`pull-request.yml: unit tests, lint, build, preview bucket, Cypress`"]
+  A --> X["`Path-filtered checks: example programs, review pipeline, support form, versioned docs`"]
+  A --> DR{"`Draft?`"}
+  DR -->|yes, until marked ready| WAIT["`No AI review yet`"]
+  DR -->|no| T["`claude-triage.yml: labels, prose check, team request`"]
+  WAIT -.->|ready_for_review| T
+  T -->|workflow_run| R["`claude-code-review.yml: full review, cards pinned`"]
+  A --> I{"`Touches infra paths?`"}
+  I -->|yes| SD["`staging-deploy-auto.yml: deploy head to pulumi-test.io`"]
+  SD --> SS["`staging-status.yml: commit status and Sentinel poke`"]
+  R --> S["`review-sentinel.yml: the merge gate`"]
+  SS --> S
+  S --> H["`Approval from the routed team`"]
+  H --> M["`Squash-merge to master`"]
+  M --> BD["`build-and-deploy.yml to www.pulumi.com`"]
+  M --> TD["`testing-build-and-deploy.yml to www.pulumi-test.io`"]
+  M --> PC["`pr-closed.yml deletes preview buckets`"]
+  BD -->|workflow_run, success| HC["`post-deployment-health-check.yml`"]

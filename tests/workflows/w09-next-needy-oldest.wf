@@ -1,0 +1,25 @@
+# Several panes want the owner. The next-needs-me key goes to the one that
+# has waited longest, then to the next, and stays once nobody else waits.
+ref: own
+size 120 40
+attach
+newtab A fake agent --session-id S1
+newtab B fake agent --session-id S2
+newtab C fake agent --session-id S3
+newtab D
+say B ask
+expect B.state=blocked
+say A ask
+expect A.state=blocked
+say C finish
+expect tab.1.mark=blocked tab.2.mark=blocked tab.3.mark=done
+phrun GO focus --waiting
+expect focus=B
+say B y
+phrun GO focus --waiting
+expect focus=A
+say A y
+phrun GO focus --waiting
+expect focus=C C.unseen=false tab.3.mark=
+phrun GO focus --waiting
+expect focus=C

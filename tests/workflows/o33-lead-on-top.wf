@@ -1,0 +1,55 @@
+# The phantom (its row was called lead until the owner said, on 26 December 2026, never to call it that, and named it phantom) has a place of its own at the top of the overview, over the pinned projects, by project and
+# by tab. It is no loose thing under misc, and its tab has no number to say. The owner reaches it with a key, and what it
+# needs from him is the first thing to see.
+# Rewritten on 26 December 2026: the list of all panes left the sidebar and is in the overview only (C-a w), so what is said here of it is checked there. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+# 26 December 2026: C-a w opens with the cursor in the search now, so an arrow comes first here, which leads into the list, where
+# letters are keys. The owner, after his first trial: "when i press c-a w, itshould autmoatically be on the search, unlike the sidebar".
+ref: own, after a look at the lists with real sessions on 2026-12-26
+term T 140 40
+expect clients=1 tabs=1
+newtab M /bin/sh
+say M mkdir -p shop/.git docs/.git; cd shop; $PH_BIN new -n S $PH_FAKE agent; cd ../docs; $PH_BIN new -n D $PH_FAKE agent; $PH_BIN set pin=.; echo rea''dy
+expect@5 M.text~="ready" tabs=4
+phrun L set "phantom=ph new -n phantom --no-focus -- $PH_FAKE agent"
+expect L.code=0
+termkeys T M-0
+expect@5 focus=phantom tabs=5
+termkeys T M-0
+termkeys T C-a w
+phrun A about phantom "runs the others"
+expect T.row.7~="│  " T.row.7~="phantom" T.row.7!~="tab" T.row.8~="   runs the others" T.row.10~="│ docs *" T.screen!~="tab 0"
+say phantom ask
+expect phantom.state=blocked T.row.7~="now " T.row.9~="   permission: edit main.go" T.row.11~="│ docs *"
+# By tab as well, where it has no number either.
+phrun K set group=tabs
+expect T.row.7~="phantom" T.row.11~="│ 1 " T.screen!~="│ 0 "
+phrun K set group=projects
+# A row like the others for the keys: the first of the list, and Enter goes there.
+termkeys T M-0
+termkeys T C-a w
+expect list_at=phantom
+termkeys T Down
+expect list_at="heading docs"
+termkeys T k
+expect list_at=phantom
+termkeys T h
+expect list_at=phantom
+# It is no project, so it cannot be pinned, and it does not close with the headings.
+termkeys T p
+expect T.row.39~="cannot pin it" T.screen!~="phantom *"
+termkeys T e
+expect T.row.7~="phantom" T.row.8~="runs the others"
+termkeys T e Enter
+expect focus=phantom view=
+termkeys T M-0
+# The overview has it there too, and a search finds it.
+termkeys T C-a w
+expect list_at=phantom T.row.7~="phantom" T.row.7!~="tab 0"
+termkeys T / o t h e r s
+expect list_at=phantom
+termkeys T Escape Escape
+# With no phantom nothing is left of it.
+kill phantom
+termkeys T C-a w
+expect T.row.7~="│ docs *" T.screen!~="runs the others" unhandled=0

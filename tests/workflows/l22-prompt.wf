@@ -1,0 +1,24 @@
+# The colours for a zsh prompt (powerlevel10k). ph setup --prompt writes them
+# to ph's folder and leaves the .zshrc alone; with --zshrc-prompt it adds the
+# line that loads them to the end of the .zshrc itself, once, through a link too,
+# and --undo takes it out and leaves the file as it was. HOME is a folder of
+# the test for every ph here, as in l11.
+#
+#   says     without the flag the .zshrc stays as it is
+#   adds     with it the line is last, and a second run changes nothing
+#   undo     the .zshrc is as before, byte for byte, and the file is gone
+#   link     written through a link, which stays
+#   zdotdir  a .zshrc elsewhere
+#   mine     a line of his own that loads the file counts, and stays
+#   new      our line as he wrote it himself, with a comment after it, counts too
+#   which    in a pane the line loads the colours of the ph that the pane is of
+#   outside  sourced outside a pane it does nothing, and fails nothing
+#   inside   in one: clean, changed, failed are three colours, clean is neon
+ref: own
+size 100 60
+newtab S /bin/sh
+write p.sh "h=$PWD/home; r=$h/.zshrc; l='[[ -z $PH_PANE ]] || source ${PH_DIR:-$HOME/.ph}/prompt.zsh'\nsetup() { HOME=$h XDG_CONFIG_HOME= PH_DIR= ZDOTDIR=$z $PH_BIN setup \"$@\" > out 2>&1; }\nsaid() { grep -qF -- \"$1\" out; }\nfresh() { rm -rf home dots; z=; mkdir -p home dots; cp rc $r; }\nprintf 'export A=1\\nalias b=c\\n' > rc\nlast() { [ \"$(tail -1 \"$1\")\" = \"$l\" ] && [ $(grep -c '' \"$1\") = 4 ]; }\nsays() { fresh; setup --prompt && cmp -s $r rc && [ -s home/.ph/prompt.zsh ] && setup --check && said '--zshrc'; }\nadds() { setup --zshrc-prompt && last $r && said 'added to the end of ~/.zshrc' && cp $r was && setup --zshrc-prompt && cmp -s $r was && said 'already there, not changed: ~/.zshrc'; }\nundo() { setup --undo prompt && cmp -s $r rc && said 'took out of ~/.zshrc' && [ -z \"$(ls home/.ph)\" ]; }\nlink() { fresh; mv $r dots/zshrc; ln -s \"$PWD/dots/zshrc\" $r; setup --zshrc-prompt && [ -L $r ] && last dots/zshrc && setup --undo prompt && [ -L $r ] && cmp -s dots/zshrc rc; }\nzdotdir() { fresh; z=$PWD/dots; cp rc dots/.zshrc; setup --zshrc-prompt && last dots/.zshrc && cmp -s $r rc; }\nmine() { fresh; echo '[[ -n $PH_PANE ]] && . \"$HOME/.ph/prompt.zsh\"' >> $r; cp $r was; setup --zshrc-prompt && cmp -s $r was && setup --undo prompt && cmp -s $r was && said 'in a line of your own'; }\ndone_() { setup --check && grep -qE '^zshrc prompt +done ' out; }\nstays() { cp $r was; done_ && setup --zshrc-prompt && cmp -s $r was && said 'already there, not changed: ~/.zshrc' && setup --undo prompt && cmp -s $r was; }\nnew() { fresh; echo \"$l   # the real ph, or the staging copy\" >> $r; stays; }\nwhich() { fresh; mkdir -p home/.ph home/.ph-dev; echo 'print real' > home/.ph/prompt.zsh; echo 'print staging' > home/.ph-dev/prompt.zsh; echo \"$l\" > line; [ \"$(HOME=$h PH_PANE=p1 PH_DIR=$h/.ph-dev /bin/zsh -f line)$(HOME=$h PH_PANE=p1 PH_DIR=$h/.ph /bin/zsh -f line)$(HOME=$h PH_PANE=p1 PH_DIR= /bin/zsh -f line)$(HOME=$h PH_PANE= /bin/zsh -f line)\" = stagingrealreal ]; }\noutside() { fresh; setup --prompt; env -u PH_PANE /bin/zsh -fc \"source home/.ph/prompt.zsh && [[ \\$? = 0 && -z \\${(k)parameters[(I)POWERLEVEL9K*]} ]]\"; }\ninside() { [ \"$(PH_PANE=x /bin/zsh -fc 'source home/.ph/prompt.zsh; print $POWERLEVEL9K_VCS_CLEAN_FOREGROUND $POWERLEVEL9K_VCS_MODIFIED_FOREGROUND $POWERLEVEL9K_STATUS_ERROR_BACKGROUND $+functions[paint]')\" = '#b82cff #ffb020 #ff5c6c 0' ]; }\nfor t in says adds undo link zdotdir mine new which outside inside; do $t && echo \"$t: ok\" || { echo \"$t: BAD\"; cat out; }; done\necho end"
+say S clear; sh p.sh
+expect@20 S.text~="\nend"
+expect S.text~="says: ok" S.text~="adds: ok" S.text~="undo: ok" S.text~="link: ok"
+expect S.text~="zdotdir: ok" S.text~="mine: ok" S.text~="new: ok" S.text~="which: ok" S.text~="outside: ok" S.text~="inside: ok"

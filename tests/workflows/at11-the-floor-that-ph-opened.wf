@@ -1,0 +1,30 @@
+# The Phactory Floor is the pane that ph itself opened beside the phantom. A session that starts a program with the same words is a pane
+# like any other: it gets no card, gives no answer, and does not keep the real one away. The Floor is a stand-in here (phfake floor).
+ref: own
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+write phantom-panel "if [ \"$PH_PANE\" = G ] || [ \"$PH_PANE\" = K ]; then echo 'a word of the host user' | $PH_BIN floor; echo said-$((1+1)); exec sleep 60; fi; exec $PH_FAKE floor"
+newtab F /bin/sh phantom-panel
+newtab A fake:claude agent
+term T 200 45 +shader
+expect clients=1 A.state=idle
+say F yes
+expect@10 F.text~="only the program of the Phactory Floor itself answers a question"
+newtab G /bin/sh phantom-panel
+expect@10 G.text~="only the program beside the phantom sends an answer of the host user; nothing was sent" G.text~="said-2"
+# The real one comes, and a question goes there.
+phrun P set "panel=exec sh $PH_DIR/phantom-panel"
+expect P.code=0
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR" tab.5.panes~="phantom,"
+# After a restart it is there again. The other two are only shells now, since ph runs no script twice (r50). Two new ones with the
+# same words are refused as before.
+restart
+expect@20 tab.5.panes~="phantom," F.text~="$" G.text~="$" G.text!~="said-2"
+newtab I /bin/sh phantom-panel
+newtab K /bin/sh phantom-panel
+# Its tab stays the last one, behind the two new ones.
+expect@20 tab.7.panes~="phantom," K.text~="only the program beside the phantom sends an answer of the host user" K.text~="said-2"
+say I yes
+expect@10 I.text~="only the program of the Phactory Floor itself answers a question"

@@ -1,0 +1,6 @@
+#!/bin/sh
+# The free space of the disk that the home folder is on, once a minute.
+while :; do
+    df -h "$HOME" | awk 'NR == 2 { printf "{\"op\":\"entry\",\"text\":\"%s free\"}\n", $4 }'
+    sleep 60
+done | "$PH_BIN" feed disk > /dev/null

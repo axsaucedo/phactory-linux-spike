@@ -1,0 +1,50 @@
+# What is still open, as a list: who waits for him, the newest first, with the reason and
+# since when. A notification is gone in seconds and the log does not know what he has
+# settled. It has what ph focus --waiting visits: also what the tab in front of him kept quiet, and not
+# what he has looked at or answered.
+ref: the owner, 2026-12-25: "yes let's explore 1-6", of which 5 is "a list of what is still open"
+size 120 40
+newtab S /bin/sh
+newtab A fake:claude agent
+newtab B fake:claude agent
+newtab C fake:claude agent
+newtab D fake:claude agent
+phrun R rename-tab 2 parser
+term T 120 40
+focus S
+phrun N set mode=on
+phrun W waiting
+expect W.code=0 W.out="no pane is waiting for you"
+phrun J waiting --json
+expect J.out="[]"
+say A work
+say A finish
+# Until ph has read it: what an agent says after the clock went on is a minute younger.
+expect A.state=done
+advance 61000
+say B fail
+expect B.state=error
+advance 61000
+say C work
+say C needs 3 decisions wait for you
+expect@5 C.kind=needs
+advance 61000
+say D ask
+expect D.state=blocked
+phrun W waiting
+expect W.out~="blocked   now  permission: edit main.go\n" W.out~="working    1m  needs you: 3 decisions wait for you\n" W.out~="error      2m" W.out~="A      parser                done       3m"
+write order.sh "$PH_BIN waiting --json | jq -r '[.[].pane] | join(\" \")'"
+say S clear; sh order.sh
+expect@5 S.text~="D C B A"
+phrun J waiting --json
+expect J.out~="\"pane\":\"D\"" J.out~="\"message\":\"3 decisions wait for you\"" J.out~="\"waiting_since\":1" J.out!~="\"pane\":\"S\""
+# He looks at A and at C, and answers D. C has no answer yet.
+focus A
+focus C
+focus S
+say D y
+expect D.state=working
+phrun W waiting
+expect W.out!~="parser" W.out!~="edit main.go" W.out~="needs you: 3 decisions wait for you" W.out~="error"
+phrun L ls --json
+expect L.out~="\"waiting_since\":null"

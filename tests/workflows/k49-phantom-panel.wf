@@ -1,0 +1,81 @@
+# The page of its tasks stands on the right half of the phantom's tab, with nobody asking for it: it opens with the phantom,
+# follows tasks.md, comes back after a restart, stays open as long as the phantom, and never takes the focus. Notes left on it are the
+# phantom's at once, while the page stays open, as his words. `ph set panel=off` turns it off. It does not come where the
+# phantom would have fewer than 80 columns.
+ref: the host user, 27 December 2026: "ok let's see if we should also make it such that we have it viewed as a ph view that gets updated instead", "it should be on by default."
+ref: the host user, 27 December 2026: "neither the phantom session can be quit nor the panel completely closed", and of the build that had it "it's looking good [...] we can just upgrade to it"
+write phantom/.transcript "/an-older-talk"
+newtab S /bin/sh
+term T 200 45 +shader
+expect clients=1 tabs=1
+termkeys T C-a g
+expect@15 tabs=2 focus=phantom tab.2.panes=phantom,p3 phantom.text~="How do things stand?"
+expect@10 T.screen~="q closes" phantom.size~="9"
+# It follows the file.
+expect T.screen!~=" 5/5 "
+say S printf '# Tasks\n\n## Now\n\n- a new task\n' > phantom/tasks.md; sleep 2; echo wrote-$((1+1))
+expect@10 S.text~="wrote-2"
+type p3 "/a new task\r"
+expect T.screen~="5/5"
+# It is locked: the phantom writes that file.
+type p3 "i"
+expect T.screen~="only to read"
+# A note reaches what waits behind the phantom's turn, and not before he has ended it.
+phbg W phantom-wait
+type p3 "\rdo this first"
+expect T.screen~="COMMENT"
+sleep 2100
+expect W.code=
+type p3 "\r"
+expect@15 W.code=2 W.err~="ph woke you: The host user left notes on the page of your tasks." W.err~="tasks.md:5: do this first\n    > a new task\n" W.err!~="unfinished"
+expect tab.2.panes=phantom,p3 T.screen~="kept in"
+say S clear; grep -c 'the host user said: tasks.md:5: do this first' phantom/log.md; echo logged-$((1+1))
+expect S.text~="1\nlogged-2"
+# Once: the next one has only what is new, also when it stands above the first in the file, and when the phantom has written
+# the page anew and the first one is on another line. With no hook that waits, it comes with his next words. The editor
+# writes all comments anew each time; the reader before it added each at the end. 27 December 2026, the host user: "yes", to replacing ph view "as soon as it can do all that ph view does".
+say S printf '# Tasks\n\n## Now\n\n- one more\n- a new task\n' > phantom/tasks.md; echo wrote-$((1+2))
+expect@10 S.text~="wrote-3" T.screen~="somebody else has written this"
+type p3 "/Now\r\rand this\r"
+expect T.screen~="kept in"
+write hook.sh "jq -nc '{hook_event_name:\"UserPromptSubmit\",prompt:\"hello\"}' | $PH_BIN phantom-state --hook > state; grep -c '^tasks.md:[0-9]*: do this first' state; grep -c '^tasks.md:3: and this' state; echo hooked"
+say S clear; sh hook.sh; sh hook.sh
+expect@10 S.text~="0\n1\nhooked\n0\n0\nhooked"
+# One that he changes comes again, in its new words.
+type p3 "gg]c]c\r, please\r"
+# in the file, as "kept in" still stands there from the one before
+say S clear; until grep -q ': do this first, please' phantom/page-comments.txt; do sleep 0.1; done; cat phantom/page-comments.txt; sh hook.sh; grep -c '^tasks.md:[0-9]*: do this first, please' state
+expect@10 S.text~="tasks.md:3: and this\n    > Now\n" S.text~=": do this first, please\n" S.text~="\n1\n0\nhooked\n1"
+# After a restart it is there before a window is, and waits for one. What the phantom has had is no more on it.
+# The hook asked a claude something in S, which ph notes for a second. A stop by a signal keeps what ph has noted (r38).
+expect@5 S.session=
+restart
+expect tab.2.panes=phantom,p3 focus=phantom
+term U 200 45 +shader
+expect@20 U.screen~="q closes" tab.2.panes=phantom,p3 focus=phantom U.screen!~="]c"
+say S clear; wc -c < phantom/page-comments.txt; echo sized-$((1+1))
+expect@10 S.text~="       0\nsized-2"
+# He closes it, and it is there again (k55). It ends with the setting, and with the phantom.
+type p3 "q"
+expect@10 tab.2.panes=phantom,p3 tabs=2 focus=phantom
+phrun P set panel=off
+expect P.code=0 tab.2.panes=phantom
+phrun P set panel=on
+expect P.code=0 P.out~="panel=on: the page of its tasks is on the right" tab.2.panes~="phantom,p" focus=phantom
+phrun P set phantom=off
+kill phantom
+expect@10 tabs=1
+phrun P set phantom=claude
+termkeys U C-a g
+expect@15 focus=phantom tab.2.panes~="phantom,p"
+phrun P set panel=off
+expect P.code=0 tab.2.panes=phantom
+kill phantom
+expect@10 tab.2.panes=phantom focus=phantom phantom.exit=
+phrun P set panel=maybe
+expect P.code=1 P.err~="panel is on or off"
+# Not where it would leave the phantom too little. Until the trial of 27 December 2026 that was a window of 150 columns: the page
+# had half of it or did not come. Now the phantom keeps 80 and the page has the rest, if that is 40 (k53), so it is one of 120.
+termsize U 120 45
+phrun P set panel=on
+expect P.code=0 P.out~="4 columns more, and the page of its tasks has room" tab.2.panes=phantom

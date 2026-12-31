@@ -1,0 +1,48 @@
+# A line feed = COMMAND: ph starts it when it starts itself, in the plugin's folder and with its errors in a log, and it ends
+# with ph, also when that is killed. One that ends says ended in its entry, until ph starts it once more (pl29) or ph plugins restart,
+# which also starts one that was just put there. ph plugins says how each feed is and what it shows.
+ref: own
+size 200 50
+newtab S /bin/sh
+say S mkdir -p plugins/good plugins/bad plugins/gone; echo ma''de
+expect S.text~="made"
+write plugins/good/go "#!/bin/sh\necho $$ >> pids\necho in $PWD as $PH_PLUGIN$PH_PANE. >&2\ntrap '' HUP\n{ cat say; while sleep 1; do :; done; } | $PH_BIN feed good\nexec sleep 1000\n"
+write plugins/good/say "{\"op\":\"entry\",\"text\":\"3 open\"}\n{\"op\":\"row\",\"pane\":\"job\",\"state\":\"idle\",\"argv\":[\"cat\"]}\n"
+write plugins/bad/go "#!/bin/sh\necho no luck >&2\nexit 3\n"
+say S chmod +x plugins/*/go; echo do''ne
+expect S.text~="done"
+write plugins/good/plugin.conf "feed = ./go"
+write plugins/bad/plugin.conf "feed = ./go"
+write plugins/gone/plugin.conf "feed = no-such-program"
+phrun P plugins
+expect P.out~="good: \n    feed: not started\n    ph plugins restart good starts it"
+phrun R plugins restart good
+expect R.code=0 R.out~="the feed of good is started"
+phrun R plugins restart nothing
+expect R.code=1 R.err~="there is no file"
+# as long as it takes: at a load of 70 half a second was not enough
+write until.sh "until $PH_BIN plugins | grep -q 'rows: job idle'; do sleep 0.1; done; echo sho''wn"
+say S sh until.sh
+expect@15 S.text~="shown"
+phrun P plugins
+expect P.out~="good: \n    feed: running; entry: 3 open; rows: job idle" P.out~="problem: feed: no program no-such-program"
+restart
+term T 140 40
+termkeys T C-a m
+expect T.screen~=" :  good" T.screen~="3 open" T.screen~=" :  bad" T.screen~=" :  gone" T.screen~="ended"
+phrun P plugins
+expect P.out~="bad: \n    feed: ended with 3\n    ph plugins restart bad starts it; its errors are in /" P.out~="/plugins-data/bad/feed.log" P.out~="feed: running; entry: 3 open" P.out~="feed: did not start: no program no-such-program"
+phrun J plugins --json
+expect J.out~="\"feed\":\"ended with 3\"" J.out~="\"entry\":\"3 open\"" J.out~="\"pane\":\"job\""
+# Only the end of the folder: with all of it, where the line wraps hangs on where this repository lies.
+newtab L /bin/sh -c "sed 's,/.*/plugins/,/plugins/,' plugins-data/*/feed.log; wc -l < plugins/good/pids; exec cat"
+expect L.text~="no luck" L.text~="/plugins/good as good." L.text~="       2"
+crash
+write old.sh "alive() { head -2 plugins/good/pids | while read -r p; do kill -0 $p 2>&1 && echo $p lives; done | grep lives; }\nuntil [ $(wc -l < plugins/good/pids) -ge 3 ] && ! alive > /dev/null; do sleep 0.1; done; alive; wc -l < plugins/good/pids; exec cat"
+newtab K /bin/sh old.sh
+expect K.text~="       3" K.text!~="lives"
+write plugins/bad/plugin.conf "feed = /bin/sleep 1000"
+phrun R plugins restart bad
+expect R.code=0
+phrun P plugins
+expect P.out~="bad: \n    feed: running, but not connected by ph feed\n"

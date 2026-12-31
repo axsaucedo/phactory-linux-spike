@@ -1,0 +1,37 @@
+# A client in a Ghostty that runs our shader is told, in palette entries 16
+# to 255, where everything is and what state it is in: the window and its
+# cells, the box of every pane, the tabs, the names in front, the segments of
+# the status line, the style numbers (section 10 of docs/protocol.md). The
+# numbers follow every change, and the clock stops when nothing moves.
+ref: own
+term G 100 30 +shader
+expect clients=1 tabs=1
+phrun R rename-tab 1 shop
+expect G.fx=on G.fx.version=17 G.fx.set=240 G.fx.cell=16x33 G.fx.window=100,30 G.fx.grid=100,30 G.fx.focus=1 G.fx.still=0
+expect G.fx.panes=1 G.fx.active=1 G.fx.pane.1=0,1,100,28 G.fx.pane.1.state=none G.fx.tabs=1 G.fx.tab.1=10,8 G.fx.front=1
+expect G.fx.style="pad=0 glow=2" G.fx.segs=
+# A pane's title: 2 cells in, then its name.
+expect G.row.1~="╭─ phfake · " G.fx.name~="3,"
+split p1 h W fake agent
+expect G.fx.ring~="rest" G.fx.moving=0
+expect G.fx.panes=2 G.fx.active=2 G.fx.pane.1=0,1,50,28 G.fx.pane.2=50,1,50,28 G.fx.pane.2.state=idle G.fx.tab.1.state=idle
+say W work
+expect G.fx.pane.2.state=working G.fx.tab.1.state=working
+focus p1
+expect G.fx.active=1 G.fx.ring="rest 50,1,50,28"
+say W ask
+expect G.fx.pane.2.state=blocked G.fx.tab.1.state=blocked G.fx.segs~=":3"
+termkeys G C-a
+expect G.fx.prefix=1 G.fx.segs~="+5:6"
+termkeys G Escape
+expect G.fx.prefix=0
+newtab B fake agent
+expect G.fx.tabs=2 G.fx.front=2 G.fx.panes=1 G.fx.pane.1=0,1,100,28
+say B finish
+expect B.shown=idle G.fx.tab.2.state=idle
+tab 1
+expect G.fx.front=1 G.fx.panes=2 G.fx.light~="rest 10,11 "
+# At rest nothing is sent, not even the time: 5 s after the last act the
+# colours come to rest, and a blocked agent has breathed for its 6 s.
+advance 8000
+expect@20 G.fx.level=0 G.quiet>=1500 G.fx.moving=0

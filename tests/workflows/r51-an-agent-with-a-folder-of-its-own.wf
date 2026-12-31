@@ -1,0 +1,25 @@
+# An agent that was started with a folder of its own on the line that was typed. The command that
+# resumes it left the folder out, so the agent looked in the usual one and did not find the conversation. The folder is quoted,
+# nothing else of its environment is typed, and a line of resume.conf still counts first.
+ref: own
+size 320 40
+attach
+write resume.conf "claude w-3 CLAUDE_CONFIG_DIR=$PWD/third claude --resume {id} --model Z"
+newtab A /bin/sh
+newtab B /bin/sh
+newtab C /bin/sh
+newtab D /bin/sh
+say A "OTHER=not-this CLAUDE_CONFIG_DIR=\"$PWD/it's a folder\" claude --session-id w-1"
+say B claude --session-id w-2
+say C CLAUDE_CONFIG_DIR=$PWD/third claude --session-id w-3
+say D CODEX_HOME=$PWD/cx codex --session-id w-4
+expect@5 A.session=w-1 B.session=w-2 C.session=w-3 D.session~="w-4000"
+crash
+expect@5 A.text~="CLAUDE_CONFIG_DIR='" A.text~="/it'\\''s a folder' claude --resume w-1" A.text~="resumed w-1" A.text!~="not-this"
+expect@5 B.text~="claude --resume w-2" B.text~="resumed w-2" B.text!~="CLAUDE_CONFIG_DIR"
+expect@5 C.text~="/third claude --resume w-3 --model Z" C.text~="resumed w-3"
+expect@5 D.text~="CODEX_HOME='" D.text~="/cx' codex resume w-4000" D.text~="resumed w-4000"
+# And again, from the line that ph typed itself.
+expect@5 A.session=w-1 D.session~="w-4000"
+crash
+expect@5 A.text~="/it'\\''s a folder' claude --resume w-1" A.text~="resumed w-1" D.text~="/cx' codex resume w-4000"

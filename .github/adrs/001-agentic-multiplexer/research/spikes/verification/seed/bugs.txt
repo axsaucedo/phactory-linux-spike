@@ -1,0 +1,52 @@
+# Seeded bugs. Each block: "== name: what the owner would see", then one or
+# more substitutions "file|||old|||new" (old must match exactly once).
+== split-width: a split mis-sizes the right pane by one column
+layout.go|||rects(n.B, Rect{r.X + aw + 1, r.Y, r.W - aw - 1, r.H}, split, out)|||rects(n.B, Rect{r.X + aw + 1, r.Y, r.W - aw, r.H}, split, out)
+== shift-enter-split: shift-enter is encoded for the wrong pane in a split
+core.go|||			p.proc.Write(encodeFor(p.term, e))|||			p.proc.Write(encodeFor(c.panes[leaves(c.tabs[c.curTab].Root, nil)[0]].term, e))
+== stuck-working: status stays working after the agent dies back to the shell
+core.go|||strings.Contains(string(b), "\x1b]133;A") && p.state != "none"|||false && strings.Contains(string(b), "\x1b]133;A")
+== done-not-cleared: the done mark does not clear when the pane is looked at
+core.go|||	if p := c.panes[c.focus()]; p != nil && c.visible(p) {
+		p.unseen = false|||	if p := c.panes[c.focus()]; p != nil && c.visible(p) {
+		_ = p
+== reattach-cursor: reattach loses the cursor position
+core.go|||ghostty.FormatterExtrasAll&^ghostty.FormatterExtraPalette))|||ghostty.FormatterExtrasAll&^(ghostty.FormatterExtraPalette|ghostty.FormatterExtraCursor)))
+== close-focus: the wrong pane gets focus after a close
+layout.go|||		t.Active = leaves(par, nil)[0]|||		t.Active = leaves(t.Root, nil)[0]
+== paste-lines: a paste loses its brackets and runs line by line
+core.go|||			out, _ := ghostty.PasteEncode(e.paste, bp)|||			out, _ := ghostty.PasteEncode(e.paste, bp && false)
+== restore-active-tab: a restore lands on the first tab, not the one in use
+core.go|||	c.tabs, c.curTab, c.nextID, c.nextTab = s.Tabs, s.Cur, s.NextID, s.NextTab|||	c.tabs, c.curTab, c.nextID, c.nextTab = s.Tabs, 0, s.NextID, s.NextTab
+== restore-links: a restore forgets the split tree's parent links (breaks a later close)
+core.go|||		relink(t.Root, nil)|||		_ = t
+== next-needy-newest: the next-needs-me key goes to the newest, not the oldest
+core.go|||p.waitSeq < best.waitSeq|||p.waitSeq > best.waitSeq
+== reply-leak: the outer terminal's reply to a query leaks into the pane as typing
+input.go|||	case strings.HasPrefix(params, "?") && final == 'u': // our kitty query's answer|||	case params == "?" && final == 'u': // our kitty query's answer
+input.go|||	case strings.HasPrefix(params, "?") || strings.HasPrefix(params, ">"):|||	case strings.HasPrefix(params, ">"):
+== dead-client: a vanished client is never removed and keeps the daemon writing
+proto.go|||			if _, err := c.Write(f); err != nil {
+				break|||			if _, err := c.Write(f); err != nil {
+				continue
+== slow-client-stall: a slow client stalls the daemon instead of being dropped
+core.go|||		select {
+		case s.ch <- f:
+		default:
+			s.dead = true
+			close(s.ch)
+			delete(c.subs, s)
+		}|||		s.ch <- f
+== resize-not-sent: the program is not told its new size after a layout change
+core.go|||				p.proc.Resize(r.W, r.H)|||				_ = r
+== kitty-ignored: keys are always encoded as legacy, ignoring the program's kitty mode
+input.go|||	enc.SetFromTerminal(t)
+	enc.SetOptionAsAlt|||	enc.SetOptionAsAlt
+== tab-mark-priority: a tab shows working although one of its panes is blocked
+core.go|||"error": 3, "blocked": 4}|||"error": 3, "blocked": 1}
+== split-order: a split puts the new pane on the left instead of the right
+layout.go|||	l.Pane, l.Dir, l.Ratio, l.A, l.B = 0, dir, 0.5, old, nw|||	l.Pane, l.Dir, l.Ratio, l.A, l.B = 0, dir, 0.5, nw, old
+== no-resume: a restore starts agents fresh instead of resuming their session
+core.go|||			out[i] = "--resume"|||			out[i] = "--session-id"
+== visible-done-unseen: a done in the pane the owner is looking at is still marked unseen
+core.go|||		p.unseen = !c.visible(p)|||		p.unseen = true

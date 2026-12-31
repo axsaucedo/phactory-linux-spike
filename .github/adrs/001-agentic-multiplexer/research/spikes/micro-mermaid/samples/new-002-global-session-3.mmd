@@ -1,0 +1,9 @@
+flowchart TD
+    W["346 scripted tests of ph: the commands, the lists, the keys"] --> PHok["ph's parts are right"]
+    R["The acceptance list: 16 things a person does"] --> Runner["One runner, real Claude Code in a pane"]
+    Runner --> Scripted["With a model whose answers are written in advance"]
+    Runner --> Real["With a real model, on your plan: 47 short runs in all"]
+    Scripted --> Can["Shows what it CAN do"]
+    Real --> Does["Shows what a model DOES"]
+    Outsider["A worker that built neither"] --> Runner
+    Readers["Two fresh readers following the guide"] --> Found["Found 8 faults that every test had passed"]

@@ -1,0 +1,34 @@
+# After a restart several sessions ask the same. One press on the Phactory Floor answers all of them, each looked at by itself before a key
+# goes there. An answer that is remembered for good is given in its tab only.
+ref: two of thirty sessions stood at this question after a restart
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent --session-id aged-a
+newtab B fake:claude agent --session-id aged-b
+newtab C fake:claude agent --session-id aged-c
+newtab D fake:claude agent --session-id aged-d
+write floor.sh "exec $PH_FAKE floor"
+term T 200 45 +shader
+expect clients=1 A.state=idle B.state=idle C.state=idle D.state=idle
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+restart
+term U 200 45 +shader
+expect@20 A.text~="Resume full session as-is" B.text~="Resume full session as-is" C.text~="Resume full session as-is" D.text~="Resume full session as-is" U.screen~="FLOOR"
+advance 31000
+expect@10 A.state=blocked B.state=blocked C.state=blocked D.state=blocked
+advance 1500
+expect@10 asks~="A dialog" asks~="B dialog" asks~="C dialog" asks~="D dialog"
+# "Don't ask again" is for good, so no card gives it, whatever the Floor sends.
+type p7 "3 A,B\r"
+expect@5 p7.text~="this answer lasts beyond this question, so it is given in its tab, A; nothing was answered" p7.text~="so it is given in its tab, B; nothing was answered"
+expect A.text!~="chose" B.text!~="chose" A.state=blocked B.state=blocked
+# One press for four: one of them was answered in its tab a moment ago, and gets nothing more.
+type D "\r"
+expect@5 D.text~="chose: Resume from summary"
+type p7 "2 A,B,C,D\r"
+expect@5 p7.text~="A has the answer 2" p7.text~="B has the answer 2" p7.text~="C has the answer 2" p7.text~="waits here: it was answered, or it has changed; nothing was answered"
+expect@5 A.text~="chose: Resume full session as-is" B.text~="chose: Resume full session as-is" C.text~="chose: Resume full session as-is" D.text!~="full session as-is"
+expect@10 A.state=idle B.state=idle C.state=idle D.state=idle

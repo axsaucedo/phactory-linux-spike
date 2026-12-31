@@ -1,0 +1,30 @@
+# What the owner's terminal answers, as OSC, DCS or APC, is never typed into a pane,
+# also when it comes in pieces or its end is lost. The next key is typed as ever. Alt and the same
+# letter still arrive from a terminal without kitty keys, where they begin alike.
+ref: own
+term T 120 40
+expect clients=1 tabs=1
+newtab K fake keylog
+expect K.text~="keys ready"
+termraw T "\x1b]l;rm -rf\x1b\\a"
+expect K.text~="all=a"
+termraw T "\x1b]11;rgb:00/00/00\x07b"
+expect K.text~="all=ab"
+termraw T "\x1bP1$r0m\x07x\x1b\\c"
+expect K.text~="all=abc"
+termraw T "\x1b_Gi=1;O"
+termraw T "K\x1b"
+termraw T "\\d"
+expect K.text~="all=abcd"
+# One without an end is over with the next key that has an ESC, or after 5 s.
+termraw T "\x1b]2;lost\x1b[101u"
+expect K.text~="all=abcde"
+termraw T "\x1b]2;lost"
+advance 6000
+termkeys T f
+expect K.text~="all=abcdef"
+# The raw request is a terminal without kitty keys.
+outer "\x1b]"
+expect K.text~="all=abcdef\\x1b[93;3u"
+outer "\x1b]2;lost\x1b\\g"
+expect K.text~="93;3ug" K.text!~="lost" K.text!~="rm"

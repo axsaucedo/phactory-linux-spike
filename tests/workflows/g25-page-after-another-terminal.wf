@@ -1,0 +1,50 @@
+# A page is sharp and selects what is under the mouse once another terminal has come and gone. The
+# owner, 2026-12-27, after ph was opened inside tmux and left there: "the ph view pane is now blurry,
+# and although scroll works, [...] anything i select is actually with a delta where it selects way
+# dwn below. [...] It seems that it just neever rendered correctly bac to this." tmux says another
+# size for a cell, 8 by 17, and Ghostty here has 16 by 33. The windows have one size in
+# cells, so that nothing but the size of a cell can tell the page. A page opened afterwards was as
+# wrong, from its start: "when yuo reopened it, ph view was still broken. I deattached and reattached
+# nad that didnt fix it. I then hit c-a s to split change, nd it fixed it."
+# Restated 2026-12-27 for md-editor, which took the place of ph's own reader. The host user: "yes", to replacing ph view "as
+# soon as it can do all that ph view does".
+ref: own
+newtab S /bin/sh
+write doc.md "# A page\n\nThe first words are here, and more of them.\n\nAnother line of words.\n\nAnd a third."
+term G 120 40 +shader
+expect clients=1 tabs=1
+phrun V view --full doc.md
+expect popup=p2 G.screen~="q closes" G.programs.size=1696x132
+# The page is drawn for tmux while that is the one that came last.
+term M 120 40 +tmux
+expect clients=2 G.programs.size=848x68
+# He comes back to Ghostty with tmux still there: Ghostty says so, and the page is drawn for it.
+termraw G "\x1b[I"
+expect G.programs.size=1696x132
+termraw G "\x1b[<0;176;322M\x1b[<32;300;322M\x1b[<32;1800;322M\x1b[<0;1800;322m"
+expect G.screen~="copied" G.clip="The first words are here, and more of them."
+termkeys M Escape
+expect G.programs.size=848x68
+termkeys M C-a d
+expect clients=1 G.programs.size=1696x132
+termkeys G Escape
+termraw G "\x1b[<0;176;388M\x1b[<32;300;388M\x1b[<32;1800;388M\x1b[<0;1800;388m"
+expect G.screen~="copied" G.clip="Another line of words."
+# His letters get larger with the window as wide in cells: no pane has another size, and the page hears of it all the same.
+termsize G 120 40 20 41
+expect G.programs.size=2120x164
+type p2 "q"
+expect popup=
+# A page that is opened once tmux has gone, and one that is open while Ghostty itself goes and comes.
+term M 120 40 +tmux
+expect clients=2
+termkeys M C-a d
+expect clients=1
+phrun W view --full doc.md
+expect popup=p3 G.programs.size=2120x164
+termkeys G C-a d
+expect clients=0
+term G 120 40 +shader
+expect clients=1 G.programs.size=1696x132 G.screen~="q closes"
+type p3 "q"
+expect popup=

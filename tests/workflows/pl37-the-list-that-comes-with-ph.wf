@@ -1,0 +1,11 @@
+# The list of plugins that somebody has read comes with ph. A file in ph's folder takes its place in a test only.
+ref: the smaller points of the review of 28 December 2026
+size 120 40
+newtab S /bin/sh
+say S mkdir -p plugins; echo ma''de
+expect S.text~="made"
+write plugins/.list "\n== planted\nabout = not looked at by anybody\nauthor = a\nsaid = b\napproved = 2026-12-27\nsource = net\n\n"
+say S clear; $PH_BIN plugins find; echo one-$((1+1))
+expect S.text~="planted: not looked at by anybody" S.text~="one-2"
+say S clear; env -u PH_NOW_FILE $PH_BIN plugins find; echo two-$((1+1))
+expect S.text~="two-2" S.text!~="planted"

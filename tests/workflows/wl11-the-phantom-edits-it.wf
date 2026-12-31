@@ -1,0 +1,76 @@
+# The phantom puts a row into his list, says it in other words and takes it out, for any session, and only from its own pane. What
+# a session asked stays that question in the phantom's words: the answer to it ends the row. What it holds back is in the
+# history with why, and does not come back when the session says it again. Something big that has finished is a row to go and look at.
+ref: the brief of 2026-12-27, point 5: "The phantom can put a row in, change it and take it out, for any session. What it holds back is in the history with its reason", and "Something big that finished is a row too"
+size 140 40
+newtab S /bin/sh
+newtab A fake:claude agent --session-id s-a
+newtab B fake:claude agent --session-id s-b
+phrun L set "phantom=ph new -n phantom --no-focus -- claude --session-id phantom-1"
+term T 140 40
+phrun L set sidebar=on
+phrun K phantom
+expect@10 phantom.state=idle
+focus S
+write ph.sh "clear; $PH_FAKE as phantom $PH_BIN waiting \"$@\"; echo \"$1 code $?\""
+write cue.sh "to=$1; shift; PH_PANE=B $PH_BIN send $to \"$*\" --enter"
+# Nobody else.
+phrun N waiting --add A "may it go on?"
+expect N.code=1 N.err~="only the phantom changes the list, from its own pane" T.row.8~="Nothing waits for you."
+# What a session asked, handed on in other words.
+say S sh cue.sh A "needs 4 downloads or 5 or none"
+expect@5 A.kind=needs T.row.8~="Nothing waits for you."
+say S sh ph.sh --add A "May it download 4 models tonight?"
+expect@5 S.text~="1\n--add code 0" T.row.7~="NEEDS YOU                    1" T.row.8~="A " T.row.9~="May it download 4 models"
+phrun W waiting
+expect W.out~="needs you: May it download 4 models tonight?" W.out!~="with the phantom" W.out!~="#1"
+say S sh ph.sh
+expect@5 S.text~="needs you: May it download 4 models tonight?  #1\n code 0"
+# Its session goes on and says it again: that is the same one.
+say S sh cue.sh A work
+say S sh cue.sh A finish
+expect@5 A.state=blocked T.row.7~="NEEDS YOU                    1"
+say S sh ph.sh --change 1 "May it download 4 models, 9GB?"
+expect@5 S.text~="1\n--change code 0" T.screen~="9GB?" T.screen!~="tonight?"
+say A yes
+expect@5 A.kind= T.row.8~="Nothing waits for you." T.screen~="9GB?"
+# Held back: it never was a row, and is found with why. The same words do not bring it to him.
+say S sh cue.sh A "needs a colour"
+expect@5 A.kind=needs
+say S sh ph.sh --drop A "he said blue for all"
+expect@5 S.text~="--drop code 0"
+say S sh cue.sh A work
+say S sh cue.sh A finish
+expect@5 A.state=blocked
+advance 661000
+expect T.row.8~="Nothing waits for you." T.screen!~="a colour"
+phrun H waiting --history held back
+expect H.out~="held back: he said blue for all" H.out~="a colour"
+# Of a session that asked nothing, and out again when he has answered the phantom.
+say S sh ph.sh --add B "Round 2 now, or after the bench?"
+expect@5 T.row.7~="NEEDS YOU                    1" T.screen~="Round 2 now" S.text~="3\n--add code 0"
+say S sh cue.sh B work
+say S sh cue.sh B finish
+expect@5 B.state=done T.row.7~="NEEDS YOU                    1"
+say S sh ph.sh --drop 3 "he said after"
+expect@5 T.row.8~="Nothing waits for you." T.screen~="Round 2 now"
+# To go and look: it is read when he does.
+say S sh ph.sh --look B "The map is done: open map.html"
+expect@5 T.row.7~="NEEDS YOU                    1" T.screen~="The map is done" T.row.39~="● 1 done"
+termkeys T C-a m Enter
+expect focus=B T.row.8~="Nothing waits for you."
+focus S
+# A dialog is his to answer, and a wrong number is an error.
+say S sh cue.sh B ask
+expect@5 B.kind=permission T.row.7~="NEEDS YOU                    1"
+say S sh ph.sh --drop B "no"
+expect@5 S.text~="nothing is there that the phantom can take out\n--drop code 1" T.row.7~="NEEDS YOU                    1"
+say S sh ph.sh --change 99 "no"
+expect@5 S.text~="no row 99 waits\n--change code 1" unhandled=0
+# A bare number is a pane here too, where no row can be meant.
+newtab p90 fake:claude agent
+expect p90.state=idle
+say S sh ph.sh --add 90 "Which of the two?"
+expect@5 S.text~="--add code 0" T.screen~="Which of the two?"
+say S sh ph.sh --look 90 "The page is there"
+expect@5 S.text~="--look code 0" T.screen~="The page is there"

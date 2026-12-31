@@ -1,0 +1,13 @@
+# Splits and a window resize: every pane gets the right box, and its program
+# is told that size (checked by the invariants after every step).
+ref: tmux
+size 120 40
+newtab A
+split A h B
+expect A.size=60x38 A.pos=0,1 B.size=59x38 B.pos=61,1
+split B v C
+expect B.size=59x19 C.size=59x18 C.pos=61,21 A.size=60x38
+size 100 30
+expect A.size=50x28 B.size=49x14 C.size=49x13
+split A v D
+expect A.size=50x14 D.size=50x13

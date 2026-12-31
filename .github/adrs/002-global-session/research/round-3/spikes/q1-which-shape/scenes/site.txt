@@ -1,0 +1,4 @@
+state=idle|msg=The draft is ready
+
+* The draft of the guide is ready in guide/, 12 pages. ({-180})
+  Nothing is open. When you have read it I put your notes in.

@@ -1,0 +1,11 @@
+[["wait",8],
+ ["mark","P1-answer"],["type","Reply with just the word ok."],["key","\\r"],["wait",8],
+ ["mark","P2-tool"],["type","Run the bash command: ls -a . Then say how many entries."],["key","\\r"],["wait",12],
+ ["mark","P3-permission"],["type","Use the Write tool to create b.txt containing hi. Do not use Bash."],["key","\\r"],["wait",10],
+ ["mark","P3-approve"],["key","\\r"],["wait",8],
+ ["mark","P4-question"],["type","Use the AskUserQuestion tool to ask me whether I prefer red or blue, then reply with my choice."],["key","\\r"],["wait",12],
+ ["mark","P4-answer"],["key","\\r"],["wait",8],
+ ["mark","P5-background"],["type","Start this bash command with run_in_background set to true: sleep 15; echo done. Then end your turn immediately, do not wait."],["key","\\r"],["wait",28],
+ ["mark","P8-interrupt"],["type","Run this bash command in the foreground and wait: sleep 30"],["key","\\r"],["wait",7],
+ ["mark","P8-esc"],["key","\\x1b"],["wait",5],
+ ["mark","P11-exit"],["type","/exit"],["key","\\r"],["wait",4]]

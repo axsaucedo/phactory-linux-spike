@@ -1,0 +1,48 @@
+# Each of the six states of ADR-003 drawn as the colour of the logo of the
+# agent's tool, with the state's face and word in the title of its pane. In the
+# tab bar the colour is all (the owner's choice, 2026-12-23), and the name of a
+# tab has that of its most urgent one, in the order blocked, error, done, working,
+# unknown, idle. A program that is not an agent (a shell, an editor) is "none"
+# and has no logo; a known agent (by process name) that never reported is
+# unknown, never idle. This terminal shows no pictures, so a logo is a character:
+# l28 has the pictures. One without UTF-8 has no such characters, and there every
+# state is a sign as well.
+ref: own
+term T 160 50
+expect clients=1 tabs=1
+split p1 h W fake agent
+expect W.shown=idle p1.shown=none tab.1.shown=idle T.screen~="(-ᴗ-) › idle"
+say W work
+expect W.shown=working tab.1.shown=working T.row.0~=" 1 d06-states-drawn" T.row.0~=" ›" T.screen~="(•ᴗ•) › working"
+newtab B fake agent
+split B h U fake keys
+say B ask
+expect B.shown=blocked B.msg="edit main.go" U.shown=none tab.2.shown=blocked T.sgr.62.0~="38;2;251;183;41"
+expect T.screen~="(°□°) › blocked · phfake · permission: edit main.go" T.screen!~="(•_•)?" T.row.49~="▲ 1 blocked"
+# The tab in front has its name in the turning colours, so its logo carries
+# the state; any other tab has the state's colour on its name too.
+phrun R rename-tab 1 one
+phrun R rename-tab 2 agents
+expect T.row.0~=" 1 one " T.row.0~=" 2 agents ›" T.sgr.31.0~="38;2;251;183;41" T.sgr.24.0!~="38;2;251;183;41"
+split U v Q fake:claude keys
+expect Q.shown=unknown Q.text~="keys ready" tab.2.shown=blocked T.screen~="(•_•)? ✻ unknown · claude" T.row.0~=" 2 agents › ✻"
+newtab E fake agent
+split E h D fake agent
+focus E
+say E fail
+say D finish
+expect T.sgr.24.0~="38;2;251;183;41" T.sgr.31.0~="38;2;251;183;41"
+expect E.shown=error D.shown=done D.unseen=true tab.3.shown=error
+expect T.screen~="(×_×) › error" T.screen~="(^ᴗ^) › done" T.row.49~="✕ 1 error" T.row.49~="● 1 done"
+focus D
+expect D.shown=idle D.unseen=false T.row.49!~="done" T.screen~="(-ᴗ-) › idle"
+# In ASCII, where the working sign turns. (Until 25 December 2026 this looked at the
+# shapes of ph set tools=off, which the owner had taken out that day.)
+term A 160 50 +ascii
+expect clients=2 A.row.0~=" ph" A.row.0~=" 2 agents ! ?" A.row.0~=" x o" A.screen~="(x_x) x error" A.screen~="(-.-) o idle" A.row.49~="! 1 blocked" A.row.49~="x 1 error"
+# It would rest once he does nothing, on battery after 5 s.
+phrun L set colours=always
+expect A.row.0~=" 1 one *" T.row.0~=" 1 one ›"
+expect A.row.0~=" 1 one /"
+termkeys A C-a C-a
+expect A.screen!~="›" A.screen!~="✻" A.screen!~="●" A.screen!~="╭"

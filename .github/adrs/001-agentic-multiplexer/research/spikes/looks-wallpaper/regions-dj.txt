@@ -1,0 +1,20 @@
+# What to light in the test picture, in the picture's own pixels.
+# Coordinates only: the picture is somebody's artwork and is not in this repository.
+size 1200 675
+#    centre     radii     which eye does not matter: they move together
+eye  562 190    15 9
+eye  640 190    15 9
+#    centre     radii     a round thing seen at an angle, that can turn. The order is the order they start in
+disc 309 555    78 35
+disc 891 558    76 35
+disc 135 488    108 41
+disc 1097 476   97 38
+#    centre     from, to  waves of light run outward between these two radii
+wave 601 230    110 600
+#    corners              small lamps
+pads 308 476    462 524
+pads 704 478    866 526
+pads 503 498    574 532
+pads 624 498    696 532
+#    nostrils  half way between them, and how far each is from there. The one place marked by hand for the breath
+nose 600 257    10

@@ -1,0 +1,56 @@
+# A run of ph auto that stopped short has its card on the Floor for the pane that its agent is still in. ph looked only at what the pane itself
+# needs, so every answer on that card was refused with "what the card asks is over". The answer goes in while that very run waits for it, and at
+# no other time. The Floor is the stand-in of at30.
+ref: an answer reaches the very question that was shown (adrs/agents.md, "What cannot be taken back is asked on a card of the Phactory Floor")
+write phantom/.transcript "/an-older-talk"
+write now "2026-12-24 15:00"
+size 200 45
+newtab S /bin/sh
+write floor.sh "exec $PH_FAKE floor"
+write needs.sh "clear; $PH_FAKE as scan $PH_BIN needs 'may I push?'; echo needs-$?"
+# Typed by another session: what they type there themselves is an answer to what it needs.
+write finish.sh "clear; PH_PANE=S $PH_BIN send scan finish --enter; echo finish-$?"
+phrun A auto add scan --when "daily 07:00" "Scan it all id=s-1"
+phrun R auto run scan
+expect scan.state=working scan.session=s-1
+term T 200 45 +shader
+expect clients=1
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+write auto/runs/scan-20261224-1500/outcome "blocked-on-owner which of the two"
+say scan finish
+advance 2700
+expect@6 auto/runs.jsonl.last~="\"outcome\":\"blocked-on-owner\""
+# 1. A card with another question: nothing is typed, and the run still waits.
+type p4 "title unfinished: which of the three\r"
+type p4 "enter@e1 scan scan yes yes\r"
+expect@10 p4.text~="than the card says: unfinished: which of the two; nothing"
+expect scan.text!~="Given by the host user" auto/runs.jsonl.last~="blocked-on-owner" mandate-ledger.md.lines=0
+# 2. The card of this run: its agent goes on with the answer, and so does the run.
+type p4 "title unfinished: which of the two\r"
+type p4 "enter@e2 scan scan yes the second one\r"
+expect@10 p4.text~="entered: taken" scan.state=working scan.text~="the second one" mandate-ledger.md.lines=1 mandate-ledger.md.last~="unfinished: which of the two"
+expect@6 auto/runs.jsonl.last~="\"end\":null" auto/runs.jsonl.last~="in its pane"
+# 3. That question has its answer, so a second yes on the same card is refused.
+type p4 "enter@e3 scan scan yes yes\r"
+expect@10 p4.text~="what the card asks is over"
+expect mandate-ledger.md.lines=1
+# 4. It stops short once more, and its session needs something of its own too. The answer to the run leaves that.
+say scan finish
+advance 2700
+expect@6 auto/runs.jsonl.last~="\"outcome\":\"blocked-on-owner\""
+say S sh needs.sh
+expect@5 S.text~="needs-0" scan.kind=needs scan.msg="may I push?"
+type p4 "enter@e4 scan scan yes the first one\r"
+expect@10 scan.state=working scan.text~="the first one" mandate-ledger.md.lines=2
+say S sh finish.sh
+expect@5 S.text~="finish-0"
+advance 2700
+expect@6 auto/runs.jsonl.last~="\"outcome\":\"blocked-on-owner\"" scan.state=blocked scan.kind=needs scan.msg="may I push?"
+# 5. Dismissed: the card is of a run that is over.
+phrun D auto dismiss scan
+expect D.code=0
+type p4 "enter@e5 scan scan yes yes\r"
+expect@10 p4.text~="than the card says: may I push?; nothing"
+expect mandate-ledger.md.lines=2 scan.kind=needs

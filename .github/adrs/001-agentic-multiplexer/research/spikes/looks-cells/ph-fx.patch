@@ -1,0 +1,260 @@
+--- a/Cargo.toml	2026-12-22 10:50:58
++++ b/Cargo.toml	2026-12-22 10:34:49
+@@ -11,6 +11,7 @@
+ serde = { version = "1", features = ["derive"] }
+ serde_json = "1"
+ base64 = "0.22"
++flate2 = "1"
+ 
+ [profile.release]
+ strip = true
+--- a/src/core.rs	2026-12-22 10:50:58
++++ b/src/core.rs	2026-12-22 10:34:49
+@@ -410,6 +410,9 @@
+     dirty: bool,
+     /// When a frame was last sent: the next one waits FRAME after it.
+     drawn: Option<Instant>,
++    /// The picture layer (spike): one, for the first whole-screen client.
++    fx: Option<crate::fx::Fx>,
++    fx_for: (u64, u16, u16),
+     /// The client whose typing is being handled, for C-a d.
+     from: Option<u64>,
+     /// Resize keys repeat without the prefix until this time, as tmux's -r.
+@@ -468,6 +471,8 @@
+             term_focus: true,
+             dirty: false,
+             drawn: None,
++            fx: None,
++            fx_for: (0, 0, 0),
+             from: None,
+             repeat: None,
+             tab_spans: Vec::new(),
+@@ -557,6 +562,7 @@
+             self.flush_output(&mut out);
+             self.guard("a timer", Self::tick);
+             self.guard("a frame", Self::render);
++            self.guard("a picture frame", Self::render_fx);
+             if let Some(t) = self.shutting
+                 && (self.dying.is_empty() || Instant::now() > t + Duration::from_millis(500))
+             {
+@@ -661,6 +667,10 @@
+         if let Some(t) = self.drawn.filter(|_| self.dirty && !behind && !self.ui.is_empty()) {
+             due = Some(due.map_or(t + FRAME, |d| d.min(t + FRAME)));
+         }
++        if let Some(f) = self.fx.as_ref().filter(|f| f.busy() && !self.ui.is_empty()) {
++            let t = f.last + crate::fx::STEP;
++            due = Some(due.map_or(t, |d| d.min(t)));
++        }
+         due.map(|d| d.saturating_duration_since(now).max(Duration::from_millis(1)))
+     }
+ 
+@@ -2191,6 +2201,29 @@
+             cl.cursor = Some(Cursor { ..*c });
+         }
+         self.drop_subs(dropped);
++    }
++
++    /// Pictures move on their own clock; text frames never wait for them, nor they for text.
++    fn render_fx(&mut self) {
++        let Some(i) = self.ui.iter().position(|c| c.pane.is_none()) else { return };
++        let who = (self.ui[i].sub.id, self.ui_cols, self.ui_rows);
++        if self.fx_for != who {
++            let mut old = crate::fx::Fx::new(self.facts.cell_w, self.facts.cell_h, self.ui_cols, self.ui_rows);
++            std::mem::swap(&mut self.fx, &mut old);
++            self.fx_for = who;
++            self.dirty = true;
++        }
++        let (Some(t), Some(b)) = (self.tab_spans.get(self.cur).copied(), self.tabs.get(self.cur).and_then(|t| self.boxes(self.cur).get(&t.active).copied())) else { return };
++        let Some(f) = &mut self.fx else { return };
++        f.aim(b, t);
++        // A client that is behind skips frames: the next one says where things are by then.
++        if !f.busy() || f.last.elapsed() < crate::fx::STEP || self.ui[i].sub.queued() > 0 {
++            return;
++        }
++        let bytes = f.frame(self.ui[i].cursor.as_ref().map(|c| (c.x, c.y)));
++        if !bytes.is_empty() {
++            self.ui[i].sub.push(&frame(b'O', &bytes));
++        }
+     }
+ 
+     fn compose(&mut self, ascii: bool) -> (Grid, Cursor) {
+--- a/src/draw.rs	2026-12-22 10:50:58
++++ b/src/draw.rs	2026-12-22 10:34:49
+@@ -275,6 +275,10 @@
+     }
+     let line = fg(if p.focused { K_ACTIVE } else { GREY });
+     let [tl, tr, bl, br, h, v] = if ascii { ["+", "+", "+", "+", "-", "|"] } else { ["╭", "╮", "╰", "╯", "─", "│"] };
++    // The picture layer draws the focused pane's line; its label hides the line behind it.
++    let fx = p.focused && std::env::var_os("PH_FX").is_some();
++    let [tl, tr, bl, br, h, v] = if fx { [" "; 6] } else { [tl, tr, bl, br, h, v] };
++    let on = |s: Style| if fx { Style { bg_color: rgb((0, 0, 0)), ..s } } else { s };
+     let right = b.x + b.w;
+     let mid = h.repeat((b.w - 2) as usize);
+     put(g, b.x, b.y, &format!("{tl}{mid}{tr}"), line, right);
+@@ -284,8 +288,8 @@
+         put(g, right - 1, y, v, line, right);
+     }
+     // Label: " (•ᴗ•) ▲ blocked · claude · proj · message "
+-    let text = fg(if p.focused { BRIGHT } else { DIM });
+-    let st = fg(state_color(p.state));
++    let text = on(fg(if p.focused { BRIGHT } else { DIM }));
++    let st = on(fg(state_color(p.state)));
+     let end = right - 2;
+     // A pane with no agent (a shell, an editor) has no face and no mark.
+     let mut x = put(g, b.x + 2, b.y, " ", text, end);
+--- a/src/fx.rs	1970-01-01 01:00:00
++++ b/src/fx.rs	2026-12-22 10:51:08
+@@ -0,0 +1,141 @@
++// The picture layer of the looks-cells spike inside the real daemon: the focused pane's
++// line and the active tab are pictures that glide, on a clock of their own, so a frame of
++// animation never holds back a frame of text.
++use crate::gfx::Gfx;
++use crate::layout::Rect;
++use crate::tex;
++use std::time::{Duration, Instant};
++
++pub const STEP: Duration = Duration::from_millis(8);
++
++/// Below cell backgrounds, so a label with a background hides the line and a program's own
++/// colours are never tinted.
++const UNDER: i32 = i32::MIN / 2 - 1;
++
++#[derive(Clone, Copy)]
++struct Tw(f32, f32, f32, f32); // from, to, start, length
++impl Tw {
++    fn v(&self, t: f32) -> f32 {
++        let p = if self.3 <= 0.0 { 1.0 } else { ((t - self.2) / self.3).clamp(0.0, 1.0) };
++        self.0 + (self.1 - self.0) * (1.0 - (1.0 - p).powi(4))
++    }
++    fn on(&self, t: f32) -> bool {
++        t < self.2 + self.3
++    }
++}
++
++pub struct Fx {
++    g: Gfx,
++    t0: Instant,
++    pub last: Instant,
++    ring: [Tw; 4],
++    pill: [Tw; 2],
++    glow: Tw,
++    drift: f32,
++    started: bool,
++    always: bool,
++    /// The sheets still to send, in pieces: whole they are more than a client's queue may
++    /// hold, and typing must get in between.
++    sheets: std::collections::VecDeque<Vec<u8>>,
++}
++
++impl Fx {
++    /// None unless PH_FX is set and the client said how big a cell is.
++    pub fn new(cw: u32, ch: u32, cols: u16, rows: u16) -> Option<Fx> {
++        std::env::var_os("PH_FX")?;
++        if cw == 0 || ch == 0 {
++            return None;
++        }
++        let z = Tw(0.0, 0.0, 0.0, 0.0);
++        Some(Fx {
++            g: Gfx::new(cw as i32, ch as i32, cols as i32, rows as i32),
++            t0: Instant::now(),
++            last: Instant::now(),
++            ring: [z; 4],
++            pill: [z; 2],
++            glow: z,
++            drift: 0.0,
++            started: false,
++            always: std::env::var_os("PH_FX_LOOP").is_some(),
++            sheets: pieces(tex::sheets(ch as i32, false)),
++        })
++    }
++
++    /// Where the line and the tab should be now. Called after every text frame.
++    pub fn aim(&mut self, b: Rect, tab: (i32, i32)) {
++        let t = self.t0.elapsed().as_secs_f32();
++        let (cw, ch) = (self.g.cw as f32, self.g.ch as f32);
++        let (x, y) = (b.x as f32 * cw, b.y as f32 * ch);
++        let to = [x + cw / 2.0, y + ch / 2.0, x + b.w as f32 * cw - cw / 2.0, y + b.h as f32 * ch - ch / 2.0];
++        let moved = (0..4).any(|i| self.ring[i].1 != to[i]);
++        let go = |w: &mut Tw, to: f32, high: bool| {
++            let here = w.v(t);
++            if w.1 != to || !self.started {
++                let d = if !self.started { 0.0 } else if (to > here) == high { 0.13 } else { 0.30 };
++                *w = Tw(here, to, t, d);
++            }
++        };
++        for (i, w) in self.ring.iter_mut().enumerate() {
++            go(w, to[i], i >= 2);
++        }
++        for (i, (w, c)) in self.pill.iter_mut().zip([tab.0, tab.1]).enumerate() {
++            go(w, c as f32 * cw, i == 1);
++        }
++        if moved {
++            self.glow = Tw(1.0, 0.0, t + 0.1, 1.1);
++        }
++        self.started = true;
++    }
++
++    pub fn busy(&self) -> bool {
++        let t = self.t0.elapsed().as_secs_f32();
++        self.started && (!self.sheets.is_empty() || self.always || self.ring.iter().chain(&self.pill).chain([&self.glow]).any(|w| w.on(t)))
++    }
++
++    /// The bytes of one frame, with the cursor put back at `cur`. Empty when nothing moved.
++    pub fn frame(&mut self, cur: Option<(i32, i32)>) -> Vec<u8> {
++        if let Some(p) = self.sheets.pop_front() {
++            self.last = Instant::now();
++            return p;
++        }
++        let t = self.t0.elapsed().as_secs_f32();
++        self.drift += self.last.elapsed().as_secs_f32().min(0.05) * 0.1;
++        self.last = Instant::now();
++        let d = (self.drift * tex::PERIOD as f32) as i32;
++        let glow = 0.42 + 0.58 * self.glow.v(t);
++        let (p0, p1) = (self.pill[0].v(t), self.pill[1].v(t));
++        tex::pill(&mut self.g, tex::PILL_ACTIVE, 90, p0, p1, 0, d, -19);
++        let ch = self.g.ch as f32;
++        tex::ring(&mut self.g, tex::HUE, 1, [p0 + 1.0, 3.0, p1 - 1.0, ch - 4.0], glow * 0.8, d, -18);
++        let r = [0, 1, 2, 3].map(|i| self.ring[i].v(t));
++        tex::ring(&mut self.g, tex::HUE, 0, r, glow, d, UNDER);
++        let mut moves = Vec::new();
++        self.g.flush(&mut moves);
++        if moves.is_empty() {
++            return moves;
++        }
++        let mut out = b"\x1b[?2026h".to_vec();
++        out.extend_from_slice(&moves);
++        if let Some((x, y)) = cur {
++            out.extend_from_slice(format!("\x1b[{};{}H", y + 1, x + 1).as_bytes());
++        }
++        out.extend_from_slice(b"\x1b[?2026l");
++        out
++    }
++}
++
++/// Cut after whole escape codes. Between two pieces only cursor moves and text are sent, never
++/// another picture command, so an upload split over several pieces stays one upload.
++fn pieces(b: Vec<u8>) -> std::collections::VecDeque<Vec<u8>> {
++    let mut out = std::collections::VecDeque::new();
++    let mut at = 0;
++    while at < b.len() {
++        let mut end = (at + (96 << 10)).min(b.len());
++        while end < b.len() && !b[..end].ends_with(b"\x1b\\") {
++            end += 1;
++        }
++        out.push_back(b[at..end].to_vec());
++        at = end;
++    }
++    out
++}
+--- a/src/main.rs	2026-12-22 10:50:58
++++ b/src/main.rs	2026-12-22 10:34:49
+@@ -4,6 +4,9 @@
+ mod client;
+ mod copy;
+ mod core;
++mod fx;
++mod gfx;
++mod tex;
+ mod draw;
+ mod input;
+ mod layout;

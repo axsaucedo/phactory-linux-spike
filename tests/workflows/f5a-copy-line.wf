@@ -1,0 +1,18 @@
+# Feature 5, copy mode. C-a [ enters copy mode at the pane's cursor. Keys
+# move a copy cursor (h j k l or arrows, 0, $, g top of history, G bottom),
+# v starts a selection, y copies it to the daemon's buffer and leaves, q or
+# Escape leaves without copying. Keys in copy mode never reach the program.
+ref: own
+size 60 12
+attach
+newtab A
+say A echo hello world
+expect A.text~="hello world\n$"
+keys C-a [
+expect A.mode=copy
+keys x k 0 v $ y
+expect A.mode=
+buffer
+expect buffer="hello world"
+keys z
+expect A.text~="$ z" A.text!~="$ xz"

@@ -1,0 +1,20 @@
+# A program that ends by itself has ended. The plugins session saw, on 25 December 2026, in
+# 14 of 14 cases, that a pane or popup whose program ended with 0 was still closed as if its
+# program ran: a hangup and after 1 s SIGKILL to the group of a process that was gone, and
+# 10 s later the status line said that a program of a closed pane does not end and to
+# restart the Mac. That warning is for a program stuck in macOS (f1g), and here it was false.
+ref: own
+size 120 30
+term T 120 30
+newtab E /bin/sh -c "echo bye; exit 0"
+gone E
+# Past the second of grace and the 10 s after SIGKILL.
+sleep 12500
+phrun L ls
+expect L.out!~="does not end"
+phrun J ls --json
+# The folder of this workflow has the word in its name, so the key with its quotes.
+expect J.out!~="\"stuck\":"
+readlog
+expect log!~="\"stuck\":" log~="\"exit\":\"0\",\"pane\":\"E\""
+expect T.screen!~="does not end"

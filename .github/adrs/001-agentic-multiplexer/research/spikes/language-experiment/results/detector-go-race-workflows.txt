@@ -1,0 +1,251 @@
+PASS w01-permission-roundtrip           steps=21  ms=53
+PASS w02-split-sizes                    steps=10  ms=28
+PASS w03-shift-enter-split              steps=13  ms=38
+PASS w04-paste                          steps=9   ms=44
+PASS w05-close-focus                    steps=11  ms=27
+PASS w06-reattach                       steps=15  ms=272
+PASS w07-crash-restore                  steps=10  ms=149
+PASS w08-agent-dies                     steps=9   ms=34
+PASS w09-next-needy-oldest              steps=22  ms=67
+PASS w10-slow-client                    steps=9   ms=55
+PASS w11-query-replies                  steps=10  ms=50
+PASS w12-tabs-keys                      steps=17  ms=41
+PASS f1a-exit-codes                     steps=14  ms=55
+PASS f1b-killed-by-signal               steps=12  ms=30
+PASS f1c-close-ignores-hangup           steps=13  ms=2100
+PASS f2a-move-pane                      steps=16  ms=42
+PASS f2b-reorder-tabs                   steps=14  ms=28
+PASS f2c-move-then-crash                steps=10  ms=136
+PASS f3a-history-read                   steps=11  ms=29
+PASS f3b-history-cap                    steps=12  ms=192
+PASS f4a-stream-backpressure            steps=15  ms=2604
+PASS f4b-stream-per-pane                steps=12  ms=33
+PASS f5a-copy-line                      steps=13  ms=29
+PASS f5b-copy-wrap-wide                 steps=16  ms=38
+PASS f5c-copy-history                   steps=8   ms=28
+PASS h1-exit-focus-and-attention        steps=18  ms=51
+PASS h2-move-last-pane                  steps=16  ms=124
+PASS h3-history-after-resize            steps=16  ms=154
+PASS h4-drop-and-return                 steps=15  ms=1084
+PASS h5-copy-while-printing             steps=22  ms=34
+FAIL x1-size-after-crash                line 9: crash -- after crash and restore the layout differs: before [tab 1 pane A 80x48 at 0,1 tab 1 pane B 79x48 at 81,1 focus B], after [tab 1 pane A 60x38 at 0,1 tab 1 pane B 59x38 at 61,1 focus B]
+{
+  "passed": 30,
+  "failed": 1,
+  "total_ms": 27937.063,
+  "results": [
+    {
+      "name": "w01-permission-roundtrip",
+      "ok": true,
+      "steps": 21,
+      "ms": 53.295
+    },
+    {
+      "name": "w02-split-sizes",
+      "ok": true,
+      "steps": 10,
+      "ms": 28.381
+    },
+    {
+      "name": "w03-shift-enter-split",
+      "ok": true,
+      "steps": 13,
+      "ms": 38.358
+    },
+    {
+      "name": "w04-paste",
+      "ok": true,
+      "steps": 9,
+      "ms": 43.72
+    },
+    {
+      "name": "w05-close-focus",
+      "ok": true,
+      "steps": 11,
+      "ms": 27.038
+    },
+    {
+      "name": "w06-reattach",
+      "ok": true,
+      "steps": 15,
+      "ms": 271.848
+    },
+    {
+      "name": "w07-crash-restore",
+      "ok": true,
+      "steps": 10,
+      "ms": 148.516
+    },
+    {
+      "name": "w08-agent-dies",
+      "ok": true,
+      "steps": 9,
+      "ms": 33.538
+    },
+    {
+      "name": "w09-next-needy-oldest",
+      "ok": true,
+      "steps": 22,
+      "ms": 67.36
+    },
+    {
+      "name": "w10-slow-client",
+      "ok": true,
+      "steps": 9,
+      "ms": 55.393
+    },
+    {
+      "name": "w11-query-replies",
+      "ok": true,
+      "steps": 10,
+      "ms": 50.294
+    },
+    {
+      "name": "w12-tabs-keys",
+      "ok": true,
+      "steps": 17,
+      "ms": 40.675
+    },
+    {
+      "name": "f1a-exit-codes",
+      "ok": true,
+      "steps": 14,
+      "ms": 55.202
+    },
+    {
+      "name": "f1b-killed-by-signal",
+      "ok": true,
+      "steps": 12,
+      "ms": 30.486
+    },
+    {
+      "name": "f1c-close-ignores-hangup",
+      "ok": true,
+      "steps": 13,
+      "ms": 2099.801
+    },
+    {
+      "name": "f2a-move-pane",
+      "ok": true,
+      "steps": 16,
+      "ms": 41.701
+    },
+    {
+      "name": "f2b-reorder-tabs",
+      "ok": true,
+      "steps": 14,
+      "ms": 27.957
+    },
+    {
+      "name": "f2c-move-then-crash",
+      "ok": true,
+      "steps": 10,
+      "ms": 135.673
+    },
+    {
+      "name": "f3a-history-read",
+      "ok": true,
+      "steps": 11,
+      "ms": 29.194
+    },
+    {
+      "name": "f3b-history-cap",
+      "ok": true,
+      "steps": 12,
+      "ms": 191.607
+    },
+    {
+      "name": "f4a-stream-backpressure",
+      "ok": true,
+      "steps": 15,
+      "ms": 2603.512
+    },
+    {
+      "name": "f4b-stream-per-pane",
+      "ok": true,
+      "steps": 12,
+      "ms": 33.059
+    },
+    {
+      "name": "f5a-copy-line",
+      "ok": true,
+      "steps": 13,
+      "ms": 29.426
+    },
+    {
+      "name": "f5b-copy-wrap-wide",
+      "ok": true,
+      "steps": 16,
+      "ms": 37.646
+    },
+    {
+      "name": "f5c-copy-history",
+      "ok": true,
+      "steps": 8,
+      "ms": 27.9
+    },
+    {
+      "name": "h1-exit-focus-and-attention",
+      "ok": true,
+      "steps": 18,
+      "ms": 51.288
+    },
+    {
+      "name": "h2-move-last-pane",
+      "ok": true,
+      "steps": 16,
+      "ms": 123.805
+    },
+    {
+      "name": "h3-history-after-resize",
+      "ok": true,
+      "steps": 16,
+      "ms": 153.976
+    },
+    {
+      "name": "h4-drop-and-return",
+      "ok": true,
+      "steps": 15,
+      "ms": 1083.613
+    },
+    {
+      "name": "h5-copy-while-printing",
+      "ok": true,
+      "steps": 22,
+      "ms": 33.665
+    },
+    {
+      "name": "x1-size-after-crash",
+      "ok": false,
+      "steps": 6,
+      "ms": 2066.466,
+      "failing_line": 9,
+      "failing_step": "crash",
+      "message": "after crash and restore the layout differs: before [tab 1 pane A 80x48 at 0,1 tab 1 pane B 79x48 at 81,1 focus B], after [tab 1 pane A 60x38 at 0,1 tab 1 pane B 59x38 at 61,1 focus B]",
+      "state": {
+        "B.cursor": "2,0",
+        "B.exit": "",
+        "B.kind": "",
+        "B.mode": "",
+        "B.pid": "10474",
+        "B.pos": "61,1",
+        "B.prog": "59x38",
+        "B.size": "59x38",
+        "B.state": "none",
+        "B.tab": "1",
+        "B.term": "59x38",
+        "B.text": "$",
+        "B.unseen": "false",
+        "active": "1",
+        "clients": "0",
+        "drops": "0",
+        "focus": "B",
+        "subs": "0",
+        "tab.1.mark": "",
+        "tab.1.panes": "A,B",
+        "tabs": "1",
+        "unhandled": "0"
+      }
+    }
+  ]
+}

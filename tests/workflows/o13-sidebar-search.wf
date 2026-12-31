@@ -1,0 +1,65 @@
+# In the overview letters move and do not search. The owner, 2026-12-25: "the type to search should be activated with /
+# not just with any key, because shortcuts like lkjh would not activate it, so non intuitive", and it "should be also an
+# icon and change into actual typing when activated". So / or a click on its row begins it, Escape ends it, and Enter
+# goes to what was found. h and l go out of and into what is selected, as in a tree of files.
+# Rewritten on 26 December 2026: the list of all panes left the sidebar and is in the overview only (C-a w), so what is said here of it is checked there. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+# 26 December 2026: C-a w opens with the cursor in the search now, so an arrow comes first here, which leads into the list, where
+# letters are keys. The owner, after his first trial: "when i press c-a w, itshould autmoatically be on the search, unlike the sidebar".
+ref: own
+term T 140 40
+term G 140 40 +shader
+expect clients=2 tabs=1
+newtab M /bin/sh
+say M mkdir -p shop/.git; cd shop; $PH_BIN new -n S /bin/sh; exit
+expect@5 tab.2.panes=S tabs=2
+say S for n in A B; do $PH_BIN new -n $n $PH_FAKE agent; done; echo rea''dy
+expect@5 S.text~="ready" tabs=4 B.state=idle
+tab 3
+termkeys T C-a w
+expect list_at=A
+# Letters are no search, and those without a use do nothing.
+termkeys T Down Up x d s
+expect list_at=A T.row.5~="│ /  search"
+# l goes on: from a pane to it. h goes back: from a pane to its heading, and that closes; l opens it and goes in.
+termkeys T h
+expect list_at="heading shop" T.screen~="tab 3"
+termkeys T h
+expect list_at="heading shop" T.screen!~="tab 3"
+termkeys T h
+expect list_at="heading shop" T.screen!~="tab 3"
+termkeys T l
+expect list_at="heading shop" T.screen~="tab 3"
+termkeys T Right
+expect list_at=S
+termkeys T Left
+expect list_at="heading shop"
+termkeys T l j j l
+expect view= focus=B active=4
+# / begins it, and the word gives way to what he types.
+termkeys T C-a w /
+expect list_at=B T.row.5~="│ /  search" T.cursor=12,5
+termkeys T t a
+expect T.row.5~="│ /  ta " T.cursor=14,5
+# j and k are letters there, and the arrows move.
+termkeys T C-u j k h l
+expect T.row.5~="│ /  jkhl " T.screen~="nothing matches"
+termpaste T "zz"
+expect T.row.5~="│ /  jkhlzz "
+# Escape ends it and he is still in the sidebar, where he was.
+termkeys T Escape
+expect list_at=B T.row.5~="│ /  search"
+termpaste T "zz"
+expect list_at=B T.row.5~="│ /  search"
+# Enter goes to the match.
+termkeys T / s h o p Enter
+expect view= focus=S
+# By a click.
+termkeys G C-a w
+termraw G "\x1b[<0;20;6M\x1b[<0;20;6m"
+termkeys G q
+expect G.row.5~="│ /  q"
+termkeys G Escape
+termkeys G Escape
+expect view= focus=S
+expect unhandled=0

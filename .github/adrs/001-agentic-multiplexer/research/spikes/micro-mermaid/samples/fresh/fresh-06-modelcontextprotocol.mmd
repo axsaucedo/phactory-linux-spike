@@ -1,0 +1,15 @@
+sequenceDiagram
+   participant Client
+   participant User
+   participant AuthServer as Authorization Server
+   participant Resource as Resource Server
+
+   Client->>User: 1. Redirect to authorization server
+   User->>AuthServer: Navigate to auth URL
+   AuthServer->>User: 2. Display consent screen
+   User->>AuthServer: Approve access
+   AuthServer->>Client: 3. Redirect with authorization code
+   Client->>AuthServer: 4. Exchange code for access token
+   AuthServer-->>Client: Access token (saved)
+   Client->>Resource: 5. Request with access token
+   Resource-->>Client: Protected resource

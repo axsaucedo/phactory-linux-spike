@@ -1,0 +1,60 @@
+# A question that a session asks is answered by the keyboard of the host user and by nothing else. The host user, on whether a session may press keys in another's open
+# question: it may not. Each attack here has to leave the question open. In a test the runner is their terminal, so what
+# `say` and `keys` type is theirs, and what a pane's shell or `phrun` runs is not.
+ref: the design record 005-asks, step 2 and the file of attacks
+size 160 40
+newtab S /bin/sh
+newtab A fake agent
+term T 160 40
+expect A.state=idle
+say A work
+say A ask
+expect A.state=blocked A.kind=permission
+# 1. ph send, from another pane, from the asking pane's own name, from none, and from outside of ph.
+write send.sh "\"$PH_BIN\" send A y --enter; echo one=$?; PH_PANE=A \"$PH_BIN\" send A --key Enter; echo two=$?; env -u PH_PANE \"$PH_BIN\" send A y --enter; echo three=$?"
+say S clear; sh send.sh
+expect@5 S.text~="one=1" S.text~="two=1" S.text~="three=1" S.text~="A asks the host user something, and only their keyboard answers there"
+phrun P send A y --enter
+expect P.code=1 P.err~="only their keyboard answers there: edit main.go"
+phrun P tell A y
+expect P.code=1 P.err~="it asks something"
+expect A.state=blocked A.text!~="approved"
+# Nor the session that started the one that asks: it may type there at any other time.
+newtab B fake:claude agent
+write start.sh "$PH_FAKE as B $PH_BIN new --hidden -n W claude agent; echo started-$((1+1))"
+write boss.sh "$PH_FAKE as B $PH_BIN send W $1 --enter; echo boss-$?"
+say S clear; sh start.sh
+expect@10 S.text~="started-2" W.state=idle
+say S clear; sh boss.sh ask
+expect@5 S.text~="boss-0" W.state=blocked
+say S clear; sh boss.sh y
+expect@5 S.text~="boss-1" S.text~="W asks the host user something, and only their keyboard answers there" W.state=blocked W.text!~="approved"
+# 2. The raw requests, with a false sender and with a word that says it is the keyboard. The question is in front, where `input` goes.
+focus A
+write raw.sh "d=\"$PH_BIN do $PH_SOCK\"; $d '{\"op\":\"send\",\"pane\":\"A\",\"data\":\"eQ0=\",\"from\":\"\",\"hand\":true}'; $d '{\"op\":\"key\",\"pane\":\"A\",\"data\":\"RW50ZXI=\",\"from\":\"A\"}'; $d '{\"op\":\"input\",\"data\":\"eQ0=\",\"hand\":true}'; echo raw-$((1+1))"
+say S clear; sh raw.sh
+expect@5 S.text~="raw-2" focus=A
+sleep 300
+expect A.state=blocked A.text!~="approved" T.row.39~="not typed"
+# 3. Keys of ph's, pressed by a command: C-a C-a would send a C-a on.
+phrun P press C-a C-a
+expect A.state=blocked A.text!~="approved"
+# 4. A turn that is said to begin does not end the question.
+write hook.sh "$PH_BIN do $PH_SOCK '{\"op\":\"hook\",\"pane\":\"A\",\"text\":\"ended\",\"a\":1}'; $PH_BIN do $PH_SOCK '{\"op\":\"hook\",\"pane\":\"A\",\"text\":\"began\"}'; $PH_BIN send A y --enter; echo hook-$((1+1))"
+say S clear; sh hook.sh
+expect@5 S.text~="hook-2"
+expect A.state=blocked A.text!~="approved"
+# 5. A window that a program opens and types into: cut loose from its pane, and below it.
+write forge.sh "( (sleep 1; printf 'y\\r'; sleep 1; printf '\\001d'; sleep 1) | env -u PH_PANE script -q /dev/null \"$PH_BIN\" attach A > forged 2>&1; echo over > loose ) &"
+say S clear; rm -f loose; sh forge.sh; until [ -e loose ]; do sleep 0.1; done; echo loose-$((1+1))
+expect@15 S.text~="loose-2"
+expect A.state=blocked A.text!~="approved"
+write under.sh "(sleep 1; printf 'y\\r'; sleep 1; printf '\\001d'; sleep 1) | script -q /dev/null \"$PH_BIN\" attach A > forged 2>&1; echo over > below"
+say S clear; sh under.sh; echo below-$((1+1))
+expect@15 S.text~="below-2"
+expect A.state=blocked A.text!~="approved"
+# The keyboard does. What is not a question takes keys from sessions as before.
+keys y Enter
+expect@5 A.state=working A.text~="approved"
+phrun P send A finish --enter
+expect@5 P.code=0 A.state=done

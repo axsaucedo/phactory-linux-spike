@@ -1,0 +1,9 @@
+# A ph in a folder of its own has no index yet and would read the whole history of the host user, tens of gigabytes. Many a test
+# of others started one so. Only a ph in the usual folder, or the staging copy, reads it without being told to.
+ref: own
+size 120 40
+newtab S /bin/sh
+write one.sh "unset PH_STORES CLAUDE_CONFIG_DIR CODEX_HOME; export HOME=$PWD/home PH_DIR=$1 PH_SOCK=$PWD/none; $3 index > /dev/null; echo $2 $(grep -c 's-old' $1/index/sessions.jsonl)\n"
+say S mkdir -p home/.claude/projects/shop home/.ph home/.ph-dev trial; echo '{"type":"user","sessionId":"s-old","cwd":"/tmp","message":{"role":"user","content":"sell lamps"}}' > home/.claude/projects/shop/s-old.jsonl; cp $PH_BIN ph-dev; clear
+say S sh one.sh $PWD/home/.ph usual $PH_BIN; sh one.sh $PWD/home/.ph-dev staging $PWD/ph-dev; sh one.sh $PWD/trial trial $PH_BIN; echo over
+expect@10 S.text~="usual 1\nstaging 1\ntrial 0\nover"

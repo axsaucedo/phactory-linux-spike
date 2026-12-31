@@ -1,0 +1,83 @@
+# What a session left running stays the session's after its pane has closed: it tells, reads and waits, and closes nothing. The list of
+# such panes is there after a restart too.
+# Another ph, for tests and trials in a pane.
+ref: own
+size 200 40
+newtab S /bin/sh
+newtab H /bin/sh
+newtab A fake:claude agent --paste --session-id s-a
+newtab B fake:claude agent --paste --session-id s-b
+newtab C /bin/sh
+newtab D /bin/sh
+expect@10 A.state=idle B.state=idle
+write loose.pl "use POSIX; fork and exit; POSIX::setsid(); sleep 1; exec @ARGV;"
+# Each waits for its cue, and then says what came of its command. Without a cue it ends after a minute, or a red run would leave it behind.
+write left.sh "n=$1; shift; i=0; until [ -e go-$n ]; do i=$((i+1)); [ $i -lt 600 ] || exit 1; sleep 0.1; done; \"$PH_BIN\" \"$@\" > out-$n 2>&1; echo \"$n code $?\" >> out-$n; mv out-$n is-$n"
+write leave.sh "/usr/bin/perl loose.pl /bin/sh left.sh \"$@\" > /dev/null 2>&1; echo left-$1"
+write see.sh "clear; touch go-$1; until [ -e is-$1 ]; do sleep 0.1; done; cat is-$1"
+write start.sh "b() { $PH_FAKE as B sh leave.sh \"$@\"; }\nb stands close A; b closes close A; b reads read A; b waits wait A --state idle; b tells tell A hello; b asks needs a-yes; b proves done all-of-it; b again close A"
+focus S
+say S sh start.sh
+expect@20 S.text~="left-again"
+say H sh leave.sh his close C
+expect@10 H.text~="left-his"
+# While its pane stands.
+say S sh see.sh stands
+expect@10 S.text~="ph cannot see that pane B asks" S.text~="stands code 1" A.state=idle
+kill B
+gone B
+say S sh see.sh closes
+expect@10 S.text~="ph cannot see that pane B asks" S.text~="ask from a new window of your terminal" S.text~="closes code 1" A.state=idle
+say S sh see.sh reads
+expect@10 S.text~="reads code 0"
+say S sh see.sh waits
+expect@10 S.text~="waits code 0"
+say S sh see.sh asks
+expect@10 S.text~="ph: " S.text~="asks code 1"
+say S sh see.sh proves
+expect@10 S.text~="ph: " S.text~="proves code 1"
+say S sh see.sh tells
+expect@10 S.text~="tells code 0" A.text~="From a program that says it is of pane B, which has closed, not typed by the host user:"
+say A finish
+expect A.state=done
+# The host user's own.
+kill H
+gone H
+say S sh see.sh his
+expect@10 S.text~="his code 0"
+gone C
+phrun K close D
+expect K.code=0
+gone D
+# A ph of its own, asked by a program that names a pane which that one does not have.
+write own.sh "export PH_SOCK=$PH_RUN_DIR/left-$$.sock PH_DIR=$PWD/own PH_DEFAULT_CMD=/bin/sh PH_NO_PHANTOM=1 PH_PANE=B; mkdir -p own\n$PH_BIN daemon $PH_SOCK own/layout.json own/log.jsonl > /dev/null 2>&1 &\nuntil $PH_BIN ls > /dev/null 2>&1; do sleep 0.1; done; $PH_BIN new -n X /bin/sh; echo \"new $?\"; $PH_BIN close X; echo \"close $?\"; $PH_BIN kill-server --force; echo \"end $?\"; wait; rm -f $PH_SOCK*"
+say S clear; sh own.sh
+expect@20 S.text~="new 0" S.text~="close 0" S.text~="end 0"
+# After a restart of ph.
+restart
+expect@10 S.text~="$"
+say S sh see.sh again
+expect@10 S.text~="ph cannot see that pane B asks" S.text~="again code 1"
+phrun K read A
+expect K.code=0
+# The name is used again, for a shell of the host user's. What that one left running is theirs.
+newtab E /bin/sh
+newtab B /bin/sh
+say B sh leave.sh later close E
+expect@10 B.text~="left-later"
+kill B
+gone B
+say S sh see.sh later
+expect@10 S.text~="later code 0"
+gone E
+# A session in the popup does not come back after a restart. What it left running is still the session's.
+attach
+write pop.sh "id=$($PH_BIN do $PH_SOCK '{\"op\":\"popup\",\"argv\":[\"'$PH_FAKE'\",\"agent\"]}' | jq -r .text); sleep 1; $PH_FAKE as $id sh leave.sh popped close A; echo of-$id"
+say S clear; sh pop.sh
+expect@20 S.text~="left-popped" S.text~="of-p" popup~="p"
+restart runs
+expect@10 S.text~="$" popup= A.state=idle
+say S clear; sh see.sh popped
+expect@10 S.text~="ph cannot see that pane p" S.text~="popped code 1"
+phrun K read A
+expect K.code=0

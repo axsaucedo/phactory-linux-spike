@@ -1,0 +1,15 @@
+# The session that asks for a restart of ph leaves itself a line, and has it as a message once it is back: `ph restart --then "TEXT"`, as
+# make upgrade THEN="TEXT" runs it. On 26 December 2026 a session had two steps left when it upgraded ph, and no way to come back to
+# them. It needs no phantom, and as it goes on it is no row. It has its own line in place of ph's words. The other
+# one that was cut is told by ph to go on (r17), so it is no row either.
+# The daemon here is one of its own, stopped by the pid that the script has from its start.
+ref: the phantom's brief of 27 December 2026, "what a restart cut goes on again", point 4, with the owner's ok as relayed
+ref: the owner, 27 December 2026, in the phantom's brief six-rpis.md: "each one that was cut is told to go on", and their "yes." to the plan in .github/adrs/005-crash/README.md, with "4 at a time and the phantom first". Until then the phantom sent them all on ("what a restart cut goes on again", 27 December 2026)
+size 160 40
+# A asks from its own pane, and outlives it by the moment that it takes to write down how that went.
+write ask.sh "trap '' HUP; $PH_BIN restart --then 'run the bench, then tell the phantom'; echo asked $? > asked"
+write own.sh "export PH_SOCK=$PH_RUN_DIR/then-$$.sock PH_DIR=$PWD/own PH_DEFAULT_CMD=/bin/sh; unset PH_PANE; mkdir -p own\nstart() { $PH_BIN daemon $PH_SOCK own/layout.json own/log restore 2>> own/err & d=$!; for i in $(seq 100); do $PH_BIN ls >/dev/null 2>&1 && break; sleep 0.05; done; }\nstart; for n in A B; do $PH_BIN new -n $n claude --session-id s-$n >/dev/null; done; $PH_BIN wait A B --all --state idle --timeout 10 >/dev/null; $PH_BIN about B the bench; for n in A B; do $PH_BIN send $n work --enter; done; $PH_BIN wait A B --all --state working --timeout 10 >/dev/null\n$PH_BIN restart --then x; echo outside $?; $PH_FAKE as A /bin/sh ask.sh >/dev/null 2>&1 & as=$!; for i in $(seq 200); do [ -s asked ] && break; sleep 0.05; done; cat asked; kill $as; grep -q 'asked 0' asked || kill $d; wait $d; start\n$PH_BIN wait A B --all --text 'took ' --timeout 20 >/dev/null; $PH_BIN read A | grep -A3 'took'; $PH_BIN read B | grep -A3 'took' | sed 's/^/B: /'; $PH_BIN read A | grep -c 'First look at'; $PH_BIN waiting; $PH_BIN kill-server --force; wait; rm -f $PH_SOCK*; echo over"
+newtab S /bin/sh
+say S clear; sh own.sh
+expect@40 S.text~="\nover"
+expect S.text~="outside 1" S.text~="asked 0" S.text~="run the bench, then tell the phantom" S.text~="From claude (pane A), not typed by the host user" S.text~="B: took 1 lines: From ph: ph stopped at " S.text~="\n0\nno pane is waiting for you" S.text!~="cut by" unhandled=0

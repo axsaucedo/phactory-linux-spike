@@ -1,0 +1,8 @@
+state=working|msg=Writing ADR 2 of 3
+
+* ADR 1 of 3 is written: click data beats word order. Writing ADR 2 since {-18}.
+  3 agents run for me since {-40}:
+    typo trial       120 of 400 questions
+    synonym trial    300 of 400 questions
+    freshness trial  waits for the synonym trial
+  bench said at {-33} that it is done. I have not looked at its numbers.

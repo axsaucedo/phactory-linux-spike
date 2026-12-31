@@ -1,0 +1,96 @@
+diff --git a/src/core.rs b/src/core.rs
+index 12fa951..46b08ba 100644
+--- a/src/core.rs
++++ b/src/core.rs
+@@ -315,8 +315,11 @@ impl Core {
+                     }
+                 }
+             }
++            pty::mark(10);
+             self.flush_output(&mut out);
++            pty::mark(11);
+             self.guard("a timer", Self::tick);
++            pty::mark(12);
+             self.guard("a frame", Self::render);
+             if let Some(t) = self.shutting
+                 && (self.dying.is_empty() || Instant::now() > t + Duration::from_millis(500))
+@@ -420,6 +423,7 @@ impl Core {
+     }
+ 
+     fn next_due(&self) -> Option<Duration> {
++        pty::mark(9);
+         let now = Instant::now();
+         let mut due: Option<Instant> = self.dying.iter().filter(|d| !d.2).map(|d| d.1).chain(self.waits.iter().filter_map(|w| w.3)).chain(self.panes.values().filter_map(|p| p.learn_due)).chain(self.leave.map(|l| l.1)).chain(self.notice.as_ref().map(|n| n.2)).chain(self.notify.due()).chain(self.shader_due()).chain(self.spin_due()).chain(self.step_due()).chain(self.power_due()).chain(self.ages_due()).chain(self.dec.due()).chain(self.ui.iter().filter_map(|c| c.dec.due())).chain(self.panes.values().filter_map(|p| p.seen.borrow().held)).min();
+         let behind = self.ui.iter().any(|c| c.sub.queued() > CLIENT_BEHIND);
+@@ -518,7 +522,9 @@ impl Core {
+         let shown = !self.ui.is_empty() && (self.focus() == Some(id) || self.tabs.get(self.cur).is_some_and(|t| t.root.contains(id)));
+         let Some(p) = self.panes.get_mut(&id) else { return };
+         p.credit.give(chunks);
++        pty::mark(20);
+         p.output(b, shown);
++        pty::mark(21);
+         p.fg_old = true;
+         p.learn_due.get_or_insert(Instant::now() + LEARN_AFTER);
+         self.dirty = true;
+diff --git a/src/core/render.rs b/src/core/render.rs
+index a580659..1af262c 100644
+--- a/src/core/render.rs
++++ b/src/core/render.rs
+@@ -126,8 +126,10 @@ impl Core {
+             use base64::Engine;
+             format!("\x1b]52;c;{}\x1b\\", base64::engine::general_purpose::STANDARD.encode(t))
+         });
++        crate::pty::mark(30);
+         self.look_up(|p| p.fg.is_none());
+         self.read_front();
++        crate::pty::mark(31);
+         let mut frames: [Option<(Grid, Cursor)>; 4] = Default::default();
+         let mut dropped = Vec::new();
+         for i in ready {
+@@ -136,6 +138,7 @@ impl Core {
+             if frames[kind].is_none() {
+                 frames[kind] = Some(self.compose(ascii, shader));
+             }
++            crate::pty::mark(32);
+             let Some((g, c)) = &frames[kind] else { continue };
+             let title = format!("ph · {}", self.tab_title);
+             let cl = &mut self.ui[i];
+@@ -148,6 +151,7 @@ impl Core {
+                 &fitted
+             };
+             let mut bytes = draw::diff(&cl.prev, g, cl.cursor.as_ref(), c, shader, self.fx.look.theme()[0]);
++            crate::pty::mark(33);
+             let cells = !bytes.is_empty();
+             let numbers = if shader { self.fx.bytes(&mut cl.sent, cl.win) } else { Vec::new() };
+             if !numbers.is_empty() {
+@@ -471,11 +475,13 @@ impl Core {
+             above.push((((0, bx, "none", false, false), named(bx, true, 1.0)), cells));
+         }
+         let kind = kind(ascii, shader);
++        crate::pty::mark(40);
+         let panes = draw::panes(self.kept[kind].take(), (cols, rows), brush, views, contents);
+         for ((id, bx, state, zoomed, neon), title) in ids.into_iter().zip(&panes.titles) {
+             scene.panes.push(fx::PaneAt { id, bx, state, title: *title, zoomed, neon });
+         }
+         let mut g = panes.frame.clone();
++        crate::pty::mark(41);
+         let mut last = std::mem::take(&mut self.over[kind]);
+         let n = above.len();
+         for (i, (((id, bx, state, zoomed, neon), view), cells)) in above.into_iter().enumerate() {
+diff --git a/src/pty.rs b/src/pty.rs
+index 0635fed..26e04fe 100644
+--- a/src/pty.rs
++++ b/src/pty.rs
+@@ -7,6 +7,12 @@ use std::os::unix::process::CommandExt;
+ use std::process::{Command, Stdio};
+ use std::sync::OnceLock;
+ 
++/// A mark in the spike's trace: a call that fails and does nothing else.
++pub fn mark(n: i32) {
++    // SAFETY: no such descriptor.
++    unsafe { libc::ioctl(-n, 0) };
++}
++
+ pub struct Spawned {
+     pub master: OwnedFd,
+     pub pid: i32,

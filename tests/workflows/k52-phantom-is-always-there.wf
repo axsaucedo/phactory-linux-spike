@@ -1,0 +1,49 @@
+# When ph starts the phantom is there with its agent, and nobody has asked for it. A window that comes to a ph with no tab has a
+# first one, as always, and stands on the phantom; after a restart it stands on the tab that he was in. One that is
+# there is not started twice, one that is closed is there at once, and a talk that goes on is not asked again. Off stays off.
+ref: the host user, 27 December 2026: "i dont like that phantom doesnt open by default. phantom should always be open when ph starts. always."
+ref: the host user, 27 December 2026: "neither the phantom session can be quit nor the panel completely closed", and of the build that had it "it's looking good [...] we can just upgrade to it"
+write own-own/phantom/.transcript "/an-older-talk"
+write phantom/.transcript "/an-older-talk"
+write phantom-starts "yes"
+# A new ph, as he starts it.
+term O 169 51 +shader @own
+expect@20 O.screen~="How do things stand?" O.row.0~="1 "
+termkeys O C-a g
+expect O.screen!~="How do things stand?"
+termkeys O C-a g
+expect O.screen~="How do things stand?"
+# The other ph of this workflow, which has run without: a restart, and he is in A.
+newtab A
+newtab B
+focus A
+term T 169 51 +shader
+expect clients=1 tabs=2 focus=A
+write hook.sh "t=$(ls $PWD/claude/projects/*/$(cat phantom/.session).jsonl); jq -nc --arg t \"$t\" '{hook_event_name:\"SessionStart\",source:\"startup\",transcript_path:$t}' | $PH_BIN phantom-state --hook > state; echo hooked"
+write asked.sh "echo \"asked $(cat claude/projects/*/$(cat phantom/.session).jsonl | grep -c 'How do things stand?') times\""
+restart
+expect@15 tabs=3 phantom.text~="How do things stand?" focus=A
+newtab S /bin/sh
+say S sh hook.sh; sh asked.sh
+expect@10 S.text~="hooked\nasked 1 times"
+focus B
+restart
+expect@15 phantom.text~="resumed" focus=B tabs=4
+say S clear; sh asked.sh; echo anew-$((1+1))
+expect@10 S.text~="anew-2" S.text~="asked 1 times"
+# He closes it.
+kill phantom
+expect@15 tabs=4 phantom.text~="resumed" focus=B
+restart
+expect@15 tabs=4 phantom.text~="resumed" focus=B
+# Off, and on again: it comes with the setting, behind him.
+phrun P set phantom=off
+kill phantom
+expect@10 tabs=3
+restart
+expect tabs=3 focus=B
+sleep 1500
+expect tabs=3
+phrun P set phantom=claude
+expect P.code=0 P.out~="ph phantom goes to it"
+expect@15 tabs=4 phantom.text~="resumed" focus=B

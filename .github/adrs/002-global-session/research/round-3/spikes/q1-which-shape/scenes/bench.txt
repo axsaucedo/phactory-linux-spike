@@ -1,0 +1,4 @@
+state=done|msg=All done, the index is 40% faster now
+
+* Changed how the index is cut into parts.
+* All done! The index is about 40% faster now. ({-33})

@@ -1,0 +1,59 @@
+# D takes back what he marked last. Backspace, x and s mark the selected row and select the next one that is not seen, so D came to
+# that one and did nothing: that is what he found. On a row that is seen or snoozed D is about that row, and on any other about the one
+# before it that he marked, which is selected again; D once more takes back the one before that. Every way in which a terminal sends
+# a capital is tried: as the letter (Ghostty, and any without a protocol), and as the letter with Shift in the two protocols.
+ref: the owner, 2026-12-27, after the trial of the list in the staging copy: "D doesnt work.", and of the others: "seemed to mark it as dim. i guess this works. X seems to work."
+size 140 40
+newtab S /bin/sh
+newtab A fake:claude agent --session-id s-a
+newtab B fake:claude agent --session-id s-b
+newtab C fake:claude agent --session-id s-c
+term T 140 40
+phrun L set sidebar=on
+focus S
+say A needs a login
+expect@5 A.kind=needs
+advance 60000
+say B needs a name
+expect@5 B.kind=needs
+advance 60000
+say C needs a colour
+expect@5 C.kind=needs T.row.7~="NEEDS YOU                    3"
+# The letter as it is.
+termkeys T C-a m Backspace
+expect side_at=B T.row.7~="NEEDS YOU                    2"
+termkeys T D
+expect side_at=C T.row.7~="NEEDS YOU                    3"
+# Two of them, and both back, the last first.
+termkeys T x s
+expect side_at=A T.row.7~="NEEDS YOU                    1" T.screen~="back "
+termkeys T D
+expect side_at=B T.row.7~="NEEDS YOU                    2" T.screen!~="back "
+termkeys T D
+expect side_at=C T.row.7~="NEEDS YOU                    3"
+# Nothing more to take back.
+termkeys T D
+expect side_at=C T.row.7~="NEEDS YOU                    3"
+# Shift and the small letter, Shift and the capital, and the older protocol.
+termkeys T x S-d
+expect side_at=C T.row.7~="NEEDS YOU                    3"
+termraw T "x\x1b[68;2u"
+expect side_at=C T.row.7~="NEEDS YOU                    3"
+termraw T "x\x1b[27;2;68~"
+expect side_at=C T.row.7~="NEEDS YOU                    3"
+# X and Backspace in the same forms, and D on the row that is selected and seen.
+termkeys T S-x
+expect T.row.8~="Nothing waits for you."
+termkeys T D
+expect T.row.7~="NEEDS YOU                    1" side_at=C
+termraw T "\x1b[88;2u"
+expect T.row.8~="Nothing waits for you."
+termraw T "D\x1b[127u"
+expect T.row.8~="Nothing waits for you."
+# Enter marks as well, and D takes that back when he is in the list again.
+termkeys T D
+expect side_at=C T.row.7~="NEEDS YOU                    1"
+termkeys T Enter
+expect focus=C side_at= T.row.8~="Nothing waits for you."
+termkeys T C-a m D
+expect side_at=C T.row.7~="NEEDS YOU                    1" unhandled=0

@@ -1,0 +1,10 @@
+# Only the daemon that holds the lock beside its socket may remove the
+# socket or end the programs the last one left. A daemon that is alive but
+# cannot answer loses nothing to a second one, whether it is stopped
+# (SIGSTOP) or its socket is gone, and goes on when it is woken. After a
+# daemon has died the next one starts as usual and does clean up.
+ref: own
+newtab S /bin/sh
+write two.sh "export PH_SOCK=$PH_RUN_DIR/lock-$$.sock PH_DIR=$PWD/two PH_DEFAULT_CMD=/bin/sh; unset PH_PANE\nset -m; (trap '' HUP; sleep 40; $PH_BIN kill-server; rm -f $PH_SOCK*) > cleanup.txt 2>&1 &\nset +m\nmkdir -p two\nd() { $PH_BIN daemon $PH_SOCK two/layout.json two/log restore 2>> two/err & }\nup() { for i in $(seq 100); do $PH_BIN ls > /dev/null 2>&1 && return; sleep 0.05; done; }\ntry() { d; second=$!; for i in $(seq 100); do kill -0 $second 2>/dev/null || break; sleep 0.05; done\n  kill -0 $second 2>/dev/null && { echo \"$1: second runs\"; kill -9 $second; } || echo \"$1: second left\"\n  kill -0 $keep 2>/dev/null && echo \"$1: program lives\" || echo \"$1: program killed\"; }\nd; first=$!; up\n$PH_BIN new -n keep sh -c 'echo $$ > keep.new; mv keep.new keep.pid; exec sleep 1000' > /dev/null\nfor i in $(seq 100); do [ -e keep.pid ] && break; sleep 0.05; done; keep=$(cat keep.pid)\nkill -STOP $first; sleep 0.2; try stopped; kill -CONT $first; up\n$PH_BIN ls | grep -c keep | sed 's/^/awake: /'\nmv $PH_SOCK two/moved; try gone; mv two/moved $PH_SOCK\n$PH_BIN ls | grep -c keep | sed 's/^/still: /'\nkill -9 $first; sleep 0.2\nd; up; sleep 0.3\nkill -0 $keep 2>/dev/null && echo orphan lives || echo orphan killed\n$PH_BIN ls | grep -c keep | sed 's/^/back: /'\n$PH_BIN kill-server; echo end"
+say S sh two.sh 2> err.txt
+expect@30 S.text~="end\n" S.text~="stopped: second left\nstopped: program lives\nawake: 1\ngone: second left\ngone: program lives\nstill: 1\norphan killed\nback: 1\nend"

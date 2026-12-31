@@ -1,0 +1,40 @@
+# An agent that quits is noticed, also in a shell that prints no mark with its
+# prompt: its state goes, and a wait on it ends at once and says so, with exit 1,
+# instead of at its timeout. So does one on a pane that is closed or whose program
+# failed. For --all these are as good as finished.
+ref: own
+size 120 40
+newtab S /bin/sh
+newtab B fake agent
+say S claude --session-id one-1
+expect@5 S.session=one-1 S.state=idle
+say S work
+expect S.state=working
+phbg W wait S --state done --timeout 30
+phbg L wait S B --all --state done --timeout 30
+phbg Q wait S --state quit,done --timeout 30
+say S quit
+expect@5 S.text~="bye" S.state=none W.code=1 W.out=quit W.err~="ph: the agent in S has quit" Q.code=0 Q.out=quit L.code=
+# One that begins to wait too late hears it as well.
+phrun X wait S --state done --timeout 5
+expect X.code=1 X.out=quit
+# And after something was typed it waits for what comes of that.
+phrun Y send S "claude --session-id one-2" --enter
+phbg Z wait S --state done --timeout 30
+expect@5 S.session=one-2 Z.code=
+say S work
+say S finish
+expect Z.code=0 Z.out=done
+# Closed, by whoever does it.
+phbg C wait B --timeout 30
+say B work
+expect B.state=working
+phrun D close B
+expect D.code=0 C.code=1 C.out=closed C.err~="ph: B was closed" L.code=1 L.out="S quit\nB closed"
+# A program that failed stays to be read, and never reports a thing. No key reaches it.
+phrun N new -n F /bin/sh -c "echo oh; exit 3"
+expect F.exit=3
+phrun E wait F --state done --timeout 5
+expect E.code=1 E.out=error E.err~="ph: the program in F failed; ph read F shows why"
+phrun K send F hello
+expect K.code=1 K.err~="the program in F has ended (3)"

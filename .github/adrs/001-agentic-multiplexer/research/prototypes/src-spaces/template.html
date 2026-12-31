@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>phactory: spaces and the sidebar</title>
+<style>
+/*CSS*/
+</style>
+</head>
+<body>
+<header class="top">
+  <div><h1><span class="ghost">ᗣ</span>phactory: spaces and the sidebar</h1>
+  <p>You asked for a page to think this through with. The terminal below works, so you can click it, type in it and change how it's laid out. At the end there are 8 questions for you, and a button that copies your answers as text for the Claude session.</p></div>
+  <button class="themebtn" id="themebtn">◐ theme: auto</button>
+</header>
+<nav class="toc"><div id="toc"><a href="#question">the question</a><a href="#mock">try it</a><a href="#scenes">situations</a><a href="#variants">choices</a><a href="#cost">what it changes</a><a href="#decide">your answers</a>
+  <span class="seg" data-look="glow"><b>glow</b><button data-v="0">off</button><button data-v="1">on</button></span><span class="seg" data-look="motion"><b>motion</b><button data-v="0">off</button><button data-v="1">on</button></span></div></nav>
+<main>
+<section id="question">
+  <h2>The question</h2>
+  <p class="lede">Today <code>ph</code> has one row of tabs, and every window you attach shows the same screen. You can have 22 panes open, and the only thing telling you about the tabs you aren't looking at is a row of marks. We want to group what's running, and we want one place that says who needs you.</p>
+  <div class="cards2">
+    <div class="card top"><span class="eye">Filing, for finding things later</span><h3>Project and domain</h3><p>A project is a folder you work in, and a domain is a group of projects. They tell us where an agent session belongs, also when it ended months ago. The finder will use them in phase 2, and they have no say in what's on your screen.</p></div>
+    <div class="card top p"><span class="eye">Live, for what's running now</span><h3>Space <span class="new">proposed</span></h3><p>A space is a named list of tabs that are open right now, like a tmux session. All spaces are in one daemon, so tabs can move between them and the key for the next agent that needs you goes to any of them. A window shows one space, and 2 windows can show 2.</p></div>
+  </div>
+  <div class="cards3" style="margin-top:14px">
+    <div class="card"><h3>If you never make one</h3><p>There's always one space, called main. With only that one, tabs, keys and commands stay as they are today.</p></div>
+    <div class="card"><h3>How the two meet</h3><p>You can open a space from a project, and it takes its name and starting folder. After that they're independent: a project can have 2 spaces, and a space can hold tabs from 2 projects.</p></div>
+    <div class="card"><h3>What the sidebar is for <span class="new">proposed</span></h3><p>It answers 2 questions: who is waiting on you, and what is running where. Below that it shows the pane you're in and what's left of your plans.</p></div>
+  </div>
+  <div class="note"><b>A reason to be careful.</b> When you tried herdr, the split between tabs and spaces made no sense to you at first look, and on the experience page we recommended having no groups at all. herdr calls the same level a workspace in its commands and a space on screen, which doesn't help. We'd use the one word everywhere, and hide the level until you make a second space.</div>
+</section>
+
+<section id="mock">
+  <h2>Try it</h2>
+  <p class="lede">Click the terminal and use your keys, or use the buttons under it. Everything is drawn in character cells, as the daemon would draw it. Tabs, splits, marks, zoom, <kbd>C-a N</kbd> and the counts at the bottom right <span class="now">exist today</span>. The space name, the sidebar and the strip are <span class="new">proposed</span>, and so are the glow and the motion, which we planned for phase 1. All names and output are made up.</p>
+  <div class="ctl" id="ctl"></div>
+  <div class="stage" id="mainstage"></div>
+  <div class="keys" id="keys"></div>
+  <p class="muted" style="font-size:13.5px">You can drag a tab onto a space in the sidebar to move it. Press <kbd>Enter</kbd> in a blocked pane to say yes, or type a prompt to an idle agent and it works for about 9 seconds.</p>
+</section>
+
+<section id="scenes">
+  <h2>8 situations, step by step</h2>
+  <p class="lede">These use the layout we recommend, whatever you've set above. Go through them with the buttons or click a step.</p>
+  <div class="pickbar" id="scenepick"></div>
+  <div class="scene"><div class="stage" id="scenestage"></div><div><ol class="steps" id="steps"></ol><div class="stepbtns"><button id="prev">Back</button><button id="next" class="main">Next</button><span class="muted" id="stepn"></span></div></div></div>
+</section>
+
+<section id="variants">
+  <h2>Choices we can see</h2>
+  <p class="lede">For each choice we drew the options with the same 13 panes. "Try it" puts the option in the terminal above, and "Pick it" fills in your answer at the end of the page.</p>
+  <div id="vgroups"></div>
+</section>
+
+<section id="cost" class="cost">
+  <h2>What it costs and what it changes</h2>
+  <div class="cards2" style="margin-top:14px">
+    <div class="card"><span class="eye">In the daemon</span><h3>The model</h3><p>Today the daemon has one list of tabs, one tab in front and one window size for everybody. Adding a list of spaces above the tabs is the small part.</p><p>The larger part is that each window needs its own space, tab, size and sidebar, and its own frame to be drawn. When 2 windows show the same tab, its panes can only have one size, so we'd use the size of the window you typed in last, and the other one shows what fits. "Seen" has to follow the window you're in.</p></div>
+    <div class="card"><span class="eye">After a crash or a reboot</span><h3>Restore</h3><p>The layout file gets the spaces, and which space and tab you were last in. A file without spaces loads as one space called main, so you'd keep your current tabs after the upgrade.</p><p>Throwaway spaces come back too, because a crash shouldn't be what decides to wipe one. Parking uses the same code: we stop one space and later restore it.</p></div>
+  </div>
+  <div class="card"><span class="eye">Keys</span><h3>7 new keys, none of them taken</h3><p>We checked them against the key table in the README, and against the keys drawn on the phases page. <kbd>C-a w</kbd> was already meant for the waiting view there, and this sidebar would be that view.</p>
+    <div class="tw"><table><tr><th>Key</th><th>What it does</th><th>Why this key</th></tr>
+    <tr><td><kbd>C-a b</kbd></td><td>opens the sidebar, and folds it to the strip</td><td>b for bar</td></tr>
+    <tr><td><kbd>C-a w</kbd></td><td>goes into the sidebar, onto whoever waits longest</td><td>w for waiting</td></tr>
+    <tr><td><kbd>C-a )</kbd> <kbd>C-a (</kbd></td><td>next and previous space</td><td>tmux uses them for sessions</td></tr>
+    <tr><td><kbd>C-a S</kbd></td><td>a new space</td><td>s was taken by your split</td></tr>
+    <tr><td><kbd>C-a T</kbd></td><td>a throwaway space</td><td>T for temporary</td></tr>
+    <tr><td><kbd>C-a m</kbd></td><td>moves this tab to another space</td><td>m for move</td></tr>
+    <tr><td>in the sidebar</td><td><kbd>j</kbd> <kbd>k</kbd> move, <kbd>Enter</kbd> goes there, <kbd>1</kbd> to <kbd>9</kbd> pick a space, <kbd>h</kbd> <kbd>l</kbd> fold and open, <kbd>m</kbd> moves, <kbd>p</kbd> parks, <kbd>x</kbd> closes, <kbd>r</kbd> renames, <kbd>n</kbd> makes a new one, <kbd>Esc</kbd> goes back</td><td>only while you're in it, and always shown on the bottom row</td></tr>
+    <tr><td><kbd>C-a N</kbd> <span class="now">today</span></td><td>keeps its key and order, and now crosses spaces</td><td></td></tr>
+    <tr><td><kbd>M-1</kbd> to <kbd>M-9</kbd> <span class="now">today</span></td><td>pick a tab of the space you're in</td><td></td></tr></table></div></div>
+  <div class="card"><span class="eye">Commands</span><h3>What you and your agents would type</h3>
+    <div class="tw"><table><tr><th>Command</th><th>Today</th><th>Proposed</th></tr>
+    <tr><td><code>ph</code>, <code>ph attach</code></td><td><code>ph</code> attaches to the one screen</td><td>both attach to the space you were last in</td></tr>
+    <tr><td><code>ph attach search</code></td><td>the word after attach is a pane</td><td>attaches to that space. <code>ph attach p3</code> still shows one pane</td></tr>
+    <tr><td><code>ph ls</code></td><td>lists the panes</td><td>lists spaces, their tabs and their panes. In <code>--json</code> each pane also gets a <code>space</code></td></tr>
+    <tr><td><code>ph new --space search claude</code></td><td><code>ph new claude</code> opens a tab at the end</td><td>opens it in that space, and makes the space if there is none. Without <code>--space</code>, a command from a pane opens in that pane's space</td></tr>
+    <tr><td><code>ph mv p7 search</code></td><td>only a raw request, no command</td><td>moves the tab holding p7 to that space</td></tr>
+    <tr><td><code>ph park search</code>, <code>ph close search</code></td><td><code>ph close</code> takes a pane</td><td>parks or closes a whole space</td></tr></table></div>
+<pre>$ <b>ph ls</b>
+checkout                          2 windows
+  1 price-svc   p1  claude  working  4m
+                p2  codex   idle
+                p3  sh
+  2 payments    p4  claude  done     6m   Retries added, 18 tests pass
+search
+  1 stock-sync  p7  claude  blocked  9m   run make migrate?
+ops             parked</pre>
+    <p><b>One clash to settle:</b> a pane can have a name of its own today (<code>ph new -n</code>), so a pane and a space could both be called search. We'd refuse the second one.</p></div>
+  <div class="cards2" style="margin-top:14px">
+    <div class="card"><span class="eye">What agents see</span><h3>Agents</h3><p>An agent still sees every pane's status, and pane names stay unique across spaces, so nothing in its commands breaks when you move a tab. It can look up its own space with <code>ph ls --json</code>. We wouldn't put the space in its environment, because that would be wrong as soon as you moved the tab.</p></div>
+    <div class="card"><span class="eye">What the sidebar costs</span><h3>Room and redraws</h3><p>Open, it takes 34 columns, and folded it takes 6. When it opens beside your panes, every program in view is resized once and draws itself again. When it lies over them, as with <kbd>C-a w</kbd> from the strip, nothing is resized.</p><p>The times change once a minute, and only while a window is attached, so an idle daemon can still sleep.</p></div>
+  </div>
+  <div class="card"><span class="eye">Where each thing in the sidebar comes from</span><h3>What we know today, and what we don't</h3>
+    <div class="tw"><table><tr><th>What it shows</th><th>Where from</th><th></th></tr>
+    <tr><td>state, message, folder, program</td><td>the daemon has them for every pane</td><td><span class="now">today</span></td></tr>
+    <tr><td>how long in that state</td><td>the daemon keeps the order in which agents started waiting, and would have to keep the time too</td><td><span class="new">small</span></td></tr>
+    <tr><td>branch</td><td>read from the folder's git files when the folder changes</td><td><span class="new">small</span></td></tr>
+    <tr><td>model, context, Claude plan limits</td><td>Claude Code gives these numbers only to your statusline script. The script would have to pass them on to us, which is one line that you add yourself, because we don't touch your agent settings</td><td><span class="new">needs you</span></td></tr>
+    <tr><td>Codex context and plan limits</td><td>Codex writes token counts to its session files. We haven't traced where the plan limit comes from</td><td><span class="new">to find out</span></td></tr></table></div></div>
+  <div class="card"><span class="eye">What other tools put there</span><h3>What we take and what we leave</h3>
+    <div class="tw"><table><tr><th>Tool</th><th>What it has</th><th>We take</th><th>We leave</th></tr>
+    <tr><td>cmux</td><td>a vertical list of workspaces with branch, folder and the latest notification, and a separate list of requests you can answer in place</td><td>the agent's own message on the row, and the branch</td><td>answering from the list, for now. Users also report previews that stay after they've been read, so our rows go away with the state that caused them</td></tr>
+    <tr><td>herdr</td><td>a list of spaces and a list of agents, with states rolled up</td><td>counts rolled up per space</td><td>its 2 names for one level, and guessing idle when it doesn't know</td></tr>
+    <tr><td>tuios</td><td>an inbox across all sessions and a key to the oldest item</td><td>oldest first, and one key</td><td>a separate inbox screen, and mail and snoozing in it</td></tr>
+    <tr><td>Zellij</td><td>a popup with an inbox tab and a sessions tab, over one server per session</td><td>putting who waits and what runs in one place</td><td>separate servers, which would stop tabs from moving across</td></tr>
+    <tr><td>tmux</td><td>sessions, and a full-screen tree to choose from</td><td>the <kbd>(</kbd> and <kbd>)</kbd> keys, and the tree with <kbd>h</kbd> <kbd>l</kbd></td><td>a tree that hides your work while you look at it</td></tr></table></div></div>
+  <div class="card"><span class="eye">What we would not build</span><h3>Left out</h3><ul><li>Spaces inside spaces, or a second daemon per space.</li><li>Grouping tabs by project automatically. A tab often holds 2 projects, so it would jump between groups.</li><li>Settings for the width, the order or the boxes of the sidebar.</li><li>Answering an agent from the sidebar. You go to the pane, where you can read what it wants to do. We can look at this again in phase 3.</li><li>The finder in the sidebar. It needs more room, so it stays a popup in phase 2, and it can open what it finds in a space you choose.</li></ul></div>
+</section>
+
+<section id="decide">
+  <h2>Your answers</h2>
+  <p class="lede">We've marked what we'd do. Leave anything open that you'd rather talk about. Your answers stay in this browser.</p>
+  <div class="card"><div id="decs"></div>
+    <div class="dec"><h3>Anything else</h3><textarea data-c="other" aria-label="Anything else" placeholder="The keys, the names, something we missed, something that looks wrong"></textarea></div>
+    <div class="stepbtns"><button id="copy" class="main">Copy my answers</button><button id="clear">Clear all answers</button><span class="muted" id="cnt"></span></div><pre id="out"></pre></div>
+</section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+"use strict";
+/*JS*/
+</script>
+</body>
+</html>

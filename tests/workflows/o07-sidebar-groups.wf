@@ -1,0 +1,72 @@
+# The overview has the panes by project, whichever tab they are in, or by tab. The owner,
+# 2026-12-25: "Let's make projects the default." A project is the repository of the folder
+# that a pane was started in, for a worktree the one it was made from; what was started in
+# none is under one heading at the end (o15). Tab changes to the other. Neither the pane in front nor what is selected moves. It is
+# kept over a restart.
+# Rewritten on 26 December 2026: the list of all panes left the sidebar and is in the overview only (C-a w), so what is said here of it is checked there. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+# 26 December 2026: C-a w opens with the cursor in the search now, so an arrow comes first here, which leads into the list, where
+# letters are keys. The owner, after his first trial: "when i press c-a w, itshould autmoatically be on the search, unlike the sidebar".
+# 26 December 2026: a row begins with the name of the session, and what holds up work is amber. The owner, after his first trial: "first they are red and shoul dbe yellow. I also dont like that the holds up work is long text instead of starting with the session itself". A shell with a name has its program after that.
+ref: own
+term T 140 40
+expect clients=1 tabs=1
+newtab M /bin/sh
+say M mkdir -p shop/.git/worktrees/fix shop/src trees/fix docs/.git; echo "gitdir: $PWD/shop/.git/worktrees/fix" > trees/fix/.git; cd shop/src; $PH_BIN new -n S /bin/sh; exit
+expect@5 tab.2.panes=S tabs=2
+phrun R rename-tab 2 desk
+say S $PH_BIN new -n W -c ../../trees/fix /bin/sh; $PH_BIN new -n D -c ../../docs $PH_FAKE agent; $PH_BIN new -n P -c /usr /bin/sh; echo rea''dy
+expect@5 S.text~="ready" tabs=5
+tab 1
+termkeys T C-a w
+expect view=overview
+# S and W share a heading: one is in a folder of the repository, the other in a worktree of it.
+expect T.row.10~="│ shop " T.row.10~="▾ " T.row.11~="│    S · bash · tab 2 · src" T.row.12~="│    W · bash · tab 3 ← desk · fix" T.row.14~="│ docs " T.row.15~="D · phfake · tab 4 ← desk" T.row.17~="│ misc " T.row.18~="│    P · bash · tab 5 ← desk · usr"
+# A shell that goes to another folder stays where it was started, and says the folder. The owner, 2026-12-25: "I don't
+# like that when you just change the folder of a specific shell it just moves across projects, that's weird."
+say S cd ../../docs
+expect T.row.10~="│ shop " T.row.11~="bash · tab 2 · docs" T.row.12~="tab 3 ← desk" T.row.14~="│ docs " T.row.15~="tab 4 ← desk"
+say S cd ../shop/src
+expect T.row.11~="bash · tab 2 · src"
+# What waits is first in its group, and its group comes before the others (o34). Until 26 December 2026 it moved no group.
+# The features page says of a session that needs him that "it is on top", so that it is not missed.
+say D ask
+expect D.state=blocked T.row.7~="│ docs " T.sgr.10.8~="38;2;251;183;41" T.row.14~="│ shop "
+say D y
+expect D.state=working T.row.10~="│ shop " T.row.14~="│ docs "
+# Tab, and neither the pane in front nor what is selected moves.
+expect list_at=p1
+termkeys T Tab
+expect list_at=p1 focus=p1 active=1 T.row.7~="│ 1 " T.row.10~="│ 2 " T.row.13~="│ 3 fix" T.row.14~="W · bash ← desk" T.row.16~="│ 4 docs" T.screen~="│ 5 usr"
+phrun L set
+expect L.out~="group    tabs"
+termkeys T Down
+expect list_at="heading 2 desk"
+termkeys T j
+expect list_at=S
+termkeys T Tab
+expect list_at=S focus=p1 active=1 T.row.10~="│ shop "
+termkeys T Tab Escape
+crash
+term U 140 40
+termkeys U C-a w
+expect U.row.13~="│ 3 fix"
+termkeys U Escape
+# A project's name finds the panes in it.
+phrun L set group=projects
+termkeys U C-a w / s h o p
+expect U.row.7~="│ shop " U.row.8~="bash" U.row.9~="bash" U.screen!~="│ docs" list_at=S
+# It is a setting like the others.
+termkeys U Escape Escape
+phrun L set group=tabs
+termkeys U C-a S
+termkeys U / g r o u p
+expect list_at=group U.screen~="group       ‹ tabs ›" U.screen~="ph set group=projects"
+termkeys U Enter Enter
+expect U.screen~="group       ‹ projects ›"
+termkeys U Escape
+termkeys U Escape
+expect view=
+phrun L set group=folders
+expect L.code=1 L.err~="group is one of projects, tabs"
+expect unhandled=0

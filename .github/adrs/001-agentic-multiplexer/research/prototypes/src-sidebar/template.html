@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>phactory: does a sidebar earn its place?</title>
+<style>
+/*CSS*/
+</style>
+</head>
+<body>
+<header class="top">
+  <div><h1><span class="ghost">ᗣ</span>Does a sidebar earn its place?</h1>
+  <p>You weren't sure about sidebar against tabs, so we started from what you'd get out of it. There are 6 options you can click and type in, and 6 questions at the end.</p></div>
+  <button class="themebtn" id="themebtn">◐ theme: auto</button>
+</header>
+<nav class="toc"><div id="toc"><a href="#verdict">verdict</a><a href="#needs">what you need</a><a href="#where">where it fits best</a><a href="#try">try the options</a><a href="#all">all at once</a><a href="#compare">scores</a><a href="#popup">quick prompt</a><a href="#decide">your answers</a>
+  <span class="seg" data-look="glow"><b>glow</b><button data-v="0">off</button><button data-v="1">on</button></span><span class="seg" data-look="motion"><b>motion</b><button data-v="0">off</button><button data-v="1">on</button></span></div></nav>
+<main>
+<section id="verdict" class="verdict">
+  <h2>We wouldn't build a sidebar now</h2>
+  <p>What you're missing today is words. You can see that 3 agents are blocked, but you have to visit 3 tabs to read what they want. We'd put those words in the bottom row you already have: it names the agent that has waited longest, says what it asks and for how long. <kbd>C-a w</kbd> raises a list of everyone from that row, and the tabs and pane titles get better at saying who they are. This is option E, and it takes no columns.</p>
+  <p>We found one thing that only a sidebar gives you, which is reading what many agents are doing all day without pressing a key. If you turn out to want that on a wide monitor, we'd build your version (B), where the tabs move into the sidebar, because it's the only one that shows nothing twice.</p>
+  <p class="small">Everything in the drawings is made up. <span class="now">today</span> is what <code>ph</code> does now, and <span class="new">proposed</span> is only drawn.</p>
+</section>
+
+<section id="needs">
+  <h2>What you need to know or do</h2>
+  <p class="lede">We took these from what you've told us, and from playing through 3 panes, 9 tabs and 22 panes with several agents blocked, and coming back after an hour.</p>
+  <div class="card"><div class="tw"><table class="wrapcell"><tr><th>You want to</th><th>Today</th><th>What that costs you</th></tr>
+  <tr><td><b>Notice that somebody waits</b></td><td>Good inside <code>ph</code>. The tab has an amber mark and the bottom right has a count.</td><td>In another app you see nothing. No option here changes that, and the banners of phase 3 are for it.</td></tr>
+  <tr><td><b>Read what each one wants, and pick who's first</b></td><td>Bad. The question is only on the pane's own border, in its own tab.</td><td>One tab visit per agent, and you only find out there if it was urgent. This is the biggest gap.</td></tr>
+  <tr><td><b>Get there, answer and go on</b></td><td>Half. <kbd>C-a N</kbd> takes you to the oldest, but with 3 waiting it goes back and forth between 2 of them.</td><td>The third one stays blocked until you spot its mark yourself.</td></tr>
+  <tr><td><b>Catch up after an hour away</b></td><td>Finished agents keep their mark until you've looked. You don't see when they finished or in which order.</td><td>With 7 that need you, it's 7 visits.</td></tr>
+  <tr><td><b>Find a pane or tab among many</b></td><td>By number, or by reading tab names. At 120 columns 9 short names just fit, and any tab after that is off the edge.</td><td>A few tab switches, and a tab you can't see could be blocked.</td></tr>
+  <tr><td><b>See what working agents do</b></td><td>Only that they're working.</td><td>A visit, but it's rarely urgent.</td></tr>
+  <tr><td><b>Know what the panes in front are about</b></td><td>State, program and folder. 2 agents in one folder look the same.</td><td>You read the pane to remember which one it was.</td></tr>
+  <tr><td><b>Have the shortcuts on screen</b></td><td>The bottom row has them, but without <kbd>C-a N</kbd>.</td><td>You have to remember the most useful one.</td></tr>
+  <tr><td><b>See your usage</b></td><td>You have it on the agent's own last line, at the bottom of its pane.</td><td>Nothing. We leave it out of all the options.</td></tr></table></div></div>
+</section>
+
+<section id="where">
+  <h2>Where each of them fits best</h2>
+  <p class="lede">For each need we asked which part of the screen answers it with the least effort.</p>
+  <div class="card"><div class="tw"><table class="wrapcell"><tr><th>Need</th><th>Tab row</th><th>Pane title</th><th>Bottom row</th><th>List on a key</th><th>Sidebar</th></tr>
+  <tr><td>Notice that somebody waits</td><td class="y">yes, mark and time</td><td class="n">only in this tab</td><td class="y">yes</td><td class="n">you have to press it</td><td>yes, a third time</td></tr>
+  <tr><td>Read what each wants</td><td class="n">no room</td><td class="n">only in this tab</td><td class="y">yes, for the oldest</td><td class="y">yes, for all, in full</td><td>yes for all, but cut at 25 to 30 letters</td></tr>
+  <tr><td>Get there and go on</td><td>click or number</td><td class="n">no</td><td class="y"><kbd>C-a N</kbd> beside the name</td><td class="y">pick anyone</td><td>pick anyone</td></tr>
+  <tr><td>Catch up after an hour</td><td class="n">marks only</td><td class="n">no</td><td class="n">one at a time</td><td class="y">yes, with times and the last rows of each</td><td>yes, without the last rows</td></tr>
+  <tr><td>Find a pane or tab</td><td>up to about 9</td><td class="n">no</td><td class="n">no</td><td class="y">type part of its name</td><td>by reading</td></tr>
+  <tr><td>What the panes in front are about</td><td class="n">no</td><td class="y">yes</td><td class="n">no</td><td class="n">no</td><td class="n">far from the pane</td></tr>
+  <tr><td>What working agents do, when you ask</td><td class="n">no</td><td class="n">only in this tab</td><td class="n">no</td><td class="y">yes</td><td>yes</td></tr>
+  <tr><td>What working agents do, all day, without a key</td><td class="n">no</td><td class="n">no</td><td class="n">no</td><td class="n">no</td><td class="only">only here</td></tr></table></div>
+  <p>So a sidebar is the only answer to the last one. It's a real wish if you like to watch the factory run, but no agent is stuck because of it. And only Claude tells us what it's doing. Codex sends its state without words, so its rows would stay empty.</p></div>
+  <div class="cards2" style="margin-top:14px">
+    <div class="card"><h3>What the columns cost</h3><p>These are the text columns of 2 panes side by side:</p><div class="tw"><table id="widths"></table></div><p>In the narrow window both panes end up below 50 columns, where code and diffs wrap a lot. In the wide one you'd hardly notice.</p></div>
+    <div class="card"><h3>What we saw in other tools</h3><p>herdr, cmux, tuios and workmux all have one, and tmux added a side status line in 3.9. The issues we read are mostly about upkeep: a cmux user measured 65 to 101% of a CPU with the sidebar open and 4 to 12% with it hidden (<a href="https://github.com/manaflow-ai/cmux/issues/2487">#2487</a>), and its message stays after you've dealt with it (<a href="https://github.com/manaflow-ai/cmux/issues/26639">#26639</a>).</p><p>You aren't alone on the compact strip either. herdr has had 3 bugs on marks being cut off or numbers repeating in it (<a href="https://github.com/herdrdev/herdr/issues/1072">#1072</a>, <a href="https://github.com/herdrdev/herdr/issues/1344">#1344</a>, <a href="https://github.com/herdrdev/herdr/issues/3458">#3458</a>), and a user asked for a key that hides it completely (<a href="https://github.com/herdrdev/herdr/issues/4117">#4117</a>). None of the options here has a strip.</p></div>
+  </div>
+</section>
+
+<section id="try">
+  <h2>Try the options</h2>
+  <p class="lede">Click the terminal and use your keys, or use the buttons under it. Try "several blocked at once" with 22 panes, and then switch between the options. All of them except today have the same better tabs and pane titles, so what differs is where you read about the others.</p>
+  <div class="optbar" id="optbar"></div>
+  <div class="ctl" id="ctl"></div>
+  <div class="stage" id="mainstage"></div>
+  <div class="keys" id="keys"></div>
+  <div class="card" style="margin-top:14px"><div class="info" id="info"></div></div>
+  <p class="muted" style="font-size:13.5px">Press <kbd>Enter</kbd> in a blocked pane to say yes. The light round the pane, under the tabs and on amber marks isn't built yet. It needs the Ghostty shader, and in other terminals you'd get the same cells without it.</p>
+</section>
+
+<section id="all">
+  <h2>All of them at once</h2>
+  <p class="lede">4 agents are blocked in each. Click one to open it above.</p>
+  <div class="ctl" id="sheetctl"></div>
+  <div class="sheet" id="sheet"></div>
+</section>
+
+<section id="compare">
+  <h2>Scores</h2>
+  <p class="lede">We gave each option 0 to 3 for each need. The last 3 rows are what an option costs you, so more dots there means that it costs less. The scores are our judgement and nobody has used any of this yet, so tell us where you disagree.</p>
+  <div class="card"><div class="tw"><table class="score" id="score"></table></div>
+  <p>E comes first, and it stays first when we leave out any one row. A is close behind because E is A with one more row of text, and that row gives you the oldest question without a key. Among the sidebars B and C are ahead of D, which spends its columns on where things are and not on what they want.</p></div>
+  <div class="cards2" style="margin-top:14px">
+    <div class="card"><h3>What we'd build, in this order</h3><ol class="plain">
+      <li><b>The bottom row that speaks,</b> with <kbd>C-a N</kbd> going round everyone who waits. The daemon already has the words, and only has to remember since when.</li>
+      <li><b>Tabs and pane titles.</b> Names that stay, the time on a waiting tab, and tabs that shrink before they fall off the edge.</li>
+      <li><b>The list on <kbd>C-a w</kbd>,</b> with the last rows of the pane you're on. That also covers Codex, which doesn't say what it wants.</li>
+      <li><b>The quick prompt,</b> which can use the same popup drawing.</li></ol><p>The first 2 are small changes to rows we already draw.</p></div>
+    <div class="card"><h3>What we wouldn't build</h3><ul><li>A compact strip, in any form.</li><li>D, because it repeats the tabs, and the detail in it is already on the agent's own last line.</li><li>F, because it covers your work by itself.</li><li>A panel on the right for the agent you're in. You're already looking at that agent.</li><li>Answering from the list. You go to the pane, where you can read all of it.</li></ul></div>
+    <div class="card"><h3>What would change our mind</h3><ul><li>You open the list many times a day, read it and close it without going anywhere. Then you want it in view, and we'd build B for windows of 180 columns or more.</li><li>You keep <code>ph</code> on a second monitor only to watch it.</li><li>You usually have more than 12 tabs, so the names don't fit on one row.</li><li>Codex starts to say what it's doing, which would make C worth more.</li></ul></div>
+    <div class="card"><h3>What this leaves for spaces</h3><p>With E the right end of the tab row is free, and the list can get one more heading per space. With B they'd go above the tabs. Neither needs anything from us now.</p></div>
+  </div>
+</section>
+
+<section id="popup">
+  <h2>The quick prompt</h2>
+  <p class="lede">This one has nothing to do with the sidebar. You write the prompt first, and you pick the place when you run it.</p>
+  <div class="scene"><div class="stage" id="popstage"></div><div><ol class="steps" id="steps"></ol><div class="stepbtns"><button id="prev">Back</button><button id="next" class="main">Next</button><span class="muted" id="stepn"></span></div></div></div>
+  <div class="card" style="margin-top:14px"><p><b>One thing about the key.</b> You asked for <kbd>C-t</kbd>, so that's what we drew, but programs in your panes would no longer get it. Claude Code uses it for its task list, and fzf uses it in the shell. <kbd>C-a t</kbd> is free if you'd miss those.</p>
+  <p><b>Left for later:</b> picking another project in the popup (that needs the finder of phase 2), choosing Codex or a model, and a list of old throwaways.</p></div>
+</section>
+
+<section id="decide">
+  <h2>Your answers</h2>
+  <p class="lede">We've marked what we'd do. Leave anything open that you'd rather talk about. Your answers stay in this browser.</p>
+  <div class="card"><div id="decs"></div>
+    <div class="dec"><h3>Anything else</h3><textarea data-c="other" aria-label="Anything else" placeholder="Something we missed, something that looks wrong, the key for the quick prompt"></textarea></div>
+    <div class="stepbtns"><button id="copy" class="main">Copy my answers</button><button id="clear">Clear all answers</button><span class="muted" id="cnt"></span></div><pre id="out"></pre></div>
+</section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+"use strict";
+/*JS*/
+</script>
+</body>
+</html>

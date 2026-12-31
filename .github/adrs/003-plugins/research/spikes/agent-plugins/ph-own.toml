@@ -1,0 +1,16 @@
+# The same ph part in a manifest of ph's own, for comparison. Nothing reads this file.
+name = "todo"
+version = "0.1.0"
+description = "Counts the TODO lines of a folder."
+
+[command.todo]
+run = ["./bin/todo", "list"]
+
+[pane.list]
+title = "TODO"
+run = ["./bin/todo", "watch"]
+
+[sidebar.count]
+label = "TODO"
+count = ["./bin/todo", "count"]
+opens = "list"

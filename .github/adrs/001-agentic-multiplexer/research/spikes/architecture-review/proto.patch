@@ -1,0 +1,287 @@
+diff --color -ru a/core.rs b/core.rs
+--- a/core.rs	2026-12-22 07:53:39
++++ b/core.rs	2026-12-22 08:00:25
+@@ -205,6 +205,8 @@
+     /// failed (the agent's binary briefly missing during an update) is
+     /// tried again at the next restore instead of being forgotten.
+     resuming: bool,
++    /// What runs in front, as last looked up, until the pane prints again.
++    fg: Option<Fg>,
+     /// When to look again at the pane's processes (after output settles).
+     learn_due: Option<Instant>,
+ }
+@@ -311,6 +313,15 @@
+     title: String,
+ }
+ 
++/// The program in front, the folder it is in, and the known agent in its
++/// job (its pid and which one).
++#[derive(Clone, PartialEq, Default)]
++struct Fg {
++    prog: String,
++    cwd: String,
++    agent: Option<(i32, &'static str)>,
++}
++
+ /// What a held left button is doing.
+ #[derive(Clone, Copy)]
+ enum Drag {
+@@ -391,6 +402,8 @@
+     term_focus: bool,
+     /// Something may look different: draw for the clients.
+     dirty: bool,
++    /// When the last frame was drawn: the next waits FRAME after it.
++    drawn: Option<Instant>,
+     /// The client whose typing is being handled, for C-a d.
+     from: Option<u64>,
+     /// Resize keys repeat without the prefix until this time, as tmux's -r.
+@@ -448,6 +461,7 @@
+             ui: Vec::new(),
+             term_focus: true,
+             dirty: false,
++            drawn: None,
+             from: None,
+             repeat: None,
+             tab_spans: Vec::new(),
+@@ -624,6 +638,9 @@
+         if self.shutting.is_some() || !self.dying.is_empty() || self.dec.pending() || (behind && self.dirty) {
+             due = Some(due.map_or(now + Duration::from_millis(20), |d| d.min(now + Duration::from_millis(20))));
+         }
++        if let Some(t) = self.drawn.filter(|_| self.dirty && !self.ui.is_empty()) {
++            due = Some(due.map_or(t + FRAME, |d| d.min(t + FRAME)));
++        }
+         due.map(|d| d.saturating_duration_since(now).max(Duration::from_millis(1)))
+     }
+ 
+@@ -702,6 +719,7 @@
+             p.term.vt_write(&b);
+             p.keep_view();
+             p.cache = None;
++            p.fg = None;
+             p.learn_due.get_or_insert(Instant::now() + LEARN_AFTER);
+             self.dirty = true;
+             if let Some(n) = cursor_shape(&b) {
+@@ -1164,6 +1182,7 @@
+                 here: String::new(),
+                 agent: None,
+                 resuming: false,
++                fg: None,
+                 learn_due: None,
+             },
+         );
+@@ -1216,6 +1235,7 @@
+         } else {
+             let p = self.panes.get_mut(&id).expect("pane exists");
+             p.exit = status;
++            p.fg = None;
+             p.pid = 0;
+             self.set_status(id, "error", "", "");
+         }
+@@ -1675,7 +1695,7 @@
+ 
+     /// The folder the focused pane's program is in now (not where it started).
+     fn here(&self) -> String {
+-        self.focus().and_then(|id| self.panes.get(&id)).map(|p| self.fg_info(p).1).unwrap_or_default()
++        self.focus().and_then(|id| self.panes.get(&id)).map(|p| self.fg_info(p).cwd).unwrap_or_default()
+     }
+ 
+     fn binding(&mut self, e: &Ev) {
+@@ -1858,7 +1878,7 @@
+             }
+             return;
+         }
+-        let Some(p) = self.panes.get(&id).filter(|p| p.exit.is_empty()) else { return };
++        let Some(p) = self.panes.get(&id).filter(|p| p.exit.is_empty() && r.w > 0 && r.h > 0) else { return };
+         let t = &p.term;
+         if t.mouse_tracking().unwrap_or(false) {
+             let any = t.mode(Mode::MOUSE_ANY).unwrap_or(false);
+@@ -1939,18 +1959,19 @@
+     /// The program in front in a pane (an agent's name if one is anywhere
+     /// in the foreground job, else the job leader's, without `.exe`) and the
+     /// folder it is in now.
+-    fn fg_info(&self, p: &Pane) -> (String, String) {
++    fn fg_info(&self, p: &Pane) -> Fg {
+         let pid = if p.pid > 0 { pty::foreground(p.master.as_raw_fd()).unwrap_or(p.pid) } else { 0 };
+         let mut name = if pid > 0 { pty::name(pid) } else { String::new() };
+         if name.is_empty() {
+             name = p.argv.first().map(|a| a.rsplit('/').next().unwrap_or(a).to_string()).unwrap_or_default();
+         }
+-        if let Some((_, a)) = self.fg_agent(p) {
++        let agent = self.fg_agent(p);
++        if let Some((_, a)) = agent {
+             name = a.into();
+         }
+-        let name = name.strip_suffix(".exe").unwrap_or(&name).to_string();
++        let prog = name.strip_suffix(".exe").unwrap_or(&name).to_string();
+         let cwd = (pid > 0).then(|| pty::cwd(pid)).flatten().unwrap_or_else(|| p.cwd.clone());
+-        (name, cwd)
++        Fg { prog, cwd, agent }
+     }
+ 
+     /// Every process of the pane's foreground job, with its name.
+@@ -1988,11 +2009,13 @@
+     fn learn(&mut self, id: PaneId) {
+         let Some(p) = self.panes.get(&id) else { return };
+         let conf = std::path::Path::new(&self.cfg.state_path).with_file_name("resume.conf");
+-        let found = if p.exit.is_empty() { Some((self.fg_info(p).1, self.fg_agent(p).and_then(|(pid, k)| agents::find(pid, k, &conf.to_string_lossy())))) } else { None };
++        let found = if p.exit.is_empty() { Some(self.fg_info(p)).map(|f| (f.agent.and_then(|(pid, k)| agents::find(pid, k, &conf.to_string_lossy())), f)) } else { None };
+         let Some(p) = self.panes.get_mut(&id) else { return };
+         p.learn_due = None;
+-        if let Some((here, agent)) = found {
+-            p.here = here;
++        if let Some((agent, fg)) = found {
++            p.here = fg.cwd.clone();
++            self.dirty |= p.fg.as_ref() != Some(&fg);
++            p.fg = Some(fg);
+             if agent.is_some() || !p.resuming {
+                 p.resuming = false;
+                 p.agent = agent;
+@@ -2004,7 +2027,7 @@
+     /// The state the owner sees for a pane (ADR-003). Done becomes idle
+     /// once seen. With no report, a known agent is "unknown" (never idle)
+     /// and anything else, a shell or an editor, is "none": no mark at all.
+-    fn shown(&self, p: &Pane) -> &'static str {
++    fn shown(p: &Pane, fg: &Fg) -> &'static str {
+         match p.state.as_str() {
+             "blocked" => "blocked",
+             "error" => "error",
+@@ -2012,7 +2035,7 @@
+             "idle" => "idle",
+             "done" if p.unseen => "done",
+             "done" => "idle",
+-            _ if self.fg_agent(p).is_some() => "unknown",
++            _ if fg.agent.is_some() => "unknown",
+             _ => "none",
+         }
+     }
+@@ -2029,6 +2052,12 @@
+     /// A client still busy with earlier frames is skipped and gets one
+     /// fresh frame when it catches up.
+     fn render(&mut self) {
++        // The first change after a pause is drawn at once; under a flood
++        // frames come at most every FRAME, so output is not held up by
++        // drawing screens nobody can see.
++        if self.drawn.is_some_and(|t| t.elapsed() < FRAME) {
++            return;
++        }
+         let bell = std::mem::take(&mut self.bell);
+         // Copied text goes to the clipboard of the machine the owner sits
+         // at, through his terminal (OSC 52), which also works over ssh where
+@@ -2057,6 +2086,12 @@
+         if ready.is_empty() {
+             return;
+         }
++        let stale: Vec<(PaneId, Fg)> = self.panes.values().filter(|p| p.fg.is_none()).map(|p| (p.id, self.fg_info(p))).collect();
++        for (id, fg) in stale {
++            if let Some(p) = self.panes.get_mut(&id) {
++                p.fg = Some(fg);
++            }
++        }
+         if let Some(t) = self.tabs.get(self.cur) {
+             let mut ids = Vec::new();
+             t.root.leaves(&mut ids);
+@@ -2096,6 +2131,9 @@
+             if !cl.sub.push(&frame(b'O', &bytes)) {
+                 dropped.push(cl.sub.id);
+             }
++            // Only a frame with something in it counts: a key makes an empty
++            // one before its echo comes, and must not hold the echo back.
++            self.drawn = Some(Instant::now());
+             cl.prev = g.clone();
+             cl.cursor = Some(Cursor { ..*c });
+         }
+@@ -2106,17 +2144,18 @@
+         let (cols, rows) = (self.ui_cols, self.ui_rows);
+         let mut g = draw::grid(cols, rows);
+         let mut tabs = Vec::new();
++        let none = Fg::default();
+         let mut counts = [("blocked", 0), ("error", 0), ("done", 0)];
+         for (ti, t) in self.tabs.iter().enumerate() {
+             let mut ids = Vec::new();
+             t.root.leaves(&mut ids);
+-            let marks: Vec<&'static str> = ids.iter().filter_map(|id| self.panes.get(id)).map(|p| self.shown(p)).collect();
++            let marks: Vec<&'static str> = ids.iter().filter_map(|id| self.panes.get(id)).map(|p| Self::shown(p, p.fg.as_ref().unwrap_or(&none))).collect();
+             for m in &marks {
+                 if let Some(c) = counts.iter_mut().find(|c| c.0 == *m) {
+                     c.1 += 1;
+                 }
+             }
+-            let name = if t.name.is_empty() { self.panes.get(&t.active).map(|p| folder_name(&self.fg_info(p).1)).unwrap_or_default() } else { t.name.clone() };
++            let name = if t.name.is_empty() { self.panes.get(&t.active).map(|p| folder_name(&p.fg.as_ref().unwrap_or(&none).cwd)).unwrap_or_default() } else { t.name.clone() };
+             tabs.push(draw::TabView { name, marks, active: ti == self.cur, zoom: t.zoom.is_some() });
+         }
+         self.tab_title = tabs.iter().find(|t| t.active).map(|t| t.name.clone()).unwrap_or_default();
+@@ -2147,9 +2186,9 @@
+                         prompt = Some((d.to_string(), format!("{q}_")));
+                     }
+                 }
+-                let (prog, cwd) = self.fg_info(p);
+-                let folder = folder_name(&cwd);
+-                let state = self.shown(p);
++                let fg = p.fg.as_ref().unwrap_or(&none);
++                let (prog, folder) = (fg.prog.clone(), folder_name(&fg.cwd));
++                let state = Self::shown(p, fg);
+                 let msg = if state == "blocked" && !p.kind.is_empty() {
+                     if p.msg.is_empty() { p.kind.clone() } else { format!("{}: {}", p.kind, p.msg) }
+                 } else {
+@@ -2226,11 +2265,11 @@
+                 if rank_old(m) > rank_old(mark) {
+                     mark = m;
+                 }
+-                let shown = self.shown(p);
++                let fg = self.fg_info(p);
++                let shown = Self::shown(p, &fg);
+                 if draw::rank(shown) > draw::rank(roll) {
+                     roll = shown;
+                 }
+-                let (prog, cwd) = self.fg_info(p);
+                 let title = String::from_utf8_lossy(p.term.title().unwrap_or(b"")).into_owned();
+                 let mut v = json!({
+                     "name": p.name, "x": r.x, "y": r.y, "w": r.w, "h": r.h,
+@@ -2240,7 +2279,7 @@
+                     "cursor": format!("{},{}", p.term.cursor_x().unwrap_or(0), p.term.cursor_y().unwrap_or(0)),
+                     "argv": p.argv, "pid": p.pid, "exit": p.exit, "mode": if p.copy.is_some() { "copy" } else { "" },
+                     "scroll": p.back().map(|(n, of)| format!("{n}/{of}")).unwrap_or_default(),
+-                    "shown": shown, "prog": prog, "cwd": cwd, "msg": p.msg,
++                    "shown": shown, "prog": fg.prog, "cwd": fg.cwd, "msg": p.msg,
+                     "session": p.agent.as_ref().map(|a| a.id.clone()).unwrap_or_default(),
+                 });
+                 if check_redraw {
+@@ -2248,7 +2287,7 @@
+                 }
+                 panes.push(v);
+             }
+-            let name = if t.name.is_empty() { self.panes.get(&t.active).map(|p| folder_name(&self.fg_info(p).1)).unwrap_or_default() } else { t.name.clone() };
++            let name = if t.name.is_empty() { self.panes.get(&t.active).map(|p| folder_name(&self.fg_info(p).cwd)).unwrap_or_default() } else { t.name.clone() };
+             let zoom = t.zoom.and_then(|z| self.panes.get(&z)).map(|p| p.name.clone()).unwrap_or_default();
+             tabs.push(json!({"active": ti == self.cur, "mark": mark, "shown": roll, "name": name, "panes": panes, "zoom": zoom}));
+         }
+@@ -2474,6 +2513,8 @@
+ const RESIZE_STEP: i32 = 5;
+ /// How long after a pane's output we look at its processes again.
+ const LEARN_AFTER: Duration = Duration::from_secs(1);
++/// The shortest time between two frames.
++const FRAME: Duration = Duration::from_millis(8);
+ const REPEAT_TIME: Duration = Duration::from_millis(600);
+ /// Two clicks closer than this, on the same cell, are a double click.
+ const CLICK_TIME: Duration = Duration::from_millis(400);
+diff --color -ru a/pty.rs b/pty.rs
+--- a/pty.rs	2026-12-22 07:53:39
++++ b/pty.rs	2026-12-22 08:00:25
+@@ -44,9 +44,15 @@
+         cmd.env(k, v);
+     }
+     cmd.stdin(Stdio::from(slave.try_clone()?)).stdout(Stdio::from(slave.try_clone()?)).stderr(Stdio::from(slave));
+-    // SAFETY: the closure only calls async-signal-safe functions (setsid, ioctl).
++    // SAFETY: the closure only calls async-signal-safe functions (sigprocmask, setsid, ioctl).
+     unsafe {
+         cmd.pre_exec(|| {
++            // The daemon blocks its stop signals for its signal thread, and
++            // std hands our mask to the child: clear it, or Ctrl-C and a
++            // hangup never reach the program.
++            let mut none: libc::sigset_t = std::mem::zeroed();
++            libc::sigemptyset(&mut none);
++            libc::sigprocmask(libc::SIG_SETMASK, &none, std::ptr::null_mut());
+             // New session, and the pty (now fd 0) as its controlling terminal.
+             if libc::setsid() < 0 || libc::ioctl(0, libc::TIOCSCTTY as _, 0) < 0 {
+                 return Err(io::Error::last_os_error());

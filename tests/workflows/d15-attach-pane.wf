@@ -1,0 +1,16 @@
+# "Attach to one pane" (ADR-002): the pane's own screen with no chrome,
+# typing goes to that pane even when another one is focused, and C-a d
+# leaves it running.
+ref: own
+size 100 30
+attach
+newtab A
+say A echo first
+split A h B
+expect focus=B
+term P 100 30 attach A
+expect P.screen~="first" P.row.0!~=" 1 " P.screen!~="╭"
+termkeys P e c h o Space v i a Space p Enter
+expect A.text~="via p" B.text!~="via p" focus=B
+termkeys P C-a d
+expect P.alive=false P.code=0 A.text~="via p" tabs=1

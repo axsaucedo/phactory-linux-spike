@@ -1,0 +1,22 @@
+# ph kill-server ends a run for good, unlike a restart: the next ph does not start it
+# again. The automation itself stays, and is due as before.
+ref: own
+write now "2026-12-24 15:30"
+term T 120 40 @own
+expect@5 T.alive=true
+phrun A @own auto add cmd --when "daily 07:00" --cmd "$PH_FAKE agent"
+phrun R @own auto run cmd
+expect R.code=0 R.out=cmd-20261224-1530
+phrun K @own kill-server
+expect K.code=0 T.alive=false
+term U 120 40 @own
+expect@5 U.alive=true
+phrun G @own auto log cmd
+expect G.out~="failed" G.out~="ph was stopped with ph kill-server" G.out!~="running" G.out!~="1530-2"
+phrun L @own auto
+expect L.out~="every day at 07:00" L.out~="2026-12-25 07:00"
+expect U.screen!~="2 auto"
+write now "2026-12-25 07:00"
+expect@10 U.screen~="2 auto"
+phrun G @own auto log cmd
+expect G.out~="cmd-20261225-0700"

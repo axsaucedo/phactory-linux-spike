@@ -1,0 +1,22 @@
+# Hold-out, feature 1.
+ref: own
+size 120 40
+attach
+newtab A
+split A h B
+# C is started with a program: since 2026-12-22 only such a pane stays after a
+# signal or a non-zero exit; a pane opened without one closes on any exit.
+split B v C fake sh
+focus B
+expect B.pid>=1 C.pid>=1
+say B exit 0
+expect focus=C tab.1.panes=A,C
+gone B
+newtab D
+say C selfkill 15
+expect C.exit=sig15 C.unseen=true tab.1.mark=error
+gone C
+keys C-a N
+expect focus=C C.unseen=false active=1
+keys C-a x
+expect focus=A tab.1.panes=A

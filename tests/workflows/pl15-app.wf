@@ -1,0 +1,16 @@
+# An agent that ph does not know is listed by the name it gives itself in its report (OSC 7501, app), and not by that of
+# the program that runs it. Once it is gone, so is the name. One that ph knows keeps its own.
+ref: own
+write mine.sh "printf '\033]7501;state=working:app=my-agent\033\\\\'; read -r _; printf '\033]7501;state=blocked:kind=question\033\\\\'; read -r _; printf '\033]7501;state=clear\033\\\\'; exec cat"
+newtab A /bin/sh mine.sh
+expect A.state=working
+phrun L ls
+expect L.out~="my-agent     working"
+type A "\r"
+expect A.state=blocked
+phrun J ls --json
+expect J.out~="\"program\":\"my-agent\""
+type A "\r"
+expect A.state=none
+phrun L ls
+expect L.out!~="my-agent" L.out~="cat"

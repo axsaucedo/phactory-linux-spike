@@ -1,0 +1,75 @@
+# The sidebar's width is set as a pane's is: with the mouse on its edge, which is its
+# line or that of the pane beside it, and with the resize keys while it has the keys.
+# There it is the only size, so up and down do nothing, and only h and l repeat: j and
+# k go on in the list. A pane with none beside it moves the same edge. From 20 columns
+# to 64, and at most half of the window. It is the setting `width`, so it is kept.
+# Rewritten on 26 December 2026: with no pane in the sidebar, C-a m is on the first row that waits, or on the search when none does. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+# 26 December 2026: the sidebar says which of its two lists it has, what waits or the tabs, and not `overview`. The owner, after his first trial: "that's what the tab can do for toggling".
+# 27 December 2026: one group, "needs you", the newest at the top. The owner, of a second one: "later sounds uselss tho. no? Either it needs me or i've dismissed it."
+ref: own
+term T 140 40
+split p1 h A /bin/sh
+phrun L set sidebar=on
+expect side=34 focus=A p1.size=51x36 A.size=51x36
+# By its own line, and by that of p1. The focus stays, and the panes share the rest.
+termraw T "\x1b[<0;34;10M\x1b[<32;44;10M"
+expect side=44 p1.size=46x36
+termraw T "\x1b[<32;50;12M\x1b[<0;50;12m"
+expect side=50 focus=A side_at= p1.size=43x36 A.size=43x36
+termraw T "\x1b[<0;51;10M\x1b[<32;41;10M\x1b[<0;41;10m"
+expect side=40 focus=A
+# Its limits: 20 and 64.
+termraw T "\x1b[<0;40;10M\x1b[<32;3;10M"
+expect side=20
+termraw T "\x1b[<32;130;10M\x1b[<0;130;10m"
+expect side=64 T.row.1~="╭─ waiting ─"
+# On the line between the panes the divider moves, and a click on a row of the list still goes there.
+phrun L set width=34
+termraw T "\x1b[<0;87;10M\x1b[<32;97;10M\x1b[<0;97;10m"
+expect side=34 p1.size=61x36 A.size=41x36
+newtab C fake agent
+say C ask
+tab 1
+focus p1
+expect C.state=blocked T.row.7~="NEEDS YOU"
+termraw T "\x1b[<0;10;9M\x1b[<0;10;9m"
+expect focus=C side=34
+say C y
+kill C
+focus A
+expect T.row.8~="Nothing waits"
+# The keys, in it: C-a once and then again without it.
+# The keys that repeat are sent with the one before them: they repeat for 0.6 s, and
+# a step in between can take longer than that on a loaded machine.
+termkeys T C-a m C-a Right l l h
+expect side=44 side_at=search
+termkeys T C-a l j
+expect side=49 side_at=new
+termkeys T C-a Up C-a j
+expect side=49 side_at=new p1.text!~="l"
+advance 700
+# Later h is no key there, and does nothing.
+termkeys T h
+expect side=49 side_at=new
+# From a pane the keys move the divider beside it; alone in its tab, this edge.
+termkeys T Escape C-a Right
+expect side=49 side_at=
+newtab B /bin/sh
+termkeys T C-a Left h
+expect side=39 B.size=99x36
+crash
+expect side=39
+# Half of a narrower window, and what was set again in a wide one.
+phrun L set width=64
+expect L.code=0 side=64 L.out="width=64"
+phrun L set
+expect L.out~="width    64 " L.out~="20 to 64"
+term U 112 40
+expect side=56 cols=112
+termsize U 140 40
+expect side=64
+phrun L set width=19
+expect L.code=1 L.err~="width is a number from 20 to 64" side=64
+phrun L set width=wide
+expect L.code=1 side=64

@@ -1,0 +1,33 @@
+# ph send types text and presses keys: --key as often as he likes, in their order,
+# after the text, and --enter last. A key ph does not know is said before anything
+# is typed. After -- all of it is text. ph copied is what was copied last.
+ref: own
+term T 100 30
+newtab K fake keylog
+expect K.text~="keys ready"
+phrun A send K --key Up --key C-c --key S-Tab
+expect A.code=0 K.text~="\\x1b[A" K.text~="\\x1b[99;5u" K.text~="\\x1b[9;2u"
+phrun B send K never --key Nope
+expect B.code=1 B.err~="no key \"Nope\"" K.text!~="never"
+phrun C send K -- one --key --enter
+expect C.code=0 K.text~="one --key --enter"
+phrun D send K
+expect D.code=1 D.err~="usage: ph send <pane>"
+newtab S /bin/sh
+# A shell that is still starting shows what is typed too, but a Ctrl-C then may be lost.
+expect S.text~="$"
+phrun E send S "echo ru''ns; sleep 100" --enter
+expect@5 S.text~="\nruns"
+phrun F send S --key C-c
+expect F.code=0 S.text~="^C"
+phrun G send S "echo two; echo three" --key Left --key Backspace --enter
+expect S.text~="two\nthre"
+phrun H copied
+expect H.code=1 H.err~="ph: nothing was copied in ph yet"
+termkeys T C-a [ g g V y
+phrun I copied
+expect I.code=0 I.out~="sleep 100"
+phrun J copied --json
+expect J.out~="{\"text\":\""
+phrun L read S --json
+expect L.code=0 L.out~="{\"text\":\"" L.out~="thre"

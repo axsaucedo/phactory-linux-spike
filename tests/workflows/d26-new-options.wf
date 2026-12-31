@@ -1,0 +1,18 @@
+# ph new's own options end at the first word that is not one of them, or at
+# --. What follows is the program's, whatever it looks like. A folder given
+# with -c is meant from where the command was typed.
+ref: own
+size 120 40
+newtab A
+phrun N new -n one /bin/sh -c "echo script-ran; exec cat"
+expect N.code=0 N.out=one one.text="script-ran"
+phrun J new -n two /bin/echo -c -n --json
+expect J.code=0 J.out=two
+phrun K new --json -n three -c /usr -- /bin/sh -c "echo in $(pwd) -n; exec cat"
+expect K.code=0 K.out~="\"text\":\"three\"" three.text="in /usr -n" three.cwd=/usr
+phrun D new -n four -c . /bin/sh -c "exec cat"
+expect D.code=0 four.cwd~="d26-new-options" tab.4.name~="d26-new-options"
+phrun E new -n
+expect E.code=1 E.err~="-n needs"
+phrun F new -c /no/such/folder
+expect F.code=1

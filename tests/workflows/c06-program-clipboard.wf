@@ -1,0 +1,23 @@
+# A program in a pane that writes to the clipboard (OSC 52), as an editor or
+# an agent does, reaches the owner's clipboard through his terminal, whichever
+# pane it is in. It does not change ph's own copy buffer. A program that asks
+# what is on the clipboard is not told.
+ref: own
+term T 100 20
+expect clients=1 tabs=1
+say p1 echo from copy mode
+expect p1.text~="\nfrom copy mode"
+termkeys T C-a [ k V y
+expect T.clip="from copy mode"
+newtab W /bin/sh
+expect W.pid>=1
+focus p1
+say W printf '\033]52;c;ZnJvbSBhIHByb2dyYW0=\007'
+expect T.clip="from a program" focus=p1
+buffer
+expect buffer="from copy mode"
+say W printf '\033]52;c;dHdvIGxpbmVzCsOp\033\\'
+expect T.clip="two lines\né"
+newtab R /bin/sh -c "stty raw -echo; printf 'ask \\033]52;c;?\\007\\033[5n'; head -c 4 | od -An -c; cat"
+expect R.text~="033" R.text~="[   0   n" R.text!~="5   2"
+expect T.clip="two lines\né"

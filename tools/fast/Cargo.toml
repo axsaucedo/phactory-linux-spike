@@ -1,0 +1,29 @@
+[package]
+name = "fast"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# ph, phfake and the runner in one program, which forks itself where the runner would start them: see src/main.rs. A workspace of its
+# own, so that neither the ph that people get nor the test tools depend on it.
+[workspace]
+members = ["ph", "phfake", "runner"]
+
+[dependencies]
+libc = "0.2"
+ph = { path = "ph" }
+phfake = { path = "phfake" }
+runner = { path = "runner" }
+
+# Given by make fast-map.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(counts)'] }
+
+# What somebody waits for after a change of one file: our own code is not optimized, what never changes is.
+[profile.dev]
+opt-level = 0
+debug = false
+incremental = true
+
+[profile.dev.package."*"]
+opt-level = 3

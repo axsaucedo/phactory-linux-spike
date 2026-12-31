@@ -1,0 +1,14 @@
+flowchart TD
+    flows["26 workflows<br/>drive the real ph"]
+    fresh["Fresh agents<br/>write a plugin from the page"]
+    real["Real tools<br/>eight run as plugins"]
+    system["The plugin system"]
+    guard["ph itself<br/>refuses wrong rows and lines"]
+    yours["A plugin of yours"]
+    author["Its author<br/>must check that it is right"]
+    flows -->|it does as written| system
+    fresh -->|it can be learned| system
+    real -->|it is enough| system
+    system -->|carries| yours
+    guard -->|catches wrong form| yours
+    author -->|nothing else catches wrong facts| yours

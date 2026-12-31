@@ -1,0 +1,42 @@
+# While ph waits for the key after C-a, each icon that has such a key becomes it. The owner, 2026-12-25: "when i hit
+# ctrl+a as the follower key, I actually have all the icons in the screen which are glyphs to convert to their respective
+# shortcuts that if i press then i would then go towards it. Say I press ctrl+a then for example new would change to the
+# space icon." The keys are those of the table. "you need to
+# also add slash into it", he said of the search, which is C-a / now (o21). A tab has its number already. In cells the signs change just so.
+# Rewritten on 26 December 2026: the sidebar has no headings with the numbers of tabs any more, and no switch. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+ref: own
+term T 140 40
+term G 140 40 +shader
+expect clients=2 tabs=1
+newtab S /bin/sh
+phrun L set sidebar=on
+expect T.row.3~="│ +  New" T.row.4~="│ @  Autom" G.fx.icon.3=new G.fx.prefix=0
+termkeys G C-a
+expect G.fx.prefix=1 G.fx.icon.3="space lit" G.fx.icon.4="letter lit" G.fx.icon.5="letter lit" G.fx.icon.36="letter lit" G.fx.icon.37="letter lit" G.row.4~="│ a  Autom" G.row.5~="│ p  Proj" G.row.36~="│ S  Sett" G.row.37~="│ ?  Keys"
+expect G.fx.icon.2="letter lit" G.row.2~="│ /  search"
+expect T.row.3~="│ ␣  New" T.row.4~="│ a  Autom" T.row.5~="│ p  Proj" T.row.36~="│ S  Sett" T.row.37~="│ ?  Keys"
+# The key goes there, and they are signs again.
+termkeys G a
+expect view=automations G.fx.prefix=0 G.fx.icon.3=new T.row.3~="│ +  New"
+termkeys G Escape
+expect T.row.4~="│ @  Autom" T.row.36~="│ =  Sett"
+# So does Escape, which goes nowhere, and a tab by its number.
+termkeys G C-a
+expect G.fx.icon.4="letter lit"
+termkeys G Escape
+expect G.fx.icon.4=automations T.row.4~="│ @  Autom" focus=S
+termkeys G C-a
+expect T.row.4~="│ a  Autom"
+termkeys G 1
+expect active=1 T.row.4~="│ @  Autom" G.fx.icon.4=automations
+# In cells the number in the tab bar is bright for as long as ph waits. The line under the tabs stays as quiet as it is, as no line glows round a window with
+# the shader (make shader-check). Both did at first; the owner, 2026-12-25: "i can see that c-a lights everything; however
+# i dont want it to also light all the borders of the window. that's too distracting". C-a on the status line is there.
+tab 1
+expect T.sgr.36.0~="38;2;112;112;120" T.sgr.130.0="\x1b[0;4;38;2;112;95;141m"
+termkeys T C-a
+expect T.sgr.36.0~="38;2;230;230;230" T.sgr.130.0="\x1b[0;4;38;2;112;95;141m" T.row.39~=" C-a"
+termkeys T Escape
+expect T.sgr.36.0~="38;2;112;112;120"
+expect unhandled=2

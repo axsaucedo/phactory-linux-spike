@@ -1,0 +1,16 @@
+# The Who line of the mandate as the owner wrote it himself on 26 December 2026: names in backticks, two of them, and the phantom
+# the second. The phantom may say yes under it. With only the other one named it may not, and nothing is sent.
+ref: his mandate of 26 December 2026: "the `phactory creation` session and the `phantom` session"
+# So wide that the whole path of the mandate fits on the line of the message, however long the folder of the checkout is.
+size 500 40
+newtab A fake:claude agent
+newtab phantom /bin/sh
+newtab S /bin/sh
+say A needs 4 downloads
+expect@5 A.kind=needs
+write mandate.md "**Who:** the `phactory creation` session and the `master` session.\n\n1. A plan that spends nothing.\n2. Downloads, up to 5.\n"
+say phantom $PH_BIN tell A --yes 2 'go1'
+expect@5 phantom.text~="ph: the Who line of" phantom.text~="does not name" A.text!~="go1" A.kind=needs
+write mandate.md "**Who:** the `phactory creation` session and the `phantom` session.\n\n1. A plan that spends nothing.\n2. Downloads, up to 5.\n"
+say phantom $PH_BIN tell A --yes 2 'go2'
+expect@10 phantom.text~="A taken" A.text~="Yes, under line 2 of the host user's mandate" A.kind= mandate-ledger.md.last~="A asked for \"4 downloads\", phantom said yes: go2 (line 2: Downloads, up to 5.)"

@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+# The real source comes in at sessions(): for now it is a file of made-up ones, one in each line.
+import json, os, subprocess, sys, threading, time
+
+FILE = f"{os.environ['PH_DIR']}/plugins-data/detached/sessions.jsonl"
+
+def sessions():
+    found, wrong = {}, []
+    with open(FILE, errors="replace") as f:
+        for n, line in enumerate(f, 1):
+            try:
+                if line.strip():
+                    s = json.loads(line)
+                    found[str(s["key"])] = row(s)
+            except Exception as e:  # whatever is wrong with it, the others count
+                wrong.append(f"line {n} of {FILE} is left out: {e!r}")
+    return found, wrong
+
+def row(s):
+    working = [{"id": str(n), "name": f"child {n + 1}", "state": "working"} for n in range(s.get("children", 0))]
+    folder, words = s["project"], s.get("words", "")
+    if not os.path.isdir(folder):  # ph would refuse the row, and nobody would see what it asks
+        folder, words = os.path.expanduser("~"), f"folder gone: {folder}. {words}"
+    return {"op": "row", "pane": str(s["key"]), "name": s["name"], "cwd": folder, "state": s["state"], "kind": s.get("kind", ""),
+            "text": words, "parent": s.get("lead", ""), "children": working, "argv": s["open"], "env": {"CLAUDE_CONFIG_DIR": s["config"]}}
+
+def log(about, words):
+    if logged.get(about) != words:  # it is tried again each second
+        logged[about] = words
+        print(words, file=sys.stderr, flush=True)
+
+def hear():
+    for line in ph.stdout:
+        e = json.loads(line)
+        if e.get("event") == "closed":
+            told.pop(e["pane"], None)  # he closed it, and the session is still there: list it again
+        elif e.get("ok") is False:
+            key = next((k for k in list(told) if e["err"].startswith(k + ": ")), "")
+            told.pop(key, None)  # ph refused it: say it again
+            log(key, e["err"])
+    os._exit(1)  # ph has gone
+
+told, logged, before, since = {}, {}, [], 0
+ph = subprocess.Popen([os.environ["PH_BIN"], "feed", "detached"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+threading.Thread(target=hear, daemon=True).start()
+while True:
+    try:
+        now, wrong = sessions()
+    except OSError as e:
+        now, wrong = None, [str(e)]
+    if wrong != before:
+        before, since = wrong, time.monotonic()
+    late = time.monotonic() - since >= 10
+    if wrong and not late:
+        now = {**told, **(now or {})}  # it is being written, perhaps
+    elif now is None:
+        now = {key: {**r, "state": "unknown", "kind": "", "text": wrong[0], "children": []} for key, r in list(told.items())}
+    for w in wrong if late else []:
+        log(w, w)
+    for key in [k for k in list(told) if k not in now]:
+        told.pop(key, None)
+        print(json.dumps({"op": "row", "pane": key, "state": "closed"}), file=ph.stdin, flush=True)
+    for key, r in now.items():
+        if told.get(key) != r:
+            told[key] = r  # before it is said, since the answer may be quick
+            print(json.dumps(r), file=ph.stdin, flush=True)
+    time.sleep(1)

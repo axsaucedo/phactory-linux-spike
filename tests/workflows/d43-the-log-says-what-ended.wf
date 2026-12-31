@@ -1,0 +1,61 @@
+# When a command of a session has ended, the log has the session, how long it ran and the name of its program, and never an argument. And a
+# request that ph refuses stands there with its reason. Without both nobody could say afterwards what a session had waited for,
+# or why something was not done. A process has its real start, so the time that `advance` adds counts for it.
+ref: two lines more in the log, asked for with the look after a restart
+size 120 40
+newtab S /bin/sh
+newtab A fake agent
+expect A.state=idle
+say A work
+expect A.state=working
+say A spawn sleep 77
+# Its shell has become the program itself.
+say S until [ "$(ps -o comm= -p "$(cat spawned.pid)" | sed 's|.*/||')" = sleep ]; do sleep 0.1; done; echo runs-$((1+1))
+expect S.text~="runs-2"
+advance 30000
+# And nobody has to be told any more that it ended.
+say S p=$(cat spawned.pid); kill $p; while ps -o pid= -p $p > ps.out; do sleep 0.1; done; echo ended-$((1+1))
+expect S.text~="ended-2"
+advance 6000
+phrun T tell nobody "a private word"
+expect T.code=1
+phrun Z zoom nobody
+expect Z.code=1
+# Any typed word can be a password, also a plain one of its own: none that ph does not know is there, also not in the reason, in quotes or cut.
+phrun N1 new "API_TOKEN=hunter-two ./serve"
+phrun N2 new -- API_TOKEN=hunter-two ./serve
+phrun N3 tell "my word is hunter-two" please
+phrun N4 set token=hunter-two
+expect N1.code=1 N3.code=1 N4.code=1
+phrun M1 tell hunter-two please
+phrun M2 zoom hunter-two
+phrun M3 wait hunter-two --state done
+phrun M4 wait A --state hunter-two
+phrun M5 new hunter-two
+phrun M6 set hunter-two
+phrun M7 new -c /hunter-two
+phrun M8 kill A hunter-two
+phrun M9 set look=hunter-two
+phrun M10 set "panel=TOKEN=hunter-two ./serve"
+phrun M11 rename A "hunter-two?"
+write git.sh "$PH_BIN do $PH_SOCK '{\"op\":\"plugins\",\"name\":\"shop\",\"text\":\"failed\",\"argv\":[\"git fetch: cannot read https://me:hunter/two@example.com/x\"]}'; echo git-$((1+1))"
+say S clear; sh git.sh
+expect S.text~="git-2"
+expect M1.code=1 M2.code=1 M3.code=1 M4.code=1 M6.code=1 M8.code=2 M9.code=1
+# What a session asks can be a whole command, and is said when ph refuses to type there.
+newtab B fake agent
+expect B.state=idle
+say B ask
+expect B.state=blocked
+phrun M13 tell B hello
+phrun M14 send B hello
+expect M13.code=1
+expect M13.err~="main.go"
+readlog
+expect log!~="hunter" log!~="API_TOKEN" log!~="main.go" log~="@example.com/x" log~="panel=..."
+# 30 to 36 seconds and what the test itself took: 3 would say that the time `advance` adds does not count.
+expect log~="\"command\":\"sleep\",\"pane\":\"A\",\"seconds\":" log!~="sleep 77" log!~="private word"
+expect log~="\"op\":\"tell\",\"pane\":\"...\"" log~="\"why\":\"no such pane ...\"" log!~="nobody"
+write long.sh "jq -c 'select(.command == \"sleep\") | [.pane, .seconds >= 30, .seconds < 90]' ph.log; echo long-$((1+1))"
+say S clear; sh long.sh
+expect S.text~="long-2" S.text~="[\"A\",true,true]" S.text!~="false"

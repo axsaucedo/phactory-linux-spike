@@ -1,0 +1,19 @@
+sequenceDiagram
+    participant App
+    participant Runner
+    participant Client
+    participant Sandbox
+
+    App->>Runner: Runner.run(..., SandboxRunConfig(client=...))
+    Runner->>Client: create or resume sandbox
+    Client-->>Runner: sandbox session
+    Runner->>Sandbox: start, run tools
+    Runner->>Sandbox: stop and persist snapshot
+    Runner->>Client: delete runner-owned resources
+
+    App->>Client: create(...)
+    Client-->>App: sandbox session
+    App->>Sandbox: async with sandbox
+    App->>Runner: Runner.run(..., SandboxRunConfig(session=sandbox))
+    Runner->>Sandbox: run tools
+    App->>Sandbox: cleanup on context exit / aclose()

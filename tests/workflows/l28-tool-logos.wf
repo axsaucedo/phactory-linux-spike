@@ -1,0 +1,76 @@
+# In Ghostty an agent is the logo of its tool, in the colour of its state: a
+# picture, sent once and then named by two placeholder characters in a row. A tab
+# has one for each agent, in the order of the panes, a title and the sidebar have
+# it too, and a shell has none. The official logo is taken from logos/ in ph's
+# folder if it is there, tool by tool, else ph has a mark of its own. Here that of
+# codex is there, all of it covered, and that of claude is no picture at all. The
+# runner checks at every step that no logo is shown whose picture was not sent.
+# Rewritten on 26 December 2026: a row of the sidebar that holds up work is red, and no longer in the amber of its tab. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+# 26 December 2026: a row begins with the name of the session, and what holds up work is amber. The owner, after his first trial: "first they are red and shoul dbe yellow. I also dont like that the holds up work is long text instead of starting with the session itself". A shell with a name has its program after that.
+ref: own
+newtab S /bin/sh
+say S mkdir logos; echo made-$((1+1))
+expect S.text~="made-2"
+write logos/codex.pam "P7\nWIDTH 4\nHEIGHT 4\nDEPTH 2\nMAXVAL 255\nTUPLTYPE GRAYSCALE_ALPHA\nENDHDR\n\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff"
+write logos/claude.pam "not a picture"
+term G 160 40 +shader
+expect clients=1 tabs=1 G.fx=on G.pictures= G.logos.0= G.logos.1=
+split S h A fake:claude agent
+split A v B fake:codex agent
+split B h C fake:copilot agent
+expect G.logos.0="claude idle, codex idle, copilot idle" G.fx.logos=1 G.row.0!~="○"
+# 22 of 32 columns and 23 of 33 rows: the square of the file. Ours is a figure.
+expect G.pictures~="codex idle 32x33:47%" G.pictures~="claude idle rest 32x33:" G.pictures!~="claude idle rest 32x33:47%"
+# The colour is the state's, for each on its own.
+say A ask
+say B work
+say C fail
+expect G.logos.0="claude blocked, codex working, copilot error" G.screen~="(°□°) " G.screen~="permission: edit main.go"
+newtab D /bin/sh
+expect G.logos.0="claude blocked, codex working, copilot error" G.logos.1=
+say B finish
+expect B.unseen=true G.logos.0="claude blocked, codex done, copilot error"
+focus B
+expect B.unseen=false G.logos.0="claude blocked, codex idle, copilot error"
+# In the title of the pane in front it is bright, in the others dimmer.
+focus A
+expect G.logos.1="claude blocked"
+focus S
+expect G.logos.1="claude blocked rest"
+# Known, and it never said how it is.
+newtab U fake:claude keys
+expect U.shown=unknown G.logos.0~="copilot error, claude unknown"
+kill U
+tab 1
+# What was sent is not sent again, whatever is drawn.
+expect G.pictures.again=0
+# The sidebar has it in place of the mark and the character.
+# 27 December 2026: the newest row is at the top, and no longer what holds up work, so claude, which asked first, is under codex and
+# copilot. The owner that day: "instead of just disappearing into hsitory, thi is more of a rolling menu, where as soon as i press enter or dismiss in one of those, then it gets marked as red, so it goes dim for example, and then i can do shift+d to undismiss".
+phrun L set sidebar=on
+expect G.screen!~="✻" G.row.12!~="▲" G.logos.12="claude blocked"
+phrun L set sidebar=off
+# In the palette, which is fzf in a popup, it is the same picture.
+termkeys G C-a f
+expect@20 G.logos.10~="claude blocked" G.screen!~="✻" G.screen~="permission: edit main.go"
+termkeys G Escape
+expect@10 popup=
+# A cell of another size takes other pictures, at that size.
+termsize G 160 40 20 41
+expect G.fx.cell=20x41 G.pictures~="claude blocked 40x41:" G.pictures~="codex idle 40x41:"
+# The same in Ghostty without the shader, where the picture of a working one steps.
+term H 160 40 +ghostty
+say A y
+expect clients=2 A.state=working H.logos.0~="claude working" H.pictures~="claude working 32x33:"
+expect H.pictures~="claude working darker 32x33:" H.pictures~="claude working darkest 32x33:" G.pictures!~="darker"
+# A terminal that shows none, tmux here, has a character in the same colour.
+term T 160 40 +tmux
+expect clients=3 T.pictures= T.logos.0= T.row.0~=" ✻ ⬢ ∞"
+# Without the shader Ghostty shows them all the same.
+phrun L set shader=off
+expect L.code=0 G.fx=off G.logos.0="claude working, codex idle, copilot error"
+# There is no other look for a state to choose. Until 25 December 2026 tools=off had a
+# shape for each; the owner that day: "Take out ph set tools=off and the old state marks".
+phrun L set tools=off
+expect L.code=1 L.err~="no setting \"tools\"" G.logos.0="claude working, codex idle, copilot error" T.row.0~=" ✻ ⬢ ∞"

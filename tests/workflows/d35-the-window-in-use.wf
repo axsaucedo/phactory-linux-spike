@@ -1,0 +1,43 @@
+# The layout has the size of the window he is in. A smaller terminal makes ph small, and when that
+# leaves, ph is as large as the one that is still there, at once. The owner, 2026-12-27: "this is
+# correct behaviour, but when i deattach and come back to this other terminal which is larger, it
+# stays shrunk as oppose to updating imedately and re-drawing and this waits until i change the size
+# of the window whcih re-triggers the render."
+ref: own
+newtab S /bin/sh
+term T 120 40
+expect clients=1 cols=120 rows=40 S.size=118x36
+term V 60 20
+expect clients=2 cols=60 rows=20 S.size=58x16 T.row.30=
+termkeys V C-a d
+expect clients=1 cols=120 rows=40 S.size=118x36 T.row.38~="╯"
+# What runs in the pane was told.
+say S clear; stty size
+expect S.text~="36 118"
+# Its connection ends with no word: killed, and with its terminal closed.
+term W 60 20
+expect clients=2 cols=60 S.size=58x16
+termkill W 9
+expect clients=1 cols=120 rows=40 S.size=118x36 T.row.38~="╯"
+term X 60 20
+expect clients=2 cols=60 S.size=58x16
+termclose X
+expect clients=1 cols=120 rows=40 S.size=118x36 T.row.38~="╯"
+# With both there it is the one he does something in, by a key or by coming to it.
+term Y 60 20
+expect clients=2 cols=60 S.size=58x16
+termkeys T Escape
+expect cols=120 S.size=118x36 T.row.38~="╯"
+termraw Y "\x1b[I"
+expect cols=60 S.size=58x16
+# One that is not in use leaves, and one on a single pane comes and has its window changed: nothing moves.
+term Z 80 24
+expect clients=3 cols=80
+termclose Y
+expect clients=2 cols=80 rows=24
+termkeys T Escape
+expect cols=120
+term P 50 12 attach S
+termsize P 40 10
+termkeys P x
+expect clients=3 cols=120 rows=40 S.size=118x36

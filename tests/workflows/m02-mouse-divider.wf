@@ -1,0 +1,17 @@
+# A drag on the border between two panes moves the divider, as tmux does
+# with the mouse on, whether the press is on the left pane's edge or the
+# right one's, and between stacked panes too; the programs are told their
+# new sizes. A program that asked for the mouse does not stop it.
+ref: tmux
+term T 120 30
+expect clients=1 tabs=1
+split p1 h M fake mouse
+expect p1.size=58x26 M.size=58x26 M.text~="mouse ready"
+termraw T "\x1b[<0;60;10M\x1b[<32;55;10M\x1b[<32;50;10M\x1b[<0;50;10m"
+expect p1.size=48x26 M.size=68x26 M.prog=68x26 p1.mode= M.text!~="got"
+termraw T "\x1b[<0;51;12M\x1b[<32;61;12M\x1b[<0;61;12m"
+expect p1.size=58x26 M.size=58x26
+split M v D
+expect M.size=58x12 D.size=58x12
+termraw T "\x1b[<0;80;15M\x1b[<32;80;10M\x1b[<0;80;10m"
+expect M.size=58x7 D.size=58x17 p1.size=58x26

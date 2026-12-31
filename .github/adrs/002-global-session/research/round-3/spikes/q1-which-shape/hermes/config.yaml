@@ -1,0 +1,17 @@
+model:
+  default: scripted
+  provider: scripted
+providers:
+  scripted:
+    base_url: http://host.docker.internal:41871/v1
+    api_key: test-not-a-key
+    api_mode: chat_completions
+    request_timeout_seconds: 900
+    stale_timeout_seconds: 1000
+security:
+  allow_lazy_installs: false
+telemetry:
+  shared_metrics:
+    enabled: false
+    send: false
+    offer_version: 2

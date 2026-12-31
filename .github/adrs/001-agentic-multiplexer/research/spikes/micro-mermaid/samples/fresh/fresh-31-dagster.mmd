@@ -1,0 +1,41 @@
+%%{
+  init: {
+    'theme': 'base',
+    'themeVariables': {
+      'primaryColor': '#4F43DD',
+      'primaryTextColor': '#FFFFFF',
+      'primaryBorderColor': '#231F1B',
+      'lineColor': '#DEDDFF',
+      'secondaryColor': '#BDBAB7',
+      'tertiaryColor': '#FFFFFF'
+    }
+  }
+}%%
+  graph LR
+    style Config fill:#BDBAB7,stroke:#BDBAB7,stroke-width:2px
+    style Partition fill:#BDBAB7,stroke:#BDBAB7,stroke-width:2px
+
+    style Job fill:#BDBAB7,stroke:#BDBAB7,stroke-width:2px
+    style Schedule fill:#BDBAB7,stroke:#BDBAB7,stroke-width:2px
+    style Sensor fill:#BDBAB7,stroke:#BDBAB7,stroke-width:2px
+    style IOManager fill:#BDBAB7,stroke:#BDBAB7,stroke-width:2px
+    style Resource fill:#BDBAB7,stroke:#BDBAB7,stroke-width:2px
+    style AssetCheck fill:#BDBAB7,stroke:#BDBAB7,stroke-width:2px
+    style AssetSpec fill:#BDBAB7,stroke:#BDBAB7,stroke-width:2px
+    style Component fill:#BDBAB7,stroke:#BDBAB7,stroke-width:2px
+    style Definitions fill:#BDBAB7,stroke:#BDBAB7,stroke-width:2px
+
+    Component -.-> Asset
+    AssetCheck[Asset Check] -.-> Asset
+    AssetSpec[Asset Spec] -.-> Asset
+    Config -.-> Asset
+    Partition -.-> Asset
+    Resource -.-> Asset
+    IOManager -.-> Asset
+
+    Asset(Asset)
+
+    Asset -.-> Job
+    Asset -.-> Schedule
+    Asset -.-> Sensor
+    Asset ==> Definitions

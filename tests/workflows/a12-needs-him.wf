@@ -1,0 +1,88 @@
+# A session says that it needs him, and for what: `ph needs REASON`. That is a pane that
+# waits like one with a question, with the reason as the words of its row and of the
+# notification. It stays: looking at the pane does not end it, nor the end of the turn,
+# nor what another agent sends. Enter typed there by him does, or the session with
+# --done. While the session goes on working it is shown as working, with the reason.
+# Rewritten on 26 December 2026: the row is in the list of what waits, and a need that he has not answered stays there also when its agent is gone. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+# 27 December 2026: one group, "needs you", the newest at the top. The owner, of a second one: "later sounds uselss tho. no? Either it needs me or i've dismissed it."
+ref: the owner, 2026-12-25, of two sessions that had stopped for him: "why these finish and I am not notified? ... I would've expected to know when I would be expected to do something"
+size 140 40
+newtab S /bin/sh
+newtab A fake:claude agent
+newtab B fake:claude agent
+phrun R rename-tab 2 intent-log
+term T 140 40
+phrun L set group=tabs
+phrun N set mode=on wait=2 sound=blocked
+focus S
+termkeys T C-a m Escape
+# What A is told here comes from B: what `say` types is his.
+write cue.sh "PH_PANE=B $PH_BIN send A \"$*\" --enter"
+# It works, says it, and ends its turn: one notification, with the reason and a button.
+say A work
+say A needs 3 decisions wait for you
+expect@5 A.state=working A.kind=needs A.msg="3 decisions wait for you" T.row.7~="NEEDS YOU " T.row.8~="intent-log" T.row.9~="3 decisions wait for you" T.row.39~="▲ 1 needs you" T.row.39!~="blocked"
+# Until 26 December 2026 the status line said "1 blocked" here, while the row said that it works. The primary session
+# decided that day, without the owner: one word everywhere, and ph ls and ph waiting say "needs you" already.
+say S sh cue.sh finish
+expect A.state=blocked A.kind=needs A.msg="3 decisions wait for you" tab.2.mark=blocked T.screen~="│   3 decisions wait for you" T.row.39~="▲ 1 blocked"
+advance 3000
+expect@5 banners.lines=1 banners.last~="post	A	A	" banners.last~="	sound	intent-log · claude	3 decisions wait for you	" banners.last~="▲ blocked	Go to it" banners.last!~="finished"
+phrun J ls --json
+expect J.out~="\"kind\":\"needs\"" J.out~="\"needs\":\"3 decisions wait for you\"" J.out~="\"message\":\"3 decisions wait for you\""
+phrun J ls
+expect J.out~="needs you: 3 decisions wait for you"
+# He looks, goes on elsewhere, and it still waits. So it does after another end.
+phrun GO focus --waiting
+expect focus=A A.state=blocked T.row.39~="▲ 1 blocked"
+focus S
+say S sh cue.sh finish
+# Not before that end has come: all that follows was right already, and it came in the middle of a later step.
+expect@10 A.text~="> finish\nall done"
+advance 6000
+expect@5 A.state=blocked banners.lines=2 banners.last="clear	A"
+# A letter is no answer, and Enter is. The end from before is no news then.
+focus A
+termkeys T n o
+expect A.state=blocked
+termkeys T Enter
+expect A.state=idle A.kind= A.msg= T.row.39!~="blocked"
+focus S
+advance 3000
+expect banners.lines=2
+# It wants something and goes on working: he is told, and it stays on the row.
+say A work
+say A needs I go on, but I want 4 downloads
+expect@5 A.state=working A.msg="I go on, but I want 4 downloads"
+advance 3000
+expect@5 banners.lines=3 banners.last~="	I go on, but I want 4 downloads	" A.state=working
+# A permission in the middle is a question of its own, and its Enter answers only that.
+say S sh cue.sh ask
+expect@5 A.state=blocked A.kind=permission A.msg="edit main.go"
+phrun J ls --json
+expect J.out~="\"needs\":\"I go on, but I want 4 downloads\""
+say A y
+expect A.state=working A.kind=needs A.msg="I go on, but I want 4 downloads"
+# What another agent sends is not his answer.
+say S sh cue.sh and the tests?
+expect@5 A.text~="and the tests?" A.kind=needs
+# It is settled in another way, and the session says so.
+say A needs --done
+expect@5 A.state=working A.kind= A.msg= T.row.39!~="blocked"
+phrun W wait A --state blocked --timeout 0.2
+expect W.code=1
+# It goes with the agent, since nobody is left to hear an answer.
+newtab D fake sh
+say D agent --session-id d1
+expect D.shown=idle
+say D needs a look at the plot
+expect@5 D.state=blocked D.kind=needs
+say D quit
+expect D.state=none D.kind=
+# Outside a pane there is no session, and without a reason nothing is said.
+phrun E needs something
+expect E.code=1 E.err~="in a pane of ph"
+write bare.sh "$PH_BIN needs 2>&1; echo code=$?"
+say S clear; sh bare.sh
+expect@5 S.text~="usage: ph needs REASON | --done" S.text~="code=1"

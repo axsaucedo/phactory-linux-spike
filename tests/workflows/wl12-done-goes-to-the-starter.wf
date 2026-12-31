@@ -1,0 +1,60 @@
+# `ph done` of a worker goes to the session that started it, as a message, and not to him. Not if that one waits for it anyway: it
+# hears it by that. If he types there or a question is open it comes later. With the starter gone, or for what the phantom started,
+# the phantom hears of it as of every end.
+ref: the brief of 2026-12-27, point 6: "A worker's `ph done` goes to the session that started it", and the answer to question 10: only if that one does not already wait for it
+size 140 40
+newtab S /bin/sh
+newtab boss fake:claude agent --paste --session-id s-boss
+phrun L set "phantom=ph new -n phantom --no-focus -- claude --session-id phantom-1"
+write new.sh "for n in one two three; do $PH_FAKE as boss $PH_BIN new --hidden -n $n claude agent --session-id s-$n; done"
+say S sh new.sh
+expect@20 one.state=idle two.state=idle three.state=idle boss.state=idle
+term T 140 40
+phrun K phantom
+expect@10 phantom.state=idle
+phrun L set sidebar=on
+focus S
+write as.sh "p=$1; shift; clear; PH_PANE=$p $PH_BIN \"$@\"; echo \"$p code $?\""
+# It is told, and begins a turn with it. No row.
+say one work
+say S sh as.sh one done '41 tests pass, committed abc123'
+expect@10 S.text~="one code 0" boss.state=working boss.text~="From ph: the session in pane one, which you started, is done: 41 tests pass, committed abc123"
+say one finish
+expect@5 one.state=done T.row.8~="Nothing waits for you."
+say boss finish
+expect boss.state=done
+# It waits for it: that is how it hears.
+write w.sh "$PH_FAKE as boss $PH_BIN wait two --timeout 20; echo he''ard"
+newtab Q /bin/sh
+say Q sh w.sh
+expect waits>=1
+say two work
+say S sh as.sh two done 'the page is there'
+expect@5 S.text~="two code 0"
+say two finish
+expect@5 two.state=done Q.text~="heard"
+expect boss.state=done boss.text!~="the page is there"
+# A question is open there: it comes when that is answered.
+write cue.sh "PH_PANE=S $PH_BIN send boss \"$*\" --enter"
+say S sh cue.sh ask
+expect@5 boss.state=blocked
+say S sh as.sh three done 'round 3 is measured'
+expect@5 S.text~="three code 0"
+sleep 300
+expect boss.text!~="round 3 is measured"
+say boss y
+say S sh cue.sh finish
+expect@5 boss.state=done
+advance 16000
+expect@10 boss.text~="pane three, which you started, is done: round 3 is measured"
+# The starter is gone: the phantom has it among what ended.
+kill boss
+say one work
+say S sh as.sh one done 'and the rest too'; echo rest-$((1+1))
+expect@5 S.text~="rest-2" S.text~="one code 0"
+say one finish
+expect@5 one.state=done T.row.8~="Nothing waits for you."
+phrun H waiting --history rest
+expect H.out~="told the phantom" H.out~="and the rest too"
+phrun P phantom-state
+expect P.out~="and the rest too" unhandled=0

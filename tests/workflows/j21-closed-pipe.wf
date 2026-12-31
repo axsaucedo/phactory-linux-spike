@@ -1,0 +1,14 @@
+# Whoever reads what ph prints may stop early: ph setup --check | head. ph ends then without
+# a word, and not with a panic of Rust and a note about a backtrace. The reader here is gone
+# before ph writes, so the write always fails. What a command has to do is done all the same:
+# ph tell stopped at the first pane, whose answer it could not print.
+ref: own
+size 100 50
+newtab S /bin/sh
+newtab A fake agent
+newtab B fake agent
+expect A.state=idle B.state=idle
+write t.sh "ph=$PH_BIN\nq() { { sleep 0.2; $ph \"$@\" 2> err; echo $? > code; } | true; [ ! -s err ] && [ \"$(cat code)\" = 0 ] || { echo \"BAD: $* $(cat code)\"; cat err; }; }\nq setup --check; q setup --check --json; q ls; q ls --json; q help; q help new; q new --help; q skill; q look; q keys --json; q auto; q auto --help; q read S; q find; q notify; q tmp list; q waiting; q waiting --json; q awake; q about S x; q needs x; q needs --done; q set; q set phantom=/usr/bin/true; q set phantom=\nn=$($ph wait --any --timeout 0.1 2>&1 | sed 's/.*--since //'); q tell A B hello; $ph send A finish --enter; q wait --any --since $n; q wait --any --since $n --json\n{ sleep 0.2; $ph nosuch 2>&1; echo $? > code; } | true; echo \"error $(cat code)\"\necho end"
+say S clear; sh t.sh
+expect@40 S.text~="\nend"
+expect S.text!~="BAD" S.text!~="panic" S.text~="error 1" A.text~="not typed by the host user: hello" B.text~="not typed by the host user: hello"

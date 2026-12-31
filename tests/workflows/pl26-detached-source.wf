@@ -1,0 +1,34 @@
+# What the plugin detached does with a source that is not as it should be. A session whose folder is gone is listed, and says
+# so. A wrong line is left out after 10 seconds, and the others stay. Without the file the rows say unknown and why after
+# 10 seconds, and are as they were once it is back. One that ph refuses is said again, and there once it is right.
+ref: own
+size 200 50
+term T 140 40
+newtab S /bin/sh
+say S mkdir -p plugins plugins-data/detached; cp -R ${PH_BIN%/target/*}/plugins/detached plugins/; echo do''ne
+expect S.text~="done"
+write plugins-data/detached/sessions.jsonl "{\"name\":\"cart it\",\"state\":\"blocked\",\"words\":\"which shop?\",\"config\":\"/tmp/c\",\"project\":\"/no/such\",\"open\":[\"/bin/cat\"],\"key\":\"cart\"}\n{\"name\":\"docs it\",\"state\":\"working\",\"words\":\"\",\"config\":\"/tmp/c\",\"project\":\"/tmp\",\"open\":[\"/bin/cat\"],\"key\":\"docs\"}\n{\"name\":\"odd it\",\"state\":\"strange\",\"words\":\"\",\"config\":\"/tmp/c\",\"project\":\"/tmp\",\"open\":[\"/bin/cat\"],\"key\":\"odd\"}\n"
+phrun R plugins restart detached
+expect@10 T.row.39~="1 blocked"
+phrun J ls --json
+expect J.out~="\"message\":\"folder gone: /no/such. which shop?\"" J.out~="docs it" J.out!~="odd it"
+write plugins-data/detached/sessions.jsonl "[1]\n{\"name\":\"docs it\",\"state\":\"working\",\"words\":\"\",\"config\":\"/tmp/c\",\"project\":\"/tmp\",\"open\":[\"/bin/cat\"],\"key\":\"docs\"}\n{\"name\":\"odd it\",\"state\":\"blocked\",\"words\":\"\",\"config\":\"/tmp/c\",\"project\":\"/tmp\",\"open\":[\"/bin/cat\"],\"key\":\"odd\"}\n"
+expect@10 unopened~="odd"
+phrun J ls --json
+expect J.out~="cart it" J.out~="docs it" J.out~="odd it"
+expect@15 T.row.39~="1 blocked"
+phrun J ls --json
+expect J.out!~="cart it" J.out~="docs it" J.out~="odd it"
+say S rm plugins-data/detached/sessions.jsonl; echo go''ne
+expect S.text~="gone"
+sleep 2500
+expect T.row.39~="1 blocked"
+expect@15 T.row.39!~="blocked"
+phrun J ls --json
+expect J.out~="docs it" J.out~="odd it" J.out~="\"message\":\"[Errno 2] No such file" J.out!~="\"state\":\"working\""
+write plugins-data/detached/sessions.jsonl "{\"name\":\"docs it\",\"state\":\"working\",\"words\":\"\",\"config\":\"/tmp/c\",\"project\":\"/tmp\",\"open\":[\"/bin/cat\"],\"key\":\"docs\"}\n{\"name\":\"odd it\",\"state\":\"blocked\",\"words\":\"\",\"config\":\"/tmp/c\",\"project\":\"/tmp\",\"open\":[\"/bin/cat\"],\"key\":\"odd\"}\n"
+expect@5 T.row.39~="1 blocked"
+newtab K /bin/sh -c "grep -c 'odd: a row needs' plugins-data/detached/feed.log; cut -c1-60 plugins-data/detached/feed.log; exec cat"
+expect K.text~="1\n" K.text~="line 1 of "
+phrun P plugins
+expect P.out~="feed: running; rows: docs working, odd blocked"

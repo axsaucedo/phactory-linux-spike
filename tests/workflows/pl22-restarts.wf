@@ -1,0 +1,17 @@
+# Restarts of a feed one right after another never lose it: the last one started has the name, also when the ph feed of one
+# before it connects late. One that somebody runs by hand keeps the name from another by hand.
+ref: own
+size 200 50
+newtab S /bin/sh
+say S mkdir -p plugins/quick1; echo ma''de
+expect S.text~="made"
+write plugins/quick1/plugin.conf "feed = ./go"
+write plugins/quick1/go "#!/bin/sh\n{ echo '{\"op\":\"entry\",\"text\":\"here\"}'; sleep 1000; } | $PH_BIN feed quick1 > /dev/null\n"
+write often.sh "for r in 1 2 3 4; do for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do $PH_BIN plugins restart quick1 > /dev/null; done; sleep 1.5; $PH_BIN plugins | grep feed:; done; echo o''ver; exec cat"
+say S chmod +x plugins/quick1/go; echo re''ady
+expect S.text~="ready"
+newtab R /bin/sh often.sh
+expect@40 R.text~="over"
+expect R.text!~="not connected" R.text~="feed: running; entry: here\n    feed: running; entry: here\n    feed: running; entry: here\n    feed: running; entry: here"
+phrun G feed quick1
+expect G.code=1 G.err~="a feed quick1 is connected already"

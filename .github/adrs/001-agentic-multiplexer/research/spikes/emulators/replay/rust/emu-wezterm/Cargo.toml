@@ -1,0 +1,8 @@
+[package]
+name = "emu-wezterm"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+common = { path = "../common" }
+wezterm-term = { git = "https://github.com/wez/wezterm", rev = "e832d45d26b047f17f607a567294bc98e1cbcf2e" }

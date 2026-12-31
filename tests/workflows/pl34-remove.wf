@@ -1,0 +1,35 @@
+# ph plugins remove NAME: the folder, its key and its command are gone, and its feed ends for good with what it showed. What it
+# saved stays, and ph says where. A folder that was not added from anywhere may be the only copy, so ph does not touch it.
+ref: the owner, 2026-12-27, on adding, updating, removing and the list: "seems good"
+term T 130 44
+newtab S /bin/sh
+write make.sh "git init -q net && cd net && printf 'about = counts\nrun = ./run\nfeed = ./feed\n' > plugin.conf && printf '#!/bin/sh\necho one\n' > run && printf '#!/bin/sh\necho $$ > $PH_DIR/plugins-data/net/pid\n{ echo \"{\\\\\"op\\\\\":\\\\\"entry\\\\\",\\\\\"text\\\\\":\\\\\"3 open\\\\\"}\"; echo \"{\\\\\"op\\\\\":\\\\\"row\\\\\",\\\\\"pane\\\\\":\\\\\"far\\\\\",\\\\\"name\\\\\":\\\\\"far away\\\\\",\\\\\"state\\\\\":\\\\\"working\\\\\",\\\\\"argv\\\\\":[\\\\\"/bin/cat\\\\\"]}\"; exec sleep 1000; } | $PH_BIN feed net > /dev/null\n' > feed && chmod +x run feed && git add -A && git -c user.name=a -c user.email=a@b commit -qm one && cd .. && mkdir -p plugins/mine && echo 'run = /bin/echo mine' > plugins/mine/plugin.conf && echo ma''de"
+say S /bin/sh make.sh
+expect S.text~="made"
+phrun A plugins add net
+expect T.screen~="add it"
+termkeys T y
+expect T.screen~="net is there"
+termkeys T Enter
+termkeys T C-a m
+expect T.screen~="3 open"
+phrun P plugins
+expect P.out~="far working"
+phrun R plugins remove net
+expect R.code=0 R.out~="net is gone\nWhat it had saved is still there: /" R.out~="/plugins-data/net"
+expect T.screen!~="3 open" T.screen!~="far away"
+phrun P plugins
+expect P.out!~="net" P.out~="mine"
+phrun N net
+expect N.code=2 N.err~="unknown command"
+say S clear; while kill -0 $(cat plugins-data/net/pid) 2> /dev/null; do sleep 0.1; done; ls -A plugins plugins/.added; echo en''ded
+expect S.text~="ended" S.text!~="net"
+advance 70000
+phrun P plugins
+expect P.out!~="net"
+phrun R plugins remove net
+expect R.code=1 R.err~="there is no plugin net"
+phrun R plugins remove mine
+expect R.code=1 R.err~="mine was not added from anywhere, so this may be the only copy; delete /"
+phrun M mine
+expect M.out="mine"

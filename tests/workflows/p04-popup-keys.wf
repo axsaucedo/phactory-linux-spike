@@ -1,0 +1,77 @@
+# With a popup open the keys are its program's: C-h/j/k/l too, since nothing is
+# beside it. Escape reaches a program with a screen of its own or one that asked
+# for keys by name. A key of ph's that goes somewhere else (a split, a tab, the
+# next that waits, zoom, a new name) closes the popup and acts as if it had not
+# been there.
+ref: own
+term T 120 40
+expect clients=1 tabs=1
+split p1 h B
+newtab C
+tab 1
+focus p1
+phrun P popup fake keys
+expect popup=p4 p4.text~="ready"
+termkeys T Escape C-l
+expect p4.text~="27" p4.text~="108" popup=p4
+termkeys T C-a x
+expect popup= focus=p1
+phrun P popup /bin/sh -c "printf '\\033[?1049h\\033[Hown screen'; cat -v"
+expect p5.text~="own screen"
+termkeys T Escape Enter
+expect p5.text~="^[" popup=p5
+termkeys T C-a s
+expect popup= tab.1.panes=p1,p6,B focus=p6
+gone p5
+phrun P popup fake sh
+expect popup=p7
+termkeys T M-2
+expect popup= active=2 focus=C
+phrun P popup fake sh
+expect popup=p8
+termkeys T C-a c
+expect popup= tabs=3 active=3 focus=p9
+phrun P popup fake sh
+expect popup=p10
+termkeys T C-a z
+expect popup=
+termkeys T C-a 1
+expect active=1
+phrun P popup fake sh
+expect popup=p11
+termkeys T C-a ,
+expect popup= T.row.39~="rename tab"
+termkeys T Escape
+# An agent under it that finishes is not seen until the popup is gone.
+newtab A fake agent
+expect A.state=idle
+phrun P popup fake sh
+expect popup=p13 focus=p13
+say A finish
+expect A.state=done A.unseen=true
+termkeys T Escape
+expect popup= focus=A A.unseen=false
+# An agent opens a tab meanwhile: his popup stays, and so does his place.
+phrun P popup fake sh
+newtab D
+expect popup=p14 focus=p14
+termkeys T C-a d
+expect clients=0 popup=p14
+term U 120 40
+expect popup=p14 U.row.5~="╭─ phfake"
+termkeys U Escape
+expect popup=
+# With the last pane under it the popup goes too, and with it the session.
+kill A
+kill D
+kill C
+kill p9
+kill B
+kill p6
+phrun P popup fake sh
+expect tabs=1 popup=p16
+kill p1
+expect tabs=0 popup=
+gone p16
+phrun P popup fake sh
+expect P.code=1 P.err~="no tab"

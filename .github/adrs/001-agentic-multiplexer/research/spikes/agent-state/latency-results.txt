@@ -1,0 +1,45 @@
+scenario               change              screen@    hook    file
+S1-answer              -> working             1.46  +0.74  -0.06
+S1-answer              -> idle                4.01  -0.18  -0.10
+S2-tool                -> working             0.54  +0.92  +0.20
+S2-tool                -> idle                8.07  -0.09  -0.05
+S3-permission          -> working             0.72  +0.41  -0.08
+S3-permission          -> wait permission     3.24  +0.50  -0.06
+S3-approve             -> working             0.13  +0.32  -0.03
+S3-approve             -> idle                2.40  -0.04  +0.18
+S4-question            -> working             0.63  +1.72  +0.24
+S4-question            -> wait user           7.09  -0.43  -0.33
+S4-answer              -> working             0.08  +0.50  +0.18
+S4-answer              -> idle                2.79  -0.07  -0.04
+S5-longtool            -> working             0.75  +0.48  -0.06
+S5-longtool            -> idle               17.58  -0.35  -0.10
+S6-background          -> working             0.40  +0.40  +0.49
+S6-background          -> idle               29.48  -0.13  -0.03
+S7-subagent            -> working             0.40  +0.38  -0.03
+S7-subagent            -> idle                7.43  -0.45  -0.36
+S8-interrupt           -> working             0.54  +0.24  -0.03
+S9-child               -> working             0.39  +0.36  +0.17
+S9-child               -> idle               13.62  -0.10  +0.20
+S10-kill-midturn       -> working             0.56  +0.87  +0.20
+S10-kill-midturn       -> idle                4.72   -     -0.04
+X1-answer              -> working             2.26  +2.99  -1.20
+X1-answer              -> idle                7.32  -0.04  +0.21
+X2-tool                -> working             0.46  +0.59   -   
+X2-tool                -> idle                9.81  -0.35  -0.14
+X3-permission          -> working             0.63  +0.35  -0.17
+X3-permission          -> wait permission     4.65  -0.07   -   
+X3-approve             -> working             0.34  +0.82   -   
+X3-approve             -> idle                6.10  -0.30  -0.18
+X5-longtool            -> working             0.58  +0.54  -0.13
+X5-longtool            -> idle               21.48  -0.14  +0.20
+X6-background          -> working             0.53  +0.46  -0.14
+X6-background          -> idle                7.78  -0.24  -0.18
+X7-subagent            -> working             0.64  +1.29  -0.12
+X7-subagent            -> idle               16.93  -0.30  +0.20
+X8-interrupt           -> working             1.32  +1.82  -0.46
+X8-esc                 -> working             0.38   -      -   
+X8-esc                 -> idle                0.88  -0.40  -0.31
+X9-child               -> working             0.67  +0.45  -0.16
+X9-child               -> idle               28.94  -0.21  -0.15
+X10-kill-midturn       -> working             0.79  +0.73   -   
+X10-kill-midturn       -> idle               26.95   -      -   

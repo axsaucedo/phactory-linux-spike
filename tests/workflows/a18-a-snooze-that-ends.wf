@@ -1,0 +1,25 @@
+# A snoozed row has its notification taken away, and one more when it comes back.
+ref: the brief of 27 December 2026: "Then it is unread again, with its banner."
+size 140 40
+newtab S /bin/sh
+newtab A fake:claude agent --session-id s-a
+phrun N set mode=on wait=1
+term T 140 40
+phrun L set sidebar=on
+focus S
+say A needs a login
+expect@5 A.kind=needs
+advance 2000
+expect@5 banners.lines=1 banners.last~="post	A	A	" banners.last~="	a login	"
+termkeys T C-a m s Escape
+expect T.row.8~="Nothing waits for you."
+advance 6000
+expect@5 banners.lines=2 banners.last="clear	A"
+advance 3000000
+expect banners.lines=2
+advance 660000
+expect@5 T.row.7~="NEEDS YOU                    1"
+advance 2000
+expect@5 banners.lines=3 banners.last~="post	A	A	" banners.last~="	a login	"
+advance 60000
+expect banners.lines=3 unhandled=0

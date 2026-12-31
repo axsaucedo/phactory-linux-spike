@@ -1,0 +1,30 @@
+# The phantom starts on Opus 5.6, never on his default model: when its talk begins, and when it goes on after a restart of ph.
+# `ph set model=ID` sets another, kept over a restart, from its next start.
+ref: the owner, 26 December 2026: "Let's make sure that phantom always starts at least with opus 5.6. I had already stated this."
+write phantom/.transcript "/an-older-talk"
+size 130 40
+term T 130 40
+newtab S /bin/sh
+# As in k41: from the hook ph knows where the talk is, and goes on with it.
+write hook.sh "t=$(ls $PWD/claude/projects/*/$(cat phantom/.session).jsonl); jq -nc --arg t \"$t\" '{hook_event_name:\"SessionStart\",source:\"startup\",transcript_path:$t}' | $PH_BIN phantom-state --hook > state; echo hooked"
+# The command line of what runs in its pane.
+write line.sh "p=$($PH_BIN do $PH_SOCK '{\"op\":\"state\"}' | jq '.text | fromjson | .tabs[].panes[] | select(.name == \"phantom\") | .pid')\n[ $p -gt 1 ] || exit\nc=$(ps -axo pid=,ppid= | awk -v p=$p '$2 == p { print $1 }')\nps -ww -o args= -p $c | grep -oE -e '--(model|session-id|resume) [^ ]+' | sed 's/\\(--[sr][a-z-]*\\) .*/\\1/' | sort | tr '\\n' ' '; echo end"
+termkeys T C-a g
+expect@15 focus=phantom phantom.text~="How do things stand?"
+say S sh hook.sh; sh line.sh
+expect@10 S.text~="\nhooked\n--model claude-opus-5-6 --session-id end"
+restart
+expect@15 phantom.text~="resumed"
+say S clear; sh line.sh
+expect@10 S.text~="--model claude-opus-5-6 --resume end"
+# Another one, by its whole id, from the next start.
+phrun G set model=opus
+expect G.code=1 G.err~="say the whole id"
+phrun G set model=claude-fable-5-2
+expect G.code=0 G.out~="model=claude-fable-5-2: from the next time the phantom starts"
+say S clear; sh line.sh; echo before-$((1+1))
+expect@10 S.text~="before-2" S.text~="--model claude-opus-5-6 --resume end"
+restart
+expect@15 phantom.text~="resumed"
+say S clear; sh line.sh
+expect@10 S.text~="--model claude-fable-5-2 --resume end"

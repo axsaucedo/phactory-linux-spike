@@ -1,0 +1,1 @@
+[["wait",8],["mark","P1-answer"],["type","Reply with just the word ok."],["key","\\r"],["wait",9],["mark","P11-exit"],["type","/exit"],["key","\\r"],["wait",4]]

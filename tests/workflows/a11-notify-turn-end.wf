@@ -1,0 +1,92 @@
+# Claude Code reports `working` for as long as anything runs behind it, also when it has
+# ended its turn and waits for him. Its hook tells ph which it is. So a pane with work
+# behind it shows that it waits, and that first reply is quiet: it is in the log. The end
+# of the work, when nothing runs behind it any more, is the notification.
+# Until 25 December 2026 it was the other way round: the first reply alerted, "replied, 2
+# things still running", and the end was silent. He approved the change ("yes let's
+# explore 1-6", of which 3 is "the end of the work is what alerts, not the first reply"),
+# after a worker's end 10 minutes later had reached nobody.
+# The turns that an agent starts by itself after that are the same row, so there is one until he has been at the pane. A
+# question always is one.
+# 27 December 2026: every row of the list has a notification, and nothing else has one, wherever he is. The owner: "any notifications that i get should get banners. no choosing of one vs other. etc."
+ref: the owner, 2026-12-24: "messages are being delivered but i dont get any notifications", and "careful with turn ended"
+size 120 40
+newtab S /bin/sh
+newtab A fake:claude agent
+newtab B fake:claude agent
+newtab C fake:claude agent
+term T 120 40
+focus S
+phrun N set mode=on wait=1 sound=all
+expect N.code=0
+# He asks. The agent replies, and two things go on behind it.
+say A task 2
+expect A.state=done A.text~="turn over"
+advance 3000
+expect@5 notify.jsonl.lines=1 notify.jsonl.last~="\"why\":\"replied, and work goes on behind it\"" notify.jsonl.last~="\"decision\":\"nothing\"" banners.lines=0
+phrun L ls --json
+expect L.out~="\"message\":\"2 things still running\"" L.out~="\"state\":\"done\""
+# It waits, though its own report still says working.
+advance 5200
+sleep 200
+expect A.state=done banners.lines=0
+# He asks again, and three pieces come back: four ends of a turn, and one alert, for the
+# last. It says how long all of it took, not only its last turn.
+say A task 3 2 1 0 gap=2800
+expect@20 banners.lines=1 banners.last~="post	A	A	" banners.last~="	sound	" banners.last~="● done" banners.last!~="quiet" A.state=done A.msg=
+expect banners.last~="finished after" banners.last!~="finished after 1 s" banners.last!~="still running" notify.jsonl.last~="\"why\":\"finished\""
+phrun M notify
+expect M.out~="today: 1 sent"
+# The last piece ends and the agent has nothing to add: no turn, and yet the end. (It has
+# been up for its 5 s by then, and goes at once when he asks.)
+advance 5000
+say A task 1
+expect@8 banners.lines=2 banners.last="clear	A"
+expect@5 A.state=done A.msg="1 thing still running"
+advance 2500
+expect@5 notify.jsonl.last~="replied, and work goes on behind it" banners.lines=2
+focus A
+focus S
+expect A.shown=idle
+say A report state=done
+expect A.state=done A.shown=done A.msg=
+advance 2500
+expect@5 banners.lines=3 banners.last~="finished after" banners.last~="	sound	"
+# Something behind it needs an answer: always. Answered, it waits as before.
+advance 5000
+say A task 1
+expect@8 banners.lines=4 banners.last="clear	A"
+expect@5 A.state=done
+say A bg-ask
+advance 2000
+expect@5 banners.lines=5 banners.last~="asks for permission" banners.last~="	sound	"
+say A y
+expect A.state=idle
+advance 5500
+expect@8 banners.lines=6 banners.last="clear	A"
+# Turns that it starts by itself, with nothing behind them: one, and no more for the others.
+say B task 0 0 0 gap=2800
+expect@20 B.text~="turn over\n> working...\nturn over\n> working...\nturn over"
+advance 3000
+expect@5 notify.jsonl.last~="\"pane\":\"B\""
+expect banners.lines=7 banners.last~="post	B	B	" banners.last!~="quiet" B.state=done
+# The first of them is read afterwards: the next comes half a second after it.
+write posts.sh "awk -F'\t' -v p=$1 '$1 == \"post\" && $2 == p { print $2, $5, ($0 ~ /quiet/ ? \"quiet\" : \"alerts\"), $7 }' banners"
+say S clear; sh posts.sh B | head -1
+expect S.text~="B sound alerts finished after"
+phrun M notify
+expect M.out~="today: 4 sent"
+# He looks and goes on elsewhere: the next end is news again. Its turn begins only then: one that began by itself could end while he was
+# still there, and ph is right to be quiet about that.
+say C task 0
+expect@8 notify.jsonl.last~="\"pane\":\"C\"" notify.jsonl.last~="\"decision\":\"sent\""
+focus C
+focus S
+advance 5000
+expect@5 banners.lines=9 banners.last="clear	C"
+say C task 0
+expect@20 banners.lines=10 notify.jsonl.last~="\"pane\":\"C\"" notify.jsonl.last~="\"why\":\"finished\"" banners.last~="post	C	C	" banners.last~="	sound	" banners.last!~="quiet"
+say S clear; sh posts.sh C | grep -c sound.alerts.finished
+expect S.text~="2\nsh"
+phrun M notify
+expect M.out~="today: 6 sent"

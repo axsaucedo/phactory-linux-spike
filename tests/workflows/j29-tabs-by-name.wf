@@ -1,0 +1,37 @@
+# A tab by its name wherever a command takes its number, or as the last one: numbers change with every move, and
+# an agent that counts gets them wrong. A name that two have is refused with their numbers. And ph read and ph send
+# for several panes in one call.
+ref: own, research/driving-ph-from-a-program.md
+size 160 50
+newtab A /bin/sh
+newtab B /bin/sh
+newtab C /bin/sh
+phrun R rename-tab 1 infra
+phrun R rename-tab 2 "api server"
+phrun R rename-tab last shop
+expect R.code=0 tab.1.name=infra tab.2.name="api server" tab.3.name=shop
+phrun R move-tab infra last
+expect R.code=0 tab.3.panes=A
+phrun R move-tab shop infra
+expect R.code=0 tab.3.panes=C tab.2.panes=A
+phrun R focus --tab "api server"
+expect R.out=B active=1
+phrun R move-pane C "api server"
+expect R.out=1 tab.1.panes=B,C tabs=2
+phrun R layout "api server" rows
+expect R.out=rows
+phrun R close-tab nowhere
+expect R.code=1 R.err~="no tab is called \"nowhere\"" tabs=2
+phrun R rename-tab 1 infra
+phrun R close-tab infra
+expect R.code=1 R.err~="2 tabs are called \"infra\", so say its number: [1, 2]" tabs=2
+phrun R send B,A "echo to''all" --enter
+expect R.code=0 A.text~="\ntoall" B.text~="\ntoall"
+phrun R send B,no,A "echo a''gain" --enter
+expect R.code=1 R.err~="no such pane no" A.text~="\nagain" B.text~="\nagain"
+phrun R read B A
+expect R.code=0 R.out~="--- B\n" R.out~="\n--- A\n" R.out~="toall"
+phrun R read B no A --json
+expect R.code=1 R.err~="no such pane no" R.out~="[{\"pane\":\"B\",\"text\":" R.out~="{\"pane\":\"A\",\"text\":"
+phrun R close-tab last
+expect R.code=0 tabs=1

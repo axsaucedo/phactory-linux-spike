@@ -1,0 +1,23 @@
+# He may go back from the phantom before the command that opened it has ended. The end of that command brings him to the
+# phantom only if he has not been there since: else it took him back there from whatever he had gone on to. That made k08 fail
+# once in a while on a busy Mac, and it is a fault for him too, so it is slowed down here to happen each time.
+ref: `k08` failed under load 3 times on 26 December 2026 and passed each time it was run again
+term T 140 40
+newtab A
+write slow.sh "$PH_BIN new -n phantom -- $PH_FAKE agent; sleep 1; echo over > over"
+phrun L set "phantom=. $PH_DIR/slow.sh"
+termkeys T C-a g
+expect focus=phantom tabs=3
+termkeys T C-a g
+expect focus=A
+sleep 1500
+expect focus=A
+# With one that opens it behind him, it still brings him there.
+kill phantom
+write slow.sh "$PH_BIN new --no-focus -n phantom -- $PH_FAKE agent; sleep 1"
+termkeys T M-0
+sleep 300
+expect focus=A tabs=3
+expect@10 focus=phantom
+termkeys T M-0
+expect focus=A

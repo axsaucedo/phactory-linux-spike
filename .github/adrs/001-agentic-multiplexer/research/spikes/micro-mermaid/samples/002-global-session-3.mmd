@@ -1,0 +1,18 @@
+flowchart TD
+    you["You"]
+    claude["Claude Code in the pane called lead"]
+    start["Hook at a start and with your words: the state"]
+    woken["Hook when it is woken: what happened, how to wait again"]
+    stop["Hook at the end of a turn: holds it once if no wait runs"]
+    wait["ph wait, running in the background"]
+    ph["ph"]
+    you --> claude
+    ph --> start
+    start --> claude
+    claude -->|"plain ph commands"| ph
+    claude -->|"starts it, ends its turn"| wait
+    claude --> stop
+    stop -->|"wait again"| claude
+    ph -->|"a session stops or needs you"| wait
+    wait -->|"ends"| woken
+    woken --> claude

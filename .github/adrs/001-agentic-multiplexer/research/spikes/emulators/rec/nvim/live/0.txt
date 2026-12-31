@@ -1,0 +1,40 @@
+[38;2;224;226;234m[48;2;20;22;27m#include [38;2;179;246;192m<assert.h>[38;2;224;226;234m
+#include [38;2;179;246;192m<stdio.h>[38;2;224;226;234m
+#include [38;2;179;246;192m<stdlib.h>[38;2;224;226;234m
+#include [38;2;179;246;192m<string.h>[38;2;224;226;234m
+#include [38;2;179;246;192m<ghostty/vt.h>[38;2;224;226;234m
+
+typedef struct {
+  FILE *file;
+  size_t written;
+} OutputWriter;
+
+static bool write_output(void *userdata, const uint8_t *data, size_t len) {
+  OutputWriter *output = userdata;
+  size_t offset = 0;
+  [1mwhile[0m[38;2;224;226;234m[48;2;20;22;27m (offset < len) {
+    size_t written = fwrite(data + offset, 1, len - offset, output->file);
+    output->written += written;
+    offset += written;
+    [1mif[0m[38;2;224;226;234m[48;2;20;22;27m (written == 0) [1mreturn[0m[38;2;224;226;234m[48;2;20;22;27m false;
+  }
+
+  [1mreturn[0m[38;2;224;226;234m[48;2;20;22;27m true;
+}
+
+int main() {
+  [38;2;155;158;164m// Create a terminal with a small grid[38;2;224;226;234m
+  GhosttyTerminal terminal;
+  GhosttyResult result = ghostty_terminal_new(NULL, &terminal, 80, 24);
+  assert(result == GHOSTTY_SUCCESS);
+
+  [38;2;155;158;164m// Write VT-encoded content into the terminal to exercise various[38;2;224;226;234m
+  [38;2;155;158;164m// cursor movement and styling sequences.[38;2;224;226;234m
+  const char *commands[] = {
+    [38;2;179;246;192m"Line 1: Hello World![38;2;140;248;247m\r\n[38;2;179;246;192m"[38;2;224;226;234m,           [38;2;155;158;164m// Simple text on row 1[38;2;224;226;234m
+    ([38;2;179;246;192m"Line 2: [38;2;140;248;247m\033[38;2;179;246;192m[1mBold[38;2;140;248;247m\033[38;2;179;246;192m[0m and "[38;2;224;226;234m     [38;2;155;158;164m// Bold text on row 2[38;2;224;226;234m
+     [38;2;179;246;192m"[38;2;140;248;247m\033[38;2;179;246;192m[4mUnderline[38;2;140;248;247m\033[38;2;179;246;192m[0m[38;2;140;248;247m\r\n[38;2;179;246;192m"[38;2;224;226;234m),
+    [38;2;179;246;192m"Line 3: placeholder[38;2;140;248;247m\r\n[38;2;179;246;192m"[38;2;224;226;234m,            [38;2;155;158;164m// Will be overwritten below[38;2;224;226;234m
+    [38;2;179;246;192m"[38;2;140;248;247m\033[38;2;179;246;192m[3;1H"[38;2;224;226;234m,                          [38;2;155;158;164m// CUP: move cursor back to row 3, col 1[38;2;224;226;234m
+[38;2;44;46;51m[48;2;196;198;205msample.c                                                                                              1,1            Top
+[38;2;224;226;234m[48;2;20;22;27m

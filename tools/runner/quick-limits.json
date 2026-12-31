@@ -1,0 +1,93 @@
+{
+  "arrange": {
+    "programs": 6.0,
+    "requests": 7.6000000000000005
+  },
+  "at rest, 7 panes": {
+    "CPU %": 1.0,
+    "woken in 1 s": 100.0
+  },
+  "attach": {
+    "client": 34716353.1,
+    "daemon": 5786619.8
+  },
+  "echo, 1 pane": {
+    "bytes": 655.2,
+    "client": 232798.80000000002,
+    "daemon": 1070391.4000000001,
+    "fastest ms": 0.5
+  },
+  "echo, 22 panes": {
+    "bytes": 782.6,
+    "client": 234093.6,
+    "daemon": 1698603.4000000001,
+    "fastest ms": 0.5
+  },
+  "memory after the flood": {
+    "MB": 69.44894332885742
+  },
+  "memory, 22 panes": {
+    "MB": 10.949002838134765,
+    "MB for each": 0.25
+  },
+  "open": {
+    "programs": 4.0,
+    "requests": 5.4
+  },
+  "open a pane": {
+    "daemon": 26045349.2
+  },
+  "print 200,000 lines, attached": {
+    "daemon": 1275004755.7,
+    "fastest ms": 300.04150000000004
+  },
+  "print 200,000 lines, no client": {
+    "daemon": 1211458589.9
+  },
+  "read": {
+    "programs": 3.0,
+    "requests": 4.300000000000001
+  },
+  "recovery": {
+    "programs": 8.0,
+    "requests": 9.8
+  },
+  "recovery as it was done": {
+    "programs": 13.0,
+    "requests": 18.6
+  },
+  "recovery with ph apply": {
+    "programs": 2.0,
+    "requests": 15.3
+  },
+  "send": {
+    "programs": 3.0,
+    "requests": 7.6000000000000005
+  },
+  "switch focus": {
+    "bytes": 20733.7,
+    "client": 576985.5,
+    "daemon": 8084826.100000001,
+    "fastest ms": 4.028875000000001
+  },
+  "switch tab": {
+    "bytes": 2342.6,
+    "client": 150829.9,
+    "daemon": 7905440.4,
+    "fastest ms": 3.3626259999999997
+  },
+  "tell": {
+    "programs": 1.0,
+    "requests": 4.300000000000001
+  },
+  "wait": {
+    "programs": 1.0,
+    "requests": 2.1
+  },
+  "wheel through history": {
+    "bytes": 16467.100000000002,
+    "client": 459663.10000000003,
+    "daemon": 3707964.0,
+    "fastest ms": 2.0674989999999998
+  }
+}

@@ -1,0 +1,82 @@
+# A run that stopped short stays in front of him until it is finished or dismissed: in `ph waiting`, in the count of
+# who needs him and in `ph auto`, also when its pane is gone, after a restart, a crash, and after a later run that went well.
+# A run can end `blocked-on-owner` and then lose its pane, and it must still be said.
+ref: own
+size 140 30
+write now "2026-12-24 15:00"
+term T 140 30
+newtab S /bin/sh
+phrun N set mode=on wait=2 sound=blocked
+phrun A auto add scan --when "daily 07:00" "Scan it all id=s-1"
+phrun R auto run scan
+expect R.out=scan-20261224-1500 scan.state=working scan.session=s-1
+phrun W waiting
+expect W.out="no pane is waiting for you" T.row.29!~="need"
+write auto/runs/scan-20261224-1500/outcome "blocked-on-owner which of the two"
+say scan finish
+advance 2700
+expect@6 auto/runs.jsonl.last~="\"outcome\":\"blocked-on-owner\"" T.row.29~="1 need"
+phrun L auto
+expect L.out~="unfinished: which of the two" L.out~="ph auto continue NAME [ANSWER]"
+phrun W waiting
+expect W.out~="scan " W.out~="needs you: unfinished: which of the two" W.out!~="done"
+# Looking at it is no answer.
+focus scan
+focus S
+phrun W waiting
+expect W.out~="needs you: unfinished: which of the two"
+kill scan
+gone scan
+phrun W waiting --json
+expect W.out~="\"pane\":\"\"" W.out~="\"tab_name\":\"scan\"" W.out~="\"message\":\"unfinished: which of the two\"" W.out~="\"run_id\":\"scan-20261224-1500\""
+expect T.row.29~="1 need"
+phrun W wait --any
+expect W.code=0 W.out~="still needs: scan is unfinished: which of the two"
+restart
+phrun W waiting
+expect W.out~="unfinished: which of the two"
+crash
+phrun W waiting
+expect W.out~="unfinished: which of the two"
+# A later run that goes well does not cover it up. A failure beside it is one more of the same.
+write now "2026-12-25 07:00"
+expect@6 scan.state=working
+say scan finish
+advance 2700
+expect@6 auto/runs.jsonl.last~="\"outcome\":\"ok\""
+phrun L auto
+expect L.out~="2026-12-25 07:00 ok" L.out~="unfinished since 2026-12-24 15:00: which of the two"
+phrun R auto run scan
+expect scan.state=working
+kill scan
+phrun L auto
+expect L.out~="overdue: its pane was closed; unfinished, 2 runs"
+# In the list of C-a a as well.
+phrun E auto add calm --when "daily 07:00" "Sit id=s-2"
+phrun R auto run calm
+expect calm.state=working
+write auto/runs/calm-20261225-0700/outcome "blocked-on-owner say when"
+say calm finish
+advance 2700
+expect@6 auto/runs.jsonl.last~="say when"
+term U 140 30
+expect clients=2 U.row.29~="2 need"
+termkeys U C-a a
+expect view=automations U.screen~="unfinished"
+termkeys U Escape
+# Dismissed, all of it is over, and stays over.
+phrun D auto dismiss scan
+expect D.code=0 D.out~="nothing of it waits for you any more"
+phrun D auto dismiss calm
+phrun W waiting
+expect W.out!~="unfinished" U.row.29!~="need"
+restart
+phrun W waiting
+expect W.out!~="unfinished"
+phrun L auto
+expect L.out!~="unfinished" L.out!~="overdue"
+phrun D auto dismiss scan
+expect D.code=1 D.err~="nothing of scan is unfinished"
+phrun G auto log scan
+expect G.out~="blocked-on-owner  which of the two" G.out~="dismissed"
+expect unhandled=0

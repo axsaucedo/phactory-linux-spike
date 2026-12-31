@@ -1,0 +1,23 @@
+# A phantom that waits for a session with `ph wait` hears that it needs the owner, and for
+# what: when it stops for him, and also when it says so and goes on. Nothing is typed
+# into the phantom. A wait for `done` alone does not sleep through it either.
+ref: the owner, 2026-12-25: "yes let's explore 1-6", of which 6 is "the one that asked is told"
+size 120 40
+newtab S /bin/sh
+newtab A fake:claude agent
+newtab B fake:claude agent
+newtab L fake:claude agent
+write cue.sh "PH_PANE=L $PH_BIN send $1 \"$2\" --enter"
+say A work
+say B work
+expect A.state=working B.state=working
+phbg W wait A --timeout 20
+phbg M wait A B --json --timeout 20
+phbg D wait A --state done --timeout 20
+say S sh cue.sh A 'needs 4 downloads'
+expect@5 A.state=working W.code=0 W.out="working, needs the host user: 4 downloads" M.code=0 M.out="[{\"needs\":\"4 downloads\",\"ok\":true,\"pane\":\"A\",\"state\":\"working\",\"text\":false}]" D.code=
+say S sh cue.sh A finish
+expect@5 A.state=blocked D.code=1 D.out="blocked, needs the host user: 4 downloads" D.err~="A waits for the host user and is not done"
+phrun X wait B A --timeout 5
+expect X.code=0 X.out="A blocked, needs the host user: 4 downloads"
+expect L.text!~="downloads"

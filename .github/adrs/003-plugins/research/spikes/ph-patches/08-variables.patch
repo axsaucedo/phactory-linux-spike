@@ -1,0 +1,319 @@
+From b0db1936c6883bacfb3ec7e2c3931aacc76f75bd Mon Sep 17 00:00:00 2001
+From: Alejandro Saucedo <1447507+axsaucedo@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 21:17:11 +0000
+Subject: [PATCH] feat: a pane can be given variables, and keeps them over a
+ restart
+
+ph new, ph popup and the rows of a feed take them. They are saved with the pane, so an agent of a second profile (CLAUDE_CONFIG_DIR) that comes back by a typed command is still of that profile. PH_ names are refused. They are in layout.json as they were given, so a token does not belong there.
+
+Verified: pl08, j0*, r0*, p0*, w0*, clippy.
+
+Run: 2026-12-25-ph-plugins
+---
+ docs/protocol.md            |  1 +
+ skills/ph/SKILL.md          |  4 ++--
+ src/core/feed.rs            |  5 ++++-
+ src/core/pane.rs            | 12 ++++++++++++
+ src/core/popup.rs           |  3 ++-
+ src/core/requests.rs        |  4 ++--
+ src/core/saved.rs           |  7 +++++--
+ src/main.rs                 | 19 ++++++++++++++-----
+ src/proto.rs                |  2 ++
+ src/rows.rs                 |  4 ++--
+ tests/workflows/pl08-env.wf | 21 +++++++++++++++++++++
+ 11 files changed, 67 insertions(+), 15 deletions(-)
+ create mode 100644 tests/workflows/pl08-env.wf
+
+diff --git a/docs/protocol.md b/docs/protocol.md
+index f0126e74..8082793f 100644
+--- a/docs/protocol.md
++++ b/docs/protocol.md
+@@ -168,6 +168,7 @@ Reply: `{"ok":true|false, "v":4, "err":"...", "id":N, "text":"...", "data":"base
+ |---|---|---|
+ | `newtab` | New tab at the end holding one new pane running `argv`; the new tab becomes active and the pane focused, unless the request came from a pane (`from` set, an agent) or has `no_focus`: then the owner's focus stays where it was, and what is zoomed stays zoomed. | `id`, `text` = pane name |
+ | `split` | Split `pane` (or the focused one); `data` = `"v"` puts the new pane below, anything else to the right. The new pane is focused, unless the request came from a pane or has `no_focus`, as for `newtab`. | `id`, `text` |
++| `newtab`, `split`, `popup`, and a feed's `row` | `env`, an object, has variables for the program, beside those of the daemon. An error for a name that begins with `PH_`. They are saved with the layout, readable by whoever can read that, and the pane has them again after a restart. | |
+ | `popup` | Open a popup running `argv` in `cwd` (empty: the folder of the pane in front) over the tab in front (section 8). It takes the keys, whoever asks. An error if one is open, or there is no tab. | `id`, `text` = pane name |
+ | `quick` | A quick prompt's agent, or a quick shell, in the popup: opens the default program in `cwd` as `popup` does, in place of the box that asked, and types `data` into it (empty: nothing, only the shell). `text` = the agent it starts, empty for a shell: Escape is that agent's, and closes a shell. `temporary` and `parent` as for `newtab`. An error if another popup is open. | `id`, `text` = pane name |
+ | `kill` | Close `pane`: end its program (section 6) and remove it from the layout. A temporary one is discarded (below). | ok |
+diff --git a/skills/ph/SKILL.md b/skills/ph/SKILL.md
+index 4263763a..989a7f32 100644
+--- a/skills/ph/SKILL.md
++++ b/skills/ph/SKILL.md
+@@ -134,8 +134,8 @@ Wait with `ph wait`, never with `sleep` and `ph read` in a loop. Give it a `--ti
+ 
+ ### Open a pane or an agent
+ 
+-- `ph new [--right [PANE] | --below [PANE]] [-c DIR] [-n NAME] [--no-focus] [COMMAND ARGS...]`: a pane in DIR (default: here) running COMMAND (default: your shell), in a new tab, or right of or below PANE (default: this one). From a pane it leaves the owner where he is; a program outside of any pane says --no-focus for that. Its own options come before COMMAND; -- ends them. Prints the pane's name. `--json`: `{"pane":"p5"}`
+-- `ph popup [--size 80x80] [--at 50x50] [--title TEXT] [-c DIR] [COMMAND ARGS...]`: a pane that floats over the tab in front and takes the keys until COMMAND ends (default: your shell) or Escape closes it. Size and place in percent. One at a time. Prints the pane's name. `--json`: `{"pane":"p5"}`
++- `ph new [--right [PANE] | --below [PANE]] [-c DIR] [-n NAME] [--env NAME=VALUE]... [--no-focus] [COMMAND ARGS...]`: a pane in DIR (default: here) running COMMAND (default: your shell), in a new tab, or right of or below PANE (default: this one). From a pane it leaves the owner where he is; a program outside of any pane says --no-focus for that. The variables of --env are kept, and it has them again after a restart. Its own options come before COMMAND; -- ends them. Prints the pane's name. `--json`: `{"pane":"p5"}`
++- `ph popup [--size 80x80] [--at 50x50] [--title TEXT] [-c DIR] [--env NAME=VALUE]... [COMMAND ARGS...]`: a pane that floats over the tab in front and takes the keys until COMMAND ends (default: your shell) or Escape closes it. Size and place in percent. One at a time. Prints the pane's name. `--json`: `{"pane":"p5"}`
+ - `ph view [--split | --tab] [--line N] FILE`: a file for him to read, in a popup or beside this pane: Markdown as a page, code with its colours. In a page he can leave notes with c. The file it names appears once the page is closed, with each note, its line and the text it is about, or with the line "no notes", or, if he did not close it himself, with "closed early: " and why as the last line. HTML and pictures open outside of ph. Prints the pane's name, then the path of the file that appears when it is closed, then a line that says so. `--json`: `{"pane":"p5","notes":"/path/notes/plan-1.txt"}`
+ - `ph view --diff REF [FILE]`: what has changed since a commit, in the same way. A diff and code take no notes, so their file only says that he has closed them. Prints the pane's name, then the path of the file that appears when it is closed, then a line that says so. `--json`: `{"pane":"p5","notes":"/path/notes/plan-1.txt"}`
+ - `ph view --print [--all] [FILE]`: Markdown as a page into the output here, as cat would, also from a pipe; the first 240 rows, or --all. In a terminal without pictures it is coloured text. Prints the page.
+diff --git a/src/core/feed.rs b/src/core/feed.rs
+index 287f40ae..de2fffc0 100644
+--- a/src/core/feed.rs
++++ b/src/core/feed.rs
+@@ -2,6 +2,7 @@
+ // sets is not saved, and goes with the connection. A row for something that has no pane is a pane
+ // in no tab, whose program begins when he goes to it: so all that ph does with an agent's pane
+ // holds for it. Not here: the connection (server.rs, stream.rs).
++use super::pane::env_of;
+ use super::{Core, Tab};
+ use super::views::id_of;
+ use crate::layout::{Node, PaneId};
+@@ -105,9 +106,11 @@ impl Core {
+             None if r.argv.is_empty() => return Err("a row needs argv, the command that opens it".into()),
+             None if self.panes.values().filter(|p| p.unopened).count() >= ROWS => return Err(format!("there are {ROWS} rows already")),
+             None => {
++                let mut env = env_of(&r)?;
++                env.push(("PH_PLUGIN", feed.clone()));
+                 let (id, name) = self.fresh(&short(&r.pane, 60));
+                 let run = ["/bin/sh", "-c", WAITS, "row"].map(String::from).into_iter().chain(r.argv.clone()).collect();
+-                self.start_pane(id, name, r.argv, run, (r.cwd, &[("PH_PLUGIN", feed.clone())]), (80, 24))?;
++                self.start_pane(id, name, r.argv.clone(), run, (r.cwd.clone(), &env), (80, 24))?;
+                 id
+             }
+         };
+diff --git a/src/core/pane.rs b/src/core/pane.rs
+index 4b8f7d9c..993e6ed8 100644
+--- a/src/core/pane.rs
++++ b/src/core/pane.rs
+@@ -11,6 +11,7 @@ use crate::draw::{self, Drawn};
+ use crate::layout::PaneId;
+ use crate::pictures::Pictures;
+ use crate::proc;
++use crate::proto::Req;
+ use crate::pty;
+ use crate::screen;
+ use crate::vt::{self, Coordinate, Point, StatusKind, StatusState, Terminal};
+@@ -248,6 +249,8 @@ pub struct Pane {
+     /// The agent last seen in it, by its process, and the project that one was started in.
+     /// While it runs the pane is in that (`Core::project_of`).
+     pub(super) agent_project: (i32, String),
++    /// The variables asked for it, which it has again after a restart.
++    pub(super) env: std::collections::BTreeMap<String, String>,
+     /// A row of a feed (feed.rs): whose, and what it is called, which a program can also say of
+     /// itself in its status report. Until he goes to it, it is
+     /// `unopened`: in no tab, and its program has not begun.
+@@ -531,6 +534,7 @@ impl Core {
+                 fg_old: false,
+                 project,
+                 agent_project: Default::default(),
++                env: more.iter().filter(|(k, _)| !k.starts_with("PH_")).map(|(k, v)| (k.to_string(), v.clone())).collect(),
+                 feed: String::new(),
+                 called: String::new(),
+                 unopened: false,
+@@ -661,6 +665,14 @@ impl Core {
+     }
+ }
+ 
++/// The variables of a request, for `start_pane`. Those of ph are its own to give.
++pub(super) fn env_of(r: &Req) -> Result<Vec<(&str, String)>, String> {
++    match r.env.iter().find(|(k, v)| k.is_empty() || k.contains(['=', '\0']) || v.contains('\0') || k.starts_with("PH_")) {
++        Some((k, _)) => Err(format!("{k:?} cannot be set for a pane")),
++        None => Ok(r.env.iter().map(|(k, v)| (k.as_str(), v.clone())).collect()),
++    }
++}
++
+ fn status_names(r: &vt::ProgramStatus) -> Option<(&'static str, &'static str)> {
+     if !r.id.is_empty() {
+         return None; // only the root record is the pane's own state
+diff --git a/src/core/popup.rs b/src/core/popup.rs
+index 69e6375c..ae9e7d77 100644
+--- a/src/core/popup.rs
++++ b/src/core/popup.rs
+@@ -3,6 +3,7 @@
+ // resized or told. Not here: how it is drawn (render.rs, draw.rs) and which
+ // keys and clicks close it (keys.rs).
+ use super::list::List;
++use super::pane::env_of;
+ use super::{Core, Tab, size};
+ use crate::layout::{self, Dir, Node, PaneId, Rect};
+ use crate::plug::Plugin;
+@@ -105,7 +106,7 @@ impl Core {
+         if self.list.is_some() {
+             return Err("one of ph's own lists is open; one popup at a time".into());
+         }
+-        self.open_popup(r.argv.clone(), &r.cwd, &r.title, shape, &[])
++        self.open_popup(r.argv.clone(), &r.cwd, &r.title, shape, &env_of(r)?)
+     }
+ 
+     pub(super) fn open_popup(&mut self, argv: Vec<String>, cwd: &str, title: &str, shape: Shape, env: &[(&str, String)]) -> Result<PaneId, String> {
+diff --git a/src/core/requests.rs b/src/core/requests.rs
+index 5b320d75..bf04e574 100644
+--- a/src/core/requests.rs
++++ b/src/core/requests.rs
+@@ -1,7 +1,7 @@
+ // The socket's requests: one arm per op, `ph wait`, and the state snapshot.
+ // Not here: framing and connections (server.rs), and the work behind an op,
+ // which is a method in the file it belongs to.
+-use super::pane::{Fg, Pane};
++use super::pane::{Fg, Pane, env_of};
+ use super::popup::Kind;
+ use super::render::Client;
+ use super::saved::is_shell;
+@@ -168,7 +168,7 @@ impl Core {
+                 // Beside the popup is beside what it floats over.
+                 let at = at.map(|a| if self.tab_of(a).is_some() { a } else { self.front().unwrap_or(a) });
+                 let was = self.view();
+-                match self.open(at, dir, &r.name, r.argv.clone(), &r.cwd, &[]) {
++                match env_of(&r).and_then(|env| self.open(at, dir, &r.name, r.argv.clone(), &r.cwd, &env)) {
+                     Ok(id) => {
+                         self.opened(id, &r);
+                         // A pane opened by an agent (from a pane), or by a program that
+diff --git a/src/core/saved.rs b/src/core/saved.rs
+index da4313a1..91815cca 100644
+--- a/src/core/saved.rs
++++ b/src/core/saved.rs
+@@ -71,6 +71,8 @@ struct SavedPane {
+     /// That of its agent, while one ran.
+     #[serde(default)]
+     agent_project: Option<String>,
++    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
++    env: BTreeMap<String, String>,
+ }
+ 
+ /// What the owner has set (`ph look`, `ph notify`), in a file of its own beside
+@@ -143,7 +145,7 @@ impl Core {
+                 .panes
+                 .values()
+                 .filter(|p| self.tab_of(p.id).is_some())
+-                .map(|p| (p.id, SavedPane { name: p.name.clone(), argv: p.argv.clone(), explicit: p.explicit, cwd: if p.here.is_empty() { p.cwd.clone() } else { p.here.clone() }, pid: p.pid, start: p.start, agent: p.agent.clone(), temp: p.temp.clone(), parent: p.parent.clone(), by: p.by, auto: p.auto.clone(), running: p.run.is_some() || !p.feed.is_empty(), project: Some(p.project.clone()), agent_project: self.agent_here(p).then(|| p.agent_project.1.clone()) }))
++                .map(|p| (p.id, SavedPane { name: p.name.clone(), argv: p.argv.clone(), explicit: p.explicit, cwd: if p.here.is_empty() { p.cwd.clone() } else { p.here.clone() }, pid: p.pid, start: p.start, agent: p.agent.clone(), temp: p.temp.clone(), parent: p.parent.clone(), by: p.by, auto: p.auto.clone(), running: p.run.is_some() || !p.feed.is_empty(), project: Some(p.project.clone()), agent_project: self.agent_here(p).then(|| p.agent_project.1.clone()), env: p.env.clone() }))
+                 .collect(),
+         }
+     }
+@@ -270,7 +272,8 @@ impl Core {
+                     let shell = if is_shell(&sp.argv) || sp.argv == self.cfg.default_argv { sp.argv.clone() } else { self.cfg.default_argv.clone() };
+                     (shell.clone(), shell, sp.agent.as_ref().map(Session::back).filter(|c| !c.is_empty()))
+                 };
+-                if let Err(e) = self.start_pane(id, sp.name.clone(), argv, run, (cwd, &[]), size(r)) {
++                let env: Vec<_> = sp.env.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
++                if let Err(e) = self.start_pane(id, sp.name.clone(), argv, run, (cwd, &env), size(r)) {
+                     eprintln!("ph: cannot restart pane {}: {e}", sp.name);
+                     continue;
+                 }
+diff --git a/src/main.rs b/src/main.rs
+index b57f0e35..e605ae3a 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -168,8 +168,9 @@ fn main() {
+             // Our own options end at the first word that is not one of them,
+             // or at --. The rest is the program's, whatever it looks like.
+             let mut rest = a[1..].iter().peekable();
++            let mut env = serde_json::Map::new();
+             let (mut dir, mut name, mut as_json, mut split, mut at, mut no_focus) = (".".to_string(), String::new(), false, "", me.clone(), false);
+-            while let Some(o) = rest.next_if(|o| matches!(o.as_str(), "-c" | "-n" | "--json" | "--no-focus" | "--tab" | "--right" | "--below" | "--")) {
++            while let Some(o) = rest.next_if(|o| matches!(o.as_str(), "-c" | "-n" | "--env" | "--json" | "--no-focus" | "--tab" | "--right" | "--below" | "--")) {
+                 match o.as_str() {
+                     "--" => break,
+                     "--json" => as_json = true,
+@@ -181,6 +182,7 @@ fn main() {
+                     }
+                     _ => match rest.next() {
+                         Some(v) if o == "-c" => dir = v.clone(),
++                        Some(v) if o == "--env" => env.extend([variable(v)]),
+                         Some(v) => name = v.clone(),
+                         None => fail_exit(&format!("{o} needs a value")),
+                     },
+@@ -189,25 +191,26 @@ fn main() {
+             // From where it was typed: the daemon is in another folder.
+             let cwd = std::fs::canonicalize(&dir).map_or(dir, |d| d.to_string_lossy().into_owned());
+             let (op, at) = if split.is_empty() { ("newtab", "") } else { ("split", at.as_str()) };
+-            opened(call(json!({"op": op, "pane": at, "data": client::b64(split), "cwd": cwd, "name": name, "argv": rest.collect::<Vec<_>>(), "parent": me, "no_focus": no_focus})), as_json)
++            opened(call(json!({"op": op, "pane": at, "data": client::b64(split), "cwd": cwd, "name": name, "argv": rest.collect::<Vec<_>>(), "parent": me, "no_focus": no_focus, "env": env})), as_json)
+         }
+         "popup" => {
+             let mut rest = a[1..].iter().peekable();
+             let mut r = json!({"op": "popup", "cwd": ""});
+-            let (mut dir, mut as_json) = (".".to_string(), false);
+-            while let Some(o) = rest.next_if(|o| matches!(o.as_str(), "-c" | "--size" | "--at" | "--title" | "--json" | "--")) {
++            let (mut dir, mut as_json, mut env) = (".".to_string(), false, serde_json::Map::new());
++            while let Some(o) = rest.next_if(|o| matches!(o.as_str(), "-c" | "--env" | "--size" | "--at" | "--title" | "--json" | "--")) {
+                 match o.as_str() {
+                     "--" => break,
+                     "--json" => as_json = true,
+                     _ => match rest.next() {
+                         Some(v) if o == "-c" => dir = v.clone(),
++                        Some(v) if o == "--env" => env.extend([variable(v)]),
+                         Some(v) => r[&o[2..]] = json!(v),
+                         None => fail_exit(&format!("{o} needs a value")),
+                     },
+                 }
+             }
+             r["cwd"] = json!(std::fs::canonicalize(&dir).map_or(dir, |d| d.to_string_lossy().into_owned()));
+-            r["argv"] = json!(rest.collect::<Vec<_>>());
++            (r["argv"], r["env"]) = (json!(rest.collect::<Vec<_>>()), json!(env));
+             opened(call(r), as_json)
+         }
+         "send" if a.len() > 2 => {
+@@ -360,6 +363,12 @@ fn main() {
+     std::process::exit(code)
+ }
+ 
++/// NAME=VALUE of an --env.
++fn variable(s: &str) -> (String, Value) {
++    let (k, v) = s.split_once('=').unwrap_or_else(|| fail_exit(&format!("--env needs NAME=VALUE, not {s:?}")));
++    (k.into(), json!(v))
++}
++
+ fn fail_exit(e: &str) -> ! {
+     std::process::exit(fail(e))
+ }
+diff --git a/src/proto.rs b/src/proto.rs
+index 28e8f6ee..7194e7d5 100644
+--- a/src/proto.rs
++++ b/src/proto.rs
+@@ -133,6 +133,8 @@ pub struct Req {
+     pub from: String,
+     /// `newtab`, `split`: he stays where he is, as if a pane had asked.
+     pub no_focus: bool,
++    /// `newtab`, `split`, `popup` and `row`: variables for its program, beside those of the daemon.
++    pub env: std::collections::BTreeMap<String, String>,
+     /// `wait`: text that ends the wait once it is on the pane's screen.
+     pub text: String,
+     /// `newtab`, `split`: the key of a temporary pane (temp.rs), and the pane
+diff --git a/src/rows.rs b/src/rows.rs
+index 7bdee17b..a6da3970 100644
+--- a/src/rows.rs
++++ b/src/rows.rs
+@@ -251,8 +251,8 @@ pub const COMMANDS: &[Command] = &[
+     c(PERSON, "attach", "", "", "attach, starting the daemon if it is not running; so does ph alone"),
+     c(PERSON, "attach <pane>", "", "", "one pane on its own, passed straight through"),
+     c(LOOK, "ls", "the tabs and their panes, laid out for a person", r#"[{"pane":"p2","tab":1,"tab_name":"shop","program":"claude","command":["claude"],"exit":"","shell":false,"folder":"/path/src","project":"/path","state":"blocked","kind":"permission","message":"Bash: make","session":"<id>","parent":"p1","focused":false,"zoomed":false,"temporary":false}]"#, "every pane: its tab, program, folder, state, and what its agent asks or does. With --json also the command it was opened with (command, an array as it was given; for a shell the default one), how its program ended if the pane is still there (exit: 3 for that status, sig9 for a signal, empty while it runs; one that ends with 0 closes its pane), the project it is in (project: a repository's folder, that the shell or the agent in it was started in; it stays when the folder changes; empty if that was none), the pane whose command opened it (parent, empty if that was none), and whether its shell waits for a command (shell). Every pane also has stuck, a list of pids, while a program of a closed pane does not end: open no more panes then and tell the owner, since macOS may need a restart"),
+-    c(OPEN, "new [--right [PANE] | --below [PANE]] [-c DIR] [-n NAME] [--no-focus] [COMMAND ARGS...]", PANE, PANE_JSON, "a pane in DIR (default: here) running COMMAND (default: your shell), in a new tab, or right of or below PANE (default: this one). From a pane it leaves the owner where he is; a program outside of any pane says --no-focus for that. Its own options come before COMMAND; -- ends them"),
+-    c(OPEN, "popup [--size 80x80] [--at 50x50] [--title TEXT] [-c DIR] [COMMAND ARGS...]", PANE, PANE_JSON, "a pane that floats over the tab in front and takes the keys until COMMAND ends (default: your shell) or Escape closes it. Size and place in percent. One at a time"),
++    c(OPEN, "new [--right [PANE] | --below [PANE]] [-c DIR] [-n NAME] [--env NAME=VALUE]... [--no-focus] [COMMAND ARGS...]", PANE, PANE_JSON, "a pane in DIR (default: here) running COMMAND (default: your shell), in a new tab, or right of or below PANE (default: this one). From a pane it leaves the owner where he is; a program outside of any pane says --no-focus for that. The variables of --env are kept, and it has them again after a restart. Its own options come before COMMAND; -- ends them"),
++    c(OPEN, "popup [--size 80x80] [--at 50x50] [--title TEXT] [-c DIR] [--env NAME=VALUE]... [COMMAND ARGS...]", PANE, PANE_JSON, "a pane that floats over the tab in front and takes the keys until COMMAND ends (default: your shell) or Escape closes it. Size and place in percent. One at a time"),
+     c(OPEN, "view [--split | --tab] [--line N] FILE", VIEWED, VIEWED_JSON, "a file for him to read, in a popup or beside this pane: Markdown as a page, code with its colours. In a page he can leave notes with c. The file it names appears once the page is closed, with each note, its line and the text it is about, or with the line \"no notes\", or, if he did not close it himself, with \"closed early: \" and why as the last line. HTML and pictures open outside of ph"),
+     c(OPEN, "view --diff REF [FILE]", VIEWED, VIEWED_JSON, "what has changed since a commit, in the same way. A diff and code take no notes, so their file only says that he has closed them"),
+     c(OPEN, "view --print [--all] [FILE]", "the page", "", "Markdown as a page into the output here, as cat would, also from a pipe; the first 240 rows, or --all. In a terminal without pictures it is coloured text"),
+diff --git a/tests/workflows/pl08-env.wf b/tests/workflows/pl08-env.wf
+new file mode 100644
+index 00000000..2150d0dc
+--- /dev/null
++++ b/tests/workflows/pl08-env.wf
+@@ -0,0 +1,21 @@
++# A pane can be given variables. It has them again after a restart, also when its program was an
++# agent and comes back by a command typed into a shell. Those of ph itself cannot be set.
++ref: own
++term T 120 40
++phrun N new -n A --env CLAUDE_CONFIG_DIR=/x/one --env "WORDS=a b=c" /bin/sh
++expect N.code=0
++say A echo "[$CLAUDE_CONFIG_DIR] [$WORDS]"
++expect A.text~="[/x/one] [a b=c]"
++phrun N new -n B /bin/sh
++say B echo "[$WORDS]"
++expect B.text~="[]"
++crash
++say A clear; echo "again [$CLAUDE_CONFIG_DIR] [$WORDS]"
++expect A.text~="again [/x/one] [a b=c]"
++phrun N new --env PH_DIR=/x true
++expect N.code=1 N.err~="cannot be set for a pane"
++phrun N new --env nothing true
++expect N.code=1 N.err~="NAME=VALUE"
++term U 120 40
++phrun N popup --env WORDS=pop /bin/sh -c "echo got $WORDS; read x"
++expect N.code=0 U.screen~="got pop"

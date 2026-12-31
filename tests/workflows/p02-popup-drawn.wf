@@ -1,0 +1,46 @@
+# The popup is drawn last: a pane that prints under it, or draws anything at all,
+# never shows through, and is there complete when the popup goes. What is under
+# it is dimmed. A client that was there all along has the same screen as one
+# that comes later.
+ref: own
+term T 120 40
+expect clients=1 tabs=1
+split p1 h S fake scribble 5
+newtab L /bin/sh -c "i=0; while :; do i=$((i+1)); echo \"line $i 漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字\"; sleep 0.02; done"
+tab 1
+phrun P popup --title over fake sh
+say p4 echo inside
+expect p4.text~="inside" T.row.5~="╭─ over ──" T.cursor_visible=true
+type S "go\n"
+expect@10 S.text~="scribbled go"
+expect T.row.20~="│" T.row.6~="│"
+term U 120 40
+samescreen T U
+# The box under it is dimmed, that of the popup has the light.
+expect T.sgr.12.5~="38;2;43;183;253" T.sgr.0.1!~="38;2;43;183;253"
+tab 2
+expect popup=p4 focus=p4 T.row.5~="╭─ over ──"
+advance 600
+expect T.row.10~="│                 " T.row.36~="漢"
+expect T.row.34~="╰───────────────────"
+kill L
+tab 1
+expect tabs=1 popup=p4
+samescreen T U
+termkeys T Escape
+expect popup= T.screen!~="over ─"
+samescreen T U
+term V 120 40
+samescreen T V
+termclose V
+# Copy mode and a search work in it, and the window is made smaller under it.
+phrun P popup --title over fake sh
+expect popup=p5
+say p5 flood 300
+expect p5.text~="END"
+termkeys T C-a [
+expect p5.mode=copy T.row.5~="COPY"
+termkeys T Escape
+expect p5.mode= popup=p5
+termkeys T Escape
+expect popup=

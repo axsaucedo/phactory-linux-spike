@@ -1,0 +1,29 @@
+# What he has seen is in the list itself, dim, and there is no entry History under it. To search in all of it, also in what is older
+# than the list, the palette has it after a `!`, and Enter goes to that session.
+# Until 27 December 2026 History was an entry of the sidebar that opened the palette so. The owner, after his trial: "i was clear that the
+# notification list should no longer have a history. [...] all notifications are just a notification list, whether they are seen or not seen."
+ref: the owner, 2026-12-26, after his first trial: "i cant see the histody nor hidden in the sidebar", and his words of 27 December above
+size 120 36
+term T 120 36
+phrun L set sidebar=on width=20
+newtab sound fake:claude agent --session-id s-sound
+newtab water fake:claude agent --session-id s-water
+tab 1
+say sound work
+say sound finish
+say water ask
+expect sound.state=done water.state=blocked
+expect T.screen!~="History" T.row.30~="│ ────"
+focus sound
+focus water
+say water y
+expect water.state=working T.screen~="│ Nothing waits" T.screen~="│  finished" T.screen~="│  permission:"
+tab 1
+termkeys T C-a m C-j
+expect side_at=sessions
+termkeys T Escape C-a f
+expect@10 T.screen~="find>"
+termkeys T ! s o u n
+expect@10 T.screen~="sound  finished" T.screen!~="water  permission"
+termkeys T Enter
+expect@10 popup= focus=sound unhandled=0

@@ -1,0 +1,40 @@
+# A refused answer on the card of a session says what the session asks now. That is said on the Floor and not in the log, since a question can
+# be a whole command: neither what the phantom has put up for the session, nor what the session needs while it shows another question.
+ref: a reader of the version before it was public; d43, d48 and d49 have the other words
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent
+write floor.sh "exec $PH_FAKE floor"
+write needs.sh "clear; $PH_FAKE as A $PH_BIN needs \"open the vault?\"; echo needs-$?"
+# What `say` types is the host user's, and would end what the session needs.
+write cue.sh "clear; PH_PANE=S $PH_BIN send A $1 --enter; echo $1-$?"
+write ph.sh "clear; $PH_FAKE as phantom $PH_BIN waiting \"$@\"; echo \"$1 code $?\""
+term T 200 45 +shader
+expect clients=1 A.state=idle
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+# 1. What the phantom has put up.
+say S sh ph.sh --add A "Take the ladder?"
+expect@5 S.text~="add code 0"
+type p4 "title Anything?\r"
+type p4 "enter@e1 A A yes yes\r"
+expect@10 p4.text~="than the card says: Take the ladder?"
+readlog
+expect log~="it asks something else by now" log!~="ladder"
+# 2. What the session needs, while its pane asks something else.
+type p4 "title Take the ladder?\r"
+type p4 "enter@e2 A A yes yes\r"
+expect@10 A.state=working
+say S sh cue.sh finish
+expect@5 S.text~="finish-0" A.state=done
+say S sh needs.sh
+expect@5 S.text~="needs-0" A.kind=needs A.msg="open the vault?"
+say S sh cue.sh ask
+expect@5 S.text~="ask-0" A.state=blocked A.msg!~="vault"
+type p4 "title Anything?\r"
+type p4 "enter@e3 A A yes yes\r"
+expect@10 p4.text~="than the card says: open the vault?"
+readlog
+expect log~="it asks something else by now" log!~="vault"

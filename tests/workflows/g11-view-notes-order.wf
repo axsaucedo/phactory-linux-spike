@@ -1,0 +1,32 @@
+# The file is there BEFORE the pane counts as closed, so an agent that waits for the pane
+# and then reads never comes too early. 20 times, half of them closed by the reader's own
+# end and half by a command, each with the look at the file right after the wait. Only the keyboard types in a page (at01),
+# so the test presses the q of those that end by themselves.
+ref: own
+newtab S /bin/sh
+write doc.md "# Plan\n\nFirst we build it."
+write order.sh "i=0; early=0; right=0\nwhile [ $i -lt 20 ]; do\n  i=$((i+1))\n  set -- $($PH_BIN view doc.md --tab)\n  ( $PH_BIN wait $1 --state closed --timeout 10 > /dev/null; if [ -e $2 ]; then cat $2 > got-$i; else echo early > got-$i; fi ) &\n  $PH_BIN wait $1 --text 'q closes' --timeout 10 > /dev/null\n  if [ $((i%2)) = 0 ]; then $PH_BIN close $1; else echo press-$i.; fi\n  wait\ndone\ncat got-* | sort | uniq -c\necho ended-$((1+1))"
+term G 120 40 +shader
+expect clients=1 tabs=1
+say S clear; . ./order.sh
+expect@20 S.text~="press-1."
+termkeys G q
+expect@20 S.text~="press-3."
+termkeys G q
+expect@20 S.text~="press-5."
+termkeys G q
+expect@20 S.text~="press-7."
+termkeys G q
+expect@20 S.text~="press-9."
+termkeys G q
+expect@20 S.text~="press-11."
+termkeys G q
+expect@20 S.text~="press-13."
+termkeys G q
+expect@20 S.text~="press-15."
+termkeys G q
+expect@20 S.text~="press-17."
+termkeys G q
+expect@20 S.text~="press-19."
+termkeys G q
+expect@20 S.text~="ended-2" S.text~="  10 closed early: by ph close\n  10 no notes\n" S.text!~="early\n  " tabs=1

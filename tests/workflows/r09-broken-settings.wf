@@ -1,0 +1,29 @@
+# A settings.json that ph cannot read, after a slip while editing it, is not lost and not
+# passed over in silence: ph starts without it, keeps it under another name, and says so in its
+# log and, once, in the first window. The next change of a setting wrote over it before. The
+# same goes for a layout.json (r05 has its file and its log), and for both at once.
+ref: own
+size 200 40
+newtab S /bin/sh
+write own.sh "export HOME=$PWD/home PH_SOCK=$PH_RUN_DIR/slip-$$.sock PH_DIR=$PWD/home/.ph PH_DEFAULT_CMD=/bin/sh SHELL=/bin/sh; unset PH_PANE\nmkdir -p home/.ph; echo '{\"prefix\":\"C-b\" zebra' > home/.ph/settings.json; clear"
+# By its pid, which its log has, and never by a pattern: the runner takes the quotes off a say
+# line, and "ph daemon X" is then 3 patterns, of which 2 fit half of what runs on the Mac.
+write stop.sh "p=$(sed -n 's/^ph: daemon pid \\([0-9]*\\) on .*/\\1/p' home/.ph/daemon.log | tail -1)\n[ -n \"$p\" ] && kill -TERM $p\nfor i in $(seq 50); do [ -e $PH_SOCK ] || break; sleep 0.1; done"
+say S . ./own.sh; $PH_BIN
+expect@8 S.text~="φactory" S.text~="settings.json could not be read and is kept as settings.json.unreadable-"
+type S "\x01d"
+expect@5 S.text~="[detached]"
+say S clear; $PH_BIN set glow=low > look; $PH_BIN set prefix=C-g; grep -c zebra home/.ph/settings.json home/.ph/settings.json.unreadable-* | sed 's/-[0-9]*:/:/'; grep -c 'cannot read the saved settings .*kept as' home/.ph/daemon.log | sed 's/^/said: /'
+expect@5 S.text~="settings.json:0" S.text~="settings.json.unreadable:1" S.text~="said: 1"
+# said for 10 s and not again, and a layout is said in the same place
+say S clear; $PH_BIN
+expect@15 S.text~="φactory" S.text!~="could not be read"
+type S "\x07d"
+expect@5 S.text~="[detached]"
+# Both, or ph takes the one that was whole (r34, step 3 of .github/adrs/005-crash/README.md, the owner's "yes." of 27 December 2026).
+say S clear; sh stop.sh; echo '{' > home/.ph/layout.json; cp home/.ph/layout.json home/.ph/layout.json.good; $PH_BIN
+expect@8 S.text~="φactory" S.text~="layout.json could not be read and is kept as layout.json.unreadable-" S.text~="ph starts empty" S.text!~="settings.json could"
+type S "\x07d"
+expect@5 S.text~="[detached]"
+say S clear; $PH_BIN kill-server; rm -f $PH_SOCK*; echo all go''ne
+expect@5 S.text~="all gone"

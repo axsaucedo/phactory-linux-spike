@@ -1,0 +1,30 @@
+<!doctype html><meta charset="utf-8"><title>What to light</title>
+<!-- Open this file in a browser. The picture is only read here, nothing is sent anywhere. -->
+<style>body{background:#111;color:#ccc;font:14px system-ui;margin:12px}canvas{max-width:100%;display:block;margin:8px 0;cursor:crosshair}textarea{width:100%;height:12em;background:#000;color:#9f9}</style>
+<input type="file" id="file" accept="image/*">
+<label><input type="radio" name="k" value="eye" checked> eye</label> <label><input type="radio" name="k" value="disc"> disc that turns</label>
+<label><input type="radio" name="k" value="wave"> waves (drag from the centre: they start a fifth of the way)</label> <label><input type="radio" name="k" value="pads"> lamps</label>
+<button id="undo">undo</button> Drag a box round each thing. Then save the text as regions.txt.
+<canvas id="c"></canvas><textarea id="out" readonly></textarea>
+<script>
+const $ = i => document.getElementById(i), c = $('c'), g = c.getContext('2d'); let im, list = [], from, to
+const kind = () => document.querySelector('[name=k]:checked').value
+const at = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height] }
+const region = (k, a, b) => {
+  const x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]), w = Math.abs(a[0] - b[0]), h = Math.abs(a[1] - b[1]), r = Math.hypot(w, h)
+  return [k, ...(k == 'pads' ? [x, y, x + w, y + h] : k == 'wave' ? [a[0], a[1], r / 5, r] : [x + w / 2, y + h / 2, w / 2, h / 2]).map(Math.round)]
+}
+function draw() {
+  if (!im) return
+  g.drawImage(im, 0, 0); g.lineWidth = 2; g.strokeStyle = '#fff'
+  for (const [k, a, b, d, e] of [...list, ...(from ? [region(kind(), from, to)] : [])]) {
+    g.beginPath(); if (k == 'pads') g.rect(a, b, d - a, e - b); else if (k == 'wave') { g.arc(a, b, d, 0, 7); g.moveTo(a + e, b); g.arc(a, b, e, 0, 7) } else g.ellipse(a, b, d, e, 0, 0, 7); g.stroke()
+  }
+  $('out').value = [`size ${c.width} ${c.height}`, ...list.map(r => r.join(' '))].join('\n') + '\n'
+}
+$('file').onchange = async e => { im = await createImageBitmap(e.target.files[0]); c.width = im.width; c.height = im.height; list = []; draw() }
+c.onpointerdown = e => { from = to = at(e); c.setPointerCapture(e.pointerId) }
+c.onpointermove = e => { if (from) { to = at(e); draw() } }
+c.onpointerup = () => { const r = region(kind(), from, to); from = null; if (Math.max(r[3], r[4]) > 2) list.push(r); draw() }
+$('undo').onclick = () => { list.pop(); draw() }
+</script>

@@ -1,0 +1,11 @@
+# When the layout loses panes, the one before is kept beside it, as layout.json.1, and at most
+# one a minute: panes that go one after the other leave the layout from before the first of
+# them, not five that are each one pane smaller. Opening panes keeps nothing. ph never takes
+# one back by itself; the last lines do it by hand, as docs/guide.md says.
+ref: own
+size 150 40
+newtab S /bin/sh
+write keep.sh "export PH_SOCK=$PH_RUN_DIR/keep-$$.sock PH_DIR=$PWD/keep PH_NOW_FILE=$PWD/keep/now PH_DEFAULT_CMD=/bin/sh; unset PH_PANE; mkdir -p keep\nstart() { $PH_BIN daemon $PH_SOCK keep/layout.json keep/log restore 2>> keep/err & d=$!; for i in $(seq 100); do $PH_BIN ls >/dev/null 2>&1 && break; sleep 0.05; done; }\nhas() { echo $1:$(grep -o '\"name\":\"[A-Z]\"' keep/$2 2>/dev/null | grep -o '[A-Z]\"' | sort -u | tr -d '\"\\n'); }\nstart; for n in A B C D E; do $PH_BIN new -n $n >/dev/null; done; has none layout.json.1\nfor n in A B C; do $PH_BIN close $n >/dev/null; done; has now layout.json; has one layout.json.1; has two layout.json.2\n$PH_BIN do $PH_SOCK '{\"op\":\"advance\",\"a\":61000}' >/dev/null; $PH_BIN new -n F >/dev/null; has still layout.json.1; $PH_BIN close D >/dev/null; has one layout.json.1; has two layout.json.2\n$PH_BIN kill-server; wait $d; cp keep/layout.json.2 keep/layout.json; start; $PH_BIN rename-tab 1 back >/dev/null; has back layout.json\n$PH_BIN kill-server; wait; rm -f $PH_SOCK*; echo over\n"
+say S clear; sh keep.sh
+expect@40 S.text~="over"
+expect S.text~="none:\nnow:DE\none:ABCDE\ntwo:\nstill:ABCDE\none:DEF\ntwo:ABCDE\nback:ABCDE"

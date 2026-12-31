@@ -1,0 +1,408 @@
+diff --git a/docs/protocol.md b/docs/protocol.md
+index 9aeb49c..f97acf8 100644
+--- a/docs/protocol.md
++++ b/docs/protocol.md
+@@ -356,7 +356,7 @@ A client whose terminal is Ghostty with our shader gets, besides the cells, numb
+ 
+ **When they are sent.** All 240 with a client's first frame, then only those that changed, in the same synchronised update as the cells they belong to, at most 100 in one `OSC 4` (Ghostty drops one over 2 KiB whole). While something moves, the clock is sent every 8 ms; while only the colours turn, every 33 ms (125 with `colours=off`), and every 16 ms while an agent works on mains power, and not at all while the window has no focus. A tick is not a frame: it never makes the next frame wait. A client with more than 4 KiB unread gets no ticks, and one frame when all is at rest. At rest nothing is sent.
+ 
+-**The layout, version 6.** Each entry holds 24 bits, `#rrggbb`. `a,b` means `a` in the upper 12 bits and `b` in the lower 12. Places and sizes are in cells. A time is `(clock / 4) & 0xffff` in the upper 16 bits of its entry, 0 when that change is over. States: 0 none, 1 idle, 2 working, 3 blocked, 4 done, 5 error, 6 unknown.
++**The layout, version 7.** Each entry holds 24 bits, `#rrggbb`. `a,b` means `a` in the upper 12 bits and `b` in the lower 12. Places and sizes are in cells. A time is `(clock / 4) & 0xffff` in the upper 16 bits of its entry, 0 when that change is over. States: 0 none, 1 idle, 2 working, 3 blocked, 4 done, 5 error, 6 unknown.
+ 
+ | Entry less 16 | What |
+ |---|---|
+@@ -379,7 +379,8 @@ A client whose terminal is Ghostty with our shader gets, besides the cells, numb
+ | 22 | columns, rows of this client's own window |
+ | 23 | the rows that a list has lit, the overview's popup or the sidebar: the first (12 bits) and how many (7 bits), in 1/16 of a row of the window, on their way from the last ones; bit 1 if they are selected and not only in front, bit 0 for the popup; bit 2, whatever the list, if the agent in the popup or in a floating zoomed pane is at work |
+ | 24 to 87 | 16 tabs of 4: `from,width` now; the same before; since when its state, the state and the one before it (4 bits each); the states of its last 8 marks from the right, 3 bits each |
+-| 88 to 207 | 20 panes of 6: a box, in its low 4 bits 1 for one that has closed, 2 for the sidebar, which is then the first, and 4 for one with something in neon in it; the box it comes from, its low 4 bits the state before; since when it moves, its state (4 bits) and half the cells of the note on its right (4 bits); since when its state, and the cells of its title from the third one on (8 bits) |
++| 88 to 195 | 18 panes of 6: a box, in its low 4 bits 1 for one that has closed, 2 for the sidebar, which is then the first, and 4 for one with something in neon in it; the box it comes from, its low 4 bits the state before; since when it moves, its state (4 bits) and half the cells of the note on its right (4 bits); since when its state, and the cells of its title from the third one on (8 bits) |
++| 196 to 204 | the light in the background picture, for a shader of its own that runs before ours (`ph look wallpaper=`). All of it is eased by the daemon, and 0 while it is off. Places are parts of the window in 1/255, at the very top for a tab. 196: where the slow motion is (14 bits), how much goes on (10). 197: amber, for one that waits, and its place (8 bits each). 198: a short green lift, and the place of the cursor. 199: the green that stays after one has finished, and its place. 200: the red that stays after one has failed, and its place. 201: how far the green wave is, how far the red swell is (0 for none), and how strong all of it is. 202: how many agents work, up to 4 (10 bits), and the turn of the light on the records (14). 203, 204: three breaths of 16 bits: how long ago it began in 1/128 s (10 bits, 0 for none), a number that makes it unlike the others (5), and 1 for a long one |
+ | 208 to 217 | the segments of the status line: from (10 bits), width (10 bits), kind (4 bits): 1 a key, 3 to 5 a state, 6 the prefix, 0 none. A segment keeps its entry while it is there: keys from the first on, the prefix, error, done and blocked in the last four |
+ | 218 to 227 | where each of those comes from, the same way |
+ | 228, 229 | since when the segments move; since when the prefix was pressed or let go, and in the low 8 bits how many cells of a line one turn of the colours takes |
+@@ -393,7 +394,7 @@ A box takes two entries: `x,y`, and then its width (10 bits), its height (10 bit
+ 
+ **Neon.** The one thing the shader does look for in the picture. What a program draws in exactly `rgb(184,44,255)`, or its deep form `rgb(55,13,77)`, goes to such a client as it is, and the shader gives it the theme's turning colours. Every other client gets the theme's leading colour for it, and that colour at 0.3 for the deep one. A program's colour that the shader could take for neon (within about 3% of its hue, at any brightness) gets more green, for every client.
+ 
+-A tab past the 16th is drawn in cells, and so is a pane past the 20th in one tab, where nothing slides either. The version goes up with every change of this table, and the shader checks it. A changed shader is also told apart by `PH_SHADER`, above.
++A tab past the 16th is drawn in cells, and so is a pane past the 18th in one tab, where nothing slides either. The version goes up with every change of this table, and the shader checks it. A changed shader is also told apart by `PH_SHADER`, above.
+ 
+ ## 11. Banners
+ 
+diff --git a/shader/phactory.glsl b/shader/phactory.glsl
+index b86f7fe..4a1ec57 100644
+--- a/shader/phactory.glsl
++++ b/shader/phactory.glsl
+@@ -13,11 +13,11 @@
+ // TRIAL: tab bars, logos and emblems are here to be compared. To prune one, delete its block and
+ // its line in the switch below it, then the setting in src/look.rs. docs/look.md says how.
+ 
+-#define VERSION 6
++#define VERSION 7
+ #define BASE 16
+ #define TABS 24
+ #define PANES 88
+-#define MAXPANES 20
++#define MAXPANES 18
+ #define SEGS 208
+ #define SEGS_OLD 218
+ #define NSEGS 10
+diff --git a/src/fx.rs b/src/fx.rs
+index c34d2c8..a6f18d7 100644
+--- a/src/fx.rs
++++ b/src/fx.rs
+@@ -6,7 +6,7 @@
+ // cells (draw.rs), and which client gets the numbers (core/render.rs).
+ use crate::draw;
+ use crate::layout::{PaneId, Rect};
+-use crate::look::{COLOURS, COPY, EMBLEM, GLOW, LOGO, Look, MOTION, MOVE, PAD, SPAN, TABS, ease};
++use crate::look::{BREATH, COLOURS, COPY, EMBLEM, GLOW, LOGO, Look, MOTION, MOVE, PAD, SPAN, TABS, WALLPAPER, ease};
+ use std::collections::BTreeMap;
+ use std::time::{Duration, Instant};
+ 
+@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
+ pub const SHADER: &str = include_str!("../shader/phactory.glsl");
+ /// The version of the layout of these numbers, checked by the shader itself.
+ /// Raise it, there too, with every change of the layout.
+-pub const VERSION: u32 = 6;
++pub const VERSION: u32 = 7;
+ 
+ /// Which shader this ph ships: the CRC-32 of its text, in hex. Made from the
+ /// contents, so that no change can forget to change it: a new style is unknown
+@@ -46,6 +46,7 @@ const BASE: usize = 16;
+ const SLOTS: usize = 240;
+ const TAB: usize = 24;
+ const PANE: usize = 88;
++const MOOD: usize = 196;
+ const SEG: usize = 208;
+ const SEG_OLD: usize = 218;
+ const SEG_AT: usize = 228;
+@@ -54,9 +55,17 @@ const NOTE: usize = 230;
+ const PICK: usize = 232;
+ const POPUP: usize = 236;
+ const SEAL: usize = 239;
++/// The light in the background picture: how long it takes to arrive or to go, and one round of its
++/// slow motion, in ms.
++const EASE: f64 = 1800.0;
++const TIDE: f64 = 72_000.0;
++/// The wave after an agent has finished and the swell after one has failed, and how long a breath can be seen.
++const WAVE: f64 = 3400.0;
++const SWELL: f64 = 1800.0;
++const BREATH_LIFE: f64 = 7700.0;
+ /// More than this get no effects: cells draw them (draw.rs).
+ pub const MAX_TABS: usize = 16;
+-pub const MAX_PANES: usize = 20;
++pub const MAX_PANES: usize = 18;
+ pub const MAX_SEGS: usize = SEG_OLD - SEG;
+ 
+ /// Hands the palette back to the terminal's own colours.
+@@ -185,7 +194,94 @@ enum Pick {
+     Dropped,
+ }
+ 
++/// A value that follows its target like a door with a closer: no jump when the target changes, no overshoot.
++#[derive(Clone, Copy, Default)]
++struct Spring {
++    x: f64,
++    v: f64,
++}
++
++impl Spring {
++    /// One step of `dt` towards `to`, 95% of the way after `ms`. Whether it still moves.
++    fn go(&mut self, to: f64, dt: f64, ms: f64) -> bool {
++        let w = 4.75 / ms;
++        let (d, e) = (self.x - to, (-w * dt).exp());
++        let t = (self.v + w * d) * dt;
++        (self.x, self.v) = (to + (d + t) * e, (self.v - w * t) * e);
++        if (self.x - to).abs() < 0.002 && (self.v * ms).abs() < 0.01 {
++            (self.x, self.v) = (to, 0.0);
++        }
++        self.x != to
++    }
++}
++
++/// A place in the window, as parts of it, that glides.
++type Spot = [Spring; 2];
++
++fn glide(s: &mut Spot, to: [f64; 2], at_once: bool, dt: f64) -> bool {
++    if at_once {
++        *s = to.map(|x| Spring { x, v: 0.0 });
++    }
++    s[0].go(to[0], dt, EASE) | s[1].go(to[1], dt, EASE)
++}
++
++/// Something that happened: a wave that runs once from its place, and a light that stays there until he has looked.
++#[derive(Default)]
++struct News {
++    count: usize,
++    due: bool,
++    wave: f64, // how far it is, 0 for none
++    rest: Spring,
++    at: Spot,
++}
++
++impl News {
++    /// `count`: how many there are now; `stays`: he has not looked.
++    fn go(&mut self, count: usize, stays: bool, at: Option<[f64; 2]>, dt: f64, ms: f64, still: bool) -> bool {
++        self.due = !still && (self.due || count > self.count);
++        self.count = count;
++        // One that comes while the last still runs waits for its end, or the light would jump.
++        if self.wave == 0.0 && self.due {
++            (self.wave, self.due) = (0.001, false);
++            if let Some(a) = at.filter(|_| self.rest.x < 0.01) {
++                glide(&mut self.at, a, true, dt);
++            }
++        } else if self.wave > 0.0 {
++            self.wave += dt / ms;
++            if self.wave >= 1.0 || still {
++                self.wave = 0.0;
++            }
++        }
++        let a = at.unwrap_or([self.at[0].x, self.at[1].x]);
++        let gliding = glide(&mut self.at, a, self.rest.x < 0.01 && self.wave == 0.0, dt);
++        self.rest.go(stays as u32 as f64, dt, EASE) | gliding | (self.wave > 0.0) | self.due
++    }
++}
++
++/// The light in the background picture: what the factory does, as levels that only ever glide, because a shader
++/// remembers nothing.
++#[derive(Default)]
++struct Mood {
++    on: Spring,     // how strong all of it is
++    tide: f64,      // where the slow motion is in its round, 0 to 1
++    energy: Spring, // how much goes on: the owner, and agents at work
++    work: Spring,   // agents at work, up to 4, as parts of 4
++    spin: f64,      // the turn of the light on the records
++    amber: Spring,  // somebody waits for him
++    asks: bool,
++    at: Spot,
++    gaze: Spot, // where he is
++    done: News,
++    fail: News,
++    seen: usize,                 // failures he has looked at
++    breaths: [(f64, u32, bool); 3], // ms since each began, 0 for none; its number; a long one
++    next: f64,                   // ms to the next
++    breathed: u32,
++    moving: bool,
++}
++
+ pub struct Fx {
++    mood: Mood,
+     pub look: Look,
+     /// The machine runs on mains power, as `Core::check_power` saw it last.
+     pub mains: bool,
+@@ -264,6 +360,7 @@ impl Ev {
+ impl Fx {
+     pub fn new(look: Look, mains: bool) -> Fx {
+         Fx {
++            mood: Mood::default(),
+             look,
+             mains,
+             acted: 1000,
+@@ -329,6 +426,9 @@ impl Fx {
+         if !self.settled {
+             return Some(at(now));
+         }
++        if self.mood.moving {
++            return Some(at(self.ticked + SLOW));
++        }
+         // Nobody watches a slow light in a window without the focus.
+         if !self.look.on(MOTION) || !self.last.focus {
+             return None;
+@@ -602,9 +702,90 @@ impl Fx {
+         self.pace = if self.turning() { (self.pace + dt / WAKE).min(1.0) } else { (self.pace - dt / REST).max(0.0) };
+         self.phase += dt / TURN * self.pace * self.pace * (3.0 - 2.0 * self.pace);
+         self.panes.retain(|_, p| !p.ghost || p.geo.stamp(now) > 0);
++        self.feel(dt);
+         now
+     }
+ 
++    /// Bring the light in the picture one step nearer to what goes on.
++    fn feel(&mut self, dt: f64) {
++        let (still, turning) = (!self.look.on(MOTION), self.turning());
++        let (s, m) = (&self.last, &mut self.mood);
++        if !self.look.on(WALLPAPER) && m.on.x == 0.0 {
++            *m = Mood::default();
++            return;
++        }
++        let marks = |want: &str| s.tabs.iter().flat_map(|t| &t.marks).filter(|x| **x == want).count();
++        let part = |x: f64, y: f64| [x / s.cols.max(1) as f64, y / s.rows.max(1) as f64];
++        // The pane in that state; if none is here, the tab that has one.
++        let place = |want: &str| {
++            let here = s.panes.iter().find(|p| p.state == want).map(|p| part(p.bx.x as f64 + p.bx.w as f64 / 2.0, p.bx.y as f64 + p.bx.h as f64 / 2.0));
++            here.or_else(|| s.tabs.iter().find(|t| t.marks.contains(&want)).map(|t| part((t.at.from + t.at.to) as f64 / 2.0, 0.0)))
++        };
++        let (working, asks, fails, dones) = (marks("working").min(4), marks("blocked") > 0, marks("error"), marks("done"));
++        // After a rest the first step is a small one, or everything would start with a jump.
++        let dt = if still { 1e9 } else { dt.min(40.0) };
++        // A selection finds the letters by how bright they are, so meanwhile the picture is as it was.
++        let strong = if self.pick.1 == Pick::Selecting { 0.0 } else { [0.0, 0.3, 0.6, 1.0][self.look.get(WALLPAPER)] };
++        let mut moving = m.on.go(strong, dt, if self.pick.1 == Pick::Selecting { 250.0 } else { EASE });
++        let energy = 0.4 * (turning as u32 as f64) + 0.6 * (1.0 - 0.5f64.powi(working as i32));
++        moving |= m.energy.go(energy, dt, EASE) | m.work.go(working as f64 / 4.0, dt, EASE);
++        let at = place("blocked").unwrap_or([m.at[0].x, m.at[1].x]);
++        moving |= glide(&mut m.at, at, m.amber.x < 0.01, dt) | m.amber.go(asks as u32 as f64, dt, EASE * 1.6);
++        let gaze = s.cursor.map_or([0.5, 0.5], |c| part(c.0 as f64 + 0.5, c.1 as f64 + 0.5));
++        moving |= glide(&mut m.gaze, gaze, false, dt);
++        moving |= m.done.go(dones, dones > 0, place("done"), dt, WAVE, still);
++        // A failure stays in the state, so what tells him again is only that he has not been there.
++        let there = s.focus && s.panes.iter().any(|p| p.id == s.active && p.state == "error");
++        m.seen = if there { fails } else { m.seen.min(fails) };
++        moving |= m.fail.go(fails, fails > m.seen, place("error"), dt, SWELL, still);
++        if !still {
++            let busy = working as f64;
++            m.tide = (m.tide + dt / TIDE * (m.energy.x / 0.4).min(1.0) * (1.0 + 0.9 * (m.work.x * 2.0).min(1.0))).fract();
++            m.spin = (m.spin + dt / 9000.0 * (m.work.x * 4.0).min(1.0)).fract();
++            // The breath: 12 a minute, up to 18 with agents at work. When one waits there is one long one, and then
++            // it holds its breath for a while. A breath in the air goes on to its end, also when all comes to rest.
++            for b in &mut m.breaths {
++                b.0 = if b.0 > 0.0 && b.0 < BREATH_LIFE { b.0 + dt } else { 0.0 };
++            }
++            let sigh = asks && !m.asks;
++            if self.look.on(BREATH) && self.look.on(WALLPAPER) && s.focus && (turning || working > 0 || sigh) {
++                m.next = if sigh { m.next.min(400.0) } else { m.next } - dt;
++                let slot = m.breathed as usize % 3;
++                if m.next <= 0.0 && m.breaths[slot].0 == 0.0 {
++                    let (n, long) = (m.breathed, asks && !std::mem::replace(&mut m.asks, true));
++                    m.breaths[slot] = (1.0, n.wrapping_mul(2_654_435_761) >> 27, long);
++                    m.breathed += 1;
++                    let uneven = 0.88 + 0.24 * ((n.wrapping_mul(1_640_531_527) >> 24) as f64 / 255.0);
++                    m.next = uneven * if long { 9000.0 } else { 5000.0 - 850.0 * busy.min(2.0) };
++                }
++            }
++            m.asks &= asks;
++            moving |= m.breaths.iter().any(|b| b.0 > 0.0);
++        }
++        m.moving = moving && !still;
++    }
++
++    /// The levels of the light in the picture, for the shader that has it.
++    fn mood(&self) -> [u32; 9] {
++        let (m, byte) = (&self.mood, |x: f64| (x.clamp(0.0, 1.0) * 255.0).round() as u32);
++        let three = |a: f64, s: &Spot| byte(a) << 16 | byte(s[0].x) << 8 | byte(s[1].x);
++        let part = |x: f64, bits: u32| (x.clamp(0.0, 1.0) * ((1 << bits) - 1) as f64) as u32;
++        let wave = |x: f64| if x > 0.0 { byte(x).max(1) } else { 0 };
++        let lift = if m.done.wave > 0.0 { (m.done.wave * std::f64::consts::PI).sin() } else { 0.0 };
++        let b = m.breaths.iter().fold(0u64, |a, b| a << 16 | (((b.0 * 0.128) as u64).min(1023) << 6 | (b.1 as u64 & 31) << 1 | b.2 as u64));
++        [
++            part(m.tide, 14) << 10 | part(m.energy.x, 10),
++            three(m.amber.x, &m.at),
++            three(lift, &m.gaze),
++            three(m.done.rest.x, &m.done.at),
++            three(m.fail.rest.x, &m.fail.at),
++            wave(m.done.wave) << 16 | wave(m.fail.wave) << 8 | byte(m.on.x),
++            part(m.work.x, 10) << 14 | part(m.spin, 14),
++            (b >> 24) as u32,
++            (b & 0xff_ffff) as u32,
++        ]
++    }
++
+     /// The numbers for the shader now, in a window like `win`.
+     fn words(&mut self, win: Win) -> [u32; SLOTS] {
+         let now = self.advance();
+@@ -701,6 +882,7 @@ impl Fx {
+         // The last entry depends on the first ones: a shader that has only
+         // some of a change sees that they do not fit and draws nothing.
+         w[SEAL] = seal(&w);
++        w[MOOD..MOOD + 9].copy_from_slice(&self.mood());
+         w
+     }
+ 
+diff --git a/src/look.rs b/src/look.rs
+index 51618aa..77168a9 100644
+--- a/src/look.rs
++++ b/src/look.rs
+@@ -28,10 +28,12 @@ pub const PAD: usize = 5;
+ pub const SIDEBAR: usize = 6;
+ pub const WIDTH: usize = 7;
+ pub const ZOOM: usize = 8;
+-pub const TABS: usize = 9;
+-pub const LOGO: usize = 10;
+-pub const EMBLEM: usize = 11;
+-pub const SETTINGS: [Setting; 12] = [
++pub const WALLPAPER: usize = 9;
++pub const BREATH: usize = 10;
++pub const TABS: usize = 11;
++pub const LOGO: usize = 12;
++pub const EMBLEM: usize = 13;
++pub const SETTINGS: [Setting; 14] = [
+     set("shader", "Ghostty's shader draws the lines and tabs, or plain cells do", &["off", "on"], 1, None),
+     set("glow", "the light round a line", &["off", "low", "medium", "high"], 2, None),
+     set("colours", "when they turn: always on mains power and while you are active on battery (auto), or one of the two, or never", &["off", "always", "active", "auto"], 3, None),
+@@ -42,6 +44,8 @@ pub const SETTINGS: [Setting; 12] = [
+     set("width", "the columns the sidebar takes", &["26", "30", "34", "40", "48", "56"], 2, None),
+     // TRIAL, to be pruned to one as well, but no key goes through it.
+     set("zoom", "C-a z: the pane fills the tab, or floats over it", &["fill", "float"], 1, None),
++    set("wallpaper", "the light in your background picture (Ghostty, with a picture that is set up)", &["off", "low", "medium", "high"], 0, None),
++    set("breath", "whether whoever is in that picture breathes", &["off", "on"], 1, None),
+     // TRIAL from here on: to be pruned to one choice each, and then removed.
+     set("tabs", "how the tab in front is told from the others", &["wave", "card", "bare"], 0, Some('t')),
+     set("logo", "how the name at the left of the tab bar is drawn", &["word", "badge", "type"], 0, Some('o')),
+diff --git a/tests/workflows/l01-shader-numbers.wf b/tests/workflows/l01-shader-numbers.wf
+index 6f4a3fa..15531e4 100644
+--- a/tests/workflows/l01-shader-numbers.wf
++++ b/tests/workflows/l01-shader-numbers.wf
+@@ -7,7 +7,7 @@ ref: own
+ term G 100 30 +shader
+ expect clients=1 tabs=1
+ phrun R rename-tab 1 shop
+-expect G.fx=on G.fx.version=6 G.fx.turn=56 G.fx.set=240 G.fx.cell=16x33 G.fx.window=100,30 G.fx.grid=100,30 G.fx.focus=1 G.fx.still=0
++expect G.fx=on G.fx.version=7 G.fx.turn=56 G.fx.set=240 G.fx.cell=16x33 G.fx.window=100,30 G.fx.grid=100,30 G.fx.focus=1 G.fx.still=0
+ expect G.fx.panes=1 G.fx.active=1 G.fx.pane.1=0,1,100,28 G.fx.pane.1.state=none G.fx.tabs=1 G.fx.tab.1=10,8 G.fx.front=1 G.fx.tabname=11,17
+ expect G.fx.style="pad=0 tabs=0 logo=0 glow=2" G.fx.segs=
+ # A pane's title: 2 cells in, then its name.
+diff --git a/tests/workflows/l12-look-limits.wf b/tests/workflows/l12-look-limits.wf
+index dc61438..4883520 100644
+--- a/tests/workflows/l12-look-limits.wf
++++ b/tests/workflows/l12-look-limits.wf
+@@ -1,4 +1,4 @@
+-# Where the numbers end, cells go on. The shader is told of 16 tabs and of 20
++# Where the numbers end, cells go on. The shader is told of 16 tabs and of 18
+ # panes in a tab; what is past them is drawn in cells for this client too, the
+ # focused pane is always told, and nothing slides then. Two windows of
+ # different sizes each show their own part of the one layout, with nothing
+@@ -67,13 +67,13 @@ split p1 h q16 fake agent
+ split q8 h q17 fake agent
+ split q4 h q18 fake agent
+ split q9 h q19 fake agent
+-expect G.fx.panes=20 G.fx.moving=0
++expect G.fx.panes=18 G.fx.moving=0
+ split q2 h q20 fake agent
+ split q10 h q21 fake agent
+-expect G.fx.panes=20 G.fx.active=1 G.fx.moving=0 G.fx.pane.1.state=idle
++expect G.fx.panes=18 G.fx.active=1 G.fx.moving=0 G.fx.pane.1.state=idle
+ focus p1
+-expect G.fx.panes=20 G.fx.active=1 G.fx.pane.1=0,1,30,15 G.fx.moving=0
+-expect G.fx.pane.1.box=rest G.fx.pane.20.box=rest
++expect G.fx.panes=18 G.fx.active=1 G.fx.pane.1=0,1,30,15 G.fx.moving=0
++expect G.fx.pane.1.box=rest G.fx.pane.18.box=rest
+ # A smaller window: the larger one keeps nothing old, and each is told its own size.
+ term S 100 30 +shader
+ expect clients=2 cols=100 S.fx.window=100,30 S.fx.grid=100,30 G.fx.window=240,60 G.fx.grid=100,30
+diff --git a/tests/workflows/l14-palette-after-kill.wf b/tests/workflows/l14-palette-after-kill.wf
+index 1d5ecf5..c1c4fd9 100644
+--- a/tests/workflows/l14-palette-after-kill.wf
++++ b/tests/workflows/l14-palette-after-kill.wf
+@@ -12,7 +12,7 @@ term G 100 30 +killed
+ expect clients=1 G.row.0~=" 1 " G.fx.set=0
+ term A 100 30 +killed attach p1
+ expect clients=2 A.fx.set=0
+-term K 100 30 +killed look glow=high
++term K 100 34 +killed look glow=high
+ expect K.alive=false K.code=0 K.screen~="glow     high" K.fx.set=0
+ # With the shader on, the numbers that follow are the new client's own.
+ phrun L look shader=on
+diff --git a/tests/workflows/p05-popup-shader.wf b/tests/workflows/p05-popup-shader.wf
+index fd536af..6ddc5c2 100644
+--- a/tests/workflows/p05-popup-shader.wf
++++ b/tests/workflows/p05-popup-shader.wf
+@@ -3,7 +3,7 @@
+ # cells under the popup are sent as they are, since it dims them itself.
+ ref: own
+ term G 100 30 +shader
+-expect clients=1 tabs=1 G.fx=on G.fx.version=6 G.fx.popup=none G.fx.active=1
++expect clients=1 tabs=1 G.fx=on G.fx.version=7 G.fx.popup=none G.fx.active=1
+ split p1 h B
+ expect G.fx.moving=0 G.fx.ring~="rest"
+ phrun P popup --title hi fake sh

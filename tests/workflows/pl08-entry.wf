@@ -1,0 +1,40 @@
+# A program that stays connected (ph feed) has an entry in the sidebar, under ph's own, with a short text at its right.
+# Enter opens the plugin's view, and closing that leads back to the entry. The entry goes with the program. A second one
+# of the same name is refused, and what is wrong is answered. Any number without a name may listen, and show nothing.
+# Rewritten on 26 December 2026: with no pane in the sidebar, C-a m is on the first row that waits, or on the search when none does. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+ref: own
+term T 140 40
+newtab S /bin/sh
+say S mkdir -p plugins/shop && echo ma''de
+expect S.text~="made"
+write plugins/shop/plugin.conf "about = a shop\nkey = t\nview = /bin/cat"
+write feed.sh "stty -echo; $PH_BIN feed $1; echo it ended"
+termkeys T C-a m
+newtab F /bin/sh feed.sh shop
+newtab L /bin/sh feed.sh
+newtab M /bin/sh feed.sh
+expect@10 feeds~="shop"
+type F "{\"op\":\"entry\",\"text\":\"3 open\"}\r"
+expect T.screen~=" :  shop" T.screen~="3 open"
+type F "{\"op\":\"entry\",\"text\":\"4 of many many many\"}\r"
+expect T.screen~="4 of many ma" T.screen!~="many many"
+phrun G feed shop
+expect G.code=1 G.err~="a feed shop is connected already"
+type F "{\"op\":\"nonsense\"}\r"
+expect F.text~="a feed has no op"
+type F "not json\r"
+expect F.text~="bad request"
+type L "{\"op\":\"entry\",\"text\":\"x\"}\r"
+expect L.text~="without a name only listens"
+termkeys T C-a m C-a m
+expect side_at=search
+termkeys T j j j j
+expect side_at="entry shop"
+termkeys T Enter
+expect popup=p6 T.screen~="shop"
+termkeys T Escape
+expect popup= side_at="entry shop"
+termkeys T Escape
+signal F 9
+expect T.screen!~=" :  shop"

@@ -1,0 +1,17 @@
+graph TD
+    A[Trigger] -->|Startup| B1[AutonomousConfig]
+    A -->|A2A SendMessage| B2[TaskBudgets]
+    B1 --> C[TaskManager.submit_autonomous]
+    B2 --> C
+    C --> D[asyncio.create_task]
+    D --> E[_execute_autonomous]
+    E --> F{Check Mode}
+    F -->|Continuous| G[Run iteration]
+    F -->|Async Task| H{Check Budgets}
+    H -->|OK| G
+    G --> I{Tool calls?}
+    I -->|Yes, Continuous| G
+    I -->|Yes, Async| H
+    I -->|No, Async| J[Task Completed]
+    I -->|No, Continuous| G
+    H -->|Exceeded| K[Budget Exhausted]

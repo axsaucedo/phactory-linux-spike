@@ -1,0 +1,29 @@
+# The mouse is its feed's only in the cells that the feed marks with #, of which there are 50 at most. Beside them, as in its
+# bubble, a click is the pane's. A drag goes to the feed from the press to the release, wherever it leads, and no pane hears
+# of it. No other feed does either.
+ref: it can be dragged and dropped, and takes the mouse only where the picture itself stands (adrs/client.md)
+term G 120 40 +shader
+newtab F /bin/sh -c "stty -echo; $PH_BIN feed ghost | grep --line-buffered \"event...float\""
+newtab O /bin/sh -c "stty -echo; $PH_BIN feed other | grep --line-buffered \"event...float\""
+newtab M fake mouse
+expect M.text~="mouse ready"
+type F "{\"op\":\"float\",\"picture\":\"iVBORw0KGgoAAAANSUhEUgAAAyAAAADI\",\"shape\":[\"......####\",\".......##.\"],\"place\":[100,10]}\r"
+expect G.float="100,10 10x2"
+# Its left part, where words would be, and the clear corner beside the last two #.
+termraw G "\x1b[<0;102;11M\x1b[<0;102;11m"
+expect M.text~="<0;101;9" F.text!~="held"
+termraw G "\x1b[<0;107;12M\x1b[<0;107;12m"
+expect M.text~="<0;106;10" F.text!~="held"
+termraw G "\x1b[<0;108;12M\x1b[<0;108;12m"
+expect F.text~="held" F.text~="dropped" F.text~="[107,11]" focus=M M.text!~="<0;107;10"
+termraw G "\x1b[<0;108;11M\x1b[<32;60;20M\x1b[<0;50;21m"
+expect F.text~="moved" F.text~="[59,19]" F.text~="[49,20]" M.text!~="<32" M.text!~="<0;49;" O.text!~="float"
+# While it is away, since the pane under it asks, a click where it was is that pane's.
+split M v N fake agent
+type F "{\"op\":\"float\",\"shape\":[\"......####\",\".......##.\"],\"place\":[100,25]}\r"
+expect G.float="100,25 10x2" focus=N
+focus M
+say N report state=blocked,app=claude-code,kind=permission,msg=may I push?
+expect N.state=blocked focus=M G.float=
+termraw G "\x1b[<0;108;26M\x1b[<0;108;26m"
+expect focus=N F.text!~="[107,25]"

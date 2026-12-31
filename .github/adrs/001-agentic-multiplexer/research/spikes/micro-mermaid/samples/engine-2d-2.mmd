@@ -1,0 +1,21 @@
+flowchart TD
+    write["the agent writes or mends the file"]
+    look["e2d look"]
+    eyes["a picture: moments and sizes"]
+    data["text: mistakes with their line, hints, cost"]
+    test["e2d test: clicks, types, asks"]
+    facts["text: each shape and value, what changed, ok or wrong"]
+    breaker["another agent tries to break it"]
+    you["you look and feel"]
+    checks["21 checks of the engine itself"]
+    write --> look
+    look --> eyes
+    look --> data
+    eyes --> test
+    data --> test
+    test --> facts
+    facts -->|something is wrong| write
+    facts -->|all is as expected| breaker
+    breaker -->|found a fault| write
+    breaker -->|found nothing| you
+    checks -.->|say that look and test can be trusted| test

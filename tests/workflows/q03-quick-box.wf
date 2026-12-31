@@ -1,0 +1,31 @@
+# Editing in the quick prompt: a long line breaks at blanks, the arrows go through
+# what is seen, words and lines go with the keys of a shell, and more text than
+# the box has rows scrolls. Keys typed before it was there are not lost.
+ref: own
+term T 120 40
+expect clients=1 tabs=1 focus=p1
+termraw T "\x01 abc def"
+expect popup=p2 p2.text~="› abc def" p2.cursor=12,1
+termkeys T Left Left Left X
+termraw T "\x1b[HY\x1b[FZ"
+expect p2.text~="› Yabc XdefZ" p2.cursor=15,1
+termkeys T M-b C-w
+expect p2.text~="› XdefZ" p2.cursor=5,1
+termkeys T C-k Backspace
+expect p2.text~="› ask something"
+termpaste T "The quick brown fox jumps over the lazy dog and then it goes on to the river to drink a little"
+expect p2.text~="on to the\n     river to drink a little" p2.cursor=28,2
+termkeys T Up
+expect p2.cursor=28,1
+termkeys T Down Down
+expect p2.cursor=28,2
+termkeys T C-u
+expect p2.text~="› ask something"
+termpaste T "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n漢字e\u0301"
+expect p2.text~="⋮ 4\n" p2.text~="漢字" p2.text!~="› 1" p2.cursor=10,10
+termkeys T Up Up Up Up Up Up Up Up Up Up Up Up
+expect p2.text~="› 1\n" p2.text~="⋮ 10\n" p2.cursor=6,1
+termsize T 70 20
+expect p2.text~="› 1\n" p2.box=2,1,65,16
+termkeys T Escape
+expect popup= tabs=1 tab.1.panes=p1

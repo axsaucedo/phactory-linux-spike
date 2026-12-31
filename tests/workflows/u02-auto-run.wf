@@ -1,0 +1,71 @@
+# A run that is due is an ordinary pane in the tab "auto", with the automation's name.
+# It takes neither the keys nor the screen of the owner, wherever he is. Its agent
+# finds in the environment which run it is and a folder of its own, and the run is
+# over when its turn is. It leaves a line in one ledger and a folder with its log.
+ref: own
+write now "2026-12-26 08:59"
+term T 120 40
+expect clients=1 tabs=1 focus=p1
+phrun A auto add deps-check --when "weekly sat 09:00" --model claude-opus-5-6 "Run the weekly dependency check skill id=job-1"
+expect A.code=0 A.out~="next 2026-12-26 09:00"
+termkeys T h a l f
+expect p1.text~="$ half"
+write now "2026-12-26 09:00"
+expect tabs=2 tab.2.name=auto tab.2.panes=deps-check focus=p1 active=1
+expect deps-check.text~="claude --model 'claude-opus-5-6' \"$(/bin/cat" deps-check.text~="Run the weekly dependency check skill" deps-check.state=working deps-check.session=job-1
+# What he types goes on where he was.
+termkeys T w a y
+expect p1.text~="$ halfway"
+expect auto/runs.jsonl.lines=1 auto/runs.jsonl~="\"run_id\":\"deps-check-20261226-0900\"" auto/runs.jsonl~="\"trigger\":\"clock\"" auto/runs.jsonl~="\"end\":null" auto/runs.jsonl~="\"session\":\"job-1\""
+expect awake.lines=1 awake~="caffeinate -i -w "
+phrun L auto
+expect L.out~="runs in deps-check"
+# It asks: he is told as of any agent, and answers in the pane.
+say deps-check ask
+expect deps-check.state=blocked
+phrun L auto
+expect L.out~="runs in deps-check, waits for you"
+say deps-check y
+expect deps-check.state=working auto/runs.jsonl~="\"end\":null"
+# Its turn is over, and a second later it goes on by itself: that was not the end.
+say deps-check finish
+say deps-check work
+expect deps-check.state=working
+advance 2500
+expect auto/runs.jsonl~="\"end\":null"
+write now "2026-12-26 09:12"
+say deps-check finish
+advance 2700
+expect@6 auto/runs.jsonl~="\"outcome\":\"ok\"" auto/runs.jsonl.lines=1 auto/runs.jsonl~="\"exit\":null"
+phrun G auto log deps-check
+expect G.out~="2026-12-26 09:00  ok  12 min  deps-check-20261226-0900"
+# The pane stays for him to read, and to go on in.
+expect deps-check.shown=done tabs=2 focus=p1
+phrun G auto log deps-check deps-check-20261226-0900
+expect G.out~="Run the weekly dependency check skill" G.out~="all done"
+phrun J auto log deps-check --json
+expect J.out~="\"scheduled_at\":" J.out~="/auto/runs/deps-check-20261226-0900/log\"" J.out~="\"model\":\"claude-opus-5-6\"" J.out~="\"counters\":null"
+newtab F /bin/sh
+# Its shell stays, but nothing keeps the Mac awake for it any more.
+write up.sh "kill -0 $(cat awake.pid) 2>/dev/null && echo held || echo gone"
+say F sh up.sh
+expect F.text~="\ngone"
+say F ls auto/runs/deps-check-20261226-0900
+expect F.text~="log" F.text~="prompt" F.text~="run.json"
+# The next one takes the place of that pane.
+focus p1
+write now "2027-01-02 09:00"
+expect@6 auto/runs.jsonl.lines=2 auto/runs.jsonl~="deps-check-20270102-0900" deps-check.state=working tab.2.panes=deps-check focus=p1
+phrun B auto run deps-check
+expect B.code=1 B.err~="goes on already"
+# In the environment of a command, which any program of the run has too.
+# The run itself looks at the path of its folder, whole, there, and ending in the run's
+# id: printed, it is as long as the test's own folder and wraps anywhere in the pane.
+write env.sh "case $PH_RUN_DIR in /*/auto/runs/$PH_RUN_ID) [ -d \"$PH_RUN_DIR\" ] && d=whole;; *) d=wrong;; esac\necho name=$PH_AUTO_NAME id=$PH_RUN_ID dir=$d; sleep 1000"
+phrun C auto add env --when "daily 23:00" --cmd "sh env.sh"
+phrun D auto run env
+expect D.code=0 D.out=env-20270102-0900
+expect env.text~="name=env id=env-20270102-0900 dir=whole" tab.2.panes=deps-check,env focus=p1 auto/runs.jsonl.last~="\"trigger\":\"manual\""
+# He closes it: that is the end of the run, and not one that went well.
+kill env
+expect auto/runs.jsonl.last~="\"outcome\":\"failed\"" auto/runs.jsonl.last~="its pane was closed" tab.2.panes=deps-check

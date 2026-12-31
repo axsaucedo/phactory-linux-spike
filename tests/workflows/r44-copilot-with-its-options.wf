@@ -1,0 +1,34 @@
+# Copilot is resumed with the options it was started with. By itself it keeps that all is allowed, but not what it was told never to do:
+# the real one refused a command under --allow-all --deny-tool, and ran it after a plain --resume. Nor its limit of credits or its rules.
+# As for the other two (r15) it is a list: not the first prompt, nothing that ph has never heard of, and all is allowed only where the
+# command line of that very session says so. One in which nothing was said is begun again, with the same options.
+ref: the real Copilot CLI 1.0.130-6, in a home of its own with a scripted model, 29 December 2026; options as its help lists them
+size 200 40
+attach
+newtab A /bin/sh
+newtab B /bin/sh
+newtab D /bin/sh
+write a.sh "copilot --allow-all --no-ask-user --model=X --deny-tool='shell(git push)' --deny-tool 'shell(gh:*)' memory --add-dir /usr --max-ai-credits 280 --disable-builtin-mcps --brand-new=secret --session-id=said-1 -i 'the first prompt'"
+say A sh a.sh
+say B copilot --yolo --model Y --session-id=unsaid-2
+say D copilot --session-id=said-4
+phrun P new -n P --level worker --env COPILOT_ALLOW_ALL=true copilot --allow-all-tools --allow-tool=write --secret-env-vars=ONE,TWO --session-id=said-3
+expect P.code=0
+expect@5 A.session=said-1 B.session=unsaid-2 D.session=said-4 P.session=said-3
+crash
+expect@5 told-args-A="--allow-all|--no-ask-user|--model|X|--deny-tool|shell(git push)|--deny-tool|shell(gh:*)|memory|--add-dir|/usr|--max-ai-credits|280|--disable-builtin-mcps|--resume=said-1" A.text~="resumed said-1" A.text!~="first prompt"
+expect@5 told-args-B="--yolo|--model|Y" B.text~=" ready" B.text!~="unsaid-2"
+expect@5 told-args-D="--resume=said-4"
+# The one of a session has its variable and the folder with ph's hooks again, once.
+expect@5 P.text~="resumed said-3" told-args-P~="--allow-all-tools|--allow-tool|write|--secret-env-vars|ONE,TWO|--resume=said-3|--plugin-dir|"
+say P quit
+expect P.text~="bye"
+say P env COPILOT_ALLOW_ALL
+expect P.text~="COPILOT_ALLOW_ALL=true"
+newtab S /bin/sh
+say S grep 'was started with' daemon.stderr | sort | uniq -c; grep -c secret daemon.stderr; echo en''d
+expect S.text~="1 ph: copilot said-1 was started with --brand-new: not repeated when it is resumed\n0\nend"
+# Again, and each is there once.
+advance 1500
+restart
+expect@5 told-args-A="--allow-all|--no-ask-user|--model|X|--deny-tool|shell(git push)|--deny-tool|shell(gh:*)|memory|--add-dir|/usr|--max-ai-credits|280|--disable-builtin-mcps|--resume=said-1"

@@ -1,0 +1,31 @@
+# C-a Space opens the quick prompt: a box in a popup that takes his typing at
+# once and says which agent it goes to and in which folder. Enter starts it right
+# there, in the popup, with the prompt as he wrote it: no shell looks into it,
+# whatever quotes, dollars and lines it has. Nothing asks for a profile: what is
+# typed is the bare name of the agent, which his own shell function takes. Leaving
+# the box leaves nothing behind.
+ref: own
+term T 200 40
+expect clients=1 tabs=1 focus=p1
+termkeys T C-a Space W h y
+expect popup=p2 focus=p2 p2.text~="› Why" T.screen~="quick prompt" p2.text~="claude  in temporary  a new folder, discarded when you close it" p2.text~="agent  claude  in" p2.text~="enter start  tab shell  ^t tool  ^o folder  shift-enter new line  esc leave" p2.text!~="profile"
+termkeys T Escape
+expect popup= tabs=1 tab.1.panes=p1 focus=p1
+say p1 agent x
+termkeys T C-a Space
+expect popup=p3 p3.text~="ask something, or say what to do"
+termkeys T Enter
+expect popup=p3 p3.text~="write a prompt first"
+termkeys T i s S-Enter
+termpaste T "\"$HOME\" `two` $(touch oops) 'it' \\ !!\n\ttab"
+expect p3.text~="› is\n" p3.text~="     \"$HOME\" `two` $(touch oops) 'it' \\ !!\n"
+termkeys T Enter
+expect@5 popup=p4 focus=p4 tabs=1 tab.1.panes=p1 p4.size=158x28 p4.temporary~="-is-home-two-touch-oops-it"
+expect@5 p4.shown=working p4.text~="prompt \"is\\n\\\"$HOME\\\" `two` $(touch oops) 'it' \\\\ !!\\n    tab\"" p4.cwd~="/tmp/20" p4.cwd~="-is-home-two-touch-oops-it" p4.text~="$ claude \"$(/bin/cat '"
+gone p3
+expect T.screen~="claude · temporary · is-home-two-touch-oops-it" T.screen~="^o folder · C-a s i c takes it out"
+# It is an agent like any other: what he types is its own, Escape and C-h too.
+termkeys T m o r e Escape C-h Enter
+expect popup=p4 p4.text~="said: more"
+phrun L ls
+expect L.out~="popup" L.out~="oops-it  temporary"

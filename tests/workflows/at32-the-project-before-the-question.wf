@@ -1,0 +1,75 @@
+# The Phactory Floor puts the project of a session's piece of work before its question: "The shop: may I push?". ph compared all of that with the
+# question alone, so each yes and no on such a card was refused. The project counts only if it is one of this very session's, in the Floor's own
+# file: anything else before the question makes it another question.
+# The Floor is a stand-in here (phfake floor), with titles as the real one makes them: named(project_of(pane), the question), in its store.py.
+ref: an answer reaches the very question that was shown, with its project in front (adrs/agents.md, "What cannot be taken back is asked on a card of the Phactory Floor")
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent
+write floor.sh "exec $PH_FAKE floor"
+write needs.sh "clear; $PH_FAKE as A $PH_BIN needs \"$(cat $1)\"; echo needs-$1-$?"
+write finish.sh "clear; PH_PANE=S $PH_BIN send A finish --enter; echo finish-$1-$?"
+write push "may I push?"
+write pay "may I pay?"
+write delete "may I delete the repo?"
+write long "The first line of a long question, which says what was built and what it was tried with, so that the answer is right.\nThe second line asks whether all of it may go out today, to everyone who has asked for it, or only to the few who wait longest?"
+write named "the shop: may I open it?"
+write phantom/board/.work "[{\"session\":\"B\",\"project\":\"Garden\",\"is\":\"at work\"},{\"session\":\"A\",\"project\":\"Old\",\"is\":\"done\"},{\"session\":\"A\",\"project\":\"The shop\",\"is\":\"at work\"}]"
+term T 200 45 +shader
+expect clients=1 A.state=idle
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+# 1. The project of another session, a word that is no project, and another question with the right project: refused, and nothing is typed.
+say S sh needs.sh push
+expect@5 S.text~="needs-push-0" A.kind=needs A.msg="may I push?"
+type p4 "title Garden: may I push?\r"
+type p4 "enter@e1 A A yes yes\r"
+expect@10 p4.text~="it asks something else by now than the card says: may I push?; nothing was typed"
+type p4 "title Delete all: may I push?\r"
+type p4 "enter@e2 A A yes yes\r"
+type p4 "title The shop: may I delete the repo?\r"
+type p4 "enter@e3 A A yes yes\r"
+type p4 "enter-ready\r"
+expect@10 p4.text~="enter-ready: "
+expect A.text!~="Given by the host user" A.state=blocked A.kind=needs mandate-ledger.md.lines=0
+# 2. A yes with its project, then a no with that of a piece that has ended since the card was drawn.
+type p4 "title The shop: may I push?\r"
+type p4 "enter@e4 A A yes yes\r"
+expect@10 A.state=working A.kind= mandate-ledger.md.lines=1 mandate-ledger.md.last~="may I push?"
+say S sh finish.sh 1
+expect@5 S.text~="finish-1-0" A.state=done
+say S sh needs.sh delete
+expect@5 S.text~="needs-delete-0" A.msg="may I delete the repo?"
+type p4 "title Old: may I delete the repo?\r"
+type p4 "enter@e5 A A no no\r"
+expect@10 A.state=working A.kind= mandate-ledger.md.lines=2 mandate-ledger.md.last~="may I delete the repo?"
+say S sh finish.sh 2
+expect@5 S.text~="finish-2-0" A.state=done
+# 3. A long question is cut first, and gets its project then.
+say S sh needs.sh long
+expect@5 S.text~="needs-long-0" A.kind=needs
+type p4 "title The shop: The first line of a long question, which says what was built and what it was tried with, so that the answer is right. The second line asks whether all of it may go out today, to...\r"
+type p4 "enter@e6 A A yes yes\r"
+expect@10 A.state=working A.kind= mandate-ledger.md.lines=3
+say S sh finish.sh 3
+expect@5 S.text~="finish-3-0" A.state=done
+# 4. One that begins with the project gets it only once.
+say S sh needs.sh named
+expect@5 S.text~="needs-named-0" A.kind=needs
+type p4 "title the shop: may I open it?\r"
+type p4 "enter@e7 A A yes yes\r"
+expect@10 A.state=working A.kind= mandate-ledger.md.lines=4
+say S sh finish.sh 4
+expect@5 S.text~="finish-4-0" A.state=done
+# 5. Without a readable file there is no project, and the question alone still counts.
+write phantom/board/.work "[{"
+say S sh needs.sh pay
+expect@5 S.text~="needs-pay-0" A.kind=needs
+type p4 "title The shop: may I pay?\r"
+type p4 "enter@e8 A A yes yes\r"
+expect@10 p4.text~="than the card says: may I pay?; nothing was typed"
+type p4 "title may I pay?\r"
+type p4 "enter@e9 A A yes yes\r"
+expect@10 A.state=working A.kind= mandate-ledger.md.lines=5

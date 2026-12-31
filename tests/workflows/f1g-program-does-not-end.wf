@@ -1,0 +1,36 @@
+# A program of a closed pane that does not end, also not by SIGKILL, is stuck in macOS,
+# and then the Mac may open no new terminal until a restart. It shows only
+# as new shells that hang. The owner, 25 December: "ph says so in
+# the status line when a closed pane's program does not end, so that you save your work and
+# restart before opening more". So 10 s after SIGKILL the status line and ph ls say it,
+# until the program is gone, and the log has it once.
+#
+# Nothing can ignore SIGKILL. So this daemon runs in a sandbox that lets it signal nobody,
+# and the program ignores the hangup of its terminal. The script in R is outside of that
+# sandbox and ends it, also when the workflow fails.
+ref: own
+size 170 40
+term T 170 40
+write try.sh "D=$PH_RUN_DIR/stuck-$$; mkdir -p $D; nap() { sleep $1 & wait $!; }\ntrap 'kill -9 $P $B 2>/dev/null; rm -rf $D' EXIT; trap exit HUP TERM\n E=\"env -u PH_SOCK -u PH_PANE PH_DIR=$D\"; pid() { $E $PH_BIN do $D/ph.sock '{\"op\":\"state\"}' | grep -o 'pid[^,]*' | grep -o '[0-9]*' | tail -1; }\n$E sandbox-exec -p '(version 1)(allow default)(deny signal (target others))' $PH_BIN daemon $D/ph.sock $D/layout.json $D/log.jsonl >/dev/null 2>&1 & B=$!; nap 2; echo $D > dir\n$E $PH_BIN new -n A /bin/sh >/dev/null; $E $PH_BIN new -n H claude hupless >/dev/null; $E $PH_BIN wait H --text ready --timeout 9; P=$(pid); ps -o comm= -p $P | grep -c claude\n$E $PH_BIN close H; nap 4; echo early:$($E $PH_BIN ls | grep -c 'does not end'); echo go\nread x; echo said:$($E $PH_BIN ls | grep -c \"does not end (pid $P)\") json:$($E $PH_BIN ls --json | grep -c \"stuck.:.$P.\") log:$(grep -c stuck $D/log.jsonl)\nkill -9 $P; read x; echo said:$($E $PH_BIN ls | grep -c 'not end') json:$($E $PH_BIN ls --json | grep -c stuck) left:$(ps -o pid= -p $P | grep -c .) log:$(grep -c stuck $D/log.jsonl)\nread x; $E $PH_BIN kill-server; sleep 1; rm -rf $D; echo over\n"
+newtab R /bin/sh
+say R clear; sh try.sh
+expect@30 R.text~="1\nearly:0\ngo"
+# A window of that ph, in a pane of this one.
+newtab W /bin/sh -c "D=$(cat dir); exec env -u PH_SOCK -u PH_PANE PH_DIR=$D PH_BIN= $PH_BIN attach"
+expect@20 W.text~="φactory" W.text~="a program of a closed pane does not end (pid " W.text~="): save your work and restart the Mac before opening more panes"
+expect T.row.37~=" ✕ a program of a closed pane does not end" T.sgr.6.37~="38;2;255;92;92"
+# Something said for a moment takes its place, and then it is back.
+type W "\x01n"
+expect W.text~="is no key of ph" W.text!~="does not end"
+expect W.text~="does not end" W.text!~="is no key of ph"
+# A narrow window has as much of it as fits.
+termsize T 70 40
+expect T.row.37~=" ✕ a program of a closed pane does not end" T.row.37~="…"
+termsize T 170 40
+say R go
+expect R.text~="said:1 json:1 log:1"
+expect W.text!~="does not end" W.text~="φactory"
+say R go
+expect R.text~="said:0 json:0 left:0 log:2"
+say R go
+expect@10 R.text~="over"

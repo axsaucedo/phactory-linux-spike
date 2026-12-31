@@ -1,0 +1,70 @@
+flowchart TD
+    subgraph Remote Cluster
+        remoteService["`
+            Service
+            metadata:
+                name: my-svc
+                namespace: my-ns
+            spec: (...)
+        `"]
+        remoteServiceExport["`
+            ServiceExport
+            metadata:
+                name: my-svc
+                namespace: my-ns
+        `"]
+        clustermeshAPIServer["ClusterMesh API Server"]
+
+        remoteService --> remoteServiceExport
+        remoteServiceExport --> clustermeshAPIServer
+    end
+    subgraph Local Cluster
+        serviceImport["`
+        ServiceImport
+        metadata:
+            name: my-svc
+            namespace: my-ns
+        spec:
+            - IPs
+            - Ports
+            - Type (Headless or ClusterIP)
+            - Session affinity fields
+        `"]
+        derivedService["`
+        Service (derived)
+        metadata:
+            name: derived-$hash
+            namespace: my-ns
+            OwnerReference: ServiceImport (my-svc)
+            annotations:
+                service.cilium.io/global: true
+        spec: (inherited from ServiceImport)
+        `"]
+
+        serviceImport -->|mcsAPIServiceReconciler| derivedService
+
+        localService["`
+        Service
+        metadata:
+            name: my-svc
+            namespace: my-ns
+        spec: (...)
+        `"]
+        localServiceExport["`
+            ServiceExport
+            metadata:
+                name: my-svc
+                namespace: my-ns
+        `"]
+
+        clustermeshAPIServer --> kvstoremesh
+        localService --> localServiceExport
+        localServiceExport & kvstoremesh --> |mcsAPIServiceImportReconciler| serviceImport
+
+        bpfMaps["BPF Maps"]
+        remoteEndpointslices["Remote EndpointSlices"]
+        localEndpointslices["Local EndpointSlices"]
+        derivedService --> |BPF maps via the global annotations| bpfMaps
+        derivedService --> |endointslicesync via an optional annotation or if the service is Headless| remoteEndpointslices
+        derivedService --> |mcsAPIEndpointSliceMirrorReconciler| localEndpointslices
+    end

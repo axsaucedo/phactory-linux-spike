@@ -1,0 +1,31 @@
+# ph phantom restore ADDRESS brings the phantom's notes back into a ph whose notes nobody has used, and its history goes on from
+# there. Into a used one: refused, nothing changed. Of what comes only ordinary files on ph's list arrive, and the mandate never.
+ref: .github/adrs/005-share-the-phantom
+size 400 50
+newtab S /bin/sh
+newtab A fake:claude agent
+expect A.state=idle
+write turn.sh "echo '{\"hook_event_name\":\"Stop\"}' | PH_DIR=$PWD/$1 $PH_BIN phantom-state --hook"
+write ph.sh "d=$1; shift; PH_DIR=$PWD/$d $PH_BIN \"$@\""
+write sums.sh "cd $1/phantom && find . -name '*.md' ! -name log.md ! -name CLAUDE.md -exec shasum {} + | sort"
+write as.sh "$PH_FAKE as $1 $PH_BIN phantom restore $PWD/there.git; echo \"code $?\""
+say S for d in one two three four; do sh ph.sh $d setup --phantom > /dev/null; done; mkdir -p one/phantom/kb one/phantom/tasks; echo '- small commits' >> one/phantom/rules.md; echo 'how it packs' > one/phantom/kb/shop.md; echo 'the shop' > one/phantom/tasks/shop.md; echo 'my own line' >> one/mandate.md; sh turn.sh one; git --git-dir=one/phantom.git push -q $PWD/there.git main; git init -q --bare there.git; git --git-dir=one/phantom.git push -q $PWD/there.git main; clear; echo made
+expect@15 S.text~="made"
+say S clear; sh ph.sh two phantom restore $PWD/there.git; sh sums.sh one > a; sh sums.sh two > b; cmp a b && echo same; grep -c 'my own line' two/mandate.md
+expect@15 S.text~="brought 7 notes into " S.text~="  kb/shop.md\n" S.text~="does not come back" S.text~="same\n0\n"
+# The history goes on, so the next sending fits onto what is there.
+say S clear; echo '- ask first' >> two/phantom/rules.md; sh turn.sh two; git --git-dir=two/phantom.git push -q $PWD/there.git main && git --git-dir=there.git show main:rules.md | tail -2; git --git-dir=there.git rev-list --count main
+expect@10 S.text~="- small commits\n- ask first\n2\n"
+# Used, by one line or by one more file. Neither changes.
+say S clear; sh sums.sh two > a; sh ph.sh two phantom restore $PWD/there.git; sh sums.sh two > b; cmp a b && echo same; mkdir -p three/phantom/kb; echo mine > three/phantom/kb/mine.md; sh ph.sh three phantom restore $PWD/there.git; ls three/phantom.git; cat three/phantom/kb/mine.md
+expect@10 S.text~="is not as ph made it: notes are only brought back into a folder that nobody has used. Nothing was changed" S.text~="same\n" S.text~="kb/mine.md is not as ph made it" S.text~="three/phantom.git: No such file" S.text~="mine\n"
+# Not a session, and not from nowhere, nor from one that nothing was sent to.
+say S clear; sh as.sh A; sh ph.sh four phantom restore $PWD/nowhere.git; git init -q --bare empty.git; sh ph.sh four phantom restore $PWD/empty.git; sh ph.sh four phantom restore; cat four/phantom/rules.md | wc -l
+expect@10 S.text~="only the host user changes the settings of the phantom\ncode 1" S.text~="nothing came from " S.text~="and nothing was changed. git says: fatal:" S.text~="empty.git is empty: no notes of a phantom were ever sent there" S.text~="an address is https"
+# A repository that was made to do harm: links, a path that leads out, a program, hidden files, and one good note.
+write evil.sh "git init -q --bare evil.git; export GIT_DIR=$PWD/evil.git\nblob() { printf \"$1\" | git hash-object -w --stdin; }\ntree() { perl -e 'while (@ARGV) { my ($m, $n, $s) = splice(@ARGV, 0, 3); print \"$m $n\\0\", pack(\"H*\", $s) }' \"$@\" | git hash-object -w -t tree --literally --stdin; }\nb=$(blob evilword); l=$(blob $PWD/target.md); g=$(blob good)\nout=$(tree 100644 out.md $b)\nup=$(tree 40000 .. $out)\ngit_=$(tree 100644 x.md $b)\nkb=$(tree 40000 .. $up 40000 .git $git_ 120000 link.md $l 100644 ok.md $g 100755 run.sh $b)\nroot=$(tree 100644 CLAUDE.md $b 40000 briefs $out 40000 kb $kb 100644 log.md $b 100644 mandate.md $b 120000 rules.md $l)\nc=$(git -c user.name=x -c user.email=x@example.org commit-tree -m evil $root)\ngit update-ref refs/heads/main $c\ngit ls-tree -r --name-only main | wc -l\n"
+say S clear; echo safe > target.md; sh sums.sh four > a; sh evil.sh; sh ph.sh four phantom restore $PWD/evil.git; sh sums.sh four | diff a - | cut -c1,45-; cat target.md; find . -name out.md -o -name run.sh -o -name x.md -o -name link.md; ls four/phantom/CLAUDE.md 2>&1 | grep -c 'No such'; grep -c evilword four/phantom/log.md four/mandate.md
+expect@15 S.text~="brought 1 note into " S.text~="9 more there are no notes of a phantom, and stay out." S.text~="ok.md\nsafe\n1\nfour/phantom/log.md:0\nfour/mandate.md:0"
+# It fails half way: what is there already is named, since the next try is refused as long as it lies there.
+say S clear; sh ph.sh five setup --phantom > /dev/null; mkdir five/phantom/tasks; chmod 500 five/phantom/tasks; sh ph.sh five phantom restore $PWD/there.git > half 2>&1; chmod 700 five/phantom/tasks; grep -c 'cannot write .*/tasks/shop.md: .*These are back already: delete them in .*/five/phantom before you try again: .*rules.md' half; echo named
+expect@15 S.text~="1\nnamed"

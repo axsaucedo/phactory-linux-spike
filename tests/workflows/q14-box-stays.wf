@@ -1,0 +1,24 @@
+# The box of the quick prompt stays, with what is typed in it, when a quick prompt
+# starts from another pane, however long ago the last key was. The other one is told
+# that a popup is open and keeps its own text. Only the box itself gives up its place.
+ref: own
+term T 120 40
+expect clients=1 tabs=1 focus=p1
+newtab S /bin/sh
+say S $PH_BIN quick --shell
+expect S.text~="a command to run"
+termkeys T C-a Space k e e p Space t h i s
+expect popup=p3 p3.text~="› keep this"
+advance 4000
+say S echo one
+expect S.text~="a popup is open (p3)" S.text~="$ echo one" popup=p3 focus=p3 p3.text~="› keep this"
+# Its own Enter starts what is in it, in its place.
+termkeys T Enter
+expect@5 popup=p4 p4.text~="prompt \"keep this\""
+gone p3
+termkeys T C-a x
+expect popup= focus=S S.text~="$ echo one"
+# With no popup in the way the other one starts too.
+advance 4000
+type S "\r"
+expect@5 popup=p5 p5.text~="\none\n"

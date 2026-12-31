@@ -1,0 +1,34 @@
+# A feed hears who waits for him, as the whole list of ph waiting --json, at its start and whenever it changes.
+# (ph waiting adds to each what ph ls says of its pane, which a feed has from the other events.) Before,
+# a plugin that shows this asked ph after each event, and once a minute for what no event tells of, as the Mac's own trouble.
+ref: own, from what the plugin of the mascot lacked, 2026-12-26
+size 160 60
+newtab S /bin/sh
+newtab A fake agent
+newtab B fake agent
+expect A.state=idle B.state=idle
+newtab F /bin/sh -c "exec $PH_BIN feed < /dev/null > heard.jsonl"
+expect@10 feeds~="-"
+say A ask
+expect A.state=blocked
+# Two asks at once would be one event.
+write heard.sh "until [ $(grep -c '\"event\":\"waiting\"' heard.jsonl) -ge $1 ]; do sleep 0.1; done"
+say S clear; sh heard.sh 2; echo heard-$((1+1))
+expect S.text~="heard-2"
+say B ask
+expect B.state=blocked
+# 27 December 2026: a row has its number too, n, by which the phantom changes it (ph waiting --change N), in both. That came with the one list; no words of the owner are about it.
+write last.sh "$PH_BIN waiting --json | jq -cS 'map({group, kind, message, n, needs, pane, state, tab, tab_name, who})' > now; grep '\"event\":\"waiting\"' heard.jsonl | tail -1 | jq -cS '.rows | map(del(.waiting_since))' > last; cmp now last && echo sa''me as ph waiting; jq -r 'select(.event == \"waiting\") | .rows | map(.pane) | join(\"+\") | \"rows=\" + .' heard.jsonl; echo e''nd"
+say S clear; sh heard.sh 3; /bin/sh last.sh
+expect@5 S.text~="same as ph waiting" S.text~="rows=\nrows=A\nrows=B+A\nend"
+say S clear; $PH_BIN waiting --json | jq -c 'map(.waiting_since)' > a; grep waiting_since heard.jsonl | tail -1 | jq -c '.rows | map(.waiting_since)' > b; cmp a b && echo same ti''mes
+expect@5 S.text~="same times"
+say S clear; echo nothing of this is about who waits
+# 27 December 2026: the load is told of above 200, and no longer above 100. The owner: "100 sounds like not that many".
+write load 213
+advance 61000
+say S clear; sh heard.sh 4; /bin/sh last.sh
+expect@5 S.text~="same as ph waiting" S.text~="rows=B+A\nrows=+B+A\nend"
+kill A
+say S clear; sh heard.sh 5; /bin/sh last.sh
+expect@5 S.text~="same as ph waiting" S.text~="rows=+B+A\nrows=+B\nend"

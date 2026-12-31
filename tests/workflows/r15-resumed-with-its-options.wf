@@ -1,0 +1,46 @@
+# An agent that is resumed has the options it was started with. Without them it takes the defaults of the settings: found
+# with the real Claude Code 2.1.358, where one started with --permission-mode default came back in the mode that the settings
+# name. What comes back is a list (src/agents.rs): not the first prompt, nothing that ph has never heard of, and a bypass
+# of the permissions only where it was asked for.
+ref: own
+size 200 40
+attach
+newtab A /bin/sh
+newtab B /bin/sh
+newtab C /bin/sh
+newtab D /bin/sh
+newtab X /bin/sh
+newtab P fake:claude --permission-mode plan --session-id own-1 --append-system-prompt mine --brand-new thing "the first prompt"
+newtab Q fake:claude "a brief for it id=own-2" --permission-mode plan
+# Typed by hand into a shell: ph sees the command line only while the agent runs.
+say A claude --permission-mode default --model X --session-id his-1
+write b.sh "claude --dangerously-skip-permissions --brand-new=secret --worktree w --session-id his-2 'the first prompt'"
+say B sh b.sh
+write c.sh "claude --model=Y --model Z --allowed-tools 'Bash(git *)' Edit --settings '{\"a\":\"it'\\''s\"}' --add-dir /usr --add-dir /usr -n one --session-id his-3"
+say C sh c.sh
+say D claude --session-id his-4 --disallowedTools Bash
+say X codex -s read-only --ask-for-approval on-request --session-id his-5
+expect@5 A.session=his-1 B.session=his-2 C.session=his-3 D.session=his-4 X.session~=his-5 P.session=own-1 Q.session=own-2
+# Known already while it runs, so a crash loses nothing.
+crash
+expect@5 A.text~="claude --permission-mode default --model X --resume his-1" told-args-A="--permission-mode|default|--model|X|--resume|his-1"
+expect@5 told-args-B="--dangerously-skip-permissions|--resume|his-2" B.text~="resumed his-2" B.text!~="first prompt"
+expect@5 told-args-C="--model|Z|--allowedTools|Bash(git *)|Edit|--settings|{\"a\":\"it's\"}|--add-dir|/usr|--name|one|--resume|his-3"
+expect@5 told-args-D="--disallowedTools|Bash|--resume|his-4"
+expect@5 X.text~="--sandbox read-only --ask-for-approval on-request" told-args-X~="resume|his-5" told-args-X~="|--sandbox|read-only|--ask-for-approval|on-request" X.text~="resumed his-5"
+expect@5 told-args-P="--permission-mode|plan|--append-system-prompt|mine|--resume|own-1" P.text~="resumed own-1"
+expect@5 told-args-Q="--permission-mode|plan|--resume|own-2" Q.text~="resumed own-2"
+# What was left out is said once, by its name and without its value.
+newtab S /bin/sh
+say S grep 'was started with' daemon.stderr | sort | uniq -c; grep -c secret daemon.stderr; echo en''d
+expect S.text~="1 ph: claude his-2 was started with --brand-new --worktree: not repeated when it is resumed\n" S.text~="1 ph: claude own-1 was started with --brand-new:" S.text~="\n0\nend" S.text!~="his-1 was" S.text!~="his-3 was"
+# Again, and each is there once. With a level its text is there too, once.
+phrun L level A coordinator
+expect L.code=0
+advance 1500
+restart
+expect@5 told-args-A~="--permission-mode|default|--model|X|--resume|his-1|--append-system-prompt|" told-A~="Your master is the Phantom"
+expect@5 told-args-B="--dangerously-skip-permissions|--resume|his-2" told-args-D="--disallowedTools|Bash|--resume|his-4"
+advance 1500
+restart
+expect@5 A.text~="claude --permission-mode default --model X --resume his-1 --append-system-prompt \"$(" A.text!~="told)\" --append" A.text!~="hooks/claude.json --" told-args-A~="--permission-mode|default|--model|X|--resume|his-1|--append-system-prompt|" told-args-A~="|--settings|"

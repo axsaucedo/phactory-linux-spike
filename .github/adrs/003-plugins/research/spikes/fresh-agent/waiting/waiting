@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""ph plugin: which panes are blocked, now (list, feed) and before (view)."""
+import curses
+import json
+import locale
+import os
+import subprocess
+import sys
+import time
+import unicodedata
+
+PH = os.environ.get("PH_BIN", "ph")
+NAME = os.environ.get("PH_PLUGIN", "waiting")
+PH_DIR = os.environ.get("PH_DIR") or os.path.expanduser("~/.ph")
+DATA = os.path.join(PH_DIR, "plugins-data", NAME)
+HISTORY = os.path.join(DATA, "history.jsonl")
+
+
+def clean(text):
+    """A message comes from whatever runs in a pane: no control characters."""
+    text = "".join(" " if unicodedata.category(c).startswith("C") else c
+                   for c in str(text or ""))
+    return " ".join(text.split())
+
+
+def asks(info):
+    return clean(info.get("message")) or clean(info.get("kind")) or "(no message)"
+
+
+def list_blocked():
+    done = subprocess.run([PH, "ls", "--json"], capture_output=True, text=True)
+    if done.returncode:
+        sys.stderr.write(done.stderr)
+        return 2
+    blocked = [p for p in json.loads(done.stdout) if p.get("state") == "blocked"]
+    for p in blocked:
+        print("\t".join([p["pane"], clean(p.get("kind")) or "-", asks(p),
+                         clean(p.get("folder"))]))
+    return 0 if blocked else 1
+
+
+def history():
+    """Oldest first. A line that was cut off is skipped."""
+    lines = []
+    try:
+        with open(HISTORY, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                try:
+                    item = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(item, dict):
+                    lines.append(item)
+    except FileNotFoundError:
+        pass
+    return lines
+
+
+def record(pane, info):
+    os.makedirs(DATA, mode=0o700, exist_ok=True)
+    item = {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "pane": pane,
+            "kind": info["kind"], "message": info["message"],
+            "folder": info["folder"]}
+    with open(HISTORY, "a", encoding="utf-8") as f:
+        f.write(json.dumps(item) + "\n")
+
+
+def feed():
+    link = subprocess.Popen([PH, "feed", NAME], stdin=subprocess.PIPE,
+                            stdout=subprocess.PIPE, text=True, encoding="utf-8",
+                            errors="replace")
+    blocked = {}  # pane -> info; the one blocked last is at the end
+    folders = {}
+    shown = {}
+
+    def say(op, text):
+        if shown.get(op) != text:
+            shown[op] = text
+            link.stdin.write(json.dumps({"op": op, "text": text}) + "\n")
+            link.stdin.flush()
+
+    def show():
+        say("entry", f"{len(blocked)} blocked")
+        status = ""
+        if blocked:
+            pane = next(reversed(blocked))
+            status = f"{pane} asks: {asks(blocked[pane])}"
+            if len(status) > 60:
+                status = status[:59] + "…"
+        say("status", status)
+
+    # What was recorded last for each pane, so that a feed that is started
+    # again does not record a question twice.
+    before = {h.get("pane"): (h.get("kind"), h.get("message")) for h in history()}
+    print("waiting: feeding ph; C-c ends it", file=sys.stderr)
+    try:
+        show()
+        heard = False
+        for line in link.stdout:
+            heard = True
+            event = json.loads(line)
+            if event.get("ok") is False:
+                print("waiting:", clean(event.get("err")), file=sys.stderr)
+                return 1
+            kind, pane = event.get("event"), event.get("pane")
+            if pane is None:
+                continue
+            if event.get("folder"):
+                folders[pane] = event["folder"]
+            if kind not in ("opened", "state", "closed"):
+                continue
+            if kind != "closed" and event.get("state") == "blocked":
+                info = {"kind": event.get("kind", ""),
+                        "message": event.get("message", ""),
+                        "folder": folders.get(pane, "")}
+                if pane not in blocked:
+                    known = (info["kind"], info["message"])
+                    if kind != "opened" or before.get(pane) != known:
+                        record(pane, info)
+                blocked[pane] = info  # a new question keeps its place
+            else:
+                blocked.pop(pane, None)
+                before.pop(pane, None)
+            show()
+        if not heard:  # refused: ph has said why, and sent nothing
+            return 1
+    except BrokenPipeError:
+        pass
+    except KeyboardInterrupt:
+        return 0
+    finally:
+        link.terminate()
+    print("waiting: ph has gone", file=sys.stderr)
+    return 0
+
+
+def draw(screen, items, top):
+    height, width = screen.getmaxyx()
+    screen.erase()
+
+    def put(y, text, attr=0):
+        # by columns, not characters: wide characters take two
+        used, fit = 0, ""
+        for c in text:
+            used += 2 if unicodedata.east_asian_width(c) in "WF" else 1
+            if used >= width:
+                break
+            fit += c
+        try:
+            screen.addstr(y, 0, fit, attr)
+        except curses.error:
+            pass
+
+    put(0, f"Blocked, newest first ({len(items)})   j/k scroll, q leave", curses.A_BOLD)
+    if not items:
+        put(2, "Nothing yet. The history is written while ph waiting feed runs.")
+    for y, h in enumerate(items[top:top + max(height - 2, 0)], start=2):
+        folder = os.path.basename(clean(h.get("folder")))
+        put(y, f"{clean(h.get('time'))}  {clean(h.get('pane')):<5} {asks(h)}"
+               + (f"  [{folder}]" if folder else ""))
+    screen.refresh()
+
+
+def view(screen):
+    try:
+        curses.curs_set(0)
+        curses.use_default_colors()
+    except curses.error:
+        pass
+    screen.timeout(1000)  # read the history again, for new lines
+    top = 0
+    while True:
+        items = history()[::-1]
+        page = max(screen.getmaxyx()[0] - 2, 1)
+        top = max(0, min(top, len(items) - page))
+        draw(screen, items, top)
+        key = screen.getch()
+        if key in (ord("q"), 27):
+            return
+        top += {ord("j"): 1, curses.KEY_DOWN: 1, ord("k"): -1, curses.KEY_UP: -1,
+                curses.KEY_NPAGE: page, curses.KEY_PPAGE: -page}.get(key, 0)
+
+
+def main(args):
+    if not args:
+        return list_blocked()
+    if args == ["feed"]:
+        return feed()
+    if args == ["view"]:
+        locale.setlocale(locale.LC_ALL, "")
+        os.environ.setdefault("ESCDELAY", "25")
+        curses.wrapper(view)
+        return 0
+    print("usage: ph waiting [feed|view]", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

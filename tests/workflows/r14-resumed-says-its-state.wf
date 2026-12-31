@@ -1,0 +1,38 @@
+# An agent that comes back after a restart waits at its prompt, and says so. Beside it runs
+# for a moment a program of its own with its name (a fork has the name of its parent). Until
+# 27 December 2026 ph took that for the one that had reported: when it ended, the agent was
+# unknown until its next turn, and ph tell refused it.
+ref: two agents after a restart
+size 160 40
+newtab A /bin/sh
+newtab B /bin/sh
+newtab C /bin/sh
+say A claude --session-id S1
+say B claude --session-id S2
+say C claude --session-id S3
+expect A.session=S1 A.state=idle B.session=S2 B.state=idle C.session=S3 C.state=idle
+write helper 1500
+restart
+expect@10 A.text~="resumed S1" A.state=idle A.session=S1 B.text~="resumed S2" B.state=idle C.text~="resumed S3" C.state=idle
+# One that asks something once it is back is still protected.
+say B ask
+expect B.state=blocked
+sleep 2500
+# It prints something and says no state, a second or an hour later: ph looks at who runs there.
+type A "\r"
+type B "\r"
+type C "\r"
+sleep 2500
+expect A.state=idle A.shown=idle A.session=S1 B.state=blocked B.session=S2 C.state=idle C.shown=idle
+phrun T tell A "go on"
+expect@10 T.code=0 T.out="A taken" A.text~="not typed by the host user: go on" A.state=working
+phrun U tell B "yes"
+expect U.code=1 U.err~="B did not get it: it asks something (permission: edit main.go); nothing was typed" B.text!~="outside of ph"
+# It really leaves: then its state goes.
+say C die
+expect@8 C.state=none C.session=
+# One that never said a state may stand at a question that no report tells of, as whether its folder is trusted.
+newtab N fake:claude keys
+expect N.shown=unknown
+phrun V tell N "hello"
+expect V.code=1 V.err~="N did not get it: its agent has not said its state, and may be asking something; nothing was typed" N.text!~="hello"

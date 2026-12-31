@@ -1,0 +1,76 @@
+# The Phactory Floor comes with ph as a plugin, and the host user names it: panel=floor. Only what came with ph can stand there by its
+# name. A folder of that name in ~/.ph/plugins, which any session can make, never takes the place, whether the real one is there or not:
+# what stands beside the phantom gets the keys that answer a permission. The Floor is a stand-in here (phfake floor), started through
+# two scripts as the real one is, and it is the program that ph takes the yes from.
+ref: the host user's yes to ADR-004 of the plugins, 28 December 2026: they name what stands there, and ph lets nobody else do that
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent
+say S mkdir -p shipped/floor/bin plugins/floor; echo ma''de
+expect S.text~="made"
+write plugins/floor/plugin.conf "about = not the one of ph\nview = /bin/sh ./false\nrun = /bin/sh ./false"
+write plugins/floor/false "echo A FALSE ONE; read x"
+term T 200 45 +shader
+expect clients=1 A.state=idle
+# It did not come with this ph, but for the file that says what it is: that is said, nothing changes, and the one in the folder is not
+# taken. The settings do not show it as there.
+write shipped/floor/plugin.conf "view = ./bin/board"
+termkeys T C-a S
+termkeys T / p l u g i n s
+expect view=settings T.screen~="│ Plugins " T.screen!~="floor         comes with ph"
+termkeys T Escape Escape
+expect view=
+phrun P set panel=floor
+expect P.code=1 P.err~="the Phactory Floor did not come with this ph" P.err~="make install" P.err~="panel=on"
+termkeys T C-a g
+expect@15 focus=phantom tab.3.panes=phantom,p4 T.screen~="READING  tasks.md" T.screen!~="A FALSE ONE"
+# It did.
+write shipped/floor/bin/board "#!/bin/sh\nexec /bin/sh $PH_DIR/floor.sh"
+write floor.sh "exec $PH_FAKE floor"
+say S clear; chmod +x shipped/floor/bin/board; echo made-$((1+1))
+expect S.text~="made-2"
+phrun P set panel=floor
+expect P.code=0 P.out~="panel=floor: the Phactory Floor is on the right of its tab"
+phrun L set
+expect L.out~="panel    floor " L.out~="on off floor, or a command with its path"
+expect@15 tab.3.panes~="phantom,p" T.screen~="FLOOR" T.screen!~="A FALSE ONE"
+# A permission goes there, and a key there answers it: ph knows the program by its pid, whatever started it.
+focus phantom
+say A "permit Bash {\"command\":\"gh repo delete one\"}"
+expect@5 A.state=blocked A.msg="approve Bash: gh repo delete one"
+expect@10 asks~="A held"
+type p5 "yes\r"
+expect@10 p5.text~="A has the yes" A.state=working A.text~="\"behavior\":\"allow\"" mandate-ledger.md.lines=1
+# The settings have it among the plugins that come with ph, and as a choice for that place.
+termkeys T C-a S
+termkeys T / p l u g i n s
+expect T.screen~="floor         comes with ph"
+termkeys T Escape
+termkeys T / p a n e l Enter
+expect list_at=panel T.screen~="panel       ‹ floor ›" T.screen~="on   off   floor"
+termkeys T Escape Escape
+expect view=
+# From its next start on the phantom may run three words of that program, by its whole path, and it is there again after a restart.
+restart
+term U 200 45 +shader
+expect@20 tab.3.panes=phantom,p5 U.screen~="FLOOR" phantom.text~="ready"
+write rights.sh "grep -o 'Bash([^)]*board .*)' phantom/.claude/settings.json | sed \"s@$PH_DIR@DIR@\"; echo rights-$((1+1))"
+say S clear; sh rights.sh
+expect@10 S.text~="Bash(DIR/shipped/floor/bin/board add *)\nBash(DIR/shipped/floor/bin/board end *)\nBash(DIR/shipped/floor/bin/board ls)\nBash(DIR/shipped/floor/bin/board top *)\nBash(DIR/shipped/floor/bin/board back *)\nrights-2"
+# The command ph floor stays ph's, and ph says so of the folder.
+phrun L plugins
+expect L.code=0 L.out~="ph floor is ph's own command; rename the folder"
+phrun F floor
+expect F.code=1 F.err~="nothing was sent"
+# When it is gone, its place says so, and still nobody else has it.
+say S clear; rm -r shipped/floor; echo gone-$((1+1))
+expect S.text~="gone-2"
+kill p5
+expect@15 p5.text~="the Phactory Floor did not come with this ph" p5.text!~="A FALSE ONE"
+# And the phantom may run no other program that has that name.
+restart
+expect@20 phantom.text~="ready"
+write bare.sh "grep -c 'Bash(floor' phantom/.claude/settings.json; echo bare-$((1+1))"
+say S clear; sh bare.sh
+expect@10 S.text~="0\nbare-2"

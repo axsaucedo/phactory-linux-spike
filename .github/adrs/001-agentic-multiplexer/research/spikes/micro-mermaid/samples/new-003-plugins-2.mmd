@@ -1,0 +1,13 @@
+sequenceDiagram
+    participant jobs as The list of jobs
+    participant feed as The feed
+    participant ph
+    participant you as You
+    feed->>jobs: looks
+    jobs-->>feed: a job asks something
+    feed->>ph: a row, it waits
+    ph->>you: sidebar, count, notice
+    you->>ph: C-a N
+    Note over ph: opens a tab, and only now starts the job's program
+    ph->>you: the question
+    you->>ph: your answer, typed there

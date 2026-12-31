@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>phactory: the open decisions, played out</title>
+<style>
+:root {
+  --bg:#f5f4f0; --fg:#1d1d1f; --muted:#67666c; --card:#ffffff; --line:#e2dfd8; --accent:#0a7fc0; --accent-soft:#e3f1fa;
+  --gain:#1c7c43; --lose:#b0402e;
+  --t-bg:#fbfaf7; --t-fg:#2b2b2b; --t-dim:#9a978f; --t-tab:#ebe8e1; --t-tab-fg:#55524c; --t-act-bg:#2b2b2b; --t-act-fg:#fafafa;
+  --t-border:#d3cfc6; --t-focus:#0a7fc0; --t-sel:#e8f2fa; --t-pop:#ffffff; --t-shadow:0 10px 40px rgba(0,0,0,.18);
+  --s-working:#1f6fd1; --s-blocked:#b86a00; --s-done:#178a45; --s-idle:#8d8a83; --s-error:#c62828; --s-unknown:#7a4fd1;
+  --claude:#c2622f; --codex:#2f7d8c; --user-bg:#efece5;
+  --desk1:#c9d6e3; --desk2:#e9dfd0;
+}
+@media (prefers-color-scheme: dark) {
+  html[data-theme="auto"] {
+    --bg:#0f1013; --fg:#e6e6e9; --muted:#9b9ba3; --card:#17181c; --line:#2a2b31; --accent:#3cb4ff; --accent-soft:#132433;
+    --gain:#5fd18e; --lose:#ff8a75;
+    --t-bg:#080808; --t-fg:#d7d7d7; --t-dim:#6c6c6c; --t-tab:#262626; --t-tab-fg:#bcbcbc; --t-act-bg:#eeeeee; --t-act-fg:#1c1c1c;
+    --t-border:#3a3a3a; --t-focus:#00afff; --t-sel:#13293a; --t-pop:#121214; --t-shadow:0 10px 40px rgba(0,0,0,.6);
+    --s-working:#4fa3ff; --s-blocked:#ffb02e; --s-done:#3ccf6e; --s-idle:#8a8a8a; --s-error:#ff5c5c; --s-unknown:#b48cff;
+    --claude:#e8875a; --codex:#5cc2d1; --user-bg:#1c1c1c;
+    --desk1:#1b2633; --desk2:#2b2230;
+  }
+}
+html[data-theme="dark"] {
+  --bg:#0f1013; --fg:#e6e6e9; --muted:#9b9ba3; --card:#17181c; --line:#2a2b31; --accent:#3cb4ff; --accent-soft:#132433;
+  --gain:#5fd18e; --lose:#ff8a75;
+  --t-bg:#080808; --t-fg:#d7d7d7; --t-dim:#6c6c6c; --t-tab:#262626; --t-tab-fg:#bcbcbc; --t-act-bg:#eeeeee; --t-act-fg:#1c1c1c;
+  --t-border:#3a3a3a; --t-focus:#00afff; --t-sel:#13293a; --t-pop:#121214; --t-shadow:0 10px 40px rgba(0,0,0,.6);
+  --s-working:#4fa3ff; --s-blocked:#ffb02e; --s-done:#3ccf6e; --s-idle:#8a8a8a; --s-error:#ff5c5c; --s-unknown:#b48cff;
+  --claude:#e8875a; --codex:#5cc2d1; --user-bg:#1c1c1c;
+  --desk1:#1b2633; --desk2:#2b2230;
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+a { color:var(--accent); }
+code, .mono { font-family:ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size:.92em; }
+header.top { max-width:1240px; margin:0 auto; padding:28px 24px 8px; display:flex; gap:24px; align-items:flex-end; justify-content:space-between; }
+header.top h1 { margin:0; font-size:28px; letter-spacing:-.01em; }
+header.top h1 .ghost { color:var(--accent); margin-right:8px; }
+header.top p { margin:6px 0 0; color:var(--muted); max-width:760px; }
+.themebtn { border:1px solid var(--line); background:var(--card); color:var(--fg); border-radius:8px; padding:6px 10px; cursor:pointer; font-size:13px; }
+nav.toc { position:sticky; top:0; z-index:20; background:color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter:blur(6px); border-bottom:1px solid var(--line); }
+nav.toc div { max-width:1240px; margin:0 auto; padding:8px 24px; display:flex; gap:6px; flex-wrap:wrap; }
+nav.toc a { text-decoration:none; color:var(--muted); font-size:13px; padding:3px 9px; border-radius:20px; border:1px solid transparent; }
+nav.toc a:hover { border-color:var(--line); color:var(--fg); }
+main { max-width:1240px; margin:0 auto; padding:0 24px 80px; }
+.intro { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 20px; margin:18px 0 8px; }
+.intro p { margin:6px 0; }
+.legend { display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:8px; font-size:13.5px; }
+.legend span { white-space:nowrap; }
+section.scene { margin-top:44px; scroll-margin-top:52px; }
+section.scene h2 { font-size:22px; margin:0 0 4px; display:flex; align-items:baseline; gap:10px; }
+section.scene h2 .num { display:inline-grid; place-items:center; width:30px; height:30px; border-radius:50%; background:var(--accent); color:#fff; font-size:15px; flex:none; }
+section.scene h2 small { font-weight:400; color:var(--muted); font-size:14px; }
+.lede { color:var(--fg); margin:4px 0 12px; max-width:980px; }
+.optbar { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; align-items:center; }
+.optbar .lbl { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin-right:4px; min-width:84px; }
+.optbar button { border:1px solid var(--line); background:var(--card); color:var(--fg); border-radius:8px; padding:6px 11px; font-size:13.5px; cursor:pointer; }
+.optbar button.on { border-color:var(--accent); background:var(--accent-soft); color:var(--fg); box-shadow:inset 0 0 0 1px var(--accent); }
+.optbar button .rec { font-size:11px; color:var(--accent); margin-left:6px; }
+.tradeoff { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; font-size:14px; background:var(--card); border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; padding:8px 12px; margin:8px 0 12px; }
+.tradeoff b { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.05em; padding-top:2px; }
+.tradeoff .g { color:var(--gain); } .tradeoff .l { color:var(--lose); }
+.stagewrap { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:14px; }
+.stagewrap.wide { grid-template-columns:minmax(0,1fr); }
+.stage { position:relative; border-radius:12px; padding:62px 22px 22px; background:linear-gradient(135deg, var(--desk1), var(--desk2)); min-height:540px; overflow:hidden; }
+.side { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px; font-size:12.5px; overflow:auto; max-height:640px; }
+.side h4 { margin:2px 0 6px; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+.side .ev { font-family:ui-monospace, "SF Mono", Menlo, monospace; font-size:11.5px; padding:3px 0; border-bottom:1px dashed var(--line); word-break:break-word; }
+.side .ev .ts { color:var(--muted); margin-right:6px; }
+.side .ev .src { display:inline-block; min-width:44px; text-align:center; border-radius:4px; padding:0 4px; margin-right:6px; font-size:10.5px; color:#fff; }
+.src.osc { background:#3a7bd5; } .src.hook { background:#8a5cd6; } .src.proc { background:#5c6b7a; } .src.screen { background:#c0782b; } .src.tmux { background:#4b8f5a; } .src.ph { background:#0a7fc0; } .src.you { background:#777; }
+.side .ev.bad { color:var(--lose); } .side .ev.note { color:var(--muted); }
+.side pre { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 8px; white-space:pre-wrap; font-size:11px; margin:6px 0; }
+.player { display:flex; align-items:center; gap:8px; margin-top:10px; flex-wrap:wrap; }
+.player button { border:1px solid var(--line); background:var(--card); color:var(--fg); border-radius:8px; min-width:36px; height:32px; cursor:pointer; font-size:14px; }
+.player button.play { background:var(--accent); color:#fff; border-color:var(--accent); min-width:74px; }
+.player input[type=range] { flex:1; min-width:200px; accent-color:var(--accent); }
+.player .time { font-family:ui-monospace, monospace; font-size:12.5px; color:var(--muted); min-width:92px; text-align:right; }
+.player .speed button { min-width:40px; font-size:12px; }
+.player .speed button.on { background:var(--accent-soft); border-color:var(--accent); }
+.caption { margin-top:10px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 14px; min-height:48px; font-size:15px; }
+.caption .t { font-family:ui-monospace, monospace; color:var(--muted); font-size:12px; margin-right:8px; }
+.beats { margin-top:6px; display:flex; flex-wrap:wrap; gap:4px; }
+.beats button { font-size:11.5px; border:1px solid var(--line); background:transparent; color:var(--muted); border-radius:12px; padding:1px 8px; cursor:pointer; }
+.beats button.past { color:var(--fg); }
+.beats button.cur { border-color:var(--accent); color:var(--accent); }
+details.notes { margin-top:10px; font-size:14px; color:var(--fg); }
+details.notes summary { cursor:pointer; color:var(--muted); }
+details.notes p, details.notes li { margin:4px 0; }
+
+/* ---------- the simulated terminal ---------- */
+.win { position:relative; border-radius:10px; overflow:hidden; box-shadow:var(--t-shadow); background:var(--t-bg); color:var(--t-fg); font-family:"JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace; font-size:12.2px; line-height:1.42; }
+.win .chrome { height:26px; display:flex; align-items:center; gap:7px; padding:0 10px; background:color-mix(in srgb, var(--t-bg) 86%, #888); font:12px -apple-system, sans-serif; color:var(--t-dim); }
+.win .chrome i { width:11px; height:11px; border-radius:50%; display:inline-block; }
+.win .chrome i:nth-child(1){background:#ff5f57}.win .chrome i:nth-child(2){background:#febc2e}.win .chrome i:nth-child(3){background:#28c840}
+.win .chrome span { margin-left:auto; margin-right:auto; transform:translateX(-24px); }
+.term { display:flex; flex-direction:column; height:476px; }
+.tabbar { display:flex; align-items:stretch; height:24px; background:var(--t-bg); border-bottom:1px solid var(--t-border); white-space:nowrap; overflow:hidden; }
+.tabbar .logo { padding:0 10px; display:flex; align-items:center; color:var(--t-focus); font-weight:700; }
+.tab { display:flex; align-items:center; gap:6px; padding:0 10px; background:var(--t-tab); color:var(--t-tab-fg); margin-right:1px; position:relative; }
+.tab.act { background:var(--t-act-bg); color:var(--t-act-fg); font-weight:700; }
+.tab .n { opacity:.6; font-style:normal; }
+.tab .dom { font-size:10px; opacity:.55; font-weight:400; margin-left:-2px; }
+.tab::after { content:""; position:absolute; left:0; right:0; bottom:0; height:2px; background:transparent; }
+.tab.r-blocked::after { background:var(--s-blocked); } .tab.r-error::after { background:var(--s-error); } .tab.r-done::after { background:var(--s-done); }
+.tab .marks { display:flex; gap:3px; }
+.grp { display:flex; align-items:center; padding:0 6px 0 10px; font-size:10.5px; color:var(--t-dim); text-transform:lowercase; letter-spacing:.04em; }
+.grp.sw { gap:4px; padding:0 8px; }
+.grp.sw b { padding:0 6px; border-radius:3px; font-weight:400; }
+.grp.sw b.on { background:var(--t-focus); color:#fff; }
+.tabbar .more { display:flex; align-items:center; padding:0 8px; color:var(--t-dim); }
+.tabbar .right { margin-left:auto; display:flex; align-items:center; gap:10px; padding:0 10px; color:var(--t-dim); }
+.m { font-weight:700; font-style:normal; display:inline-block; min-width:.7em; text-align:center; }
+.st-working { color:var(--s-working); } .st-blocked { color:var(--s-blocked); } .st-done { color:var(--s-done); } .st-idle { color:var(--s-idle); } .st-error { color:var(--s-error); } .st-unknown { color:var(--s-unknown); } .st-none { color:var(--t-dim); }
+.tab.act .st-idle { color:inherit; opacity:.6; }
+.body { flex:1; display:flex; min-height:0; }
+.panes { flex:1; display:flex; gap:0; min-width:0; padding:3px; }
+.panes.col { flex-direction:column; }
+.pane { flex:1; position:relative; border:1px solid var(--t-border); border-radius:6px; margin:2px; padding:6px 8px 18px; overflow:hidden; min-width:0; display:flex; flex-direction:column; justify-content:flex-end; }
+.pane.focus { border-color:var(--t-focus); }
+.pane.temp { border-style:dashed; }
+.pane.dim { opacity:.55; }
+.pane.flash { animation:flash 1.6s ease-out 1 both; }
+@keyframes flash { 0% { box-shadow:0 0 0 3px var(--s-blocked); } 100% { box-shadow:0 0 0 0 transparent; } }
+.pane .lbl { position:absolute; left:10px; right:10px; bottom:-1px; height:16px; display:flex; gap:0; align-items:center; font-size:11px; white-space:nowrap; overflow:hidden; }
+.pane .lbl > * { background:var(--t-bg); padding:0 5px; }
+.pane .lbl .face { color:var(--t-dim); }
+.pane.focus .lbl .face { color:var(--t-focus); }
+.pane .lbl .who { color:var(--t-fg); }
+.pane .lbl .msg { color:var(--t-dim); overflow:hidden; text-overflow:ellipsis; min-width:0; flex-shrink:1; }
+.pane .lbl .badge { border:1px dashed var(--s-unknown); color:var(--s-unknown); border-radius:3px; font-size:10px; }
+.pane .lbl .crumb { color:var(--t-dim); }
+.pane .hdr { position:absolute; top:2px; right:8px; font-size:10.5px; color:var(--t-dim); }
+.ln { white-space:pre; overflow:hidden; text-overflow:ellipsis; min-height:1.42em; }
+.ln.dim { color:var(--t-dim); } .ln.ok { color:var(--s-done); } .ln.err { color:var(--s-error); } .ln.warn { color:var(--s-blocked); }
+.ln.acc { color:var(--claude); } .ln.cx { color:var(--codex); } .ln.user { background:var(--user-bg); } .ln.sel { color:var(--t-focus); }
+.ln.held { color:var(--s-unknown); font-style:italic; }
+.ibox { border:1px solid var(--t-border); border-radius:4px; padding:1px 6px; margin-top:4px; white-space:pre; overflow:hidden; color:var(--t-dim); }
+.ibox .typed { color:var(--t-fg); }
+.caret { color:var(--t-fg); }
+@keyframes blink { 50% { opacity:0; } }
+.dlg { border:1px solid var(--claude); border-radius:5px; padding:3px 8px; margin-top:4px; }
+.dlg.q { border-color:var(--s-unknown); }
+.dlg.cx { border-color:var(--codex); border-radius:0; border-width:0 0 0 2px; }
+.dlg .dt { font-weight:700; color:var(--claude); }
+.dlg.q .dt { color:var(--s-unknown); } .dlg.cx .dt { color:var(--codex); }
+.statusline { height:20px; display:flex; align-items:center; gap:14px; padding:0 10px; border-top:1px solid var(--t-border); color:var(--t-dim); font-size:11px; white-space:nowrap; overflow:hidden; }
+.statusline b { color:var(--t-fg); font-weight:400; }
+.statusline .k { color:var(--t-focus); }
+.statusline .right { margin-left:auto; }
+.sidebar { width:230px; border-right:1px solid var(--t-border); padding:6px 4px 6px 8px; overflow:hidden; font-size:11.5px; }
+.sidebar .sh { color:var(--t-dim); font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; margin:6px 0 2px; }
+.sidebar .row { display:flex; gap:6px; padding:1px 4px; border-radius:3px; white-space:nowrap; overflow:hidden; }
+.sidebar .row.sel { background:var(--t-sel); }
+.sidebar .row .x { color:var(--t-dim); overflow:hidden; text-overflow:ellipsis; }
+.popup { position:absolute; left:9%; right:9%; top:56px; max-height:calc(100% - 96px); min-height:180px; background:var(--t-pop); border:1px solid var(--t-focus); border-radius:8px; box-shadow:var(--t-shadow); display:flex; flex-direction:column; overflow:hidden; z-index:5; }
+.popup .ph { display:flex; align-items:center; gap:8px; padding:5px 10px; border-bottom:1px solid var(--t-border); }
+.popup .ph .q { flex:1; }
+.popup .ph .title { color:var(--t-focus); font-weight:700; }
+.popup .pb { flex:1; display:flex; min-height:0; }
+.popup .list { flex:1; overflow:hidden; padding:4px 0; }
+.popup .prev { width:42%; border-left:1px solid var(--t-border); padding:6px 10px; overflow:hidden; }
+.popup .sec { color:var(--t-dim); font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; padding:5px 12px 1px; }
+.popup .row { display:flex; gap:10px; padding:1px 12px; white-space:nowrap; overflow:hidden; }
+.popup .row.sel { background:var(--t-sel); }
+.popup .row .c { overflow:hidden; text-overflow:ellipsis; }
+.popup .row .c.dim { color:var(--t-dim); }
+.popup .row .c.dom { color:var(--s-unknown); }
+.popup .pf { border-top:1px solid var(--t-border); padding:3px 10px; color:var(--t-dim); font-size:11px; }
+.popup .pf .k { color:var(--t-focus); }
+.toast { position:absolute; right:14px; bottom:30px; background:var(--t-pop); border:1px solid var(--t-border); border-radius:6px; padding:4px 10px; font-size:11.5px; box-shadow:var(--t-shadow); z-index:6; }
+.ring { position:absolute; inset:0; pointer-events:none; border-radius:10px; }
+/* tmux look */
+.tmux .tabbar { background:#080808; border-bottom:none; }
+.tmux .tab { background:#262626; color:#fff; }
+.tmux .tab.act { background:#eee; color:#1c1c1c; }
+.tmux .tabbar .right { color:#1c1c1c; background:#d0d0d0; font-weight:700; }
+.tmux .pane { border-radius:0; margin:0; border-color:#444; }
+.tmux .pane.focus { border-color:#00afff; }
+/* macOS-ish banner and other desk things */
+.banner { position:absolute; right:16px; top:14px; width:330px; background:color-mix(in srgb, var(--card) 88%, transparent); backdrop-filter:blur(14px); color:var(--fg); border-radius:14px; box-shadow:0 8px 30px rgba(0,0,0,.28); padding:10px 12px; display:flex; gap:10px; z-index:10; font:13px -apple-system, sans-serif; animation:slidein .35s ease-out both; }
+.banner .ic { width:34px; height:34px; border-radius:8px; flex:none; display:grid; place-items:center; font-size:20px; color:#fff; }
+.banner .ic.tn { background:linear-gradient(#777,#444); font-size:15px; }
+.banner .ic.ph { background:linear-gradient(135deg,#1a9be0,#0a5f9a); }
+.banner .ic.gh { background:linear-gradient(135deg,#333,#111); }
+.banner .bt { font-weight:700; }
+.banner .bs { color:var(--muted); font-size:12px; }
+.banner .bb { font-size:12.5px; }
+.banner .app { font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+.banner .acts { display:flex; gap:6px; margin-top:6px; }
+.banner .acts span { border:1px solid var(--line); border-radius:6px; padding:1px 8px; font-size:12px; background:var(--card); }
+@keyframes slidein { from { transform:translateX(40px); opacity:0; } to { transform:none; opacity:1; } }
+.cursor { position:absolute; width:18px; height:18px; z-index:12; transition:all .5s; pointer-events:none; }
+.cursor::before { content:"➤"; position:absolute; transform:rotate(-120deg); font-size:18px; color:#111; text-shadow:0 0 2px #fff; }
+.cursor.click::after { content:""; position:absolute; left:-10px; top:-10px; width:36px; height:36px; border-radius:50%; border:2px solid var(--accent); animation:ping .6s ease-out 1 both; animation-delay:var(--d, 0s); }
+@keyframes ping { from { transform:scale(.3); opacity:1; } to { transform:scale(1.4); opacity:0; } }
+.otherapp { position:absolute; left:120px; top:70px; right:60px; bottom:40px; background:var(--card); border-radius:10px; box-shadow:0 10px 40px rgba(0,0,0,.25); z-index:4; padding:0; overflow:hidden; font:13px -apple-system, sans-serif; }
+.otherapp .bar { height:30px; background:var(--bg); border-bottom:1px solid var(--line); display:flex; align-items:center; padding:0 12px; color:var(--muted); gap:8px; }
+.otherapp .pg { padding:20px 28px; color:var(--muted); }
+.otherapp .pg div { height:10px; background:var(--line); border-radius:4px; margin:10px 0; }
+.phone { position:absolute; right:26px; bottom:22px; width:210px; height:400px; border-radius:30px; background:#111; padding:10px; z-index:11; box-shadow:0 10px 40px rgba(0,0,0,.35); }
+.phone .scr { background:linear-gradient(#2c3e57,#192433); border-radius:22px; height:100%; padding:34px 10px 10px; color:#fff; font:12px -apple-system, sans-serif; }
+.phone .clock { text-align:center; font-size:34px; font-weight:300; margin-bottom:16px; }
+.phone .note { background:rgba(255,255,255,.88); color:#111; border-radius:12px; padding:8px 10px; margin-bottom:6px; animation:slidein .35s ease-out both; }
+.phone .note .a { font-size:10px; color:#666; text-transform:uppercase; }
+.dock { position:absolute; left:50%; bottom:4px; transform:translateX(-50%); display:flex; gap:8px; padding:4px 10px; background:rgba(255,255,255,.35); backdrop-filter:blur(8px); border-radius:12px; z-index:8; }
+.dock i { width:26px; height:26px; border-radius:7px; background:#888; display:grid; place-items:center; color:#fff; font-style:normal; font-size:13px; position:relative; }
+.dock i.bounce { animation:bounce .5s ease-in-out 3 both; }
+@keyframes bounce { 50% { transform:translateY(-10px); } }
+.dock i .bd { position:absolute; top:-5px; right:-5px; background:#e33; color:#fff; border-radius:8px; font-size:9px; padding:0 4px; }
+/* split view for scene 4 */
+.split2 { display:grid; grid-template-columns:400px minmax(0,1fr); gap:14px; }
+.transcript { background:var(--t-bg); color:var(--t-fg); border-radius:10px; box-shadow:var(--t-shadow); font-family:ui-monospace, "SF Mono", Menlo, monospace; font-size:11.6px; padding:10px 12px; height:502px; overflow:hidden; display:flex; flex-direction:column; }
+.transcript .tl { flex:1; min-height:0; overflow:hidden; display:flex; flex-direction:column; justify-content:flex-end; }
+.transcript .ctx { border:1px dashed var(--t-border); border-radius:6px; padding:5px 8px; margin-bottom:6px; color:var(--t-dim); white-space:pre-wrap; flex:none; }
+.transcript .ctx b { color:var(--t-fg); }
+.transcript .cmd { color:var(--t-focus); white-space:pre-wrap; margin-top:6px; }
+.transcript .out { color:var(--t-dim); white-space:pre-wrap; }
+.transcript .out.err { color:var(--s-error); } .transcript .out.ok { color:var(--s-done); }
+.transcript .say { color:var(--claude); white-space:pre-wrap; margin-top:6px; }
+/* scene 5 files */
+.files { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.file { background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+.file .fn { padding:6px 12px; border-bottom:1px solid var(--line); font-family:ui-monospace, monospace; font-size:12.5px; display:flex; justify-content:space-between; color:var(--muted); }
+.file pre { margin:0; padding:8px 12px; font-size:12px; line-height:1.5; white-space:pre-wrap; }
+.file pre .add { background:color-mix(in srgb, var(--gain) 16%, transparent); display:block; }
+.file pre .del { background:color-mix(in srgb, var(--lose) 16%, transparent); display:block; text-decoration:line-through; opacity:.7; }
+.file pre .cm { color:var(--muted); }
+.file.none pre { color:var(--muted); font-style:italic; }
+/* picks */
+.picks { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 20px; }
+.pick { border-top:1px solid var(--line); padding:10px 0; display:grid; grid-template-columns:260px 1fr; gap:12px; }
+.pick:first-of-type { border-top:none; }
+.pick .q { font-weight:600; }
+.pick .q small { display:block; color:var(--muted); font-weight:400; }
+.pick label { display:inline-flex; align-items:center; gap:5px; margin:2px 12px 2px 0; font-size:14px; }
+.pick textarea { width:100%; min-height:38px; margin-top:6px; background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:13px/1.4 inherit; }
+.picks .acts { display:flex; gap:10px; align-items:center; margin-top:12px; }
+.picks .acts button { background:var(--accent); color:#fff; border:none; border-radius:8px; padding:8px 14px; font-size:14px; cursor:pointer; }
+.picks pre#out { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px; white-space:pre-wrap; font-size:12px; max-height:260px; overflow:auto; }
+.toastpage { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--fg); color:var(--bg); padding:8px 14px; border-radius:8px; opacity:0; transition:opacity .2s; pointer-events:none; z-index:50; }
+.toastpage.on { opacity:1; }
+.chap { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 8px; }
+@media (max-width:1100px) { .stagewrap, .split2, .files { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1><span class="ghost">ᗣ</span>phactory: the open decisions, played out</h1>
+    <p>We put together 8 short scenes, one for each open decision. Each scene replays the same scripted moment under every option, so you can press play, switch the option and see how what you'd get changes. It's a mock we draw in the browser, so we made up the pane contents, but the timings come from what we measured in the spikes. Once you've picked what you prefer in the panel at the bottom, copy it and paste it back to us.</p>
+  </div>
+  <button class="themebtn" id="themebtn" title="Switch light and dark">◐ theme: auto</button>
+</header>
+<nav class="toc"><div id="toc"></div></nav>
+<main>
+  <div class="intro">
+    <p><b>How to read a screen.</b> The tabs are at the top. We give every agent pane a mark on its tab and a small face on its bottom border (<code>(•ᴗ•)</code> with the state added). Both change with the state, so you can tell the states apart by their shape and don't have to rely on colour. A tab's underline shows the most urgent state of its panes, in this order: blocked, error, done, working and idle.</p>
+    <div class="legend" id="legend"></div>
+    <p style="color:var(--muted);font-size:13.5px;margin-top:8px">The 6 states come from ADR-003 section 2. <b>We never show unknown as idle</b>, so a pane that hasn't told us anything gets a question mark instead of the grey idle circle.</p>
+  </div>
+  <div id="scenes"></div>
+  <section class="scene" id="picks-sec">
+    <h2><span class="num">✓</span> My picks <small>we save them in this browser as you go</small></h2>
+    <p class="lede">Pick the option you prefer for each scene, and add a comment if you want to say why or what's missing. Then copy the text and paste it into the Claude session.</p>
+    <div class="picks"><div id="picks"></div>
+      <div class="acts"><button id="copy">Copy my picks</button><span id="pickcount" style="color:var(--muted)"></span></div>
+      <pre id="out"></pre>
+    </div>
+  </section>
+</main>
+<div class="toastpage" id="toastpage"></div>
+<script>
+"use strict";
+/* ======================================================================
+   Small helpers
+   ====================================================================== */
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const SPIN = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
+const spin = () => SPIN[Math.floor(performance.now() / 90) % SPIN.length];
+const GL = { blocked: "▲", done: "●", idle: "○", error: "✕", unknown: "?", none: "·" };
+const FACE = { working: "(•ᴗ•)", blocked: "(°□°)", done: "(^ᴗ^)", idle: "(-ᴗ-)", error: "(×_×)", unknown: "(•_•)?", none: "(•ᴗ•)" };
+const WORD = { working: "working", blocked: "blocked", done: "done", idle: "idle", error: "error", unknown: "unknown", none: "" };
+const RANK = { blocked: 6, error: 5, done: 4, working: 3, unknown: 2, idle: 1, none: 0 };
+const glyph = st => st === "working" ? spin() : (GL[st] || "·");
+const mark = st => `<b class="m st-${st}">${glyph(st)}</b>`;
+const clone = o => JSON.parse(JSON.stringify(o));
+const fmt = t => { const s = Math.max(0, t); return (s < 60 ? s.toFixed(1) + "s" : Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0")); };
+function rollup(S, tab) { let best = "none"; for (const id of tab.panes) { const p = S.P[id]; if (!p || p.agent === "shell") continue; const st = p.st || "none"; if (RANK[st] > RANK[best]) best = st; } return best; }
+
+/* ======================================================================
+   Pane content: what Claude Code and Codex roughly look like.
+   Strings may start with "cls|" to colour the line.
+   ====================================================================== */
+const K = {
+  cIdle: (hist) => [...(hist || ["dim|✻ Welcome back. /resume to continue a conversation."]), { box: "input" }],
+  cWork: (prompt, acts, spinWord) => ["user|> " + prompt, ...acts, "acc|✻ " + (spinWord || "Brewing") + "… (esc to interrupt)", { box: "input" }],
+  cDone: (prompt, acts, summary) => ["user|> " + prompt, ...acts, "⏺ " + summary, { box: "input" }],
+  cPerm: (prompt, acts, title, cmd, desc) => ["user|> " + prompt, ...acts, { box: "dialog", title, body: ["  " + cmd, "dim|  " + desc, "Do you want to proceed?"], opts: ["Yes", "Yes, and don't ask again for " + cmd.split(" ")[0] + " commands", "No, and tell Claude what to do differently"] }],
+  cQ: (prompt, acts, head, q, opts) => ["user|> " + prompt, ...acts, { box: "dialog", tone: "q", title: "☐ " + head, body: [q], opts: [...opts, "Type something."] }],
+  cErr: (prompt, acts, err) => ["user|> " + prompt, ...acts, "err|⎿ API Error: " + err, "dim|  Retried 10 times. Press up to edit the prompt and try again.", { box: "input" }],
+  xIdle: () => ["cx|>_ OpenAI Codex (v0.177.3)", "dim|  model: gpt-5.5 · directory: ~/Programming/basket-api", { box: "input", cx: true }],
+  xWork: (prompt, acts) => ["user|› " + prompt, ...acts, "cx|◦ Working (12s • esc to interrupt)", { box: "input", cx: true }],
+  xPerm: (prompt, acts, cmd) => ["user|› " + prompt, ...acts, { box: "dialog", tone: "cx", title: "Would you like to run the following command?", body: ["  $ " + cmd], opts: ["Yes, proceed", "Yes, and don't ask again for this command", "No, and tell Codex what to do differently"] }],
+  crash: (lines, code) => [...lines, "err|thread 'main' panicked at core/src/exec.rs:412", "dim|[process exited with code " + code + "]", "dim|~/Programming/basket-api ❯ "],
+  shell: (lines) => [...lines, "dim|~ ❯ "],
+};
+
+function rItem(it, P) {
+  if (typeof it === "string") {
+    let cls = ""; const m = it.match(/^(\w+)\|/);
+    if (m) { cls = m[1]; it = it.slice(m[0].length); }
+    return `<div class="ln ${cls}">${esc(it) || "&nbsp;"}</div>`;
+  }
+  if (it.box === "input") {
+    const typed = (P && P.typing) || "";
+    return `<div class="ibox">${it.cx ? "›" : ">"} <span class="typed">${esc(typed)}</span>${P && P.caret ? '<span class="caret">▌</span>' : ""}</div>`;
+  }
+  if (it.box === "dialog") {
+    const sel = it.sel || 0;
+    return `<div class="dlg ${it.tone || ""}"><div class="dt">${esc(it.title)}</div>${(it.body || []).map(x => rItem(x)).join("")}` +
+      (it.opts || []).map((o, i) => `<div class="ln ${i === sel ? "sel" : ""}">${i === sel ? "❯ " : "  "}${i + 1}. ${esc(o)}</div>`).join("") + `</div>`;
+  }
+  if (it.box === "held") {
+    return `<div class="ln held">⏸ ${esc(it.text)}</div>`;
+  }
+  return "";
+}
+
+/* ======================================================================
+   The terminal renderer. S is the scene state; cfg says how to draw.
+   ====================================================================== */
+function hist(p) {
+  const pr = p.proj || "project";
+  if (p.agent === "codex") return ["cx|>_ OpenAI Codex (v0.177.3)", "dim|  directory: ~/Programming/" + pr, "", "dim|› explain how the tests are set up", "dim|• Explored", "dim|  └ Read package.json, vitest.config.ts", "dim|The tests run with vitest; fixtures live in test/fixtures.", ""];
+  if (p.agent === "claude") return ["acc|✻ Claude Code v2.1.353", "dim|  ~/Programming/" + pr, "", "dim|> look around and tell me how " + pr + " is laid out", "dim|⏺ Explored 23 files.", "dim|⏺ The entry point is src/main.ts. Config is read once at start;", "dim|  most of the logic sits in three modules.", ""];
+  return [];
+}
+function paneHtml(S, id, cfg) {
+  const p = S.P[id]; if (!p) return "";
+  const st = p.agent === "shell" ? "none" : (p.st || "none");
+  const focus = S.focus === id;
+  const cls = ["pane", focus ? "focus" : "", p.temp ? "temp" : "", p.dim ? "dim" : "", p.flash ? "flash" : ""].join(" ");
+  let lbl;
+  if (cfg.mode === "tmux") {
+    lbl = `<span class="face">(•ᴗ•)</span>`;
+  } else {
+    const who = p.agent === "shell" ? "shell" : p.agent;
+    let msg = p.msg || "";
+    if (p.st === "blocked" && p.kind) msg = p.kind + (p.msg ? ": " + p.msg : "");
+    const extra = [p.tool ? "tool " + p.tool : "", p.sid ? "sid " + p.sid : ""].filter(Boolean).join(" · ");
+    lbl = `<span class="face st-${st}">${FACE[st]} ${st === "none" ? "" : glyph(st) + " " + WORD[st]}</span>` +
+      (p.temp ? `<span class="badge">temp · ${esc(p.temp)}</span>` : "") +
+      (p.crumb && cfg.crumbs ? `<span class="crumb">${esc(p.crumb)}</span>` : `<span class="who">${esc(who)} · ${esc(p.proj || "")}</span>`) +
+      (msg ? `<span class="msg">${esc(msg)}</span>` : "") + (extra ? `<span class="msg">${esc(extra)}</span>` : "");
+  }
+  const pre = p.noHist || p.agent === "shell" ? [] : hist(p);
+  const body = pre.concat(p.body || []).map(x => rItem(x, p)).join("");
+  return `<div class="${cls}" style="flex:${p.w || 1};${p.flash ? "animation-delay:-" + Math.max(0, S.T - p.flash).toFixed(2) + "s" : ""}">${body}<div class="lbl">${lbl}</div></div>`;
+}
+
+function tabHtml(S, t, i, cfg) {
+  const act = i === S.at;
+  if (cfg.mode === "tmux") {
+    return `<span class="tab ${act ? "act" : ""}"><i class="n">${i + 1}</i> ${esc(t.name)}${t.glyph ? " " + t.glyph : ""}</span>`;
+  }
+  const marks = t.panes.map(id => S.P[id]).filter(p => p && p.agent !== "shell").map(p => mark(p.st || "none")).join("");
+  const r = rollup(S, t);
+  const dom = cfg.domOnTabs && t.dom ? `<span class="dom">${esc(t.dom)}</span>` : "";
+  return `<span class="tab ${act ? "act" : ""} r-${r}"><i class="n">${i + 1}</i>${dom} ${esc(t.name)} <span class="marks">${marks}</span></span>`;
+}
+
+function term(S, cfg) {
+  cfg = cfg || {};
+  const tmux = cfg.mode === "tmux";
+  let tabs = "";
+  const list = S.tabs.map((t, i) => ({ t, i })).filter(x => !cfg.group || !x.t.group || x.t.group === cfg.group);
+  const maxTabs = cfg.maxTabs || 99;
+  let shown = list;
+  if (list.length > maxTabs) {
+    const ai = Math.max(0, list.findIndex(x => x.i === S.at));
+    const start = Math.min(Math.max(0, ai - 2), list.length - maxTabs);
+    shown = list.slice(start, start + maxTabs);
+  }
+  if (cfg.groupSwitch) tabs += `<span class="grp sw">${cfg.groupSwitch.map(g => `<b class="${g.n === cfg.group ? "on" : ""}">${esc(g.n)}${g.st ? " " + mark(g.st) : ""}</b>`).join("")}</span>`;
+  let lastHead = null;
+  for (const { t, i } of shown) {
+    if (cfg.autoGroups && t.head !== lastHead) { tabs += `<span class="grp">${esc(t.head)} ›</span>`; lastHead = t.head; }
+    tabs += tabHtml(S, t, i, cfg);
+  }
+  if (shown.length < list.length) tabs += `<span class="more">+${list.length - shown.length} tabs</span>`;
+  // right side summary
+  let right = "";
+  if (tmux) right = `<span class="right">${esc(S.sess || "main")} </span>`;
+  else {
+    const c = { blocked: 0, error: 0, done: 0, working: 0 };
+    for (const id in S.P) { const p = S.P[id]; if (p.agent !== "shell" && c[p.st] !== undefined) c[p.st]++; }
+    const parts = ["blocked", "error", "done", "working"].filter(k => c[k]).map(k => `${mark(k)}${c[k]}`);
+    right = `<span class="right">${parts.join(" ")}${S.clock ? " <span>" + esc(S.clock) + "</span>" : ""}</span>`;
+  }
+  const tab = S.tabs[S.at] || { panes: [] };
+  const panes = tab.panes.map(id => paneHtml(S, id, cfg)).join("");
+  const side = cfg.sidebar ? `<div class="sidebar">${cfg.sidebar}</div>` : "";
+  const needs = Object.values(S.P).filter(p => p.st === "blocked").length;
+  const sl = tmux
+    ? `<span>[${esc(S.sess || "main")}] tmux</span><span class="right">${esc(S.clock || "")}</span>`
+    : `<span class="k">ᗣ</span>${S.hint ? `<b>${S.hint}</b>` : `<span><span class="k">^a n</span> next that needs you${needs ? " (" + needs + ")" : ""}</span><span><span class="k">^a g</span> go</span><span><span class="k">^a t</span> temp</span><span><span class="k">^a d</span> detach</span>`}<span class="right">${esc(S.sess || "")}</span>`;
+  const pop = S.popup ? popupHtml(S.popup) : "";
+  const toast = S.toast ? `<div class="toast">${S.toast}</div>` : "";
+  return `<div class="win ${tmux ? "tmux" : ""}"><div class="chrome"><i></i><i></i><i></i><span>${esc(cfg.title || "Ghostty")}</span></div>
+    <div class="term"><div class="tabbar">${tmux ? "" : '<span class="logo">ᗣ</span>'}${tabs}${right}</div>
+    <div class="body">${side}<div class="panes ${tab.dir === "col" ? "col" : ""}">${panes}</div></div>
+    <div class="statusline">${sl}</div></div>${pop}${toast}</div>`;
+}
+
+function popupHtml(P) {
+  const rows = (P.rows || []).map(r => {
+    if (r.sec) return `<div class="sec">${esc(r.sec)}</div>`;
+    return `<div class="row ${r.sel ? "sel" : ""}">${r.cols.map(c => typeof c === "string" ? `<span class="c">${c}</span>` : `<span class="c ${c.cls || ""}" style="${c.w ? "width:" + c.w + "ch;flex:none" : ""}">${c.h}</span>`).join("")}</div>`;
+  }).join("");
+  return `<div class="popup"><div class="ph"><span class="title">${esc(P.title || "ᗣ go")}</span><span class="q">${P.noQuery ? "" : (P.query ? esc(P.query) : '<span style="opacity:.5">type to search sessions, projects, @domain</span>') + '<span class="caret">▌</span>'}</span><span style="opacity:.6">${esc(P.count || "")}</span></div>
+    <div class="pb"><div class="list">${rows}</div>${P.preview ? `<div class="prev">${P.preview}</div>` : ""}</div>
+    <div class="pf">${P.foot || '<span class="k">enter</span> go · <span class="k">tab</span> preview · <span class="k">esc</span> close'}</div></div>`;
+}
+const col = (h, cls, w) => ({ h, cls, w });
+
+function banner(b, age) {
+  if (!b) return "";
+  const ic = b.icon === "ph" ? '<div class="ic ph">ᗣ</div>' : b.icon === "gh" ? '<div class="ic gh">👻</div>' : '<div class="ic tn">⌘</div>';
+  return `<div class="banner" style="animation-delay:-${(age || 0).toFixed(2)}s">${ic}<div style="min-width:0"><div class="app">${esc(b.app || "terminal-notifier")} · now</div><div class="bt">${esc(b.title)}</div>${b.sub ? `<div class="bs">${esc(b.sub)}</div>` : ""}<div class="bb">${esc(b.body)}</div>${b.acts ? `<div class="acts">${b.acts.map(a => `<span>${esc(a)}</span>`).join("")}</div>` : ""}</div></div>`;
+}
+
+/* ======================================================================
+   The player: a scene is built into timed steps; the state at time T is
+   the initial state with every step up to T applied. Deterministic, so
+   stepping back and scrubbing are free.
+   ====================================================================== */
+const SCENES = [];
+function scene(def) { SCENES.push(def); }
+
+function makePlayer(sec, def) {
+  const ui = { opt: def.options ? def.options[def.defaultOpt || 0].id : null, tg: {} };
+  (def.toggles || []).forEach(t => ui.tg[t.id] = t.values[t.def || 0].id);
+  let built = null, T = 0, playing = false, speed = 1, last = 0, lastRender = 0;
+  const $ = s => sec.querySelector(s);
+  function build() {
+    built = def.build(ui.opt, ui.tg);
+    built.steps.sort((a, b) => a.t - b.t);
+    T = Math.min(T, built.dur);
+    renderBeats();
+  }
+  function stateAt(t) {
+    const S = built.init();
+    S.T = t; S.log = S.log || [];
+    let cap = null, capT = 0;
+    for (const st of built.steps) {
+      if (st.t > t + 1e-9) break;
+      S.now = st.t;
+      if (st.fn) st.fn(S);
+      if (st.cap) { cap = st.cap; capT = st.t; }
+    }
+    if (built.after) built.after(S, t);
+    return { S, cap, capT };
+  }
+  function render() {
+    if (!built) return;
+    const { S, cap, capT } = stateAt(T);
+    $(".stage").innerHTML = def.render(S, ui.opt, ui.tg, T);
+    if (def.side) { $(".side").innerHTML = def.side(S, ui.opt, ui.tg, T); }
+    $(".caption").innerHTML = cap ? `<span class="t">${fmt(capT)}</span>${cap}` : `<span style="color:var(--muted)">Press play. ${built.hint || ""}</span>`;
+    $(".time").textContent = fmt(T) + " / " + fmt(built.dur);
+    const r = $("input[type=range]"); r.max = built.dur; r.value = T;
+    sec.querySelectorAll(".beats button").forEach(b => { const bt = +b.dataset.t; b.classList.toggle("past", bt <= T); b.classList.toggle("cur", Math.abs(bt - capT) < 1e-6 && cap); });
+  }
+  function renderBeats() {
+    const caps = built.steps.filter(s => s.cap);
+    $(".beats").innerHTML = caps.map((s, i) => `<button data-t="${s.t}" title="${esc(s.cap.replace(/<[^>]+>/g, ""))}">${i + 1}</button>`).join("");
+    sec.querySelectorAll(".beats button").forEach(b => b.onclick = () => { T = +b.dataset.t; pause(); render(); });
+  }
+  function tick(now) {
+    if (!playing) return;
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    T += dt * speed;
+    if (T >= built.dur) { T = built.dur; pause(); }
+    if (now - lastRender > 80) { render(); lastRender = now; }
+    requestAnimationFrame(tick);
+  }
+  function play() { if (T >= built.dur) T = 0; playing = true; last = performance.now(); $(".play").textContent = "❚❚ pause"; requestAnimationFrame(tick); }
+  function pause() { playing = false; $(".play").textContent = "▶ play"; render(); }
+  function stepTo(dir) {
+    const ts = [...new Set(built.steps.filter(s => s.cap).map(s => s.t))].sort((a, b) => a - b);
+    let nt = dir > 0 ? ts.find(x => x > T + 1e-6) : [...ts].reverse().find(x => x < T - 1e-6);
+    if (nt === undefined) nt = dir > 0 ? built.dur : 0;
+    T = nt; pause();
+  }
+  // controls
+  $(".play").onclick = () => playing ? pause() : play();
+  $(".restart").onclick = () => { T = 0; render(); if (!playing) play(); };
+  $(".back").onclick = () => stepTo(-1);
+  $(".fwd").onclick = () => stepTo(1);
+  $("input[type=range]").oninput = e => { T = +e.target.value; render(); };
+  sec.querySelectorAll(".speed button").forEach(b => b.onclick = () => { speed = +b.dataset.s; sec.querySelectorAll(".speed button").forEach(x => x.classList.toggle("on", x === b)); });
+  function setOpt(kind, id, val) {
+    if (kind === "opt") ui.opt = val; else ui.tg[id] = val;
+    sec.querySelectorAll(`[data-k="${kind}"][data-id="${id}"]`).forEach(b => b.classList.toggle("on", b.dataset.v === val));
+    showTradeoff(); build(); render();
+  }
+  sec.querySelectorAll("[data-k]").forEach(b => b.onclick = () => setOpt(b.dataset.k, b.dataset.id, b.dataset.v));
+  function showTradeoff() {
+    const o = def.options && def.options.find(x => x.id === ui.opt);
+    let html = "";
+    if (o) html += `<b>Gained</b><span class="g">${o.gain}</span><b>Lost</b><span class="l">${o.lose}</span><b>From</b><span>${o.from}</span>`;
+    for (const t of def.toggles || []) { const v = t.values.find(x => x.id === ui.tg[t.id]); if (v && v.note) html += `<b>${esc(t.short || t.label)}</b><span>${v.note}</span>`; }
+    $(".tradeoff").innerHTML = html;
+    $(".tradeoff").style.display = html ? "" : "none";
+  }
+  showTradeoff(); build(); render();
+  return { render, get playing() { return playing; } };
+}
+
+function sceneShell(def, n) {
+  const sec = document.createElement("section");
+  sec.className = "scene"; sec.id = def.id;
+  const optBar = def.options ? `<div class="optbar"><span class="lbl">${esc(def.optLabel || "Option")}</span>${def.options.map((o, i) => `<button data-k="opt" data-id="opt" data-v="${o.id}" class="${i === (def.defaultOpt || 0) ? "on" : ""}">${esc(o.label)}${o.rec ? '<span class="rec">recommended</span>' : ""}</button>`).join("")}</div>` : "";
+  const tgBars = (def.toggles || []).map(t => `<div class="optbar"><span class="lbl">${esc(t.label)}</span>${t.values.map((v, i) => `<button data-k="tg" data-id="${t.id}" data-v="${v.id}" class="${i === (t.def || 0) ? "on" : ""}">${esc(v.label)}</button>`).join("")}</div>`).join("");
+  sec.innerHTML = `<h2><span class="num">${n}</span>${esc(def.title)} <small>${esc(def.adr)}</small></h2>
+    <p class="lede">${def.lede}</p>${optBar}${tgBars}<div class="tradeoff"></div>
+    <div class="stagewrap ${def.side ? "" : "wide"}"><div class="stage"></div>${def.side ? '<aside class="side"></aside>' : ""}</div>
+    <div class="player"><button class="restart" title="Restart">⟲</button><button class="back" title="Previous beat">◀</button><button class="play">▶ play</button><button class="fwd" title="Next beat">▶▏</button>
+      <input type="range" min="0" step="0.05" value="0"><span class="time"></span>
+      <span class="speed"><button data-s="0.5">½×</button><button data-s="1" class="on">1×</button><button data-s="2">2×</button><button data-s="4">4×</button></span></div>
+    <div class="beats"></div>
+    <div class="caption"></div>
+    ${def.notes ? `<details class="notes"><summary>What we measured and what we made up</summary>${def.notes}</details>` : ""}`;
+  return sec;
+}
+
+/* ======================================================================
+   Shared state helpers used by several scenes
+   ====================================================================== */
+function setSt(S, id, st, extra) {
+  const p = S.P[id]; if (!p) return;
+  p.st = st; p.kind = null; p.msg = null;
+  Object.assign(p, extra || {});
+  if (st === "done" && looking(S, id)) p.st = "idle";
+}
+function looking(S, id) { const t = S.tabs[S.at]; return t && t.panes.includes(id); }
+function goTab(S, i, focus) {
+  S.at = i; S.focus = focus || S.tabs[i].panes[0];
+  for (const id of S.tabs[i].panes) { const p = S.P[id]; if (p && p.st === "done") p.st = "idle"; }
+}
+function logE(S, src, text, cls) { S.log.push({ t: S.now, src, text, cls }); }
+function sideLog(S, title, extraHtml) {
+  const evs = S.log.slice(-16).map(e => `<div class="ev ${e.cls || ""}"><span class="ts">${fmt(e.t)}</span>${e.src ? `<span class="src ${e.src}">${e.src}</span>` : ""}${e.text}</div>`).join("");
+  return `${extraHtml ? '<div style="margin-bottom:10px">' + extraHtml + '</div>' : ""}<h4>${title || "What phactory heard"}</h4>${evs || '<div class="ev note">nothing yet</div>'}`;
+}
+function desk(inner, S, extra) {
+  const showB = S.banner && (S.T - S.banner.at) < (S.banner.dur || 4.5) && S.T >= S.banner.at;
+  return inner + (showB ? banner(S.banner, S.T - S.banner.at) : "") + (extra || "");
+}
+function notify(S, id, opt) {
+  // policy shared by phactory options: blocked, done or error in a pane he is not looking at -> one banner, replaced not stacked
+  const p = S.P[id];
+  if (looking(S, id)) return;
+  const what = p.st === "blocked" ? (p.kind === "question" ? "asks you a question" : "needs a permission") : p.st === "done" ? "finished" : "stopped with an error";
+  S.banner = { at: S.now, icon: (opt && opt.icon) || "tn", app: (opt && opt.app) || "terminal-notifier", title: p.proj + " " + what, sub: "tab " + (S.tabs.findIndex(t => t.panes.includes(id)) + 1) + " · " + p.agent, body: p.msg || (p.kind ? p.kind : "") };
+}
+
+/*SCENES*/
+
+/* ======================================================================
+   Boot
+   ====================================================================== */
+const players = [];
+document.getElementById("legend").innerHTML = ["working", "blocked", "done", "idle", "error", "unknown"].map(s => `<span>${mark(s)} <span class="st-${s}">${FACE[s]}</span> ${WORD[s]}${s === "blocked" ? " (kind and message)" : s === "done" ? " and not yet seen" : ""}</span>`).join("");
+const host = document.getElementById("scenes");
+SCENES.forEach((def, i) => { const sec = sceneShell(def, i + 1); host.append(sec); players.push(makePlayer(sec, def)); });
+document.getElementById("toc").innerHTML = SCENES.map((d, i) => `<a href="#${d.id}">${i + 1}. ${esc(d.short || d.title)}</a>`).join("") + `<a href="#picks-sec">✓ my picks</a>`;
+// keep spinners alive on the legend
+setInterval(() => { document.querySelectorAll("#legend .st-working.m").forEach(e => e.textContent = spin()); }, 120);
+// theme
+const themes = ["auto", "light", "dark"];
+let th = localStorage.getItem("phactory-exp-theme") || "auto";
+function applyTheme() { document.documentElement.dataset.theme = th; document.getElementById("themebtn").textContent = "◐ theme: " + th; players.forEach(p => p.render()); }
+document.getElementById("themebtn").onclick = () => { th = themes[(themes.indexOf(th) + 1) % 3]; try { localStorage.setItem("phactory-exp-theme", th); } catch (e) {} applyTheme(); };
+applyTheme();
+initPicks();
+</script>
+</body>
+</html>

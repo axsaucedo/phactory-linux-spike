@@ -1,0 +1,35 @@
+# Two windows of Ghostty with the shader on one session, one often behind the
+# other. Each tick makes a Ghostty draw all of its window anew, so only the one
+# that the owner did something in last gets them. In the other all is where it
+# goes with the first frame, what moves by itself stands still, and it still
+# shows everything that changes. Coming back to it, its light turns again.
+ref: own
+write power mains
+term A 100 30 +shader
+term B 100 30 +shader
+expect clients=2 tabs=1 A.fx=on B.fx=on
+phrun L set colours=always
+expect L.code=0
+termraw B "\x1b[I"
+split p1 h W fake agent
+say W work
+expect A.fx.pane.2.state=working B.fx.pane.2.state=working
+advance 800
+expect B.quiet<=300 A.quiet>=600
+focus p1
+expect A.fx.active=1 B.fx.active=1 A.fx.ring~="rest"
+newtab T2 fake sh
+expect active=2 A.fx.front=2 A.fx.switch=rest A.fx.light~="rest" A.row.0~=" 2 "
+advance 800
+expect B.quiet<=300 A.quiet>=600
+# He goes to the other window.
+termraw B "\x1b[O"
+termraw A "\x1b[I"
+advance 800
+expect A.quiet<=300 B.quiet>=600
+termraw A "\x011"
+expect active=1 B.fx.front=1 B.fx.switch=rest
+# The one he is in goes away: the other is his again.
+termclose A
+expect clients=1
+expect B.quiet<=300

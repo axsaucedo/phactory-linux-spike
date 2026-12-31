@@ -1,0 +1,37 @@
+%%{
+  init: {
+    'theme': 'base',
+    'themeVariables': {
+      'primaryColor': '#4F43DD',
+      'primaryTextColor': '#FFFFFF',
+      'primaryBorderColor': '#231F1B',
+      'lineColor': '#DEDDFF',
+      'secondaryColor': '#BDBAB7',
+      'tertiaryColor': '#FFFFFF'
+    }
+  }
+}%%
+  graph LR
+    style Asset fill:#BDBAB7,stroke:#BDBAB7,stroke-width:2px
+    style AssetCheck fill:#BDBAB7,stroke:#BDBAB7,stroke-width:2px
+    style Job fill:#BDBAB7,stroke:#BDBAB7,stroke-width:2px
+    style Resource fill:#BDBAB7,stroke:#BDBAB7,stroke-width:2px
+    style Schedule fill:#BDBAB7,stroke:#BDBAB7,stroke-width:2px
+    style Sensor fill:#BDBAB7,stroke:#BDBAB7,stroke-width:2px
+    style Definitions fill:#BDBAB7,stroke:#BDBAB7,stroke-width:2px
+
+    Component(Component)
+
+    Component -.-> Asset
+    Component -.-> AssetCheck[Asset Check]
+    Component -.-> Job
+    Component -.-> Resource
+    Component -.-> Schedule
+    Component -.-> Sensor
+
+    Asset ==> Definitions
+    AssetCheck ==> Definitions
+    Job ==> Definitions
+    Resource ==> Definitions
+    Schedule ==> Definitions
+    Sensor ==> Definitions

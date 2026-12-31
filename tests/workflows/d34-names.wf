@@ -1,0 +1,12 @@
+# A pane's name is something a command can reach and a list can show. Only digits is no name:
+# 7 means p7 everywhere, so no command could reach a pane that is called 7. A line break or an
+# escape sequence would break the lines of ph ls and reach the terminal as it is, and one of
+# thousands of characters fills it. All are refused with a reason, and no pane opens. A tab's
+# name is cleaned and cut, as he may have pasted it.
+ref: own
+size 100 60
+newtab S /bin/sh
+write t.sh "ph=$PH_BIN\nno() { ! $ph new -n \"$1\" /bin/sh > out 2> err && [ ! -s out ] && [ \"$(cat err)\" = \"ph: $2\" ] && [ $($ph ls --json | jq length) = 1 ] || { echo \"BAD: $1\"; cat out err; }; }\nlong=$(printf '%0101d' 0 | tr 0 x)\nno 7 'a pane cannot be named 7: a number means the pane p7'\nno \"$long\" \"a pane's name has at most 100 characters, all on one line\"\nno \"$(printf 'a\\nb')\" \"a pane's name has at most 100 characters, all on one line\"\nno \"$(printf '\\033[31mred')\" \"a pane's name has at most 100 characters, all on one line\"\n$ph rename-tab 1 $long; echo tab $($ph ls --json | jq '.[0].tab_name | length')\n$ph new -n 7up /bin/sh && $ph close 7up; $ph new -n ${long%x} /bin/sh > new && $ph close ${long%x}; echo end"
+say S clear; sh t.sh
+expect@20 S.text~="\nend"
+expect S.text!~="BAD" S.text~="tab 100" S.text~="\n7up\n" tabs=1

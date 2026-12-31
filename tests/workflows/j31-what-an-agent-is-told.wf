@@ -1,0 +1,51 @@
+# An agent that ph starts has the text of its level at the end of its system prompt, with who started it and where its
+# brief is. There are three: phantom, coordinator and worker, each a file in src/texts. What a person starts has none, only the standing rules of their own file.
+# Claude Code takes it as a flag, Codex as a setting, and Copilot by a hook (j49).
+#   the phantom   phantom.md. What it starts with a name is a coordinator, unless it says --level worker
+#   any session   what it starts is a worker, also a quick prompt, unless it says --level coordinator
+#   automation    a worker with no coordinator, told by its prompt how to end
+ref: own
+write phantom/.transcript "/an-older-talk"
+size 220 40
+newtab S /bin/sh
+# What stands in told-PANE begins with the file of that level, whatever its words are.
+write is.sh "while [ $# -gt 0 ]; do f=instructions/$1.md; case $(head -c 5 told-$2) in devel) cut -d= -f2- told-$2 | jq -j .;; *) cat told-$2;; esac | head -c $(wc -c < $f) | cmp -s - $f && echo \"$2 has $1\"; shift 2; done; echo is-$((1+1))"
+newtab M /bin/sh
+say M claude --session-id main-1
+expect@5 M.session=main-1
+write shop.md "fix the cart"
+# From a session: that one is the coordinator, and the brief is the file that the prompt names.
+say M quit
+expect M.text~="bye"
+write go.sh "sleep 1; $PH_BIN new -n W claude --session-id kid-1 \"Read your brief at $PH_DIR/shop.md and follow it.\"; $PH_BIN quick \"count the words id=q-1\"; $PH_BIN new -n X codex \"count the lines\""
+say M sh go.sh & claude --resume main-1
+expect@8 W.session=kid-1
+expect@5 told-W~="Your coordinator is the session in pane `M`" told-W~="ph tell M" told-W~="/shop.md`: read all of it"
+expect@5 p4.session=q-1 told-p4~="Your coordinator is the session in pane `M`" told-p4!~="Your brief is `" p4.text~="told)\""
+expect@5 told-X~="developer_instructions=" told-X~="pane `M`"
+say S clear; sh is.sh worker W worker p4 worker X
+expect@5 S.text~="W has worker\np4 has worker\nX has worker\nis-2"
+# What it was started with is told as it was given, so a restart and ph ls --json have no word of ours.
+phrun J ls --json
+expect J.out!~="append-system-prompt" J.out!~="developer_instructions"
+# An automation has no coordinator to report to, and its prompt says how it ends.
+phrun U auto add scan --when "weekly sat 09:00" "look for dead links id=a-1"
+phrun U auto run scan
+expect@8 scan.session=a-1 told-scan~="automation `scan` started this session" told-scan!~="Your master is the" told-scan!~="Your coordinator is the"
+# What he starts himself has no level, unless he says one.
+say S clear; $PH_BIN new -n Y claude --session-id his-1; $PH_BIN new -n YY --level coordinator claude --session-id his-2; $PH_BIN new --level top claude; ls told-Y
+expect@5 Y.session=his-1 told-YY~="The host user started this session themselves" S.text~="told-Y: No such file" S.text~="the level is coordinator or worker, not \"top\""
+# The phantom has its own, and what it starts is a coordinator or, if it says so, a worker.
+term T 140 40
+termkeys T C-a g
+expect@15 phantom.text~="ready" told-phantom~="phantom"
+say S clear; $PH_FAKE as phantom $PH_BIN new -n shop claude; $PH_FAKE as phantom $PH_BIN new -n look --level worker claude
+expect@5 told-shop~="Your master is the Phantom" told-look~="Your master is the Phantom"
+say S clear; sh is.sh coordinator YY worker scan phantom phantom coordinator shop worker look
+expect@5 S.text~="YY has coordinator\nscan has worker\nphantom has phantom\nshop has coordinator\nlook has worker\nis-2"
+# A text of the caller's own stays, and an agent's own command gets none.
+phrun N new -n Z claude --append-system-prompt MINE
+expect@5 told-Z=MINE
+# A setting of his own in Codex would be lost, so then ph adds nothing.
+say S clear; mkdir -p codex; echo "developer_instructions = 'mine'" >> codex/config.toml; $PH_BIN new -n V codex --yolo; sleep 1; ls told-V
+expect@5 S.text~="told-V: No such file"

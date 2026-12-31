@@ -1,0 +1,58 @@
+# A run that is cut off is started again once. Cut off a second time it is not dropped without a word: it is unfinished,
+# he is told, and he can go on with it. After that a cut starts it again once more.
+ref: own
+size 200 40
+write now "2026-12-24 15:00"
+term T 200 40
+newtab S /bin/sh
+phrun N set mode=on wait=2 sound=blocked
+phrun A auto add scan --when "daily 07:00" "Scan it all id=s-1"
+phrun R auto run scan
+expect scan.state=working scan.session=s-1
+write now "2026-12-24 15:10"
+crash runs
+expect scan.text~="resumed s-1" scan.state=working auto/runs.jsonl.lines=2
+phrun W waiting
+expect W.out="no pane is waiting for you"
+write now "2026-12-24 15:20"
+crash runs
+expect auto/runs.jsonl.lines=2 auto/runs.jsonl!~="\"end\":null" banners.last~="scan · claude	unfinished: ph was stopped while it ran"
+phrun W waiting
+expect W.out~="scan " W.out~="needs you: unfinished: ph was stopped while it ran"
+write now "2026-12-24 15:30"
+phrun C auto continue scan
+expect@6 C.code=0 C.out=scan-20261224-1510 scan.state=working
+write now "2026-12-24 15:40"
+crash runs
+expect scan.state=working auto/runs.jsonl.lines=3
+write now "2026-12-24 15:50"
+say scan finish
+advance 2700
+expect@6 auto/runs.jsonl.last~="\"outcome\":\"ok\""
+phrun G auto log scan
+expect G.out~="15:00  started\n     2026-12-24 15:10  interrupted    ph was stopped while it ran, and has started it again\n     2026-12-24 15:10  started again  scan-20261224-1510\n     2026-12-24 15:20  interrupted    ph was stopped while it ran\n     2026-12-24 15:30  continued\n     2026-12-24 15:40  interrupted " G.out~="15:40  started again  scan-20261224-1540\n     2026-12-24 15:50  ok"
+phrun W waiting
+expect W.out!~="unfinished"
+# One that is not to be started again, and one that he closes.
+phrun A auto add once --when "daily 07:00" --resume no "Scan it all id=s-2"
+phrun R auto run once
+expect once.state=working once.session=s-2
+crash runs
+phrun W waiting
+expect W.out~="once " W.out~="unfinished: ph was stopped while it ran"
+# Only its program is killed: one row, that of the run, in place of its pane's.
+phrun A auto add shot --when "daily 07:00" "Scan it all id=s-3"
+phrun R auto run shot
+expect shot.state=working shot.session=s-3
+write shoot.sh "p=$($PH_BIN do $PH_SOCK '{\"op\":\"state\"}' | jq '.text | fromjson | .tabs[].panes[] | select(.name == \"shot\") | .pid'); [ $p -gt 1 ] && kill -9 $p"
+newtab F /bin/sh shoot.sh
+expect@6 shot.exit=sig9 auto/runs.jsonl.last~="ended by signal 9"
+phrun W waiting
+expect W.out~="needs you: unfinished, it failed: ended by signal 9" W.out!~="auto  "
+phrun D auto dismiss shot
+gone shot
+# ph auto rm ends the matter too.
+phrun R auto rm once
+phrun W waiting
+expect W.out="no pane is waiting for you"
+expect unhandled=0

@@ -1,0 +1,16 @@
+[package]
+name = "fx"
+version = "0.0.0"
+edition = "2021"
+
+[workspace]
+
+[dependencies]
+libc = "0.2"
+flate2 = "1"
+core-text = "21"
+core-graphics = "0.24"
+core-foundation = "0.10"
+
+[profile.release]
+debug = 1

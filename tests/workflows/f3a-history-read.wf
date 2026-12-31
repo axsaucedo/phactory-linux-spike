@@ -1,0 +1,14 @@
+# Feature 3. Read a pane with its scrollback ("read" with history): every
+# line in order, the screen included, and what came after.
+ref: own
+size 120 20
+attach
+newtab A
+say A flood 300
+expect A.text~="END"
+history A
+expect A.hist.first=0 A.hist.last=299 A.hist.gaps=0 A.hist~="END"
+say A echo after
+expect A.text~="after"
+history A
+expect A.hist~="$ echo after\nafter" A.hist.first=0 A.hist.last=299

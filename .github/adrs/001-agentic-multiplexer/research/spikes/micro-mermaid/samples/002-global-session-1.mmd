@@ -1,0 +1,16 @@
+flowchart TD
+    you["You"]
+    lead["The lead, A or B"]
+    ph["ph"]
+    notes["Notes: rules, tasks, learned, days"]
+    mandate["mandate.md: what the lead may approve"]
+    ledger["mandate-ledger.md: every yes it gave"]
+    sessions["Your sessions: shop, docs, parser"]
+    you -->|"talk to it"| lead
+    you -->|"only you write it"| mandate
+    lead -->|"reads and writes"| notes
+    mandate -->|"allows a yes"| lead
+    lead -->|"starts, tells, waits"| ph
+    ph -->|"writes one down"| ledger
+    ph -->|"starts them, types to them"| sessions
+    sessions -->|"stop, or need you"| ph

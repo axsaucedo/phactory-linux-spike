@@ -1,0 +1,52 @@
+# --skip-if is a cheap command that is run first, in the folder: 0 means that there is
+# nothing to do, and no agent is started and no pane opened. Anything else is a run.
+# Two runs of one automation never go on at once: one that is due meanwhile is left
+# out, and the ledger says why. A paused one is not due, and owes nothing afterwards.
+ref: own
+write now "2026-12-24 15:30"
+newtab S
+write queue "one"
+phrun A auto add queue --when hourly --skip-if "echo looked in $PH_RUN_ID; ! grep -q . queue" "Work off the queue id=q-1"
+expect A.code=0
+write now "2026-12-24 16:00"
+expect queue.state=working auto/runs.jsonl.lines=1 auto/runs.jsonl~="\"end\":null"
+write now "2026-12-24 17:00"
+expect auto/runs.jsonl.lines=2 auto/runs.jsonl.last~="\"outcome\":\"skipped\"" auto/runs.jsonl.last~="the run from 2026-12-24 16:00 still goes on" auto/runs.jsonl.last~="\"run_id\":\"\"" tab.2.panes=queue
+phrun L auto
+expect L.out~="runs in queue; overdue: the run from"
+say queue finish
+advance 2700
+expect@6 auto/runs.jsonl~="\"outcome\":\"ok\"" auto/runs.jsonl.lines=2
+write queue ""
+write now "2026-12-24 18:00"
+expect auto/runs.jsonl.lines=3 auto/runs.jsonl.last~="\"outcome\":\"nothing-to-do\"" auto/runs.jsonl.last~="queue-20261224-1800"
+phrun G auto log queue queue-20261224-1800
+expect G.out~="looked in queue-20261224-1800"
+phrun L auto
+expect L.out~="2026-12-24 18:00 nothing-to-do" L.out!~="overdue"
+write queue "two"
+phrun P auto pause queue
+expect P.code=0 P.out~="paused"
+write now "2026-12-24 21:10"
+phrun L auto
+expect L.out~="paused"
+advance 600
+expect auto/runs.jsonl.lines=3
+phrun P auto resume queue
+expect P.out~="every hour, on the hour, next 2026-12-24 22:00"
+advance 600
+expect auto/runs.jsonl.lines=3
+write now "2026-12-24 22:00"
+expect auto/runs.jsonl.lines=4 auto/runs.jsonl.last~="queue-20261224-2200" queue.state=working
+# With another schedule the times of the old one mean nothing.
+say queue finish
+advance 2700
+expect@6 auto/runs.jsonl.last~="\"outcome\":\"ok\""
+phrun E auto edit queue --when "daily 21:00"
+expect E.out~="next 2026-12-25 21:00"
+advance 600
+expect auto/runs.jsonl.lines=4
+phrun R auto rm queue
+write now "2026-12-25 21:00"
+advance 600
+expect auto/runs.jsonl.lines=4

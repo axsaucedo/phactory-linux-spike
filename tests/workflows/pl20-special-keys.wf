@@ -1,0 +1,10 @@
+# A row cannot have a name that means something in ph: the phantom's, which would keep the phantom from starting, one that ph
+# gives itself (p7, +mac), one that a command reads as an option, and one with a space at its end, which nobody can see.
+ref: own
+newtab S /bin/sh
+write feed.sh "for k in phantom p7 +mac --json 'cart ' pay p7a; do echo '{\"op\":\"row\",\"pane\":\"'\"$k\"'\",\"state\":\"idle\",\"argv\":[\"cat\"]}'; done | $PH_BIN feed shop | jq -r 'select(.ok == false) | .err' | cut -c1-60; echo it ended; exec cat"
+newtab F /bin/sh feed.sh
+expect F.text~="it ended"
+expect F.text~="phantom: ph uses this name itself" F.text~="p7: ph uses this name itself" F.text~="+mac: ph uses" F.text~="--json: ph uses" F.text~="cart : a row needs pane" F.text!~="pay:" F.text!~="p7a:"
+phrun L ls
+expect L.out~="pay" L.out~="p7a"

@@ -1,0 +1,12 @@
+# An agent started from a shell dies without saying so (ctrl-c, crash).
+# Its pane must not stay "working" forever once the shell is back.
+ref: own
+size 120 40
+attach
+newtab A
+newtab B
+say A agent --session-id S9
+say A work
+expect A.state=working tab.1.mark=working
+say A die
+expect A.state=none tab.1.mark=

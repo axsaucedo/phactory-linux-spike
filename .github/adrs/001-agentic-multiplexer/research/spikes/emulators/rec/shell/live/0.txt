@@ -1,0 +1,40 @@
+[31mar[39m
+[31march[39m
+[31marchiveutil[39m
+[31mas[39m
+[31masa[39m
+[31mAssetCacheLocatorUtil[39m
+[31mAssetCacheManagerUtil[39m
+[31mAssetCacheTetheratorUtil[39m
+[31massetutil[39m
+[30m[41mat[39m[49m
+[31matos[39m
+[30m[41matq[39m[49m
+[30m[41matrm[39m[49m
+[31matsutil[39m
+[31mautomationmodetool[39m
+[31mautomator[39m
+[35mauval[39m
+[31mauvaltool[39m
+[31mavbanalyse[39m
+[31mavbcapture[39m
+[31mavbdiagnose[39m
+[31mavbutil[39m
+% for i in $(seq 0 15); do printf '\e[48;5;%dm %3d ' $i $i; done; printf '\e[0m\n'
+[48;5;0m   0 [48;5;1m   1 [48;5;2m   2 [48;5;3m   3 [48;5;4m   4 [48;5;5m   5 [48;5;6m   6 [48;5;7m   7 [48;5;8m   8 [48;5;9m   9 [48;5;10m  10 [48;5;11m  11 [48;5;12m  12 [48;5;13m  13 [48;5;14m  14 [48;5;15m  15 [49m
+% printf '\e[1mbold\e[0m \e[2mfaint\e[0m \e[3mitalic\e[0m \e[4munder\e[0m \e[7minverse\e[0m \e[38;2;255;100;0mtruecolor\
+e[0m\n'
+[1mbold[0m [2mfaint[0m [3mitalic[0m [4munder[0m [7minverse[0m [38;2;255;100;0mtruecolor[39m
+% python3 -c "print('long-line-' * 40)"
+echo 'wide: 日本語のテキスト 中文 한국어 | end'
+long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-
+long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-
+long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-long-line-
+long-line-long-line-long-line-long-line-
+% echo 'wide: 日本語のテキスト 中文 한국어 | end'
+wide: 日本語のテキスト 中文 한국어 | end
+% echo 'emoji: 😀 🚀 ✅ ❤[7m<fe0f>[0m 👍🏽 👨[7m<200d>[0m👩[7m<200d>[0m👧 🇩🇪 | end'
+emoji: 😀 🚀 ✅ ❤️  👍🏽 👨‍👩‍👧 🇩🇪 | end
+% echo 'combining: e[7m<0301>[0m a[7m<0308>[0m n[7m<0303>[0m | end'
+combining: é ä ñ | end
+%

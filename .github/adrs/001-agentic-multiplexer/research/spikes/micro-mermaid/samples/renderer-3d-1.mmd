@@ -1,0 +1,20 @@
+flowchart LR
+    author["You, a script or an agent"]
+    models["Models<br/>glTF files, made elsewhere"]
+    text["A scene<br/>lines of text"]
+    tree["The tree<br/>everything in the scene, and what moves it"]
+    cpu["Renderer 1<br/>on the processor, the reference"]
+    gpu["Renderer 2<br/>on the graphics card, fast"]
+    out["Pane, PNG, film"]
+    data["Numbers and names, as JSON"]
+    author -->|writes| text
+    models --> tree
+    text --> tree
+    tree --> cpu
+    tree --> gpu
+    cpu --> out
+    gpu --> out
+    cpu --> data
+    gpu --> data
+    data -->|what is where| author
+    out -->|how it looks| author

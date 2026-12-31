@@ -1,0 +1,21 @@
+cycle 1: open 1862ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 2: open 2074ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 3: open 2115ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 4: open 2405ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 5: open 2294ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 6: open 2113ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 7: open 1905ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 8: open 1939ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 9: open 1815ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 10: open 2148ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 11: open 2005ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 12: open 2091ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 13: open 2228ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 14: open 1930ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 15: open 1899ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 16: open 1943ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 17: open 1916ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 18: open 1876ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 19: open 1842ms, panes with a view 9/9, detached 9, panes alive 9
+cycle 20: open 1808ms, panes with a view 9/9, detached 9, panes alive 9
+ok 20/20

@@ -1,0 +1,9 @@
+flowchart TD
+    You["You"] -->|"talk to it"| GS["The global session, A or B"]
+    You -->|"only you write it"| Mandate["The mandate: what it may say yes to"]
+    Mandate -->|"allows a yes"| GS
+    GS -->|"starts, tells, waits"| PH["ph"]
+    GS -->|"reads and writes"| Notes["Its notes: rules, tasks, learned, days"]
+    PH -->|"starts them, types to them"| Sessions["Your sessions"]
+    Sessions -->|"stop, or need you"| PH
+    PH -->|"writes each yes down"| Ledger["The ledger"]

@@ -1,0 +1,59 @@
+# C-a o goes back to the pane he was in before, across tabs, and again one further back; C-a O goes forward again. The
+# owner, 2026-12-26: "i want the shortcut c-a o to skip to the previously opened pane. Similar to how in vim you jump to
+# the outer / previous function that you were in. And what is the converse?" As in Vim, a new move drops the way forward.
+ref: own
+term T 140 40
+expect clients=1 tabs=1 focus=p1
+newtab A fake keys
+split A h B fake keys
+expect focus=B B.text~="keys ready" A.text~="keys ready"
+# Back within the tab, back across tabs, and at the end it says so and stays.
+termkeys T C-a o
+expect focus=A active=2
+termkeys T C-a o
+expect focus=p1 active=1
+termkeys T C-a o
+expect focus=p1 T.row.39~="no pane to go back to" unhandled=0
+# Forward again, to where he began.
+termkeys T C-a O
+expect focus=A active=2
+termkeys T C-a O
+expect focus=B
+termkeys T C-a O
+expect focus=B T.row.39~="no pane to go forward to" unhandled=0
+# From p1 somewhere new: A and B are no longer ahead, and back is p1.
+termkeys T C-a o C-a o
+expect focus=p1
+newtab C fake keys
+expect focus=C C.text~="keys ready"
+termkeys T C-a O
+expect focus=C T.row.39~="no pane to go forward to"
+termkeys T C-a o
+expect focus=p1
+termkeys T C-a O
+expect focus=C
+# A closed pane is skipped, in both directions.
+focus A
+focus B
+kill A
+termkeys T C-a o
+expect focus=C
+termkeys T C-a O
+expect focus=B
+# The one he is in closes: ph moves him, and he can go on back from there, and forward.
+termkeys T C-a o
+expect focus=C
+kill C
+expect focus=B tabs=2
+termkeys T C-a o
+expect focus=p1
+split p1 h D /bin/sh
+focus B
+termkeys T C-a o
+expect focus=D
+kill D
+expect focus=p1
+termkeys T C-a O
+expect focus=B
+# Neither key reached a program.
+expect B.text!~="got" unhandled=0

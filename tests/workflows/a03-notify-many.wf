@@ -1,0 +1,118 @@
+# Many agents at once: three notifications of their own in a minute, and from then on
+# one that they share, which counts once. A click on it leads to the one that
+# has waited longest. It goes with the last of them. There is no limit to those of a day.
+ref: own
+size 120 40
+newtab A fake:claude agent
+newtab B fake:claude agent
+newtab C fake:claude agent
+newtab D fake:codex agent
+newtab E fake:codex agent
+newtab F fake:codex agent
+phrun N set mode=on
+say A fail
+expect banners.lines=1 banners.last~="post	A	A	"
+say B fail
+expect banners.lines=2 banners.last~="post	B	B	"
+say C fail
+expect banners.lines=3 banners.last~="post	C	C	"
+say D fail
+expect banners.lines=4 banners.last~="post	+more	D	" banners.last~="codex	failed"
+say E fail
+expect banners.lines=5 banners.last~="post	+more	D	" banners.last~="2 more agents want you"
+phrun M notify
+expect M.out~="today: 4 sent"
+say D work
+expect D.state=working
+sleep 200
+expect banners.lines=5
+say E work
+advance 5500
+expect@8 banners.lines=6 banners.last="clear	+more"
+say F fail
+expect banners.lines=7 banners.last~="post	+more	F	" banners.last!~="today"
+say F work
+advance 5500
+expect@8 banners.lines=8
+say F fail
+expect banners.lines=9 notify.jsonl.last~="\"decision\":\"sent\""
+# More in a day than there were ever allowed. Each failure is decided before the
+# next work: a failure that is followed by work in the same read went on by
+# itself, and is rightly not sent.
+phrun M set wait=0
+say A work
+say A fail
+expect notify.jsonl.lines=8
+say A work
+say A fail
+expect notify.jsonl.lines=9
+say A work
+say A fail
+expect notify.jsonl.lines=10
+say A work
+say A fail
+expect notify.jsonl.lines=11
+say A work
+say A fail
+expect notify.jsonl.lines=12
+say A work
+say A fail
+expect notify.jsonl.lines=13
+say A work
+say A fail
+expect notify.jsonl.lines=14
+say A work
+say A fail
+expect notify.jsonl.lines=15
+say A work
+say A fail
+expect notify.jsonl.lines=16
+say A work
+say A fail
+expect notify.jsonl.lines=17
+say A work
+say A fail
+expect notify.jsonl.lines=18
+say A work
+say A fail
+expect notify.jsonl.lines=19
+say A work
+say A fail
+expect notify.jsonl.lines=20
+say A work
+say A fail
+expect notify.jsonl.lines=21
+say A work
+say A fail
+expect notify.jsonl.lines=22
+say A work
+say A fail
+expect notify.jsonl.lines=23
+say A work
+say A fail
+expect notify.jsonl.lines=24
+say A work
+say A fail
+expect notify.jsonl.lines=25
+say A work
+say A fail
+expect notify.jsonl.lines=26
+say A work
+say A fail
+expect notify.jsonl.lines=27
+say A work
+say A fail
+expect notify.jsonl.lines=28
+say A work
+say A fail
+expect notify.jsonl.lines=29
+say A work
+say A fail
+expect notify.jsonl.lines=30
+say A work
+say A fail
+expect notify.jsonl.lines=31
+say A work
+say A fail
+expect notify.jsonl.lines=32
+expect@20 notify.jsonl.lines>=31 notify.jsonl.last~="\"decision\":\"sent\"" notify.jsonl!~="\"decision\":\"nothing\""

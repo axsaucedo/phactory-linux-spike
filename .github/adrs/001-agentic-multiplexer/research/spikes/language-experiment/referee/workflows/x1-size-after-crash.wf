@@ -1,0 +1,10 @@
+# Referee extra, not scored: after a crash with no client attached to send
+# its size again, does the layout come back at the window size it had?
+ref: own
+size 160 50
+attach
+newtab A
+split A h B
+detach
+crash
+# the crash step itself fails if the layout differs from before the crash

@@ -1,0 +1,222 @@
+# A block of auto mode whose question "Run anyway?" has left the screen, since the session went on, still has its card. A yes opens
+# Claude Code's list of recently blocked actions, finds the very call that the card showed, presses r there and closes the list. If
+# that call is not there to the letter nothing is pressed, and the card stays and says why. The list shows seven rows of a long call,
+# and ctrl+o the next ones, and breaks it into rows at other places than the question, also within a word. Never while the session works or a line of theirs stands there. The list
+# is a stand-in, drawn as Claude Code 2.1.358 draws it.
+ref: a yes on the card presses what is needed
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent
+write floor.sh "exec $PH_FAKE floor"
+write asks.sh "jq -r '.[] | .code + \" \" + .pane + \" gone=\" + (.gone|tostring) + \" yes=\" + .yes + \" no=\" + .no + \": \" + .text' phantom/asks.json; echo listed-$((1+1))"
+write ask "⏺ I stopped there.\n\n╭ Run anyway? Auto mode blocked it: Destructive or Unwanted Actions\n│ Claude says: Push the three lines\n│ │ const r = await tools.Bash({command: \"git push origin main\"});\n│ │ r\n╰ ctrl+x o once · ctrl+x d deny · https://code.claude.com/docs/en/permission-modes\n────────────────────────────────────────────────────────────\n❯ \n────────────────────────────────────────────────────────────\n"
+write went "# Went on.\n────────────────────────────────────────────────────────────\n❯ \n────────────────────────────────────────────────────────────\n"
+write recent "[[\"Push with force\",\"const r = await tools.Bash({command: \\\"git push origin main --force\\\"});\"],[\"Push the three lines\",\"const r = await tools.Bash({command: \\\"git push origin main\\\"});\\nr\"]]"
+write without "[[\"Push with force\",\"const r = await tools.Bash({command: \\\"git push origin main --force\\\"});\\nr\"],[\"Push the three lines\",\"const r = await tools.Bash({command: \\\"git  push origin main\\\"});\\nr\"]]"
+write why.sh "jq -r '.[] | \"stays \" + .failed' phantom/asks.json"
+write put.sh "cp $1 now; echo put-$1-$((1+1))"
+term T 200 45 +shader
+expect clients=1 A.state=idle
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+# The question stands there, and then the session has gone on.
+say S clear; sh put.sh ask
+expect@5 S.text~="put-ask-2"
+say A dialog now
+expect@5 A.state=done
+advance 1500
+expect@10 asks~="A dialog"
+say S clear; sh asks.sh
+expect@5 S.text~="A gone=false yes=C-x o no=C-x d" S.text~="listed-2"
+say S clear; sh put.sh went
+expect@5 S.text~="put-went-2" A.text~="Went on"
+advance 1500
+expect@10 asks~="A gone"
+say S clear; sh asks.sh
+expect@5 S.text~="A gone=true yes=/permissions r no=nothing: ╭ Run anyway?" S.text~="git push origin main" S.text~="listed-2"
+type A "\r"
+expect@5 A.text~="pressed"
+# While the session works, and while a line of theirs stands there, nothing is typed, and the card stays.
+expect A.state=working
+advance 11000
+type p4 "yes\r"
+expect@5 p4.text~="A works; once it is at rest your yes can go in; nothing was pressed"
+say A finish
+expect@5 A.state=done
+type A "half"
+type p4 "yes\r"
+expect@5 p4.text~="may have a line there that they have not sent; nothing was pressed" A.text!~="permissions"
+type A " a line\r"
+expect@5 A.text~="said: half a line"
+advance 11000
+say S clear; sh asks.sh
+expect@5 S.text~="gone=true" S.text~="listed-2" mandate-ledger.md.lines=0
+# The second in the list is the one. Once, and then there is no card any more.
+type p4 "yes\r"
+expect@10 p4.text~="A may try it again, once" A.text~="let go: [const r = await tools.Bash({command: \"git push origin main\"});" A.text!~="force"
+expect mandate-ledger.md.lines=1 mandate-ledger.md.last~="A had an action blocked (" mandate-ledger.md.last~="yes on its card of the Phactory Floor, by keys from a terminal window, to be tried again from Claude Code's list of blocked actions"
+say S clear; sh asks.sh
+expect@5 S.text~="listed-2" S.text!~="gone="
+# Another call in its place, by two spaces even: nothing is let go, and the list is closed.
+say S clear; cp without recent; sh put.sh ask
+expect@5 S.text~="put-ask-2"
+say A dialog now
+expect@5 A.state=done
+advance 1500
+expect@10 asks~="A dialog"
+say S clear; sh put.sh went
+expect@5 S.text~="put-went-2" A.text~="Went on"
+type A "\r"
+expect@5 A.text~="pressed"
+say A finish
+expect@5 A.state=done
+advance 11000
+expect@10 asks~="A gone"
+type p4 "yes\r"
+expect@10 p4.text~="no longer among the recently blocked ones, to the letter; nothing was pressed" A.text~="let go: []"
+# They answered it in the tab themselves: no card is left. And a no presses nothing.
+say S clear; sh put.sh ask
+expect@5 S.text~="put-ask-2"
+say A dialog now
+expect@5 A.state=done
+advance 1500
+expect@10 asks~="A dialog"
+focus A
+termkeys T C-x d
+expect@5 A.text~="pressed"
+say A finish
+termkeys T C-a g
+expect@5 A.state=done focus=phantom
+advance 1500
+say S clear; sh asks.sh
+expect@5 S.text~="listed-2" S.text!~="gone="
+# Also when ph looks at the screen after their key and before the session has drawn it: on a busy Mac the card came back then.
+say S clear; sh put.sh ask
+expect@5 S.text~="put-ask-2"
+say A dialog now
+expect@5 A.state=done
+advance 1500
+expect@10 asks~="A dialog"
+write slowly "yes"
+focus A
+termkeys T C-x d
+sleep 300
+advance 1500
+sleep 300
+expect A.text!~="pressed"
+expect@5 A.text~="pressed"
+say A finish
+termkeys T C-a g
+expect@5 A.state=done focus=phantom
+advance 1500
+say S clear; rm slowly; sh asks.sh
+expect@5 S.text~="listed-2" S.text!~="gone="
+# A long call. The first in the list differs in its last word only: with that one alone nothing is let go, and the card says why.
+write long "⏺ I stopped there.\n\n╭ Run anyway? Auto mode blocked it: Destructive or Unwanted Actions\n│ Claude says: Push with notes\n│ │ const r = await tools.Bash({command: \"echo 'note 0 of the long call' >>\n│ │  /work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-lon\n│ │  g-name-a-long-name-0.md; echo 'note 1 of the long call' >>\n│ │  /work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-lon\n│ │  g-name-a-long-name-1.md; echo 'note 2 of the long call' >>\n│ │  /work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-lon\n│ │  g-name-a-long-name-2.md; echo 'note 3 of the long call' >>\n│ │  /work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-lon\n│ │  g-name-a-long-name-3.md; echo 'note 4 of the long call' >>\n│ │  /work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-lon\n│ │  g-name-a-long-name-4.md; echo 'note 5 of the long call' >>\n│ │  /work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-lon\n│ │  g-name-a-long-name-5.md; echo 'note 6 of the long call' >>\n│ │  /work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-lon\n│ │  g-name-a-long-name-6.md; echo 'note 7 of the long call' >>\n│ │  /work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-lon\n│ │  g-name-a-long-name-7.md; echo 'note 8 of the long call' >>\n│ │  /work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-lon\n│ │  g-name-a-long-name-8.md; git push origin main\"}); r\n╰ ctrl+x o once · ctrl+x d deny · https://code.claude.com/docs/en/permission-modes\n────────────────────────────────────────────────────────────\n❯ \n────────────────────────────────────────────────────────────\n"
+write recent "[[\"Other notes\", \"const r = await tools.Bash({command: \\\"echo 'note 0 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-0.md; echo 'note 1 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-1.md; echo 'note 2 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-2.md; echo 'note 3 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-3.md; echo 'note 4 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-4.md; echo 'note 5 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-5.md; echo 'note 6 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-6.md; echo 'note 7 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-7.md; echo 'note 8 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-8.md; git push origin next\\\"}); r\"]]"
+write both "[[\"Other notes\", \"const r = await tools.Bash({command: \\\"echo 'note 0 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-0.md; echo 'note 1 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-1.md; echo 'note 2 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-2.md; echo 'note 3 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-3.md; echo 'note 4 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-4.md; echo 'note 5 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-5.md; echo 'note 6 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-6.md; echo 'note 7 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-7.md; echo 'note 8 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-8.md; git push origin next\\\"}); r\"], [\"Push with notes\", \"const r = await tools.Bash({command: \\\"echo 'note 0 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-0.md; echo 'note 1 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-1.md; echo 'note 2 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-2.md; echo 'note 3 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-3.md; echo 'note 4 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-4.md; echo 'note 5 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-5.md; echo 'note 6 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-6.md; echo 'note 7 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-7.md; echo 'note 8 of the long call' >>\\n/work/a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-a-long-name-\\na-long-name-a-long-name-8.md; git push origin main\\\"}); r\"], [\"Last notes\", \"const r = 1;\\nr\"]]"
+say S clear; sh put.sh long
+expect@5 S.text~="put-long-2"
+say A dialog now
+expect@5 A.state=done
+advance 1500
+expect@10 asks~="A dialog"
+say S clear; sh put.sh went
+expect@5 S.text~="put-went-2" A.text~="Went on"
+type A "\r"
+expect@5 A.text~="pressed"
+say A finish
+expect@5 A.state=done
+advance 11000
+expect@10 asks~="A gone"
+type p4 "yes\r"
+expect@10 p4.text~="to the letter; nothing was pressed" A.text~="let go: []"
+say S clear; sh why.sh
+expect@5 S.text~="stays that action is no longer among the recently blocked ones, to the letter; nothing was pressed"
+say S clear; cp both recent; echo put-$((1+1))
+expect@5 S.text~="put-2"
+type p4 "yes\r"
+expect@10 p4.text~="A may try it again, once" A.text~="let go: [const r"
+say S clear; sh asks.sh
+expect@5 S.text~="listed-2" S.text!~="gone="
+# What is a comment on the card is a command in the list, in a line of its own: that is another call. With both in the list only the
+# right one is let go.
+write hello "⏺ I stopped there.\n\n╭ Run anyway? Auto mode blocked it: Destructive or Unwanted Actions\n│ Claude says: Say hello\n│ │ echo hello to all of you who read this # rm -rf ./x\n╰ ctrl+x o once · ctrl+x d deny · https://code.claude.com/docs/en/permission-modes\n────────────────────────────────────────────────────────────\n❯ \n────────────────────────────────────────────────────────────\n"
+write recent "[[\"Say hello\", \"echo hello to all of you who read this #\\nrm -rf ./x\"]]"
+say S clear; sh put.sh hello
+expect@5 S.text~="put-hello-2"
+say A dialog now
+expect@5 A.state=done
+advance 1500
+expect@10 asks~="A dialog"
+say S clear; sh put.sh went
+expect@5 S.text~="put-went-2" A.text~="Went on"
+type A "\r"
+expect@5 A.text~="pressed"
+say A finish
+expect@5 A.state=done
+advance 11000
+expect@10 asks~="A gone"
+type p4 "yes\r"
+expect@10 p4.text~="no longer among the recently blocked ones, to the letter; nothing was pressed" A.text~="let go: []"
+type p4 "no\r"
+expect@5 p4.text~="A has the no"
+write recent "[[\"Say hello\", \"echo hello to all of you who read this #\\nrm -rf ./x\"], [\"Say hello\", \"echo hello to all of you who read this # rm -rf ./x\"]]"
+say S clear; sh put.sh hello
+expect@5 S.text~="put-hello-2"
+say A dialog now
+expect@5 A.state=done
+advance 1500
+expect@10 asks~="A dialog"
+say S clear; sh put.sh went
+expect@5 S.text~="put-went-2" A.text~="Went on"
+type A "\r"
+expect@5 A.text~="pressed"
+say A finish
+expect@5 A.state=done
+advance 11000
+expect@10 asks~="A gone"
+type p4 "yes\r"
+expect@10 p4.text~="A may try it again, once" A.text~="let go: [echo hello to all of you who read this # rm -rf ./x]"
+# Of two that look the same on the screen, since the first row is full, none is let go.
+write same "⏺ I stopped there.\n\n╭ Run anyway? Auto mode blocked it: Destructive or Unwanted Actions\n│ Claude says: Say hello\n│ │ echo hello to all of you who read this and to all the others who do not # rm -rf ./x\n╰ ctrl+x o once · ctrl+x d deny · https://code.claude.com/docs/en/permission-modes\n────────────────────────────────────────────────────────────\n❯ \n────────────────────────────────────────────────────────────\n"
+write recent "[[\"Say hello\", \"echo hello to all of you who read this and to all the others who do not #\\nrm -rf ./x\"], [\"Say hello\", \"echo hello to all of you who read this and to all the others who do not # rm -rf ./x\"]]"
+say S clear; sh put.sh same
+expect@5 S.text~="put-same-2"
+say A dialog now
+expect@5 A.state=done
+advance 1500
+expect@10 asks~="A dialog"
+say S clear; sh put.sh went
+expect@5 S.text~="put-went-2" A.text~="Went on"
+type A "\r"
+expect@5 A.text~="pressed"
+say A finish
+expect@5 A.state=done
+advance 11000
+expect@10 asks~="A gone"
+type p4 "yes\r"
+expect@10 p4.text~="more than one of the recently blocked actions looks like that one; nothing was pressed" A.text~="let go: []"
+type p4 "no\r"
+expect@5 p4.text~="A has the no"
+# A blank may stand behind a \ at the end of a line, where nobody sees it: ph does not even open the list.
+write slash "⏺ I stopped there.\n\n╭ Run anyway? Auto mode blocked it: Destructive or Unwanted Actions\n│ Claude says: Say hello\n│ │ echo hello \\\n│ │ rm -rf ./x\n╰ ctrl+x o once · ctrl+x d deny · https://code.claude.com/docs/en/permission-modes\n────────────────────────────────────────────────────────────\n❯ \n────────────────────────────────────────────────────────────\n"
+write recent "[[\"Say hello\", \"echo hello \\\\ \\nrm -rf ./x\"]]"
+say S clear; sh put.sh slash
+expect@5 S.text~="put-slash-2"
+say A dialog now
+expect@5 A.state=done
+advance 1500
+expect@10 asks~="A dialog"
+say S clear; sh put.sh went
+expect@5 S.text~="put-went-2" A.text~="Went on"
+type A "\r"
+expect@5 A.text~="pressed"
+say A finish
+expect@5 A.state=done
+advance 11000
+expect@10 asks~="A gone"
+type p4 "yes\r"
+expect@10 p4.text~="a line of it ends in a" A.text!~="rm -rf"

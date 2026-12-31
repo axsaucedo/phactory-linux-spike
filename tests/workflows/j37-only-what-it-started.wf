@@ -1,0 +1,95 @@
+# A session types into, closes, hides and ranks only what it started, or what that started. What a session says of itself, as that it
+# is done, only that one says. The keys of ph, its window and its end are the host user's. The phantom may do all of the first kind.
+# The host user in a plain shell of a pane may do everything, and is told apart by the agent that is not there.
+ref: the host user, 27 December 2026, yes to steps 1 and 2 of the plan "the daemon knows which pane really asks", its sections 2, 3 and 5
+size 200 44
+phrun K set "phantom=ph new -n phantom --no-focus -- claude --session-id phantom-1"
+newtab S /bin/sh
+newtab A fake:claude agent --paste --session-id s-a
+newtab B fake:claude agent --paste --session-id s-b
+phrun K phantom
+expect@10 phantom.state=idle A.state=idle B.state=idle
+write as.sh "p=$1; shift; clear; $PH_FAKE as $p $PH_BIN \"$@\"; echo \"$p $1 code $?\""
+write raw.sh "clear; $PH_FAKE as $1 $PH_BIN do $PH_SOCK \"$2\"; echo; echo \"raw code $?\""
+focus S
+# A starts one, and that one starts two.
+say S sh as.sh A new --hidden -n one claude agent --paste --session-id s-one
+expect@20 one.state=idle S.text~="A new code 0"
+say S sh as.sh one new --hidden -n two claude agent --paste --session-id s-two
+expect@20 two.state=idle S.text~="one new code 0"
+# B started neither.
+say S sh as.sh B send one hello --enter
+expect@10 S.text~="ph: pane B did not start one: only what started it, the phantom and the host user may do that; ph tell reaches it" S.text~="B send code 1" one.state=idle
+say S sh as.sh B send two --key Enter
+expect@10 S.text~="pane B did not start two" S.text~="B send code 1"
+say S sh as.sh B about one "\"something else\""
+expect@10 S.text~="pane B did not start one" S.text~="B about code 1"
+phrun J ls --json
+expect J.out!~="something else"
+say S sh as.sh B hide A
+expect@10 S.text~="pane B did not start A" S.text~="B hide code 1"
+say S sh as.sh B close-tab 2
+expect@10 S.text~="pane B did not start A" S.text~="B close-tab code 1" A.state=idle
+say S sh as.sh B close one
+expect@10 S.text~="pane B did not start one" S.text~="B close code 1" one.state=idle
+# Nor does it make itself the one above.
+say S sh as.sh B level one worker --under B
+expect@10 S.text~="pane B did not start one" S.text~="B level code 1"
+# What another says of itself, in its own name or as the request alone.
+say S sh raw.sh B "'{\"op\":\"done\",\"pane\":\"A\",\"text\":\"all of it\"}'"
+expect@10 S.text~="only the session in a pane says that of itself, and pane B asks"
+phrun J ls --json
+expect J.out!~="all of it"
+say S sh raw.sh B "'{\"op\":\"needs\",\"pane\":\"A\",\"text\":\"a yes\"}'"; echo needs-$((1+1))
+expect@10 S.text~="needs-2" S.text~="only the session in a pane says that of itself, and pane B asks" A.state=idle
+# Its own word is its own.
+say S sh as.sh B about "\"round 3\""
+expect@10 S.text~="B about code 0"
+phrun J ls --json
+expect J.out~="round 3"
+# The host user's alone.
+# Nor does it take the name of the phantom, which would be more than all of this.
+say S sh as.sh B new -n phantom /bin/sh
+expect@10 S.text~="a session cannot open a pane called phantom, and pane B asks" S.text~="B new code 1"
+say S sh as.sh B kill-server --force
+expect@10 S.text~="only the host user may do that, and pane B asks" S.text~="B kill-server code 1"
+say S sh as.sh B press "\"C-a x\""
+expect@10 S.text~="only the host user may do that, and pane B asks" S.text~="B press code 1" B.state=idle
+say S sh as.sh B set phantom=off
+expect@10 S.text~="only the host user changes the settings of the phantom" S.text~="B set code 1"
+# also beside one that anybody may change, and then neither is changed
+say S clear; sh as.sh B set glow=low model=other; echo both-$((1+1))
+expect@10 S.text~="both-2" S.text~="only the host user changes the settings of the phantom" S.text~="B set code 1"
+phrun J set --json
+expect J.code=0 J.out!~="other" J.out!~="\"glow\":\"low\""
+say S clear; sh as.sh B set glow=low
+expect@10 S.text~="B set code 0"
+say S sh raw.sh B "'{\"op\":\"ui\",\"cols\":80,\"rows\":24}'"; echo sizes-$((1+1))
+expect@10 S.text~="sizes-2" S.text~="only the host user may do that, and pane B asks"
+say S sh raw.sh B "'{\"op\":\"input\",\"data\":\"eA==\"}'"; echo keys-$((1+1))
+expect@10 S.text~="keys-2" S.text~="only the host user may do that, and pane B asks"
+# Anyone may tell.
+say S sh as.sh B tell one "\"how far are you?\""
+expect@10 S.text~="one taken" S.text~="B tell code 0" one.text~="From claude (pane B), not typed by the host user:"
+say one finish
+expect one.state=done
+# A may, with what it started and with what that started.
+say S sh as.sh A send two work --enter
+expect@10 S.text~="A send code 0" two.state=working
+say S sh as.sh A close two
+expect@10 S.text~="A close code 0"
+gone two
+# The phantom too, though A started it.
+say S sh as.sh phantom about one "\"seen by the phantom\""
+expect@10 S.text~="phantom about code 0"
+phrun J ls --json
+expect J.out~="seen by the phantom"
+# So may the host user, in the shell of a pane.
+say S clear; $PH_BIN close one; echo "\"his code $?\""
+expect@10 S.text~="his code 0"
+gone one
+# In a shell that a session opened it is that session's again.
+say S sh as.sh A new -n W /bin/sh
+expect@10 W.text~="$"
+say W clear; $PH_BIN close B; echo "\"W code $?\""
+expect@10 W.text~="pane W did not start B" W.text~="W code 1" B.state=idle

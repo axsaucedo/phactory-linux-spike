@@ -1,0 +1,91 @@
+# A frame reads only the rows its terminal marked as changed, and draws only
+# those over the last frame. So a client that was there all along must show
+# what a client that comes later shows, for whom everything is read and drawn
+# anew (with no client attached nothing is kept). First changes of each kind on
+# their own, then a few hundred random ones.
+ref: own
+write rows.sh "stty -echo raw; for i in 1 2 3 4 5 6 7 8; do printf 'row %d same\\r\\n' $i; done\nstep() { head -c1 >/dev/null; printf \"$1\"; printf '\\033[12;1Hstep %s ' $2; }\nstep '\\033[3;1H\\033[41mrow\\033[0m' 1\nstep '\\033[4;5H\\033[K\\033[44m\\033[5;5H\\033[K\\033[0m' 2\nstep '\\033[2;1H\\033[2L\\033[7;1H\\033[M' 3\nstep '\\033[2;6r\\033[6;1H\\n\\n\\033[2;1H\\033M\\033[r' 4\nstep '\\033[?1049h\\033[5;1Hother screen' 5\nstep '\\033[?1049l' 6\nstep '\\033[6;3Hwide \\346\\274\\242\\345\\255\\227 e\\314\\201\\033[6;9H.' 7\nstep '\\033[14;1H\\n\\n\\n' 8\nexec cat"
+size 60 18
+newtab A /bin/sh rows.sh
+split A h B fake
+term T 60 18
+expect clients=1 T.screen~="row 8 same"
+type A 1
+expect T.screen~="step 1"
+type A 2
+expect T.screen~="step 2"
+type A 3
+expect T.screen~="step 3"
+term U 60 18
+expect clients=2 B.text="$"
+samescreen T U
+termkill T 9
+termkill U 9
+expect clients=0
+term V 60 18
+samescreen T V
+type A 4
+expect V.screen~="step 4"
+type A 5
+expect V.screen~="other screen" V.screen!~="row 8 same"
+type A 6
+expect V.screen~="step 6" V.screen!~="other screen" V.screen~="row 8 same"
+type A 7
+expect V.screen~="step 7"
+type A 8
+advance 1500
+expect V.screen~="step 8" V.row.1~=" cat · "
+termkill V 9
+expect clients=0
+term W 60 18
+expect W.screen~="step 8"
+samescreen V W
+# What is drawn over the cells stays when a row under it changes: the matches
+# of a search in copy mode, while the program goes on printing beside one.
+focus A
+termkeys W C-a [ ? s a m e Enter
+expect A.mode=copy W.screen~="COPY" W.sgr.7.7~="48;2;90;190;210"
+type A "the same "
+expect W.sgr.12.13~="48;2;90;190;210"
+type A more
+expect W.screen~="the same more" W.sgr.12.13~="48;2;90;190;210"
+termkill W 9
+expect clients=0
+term Y 60 18
+expect Y.screen~="the same more"
+samescreen W Y
+termkeys Y q
+expect A.mode="" Y.sgr.7.7!~="48;2;90;190;210" Y.sgr.12.13!~="48;2;90;190;210"
+termkill Y 9
+expect clients=0
+# The random ones, in both panes at once.
+size 130 30
+newtab C fake scribble 11
+expect C.text~="ready"
+split C h D fake scribble 12
+term R 130 30
+expect clients=1 focus=D
+type C "one\n"
+type D "one\n"
+expect@20 R.row.2~="scribbled one"
+expect@20 C.text~="scribbled one" D.text~="scribbled one"
+expect R.row.2~="│scribbled one" R.row.2~="││scribbled one"
+termkill R 9
+expect clients=0
+term S 130 30
+samescreen R S
+type C "two\n"
+type D "two\n"
+expect@20 C.text~="scribbled two" D.text~="scribbled two"
+expect S.row.2~="│scribbled two" S.row.2~="││scribbled two"
+# The wheel while it changes, and a tab switch and back.
+termkeys S M-1
+termkeys S M-2
+type C "three\n"
+type D "three\n"
+expect@20 C.text~="scribbled three" D.text~="scribbled three"
+expect S.row.2~="│scribbled three" S.row.2~="││scribbled three"
+termkill S 9
+expect clients=0
+term X 130 30
+samescreen S X

@@ -1,0 +1,10 @@
+# The limits of the speed bench stand still. No command moves them, or many small slowdowns would add up and nobody
+# would see them. No ph is measured here: the command has to refuse before it starts one.
+ref: adrs/verification.md, the limits stand still
+size 160 40
+newtab S /bin/sh
+write limits.json "{}"
+write t.sh "r=$(dirname $PH_FAKE)/runner; $r quick-set --daemon-cmd none --baseline limits.json > out 2> err; echo set $? $(cat limits.json) $(grep -c 'its limits stay' err); echo end"
+say S clear; sh t.sh
+expect@20 S.text~="end\n"
+expect S.text~="set 1 {} 1"

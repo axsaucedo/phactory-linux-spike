@@ -1,0 +1,15 @@
+sequenceDiagram
+    participant you as You
+    participant ph as ph
+    participant engine as e2d
+    participant project as The project
+    you->>ph: click
+    ph->>engine: the place in pixels
+    Note over engine: which shape is there?
+    engine->>project: click on the card "parser"
+    Note over project: chooses the card, the side shows its words
+    project->>engine: what changed in the scene
+    Note over engine: draws the whole picture on the graphics card
+    engine->>ph: the picture
+    ph->>you: shown in the window
+    Note over engine: nothing moves any more, so no more pictures and no cost

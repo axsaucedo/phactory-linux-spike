@@ -1,0 +1,14 @@
+# Replies from the outer terminal to the client's own questions never reach
+# a pane as typing, and a program that asks the terminal a question gets
+# exactly one answer.
+ref: own
+size 120 40
+attach
+newtab K fake keys
+expect K.text~="keys ready"
+outer "\x1b[?1u"
+outer "\x1b[?62;22c"
+keys x
+expect K.text~="got x" K.text!~="62;22" K.text!~="?1u"
+newtab Q fake query
+expect Q.text~="got \\x1b[?"

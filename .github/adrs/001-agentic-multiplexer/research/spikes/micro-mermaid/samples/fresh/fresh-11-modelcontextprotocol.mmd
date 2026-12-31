@@ -1,0 +1,40 @@
+sequenceDiagram
+    participant C as Client
+    participant S as Server
+
+    Note over C,S: Client Creates Parent Task
+    C->>S: tools/call "deploy_application"<br/>_meta: {taskId: "deploy-123"}
+    S--)C: notifications/tasks/created
+
+    C->>S: tasks/get (taskId: "deploy-123")
+    S->>C: status: working
+
+    Note over S: Server determines subtasks needed
+
+    Note over C,S: Server Responds with Subtask Requirements
+    C->>S: tasks/get (taskId: "deploy-123")
+    S->>C: status: working<br/>childTasks: [{<br/>  taskId: "build-456",<br/>  toolName: "run_build",<br/>  arguments: {...}<br/>}, {<br/>  taskId: "test-789",<br/>  toolName: "run_tests",<br/>  arguments: {...}<br/>}]
+
+    Note over C: Client initiates subtasks
+
+    C->>S: tools/call "run_build"<br/>_meta: {taskId: "build-456", parentTaskId: "deploy-123"}
+    S--)C: notifications/tasks/created
+
+    C->>S: tools/call "run_tests"<br/>_meta: {taskId: "test-789", parentTaskId: "deploy-123"}
+    S--)C: notifications/tasks/created
+
+    Note over C: Client polls subtasks
+
+    C->>S: tasks/get (taskId: "build-456")
+    S->>C: status: completed
+
+    C->>S: tasks/get (taskId: "test-789")
+    S->>C: status: completed
+
+    Note over S: All subtasks complete, parent continues
+
+    C->>S: tasks/get (taskId: "deploy-123")
+    S->>C: status: completed
+
+    C->>S: tasks/result (taskId: "deploy-123")
+    S->>C: Deployment complete

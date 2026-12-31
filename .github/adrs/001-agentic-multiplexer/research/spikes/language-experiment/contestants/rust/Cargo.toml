@@ -1,0 +1,18 @@
+[package]
+name = "ph"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# libghostty-vt from the community binding, pinned by git, linking the signed
+# prebuilt vt-1.1.0 library through GHOSTTY_DIR (see build.sh). Not the
+# `vendored` feature, which would build Ghostty from source with Zig.
+[dependencies]
+libghostty-vt = { git = "https://github.com/Uzaaft/libghostty-rs", rev = "6759524", default-features = false }
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+
+[profile.release]
+strip = true

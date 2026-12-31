@@ -1,0 +1,29 @@
+# A popup has the keys as soon as it is open. While the host user types in another pane, a session gets none, or the rest of their line
+# would go to it. In the pane where they type it opens as always, and a few seconds later everywhere.
+ref: the smaller points of the review of 28 December 2026
+size 120 40
+newtab S /bin/sh
+newtab B /bin/sh
+term T 120 40
+expect clients=1
+write ask.sh "until $PH_BIN read B | grep -q half; do sleep 0.1; done; $PH_BIN popup cat; echo code $?"
+say S sh ask.sh
+focus B
+termkeys T h a l f
+expect B.text~="half"
+expect@5 S.text~="code 1" S.text~="the host user types in pane B just now" popup=
+termkeys T Space a Space l i n e
+expect B.text~="half a line"
+advance 4000
+say S clear; sh ask.sh
+expect@5 S.text~="code 0" popup~="p"
+# They type in one pane, go to another and open one from there at once.
+termkeys T C-a x
+expect popup=
+focus B
+termkeys T x
+write now.sh "$PH_BIN popup cat; echo code $?"
+focus S
+say S clear
+termkeys T s h Space n o w . s h Enter
+expect@2 S.text~="code 0" popup~="p"

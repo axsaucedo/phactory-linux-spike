@@ -1,0 +1,21 @@
+stateDiagram-v2
+    [*] --> submitted
+
+    submitted --> working
+    submitted --> terminal
+
+    working --> input_required
+    working --> terminal
+
+    input_required --> working
+    input_required --> terminal
+
+    terminal --> [*]
+
+    note right of terminal
+        Terminal states:
+        • completed
+        • failed
+        • cancelled
+        • unknown
+    end note

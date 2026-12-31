@@ -1,0 +1,14 @@
+[
+ {"name": "split_right_cwd", "steps": [{"do": "split_right"}, {"type": "pwd\r"}, {"wait_text": "proj/sub\n"}]},
+ {"name": "split_down_cwd", "steps": [{"do": "split_down"}, {"type": "pwd\r"}, {"wait_text": "proj/sub\n"}]},
+ {"name": "new_tab_cwd", "steps": [{"do": "new_tab"}, {"type": "pwd\r"}, {"wait_text": "proj/sub\n"}]},
+ {"name": "switch_tab_by_number", "steps": [{"do": "new_tab"}, {"do": "new_tab"}, {"do": "select_tab", "arg": 1}]},
+ {"name": "resize_pane", "steps": [{"do": "split_right"}, {"do": "shrink_left", "arg": 2}]},
+ {"name": "move_tab", "steps": [{"do": "new_tab"}, {"do": "select_tab", "arg": 1}, {"do": "move_tab_right"}]},
+ {"name": "close_pane", "steps": [{"do": "split_right"}, {"type": "exit\r"}]},
+ {"name": "zoom", "steps": [{"do": "split_right"}, {"do": "zoom"}]},
+ {"name": "focus_left", "steps": [{"do": "split_right"}, {"do": "focus_left"}, {"type": "echo LEFT-$((1+1))\r"}, {"wait_text": "LEFT-2"}]},
+ {"name": "scrollback", "steps": [{"type": "seq 1 300\r"}, {"wait_text": "300"}, {"do": "scroll_up", "arg": 3}, {"wait_text": "\n160\n"}]},
+ {"name": "copy_line", "steps": [{"type": "echo COPY-ME-$((6*7))\r"}, {"wait_text": "COPY-ME-42"}, {"type": "clear; echo COPY-ME-$((6*7))\r"}, {"do": "copy_line"}, {"clip": "COPY-ME-42"}]},
+ {"name": "outer_resize", "steps": [{"do": "split_right"}, {"do": "split_down"}, {"outer_resize": [100, 30]}]}
+]

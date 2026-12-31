@@ -1,0 +1,585 @@
+diff --git a/src/client.rs b/src/client.rs
+index 322d529..dbf45d9 100644
+--- a/src/client.rs
++++ b/src/client.rs
+@@ -384,7 +384,9 @@ pub fn attach(pane: Option<&str>, hint: fn(bool) -> Option<(&'static str, &'stat
+             .find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()))
+             .is_some_and(|v| !v.to_lowercase().replace('-', "").contains("utf8"));
+     let cwd = std::env::current_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
+-    let req = serde_json::json!({"op": "ui", "cols": cols, "rows": rows, "pane": pane.unwrap_or(""), "ascii": ascii, "kitty": kitty, "shader": shader, "other_shader": other, "hint": hint(other), "cwd": cwd, "facts": facts, "v": proto::PROTO});
++    // SAFETY: a string that lives until the next call, copied at once.
++    let tty = if crate::eg::on("tty") || crate::eg::on("ttyout") { unsafe { std::ffi::CStr::from_ptr(libc::ttyname(0)) }.to_string_lossy().into_owned() } else { String::new() };
++    let req = serde_json::json!({"op": "ui", "tty": tty, "cols": cols, "rows": rows, "pane": pane.unwrap_or(""), "ascii": ascii, "kitty": kitty, "shader": shader, "other_shader": other, "hint": hint(other), "cwd": cwd, "facts": facts, "v": proto::PROTO});
+     let _ = s.write_all(&frame(b'J', req.to_string().as_bytes()));
+     if !early.is_empty() {
+         let _ = s.write_all(&frame(b'I', &early));
+@@ -409,9 +411,11 @@ fn pump(s: &mut UnixStream, sig_r: i32) -> Result<String, String> {
+     let mut out = std::io::stdout();
+     let mut first = true;
+     let mut b = [0u8; 16 << 10];
++    crate::eg::boost("client");
++    let input = if crate::eg::on("tty") { -1 } else { 0 };
+     loop {
+         let mut p = [
+-            libc::pollfd { fd: 0, events: libc::POLLIN, revents: 0 },
++            libc::pollfd { fd: input, events: libc::POLLIN, revents: 0 },
+             libc::pollfd { fd: s.as_raw_fd(), events: libc::POLLIN, revents: 0 },
+             libc::pollfd { fd: sig_r, events: libc::POLLIN, revents: 0 },
+         ];
+diff --git a/src/core.rs b/src/core.rs
+index 12fa951..89b40c8 100644
+--- a/src/core.rs
++++ b/src/core.rs
+@@ -40,7 +40,8 @@ use serde::{Deserialize, Serialize};
+ use std::collections::BTreeMap;
+ use std::os::fd::AsRawFd;
+ use std::os::unix::net::UnixStream;
+-use std::sync::mpsc::{Receiver, Sender, SyncSender};
++use crate::eg;
++use std::sync::mpsc::{Receiver, SyncSender};
+ use std::time::{Duration, Instant};
+ 
+ /// How long the status line shows a notice instead of who waits.
+@@ -89,7 +90,8 @@ pub struct Config {
+ 
+ pub struct Core {
+     cfg: Config,
+-    tx: Sender<Msg>,
++    tx: crate::eg::Tx<Msg>,
++    bars: [Option<render::KeptBar>; 4],
+     panes: BTreeMap<PaneId, Pane>,
+     tabs: Vec<Tab>,
+     cur: usize,
+@@ -183,11 +185,12 @@ pub struct Core {
+ }
+ 
+ impl Core {
+-    pub fn new(cfg: Config, tx: Sender<Msg>) -> Self {
++    pub fn new(cfg: Config, tx: crate::eg::Tx<Msg>) -> Self {
+         let log = (!cfg.log_path.is_empty()).then(|| std::fs::OpenOptions::new().create(true).append(true).open(&cfg.log_path).ok()).flatten();
+         let mut c = Core {
+             cfg,
+             tx,
++            bars: Default::default(),
+             panes: BTreeMap::new(),
+             tabs: Vec::new(),
+             cur: 0,
+@@ -280,7 +283,8 @@ impl Core {
+             // SIGKILL after a grace period, a lone ESC or an unfinished
+             // paste to end, the end of a shutdown. With nothing due the
+             // core blocks, so an idle daemon uses no CPU at all.
+-            let first = match self.next_due() {
++            let mut batch: Vec<Msg> = Vec::new();
++            let first = if eg::polls() { self.wait_polled(&rx, &mut batch) } else { match self.next_due() {
+                 None => match rx.recv() {
+                     Ok(m) => Some(m),
+                     Err(_) => return, // every sender is gone
+@@ -290,8 +294,8 @@ impl Core {
+                     Err(std::sync::mpsc::RecvTimeoutError::Timeout) => None,
+                     Err(_) => return,
+                 },
+-            };
+-            let mut batch: Vec<Msg> = first.into_iter().collect();
++            } };
++            batch.extend(first);
+             let until = Instant::now() + Duration::from_millis(2);
+             while batch.len() < 256 && Instant::now() < until {
+                 match rx.try_recv() {
+@@ -331,6 +335,77 @@ impl Core {
+         }
+     }
+ 
++    /// Wait in poll() for a message, a client or a pane's output, and read
++    /// the last two here.
++    fn wait_polled(&mut self, rx: &Receiver<Msg>, batch: &mut Vec<Msg>) -> Option<Msg> {
++        let mut fds = Vec::new();
++        for c in &self.ui {
++            fds.push((c.sub.fd(), c.sub.id, 0));
++            if let Some(t) = c.sub.tty() {
++                fds.push((t, c.sub.id, 1));
++            }
++        }
++        fds.extend(self.panes.values().filter(|p| p.polled.is_some()).map(|p| (p.master.as_raw_fd(), p.id as u64, 2)));
++        eg::asleep(true);
++        let first = rx.try_recv().ok();
++        let ms = if first.is_some() { 0 } else { self.next_due().map_or(-1, |d| d.as_millis() as i32) };
++        let can = eg::wait(&fds.iter().map(|f| f.0).collect::<Vec<_>>(), ms);
++        let ended = matches!(first, Some(Msg::Exited | Msg::Shutdown));
++        let mut b = [0u8; 4096];
++        for (&(fd, id, what), can) in fds.iter().zip(can) {
++            if !can && !(ended && what == 2) {
++                continue;
++            }
++            let (mut chunks, mut full) = (0, true);
++            while (chunks == 0 && can) || (what == 2 && full && chunks < 64 && eg::readable(fd)) {
++                chunks += 1;
++                // SAFETY: into a local buffer; it can be read without waiting.
++                let n = unsafe { libc::read(fd, b.as_mut_ptr().cast(), b.len()) };
++                full = n >= 1024 || n <= 0; // the most macOS gives at once
++                let got = &b[..n.max(0) as usize];
++                match what {
++                    1 if n > 0 => batch.push(Msg::ClientIn(id, got.to_vec())),
++                    2 if n > 0 => {
++                        if let Some(r) = self.panes.get(&(id as PaneId)).and_then(|p| p.polled.as_ref()) {
++                            let _ = r.try_send(());
++                        }
++                        batch.push(Msg::PtyOut(id as PaneId, got.to_vec()));
++                    }
++                    2 => {
++                        if let Some(p) = self.panes.get_mut(&(id as PaneId)) {
++                            p.polled = None;
++                        }
++                        break;
++                    }
++                    0 if n > 0 => {
++                        let Some(c) = self.ui.iter_mut().find(|c| c.sub.id == id) else { break };
++                        c.inb.extend_from_slice(got);
++                        while c.inb.len() >= 5 {
++                            let len = u32::from_be_bytes([c.inb[1], c.inb[2], c.inb[3], c.inb[4]]) as usize;
++                            if len > crate::proto::MAX_FRAME {
++                                batch.push(Msg::SubGone(id));
++                                break;
++                            }
++                            if c.inb.len() < 5 + len {
++                                break;
++                            }
++                            let f = &c.inb[5..5 + len];
++                            match c.inb[0] {
++                                b'I' => batch.push(Msg::ClientIn(id, f.to_vec())),
++                                b'J' => batch.extend(serde_json::from_slice(f).ok().map(|r| Msg::ClientReq(id, r))),
++                                _ => {}
++                            }
++                            c.inb.drain(..5 + len);
++                        }
++                    }
++                    0 => batch.push(Msg::SubGone(id)),
++                    _ => {}
++                }
++            }
++        }
++        first
++    }
++
+     /// Run one piece of the loop's work. A panic in it is a bug, but one
+     /// bug must not end every pane's program: it costs that piece of work
+     /// and is said on stderr. Requests have their own guard, to answer.
+diff --git a/src/core/pane.rs b/src/core/pane.rs
+index 63d4f9f..8a9218b 100644
+--- a/src/core/pane.rs
++++ b/src/core/pane.rs
+@@ -163,6 +163,8 @@ pub struct Pane {
+     pub(super) start: u64,
+     pub(super) input: InputQ,
+     pub(super) credit: Arc<Credit>,
++    /// The core reads its pty itself; to be told of its first output.
++    pub(super) polled: Option<std::sync::mpsc::SyncSender<()>>,
+     pub cols: u16,
+     pub rows: u16,
+     pub state: String,
+@@ -387,10 +389,13 @@ impl Core {
+         let credit = Arc::new(Credit { m: Mutex::new((PTY_CREDIT, false)), cv: Condvar::new() });
+         let mut rf = std::fs::File::from(master.try_clone().map_err(fail)?);
+         let (rtx, rcredit) = (self.tx.clone(), credit.clone());
++        let polled = crate::eg::on("pty").then(|| ready_tx.clone());
++        if polled.is_none() {
+         std::thread::Builder::new()
+             .name(format!("pane-{id}-out"))
+             .spawn(move || {
+                 use std::io::Read;
++                crate::eg::boost("reader");
+                 let mut buf = [0u8; 4 << 10]; // macOS gives at most 1 KiB of a pty at once
+                 let mut ready = Some(ready_tx);
+                 loop {
+@@ -407,6 +412,7 @@ impl Core {
+                 }
+             })
+             .map_err(fail)?;
++        }
+         let seen = Rc::new(RefCell::new(Seen::default()));
+         term.set_effects(Box::new(Fx { input: input.clone(), seen: seen.clone() }))
+             .map_err(|e| {
+@@ -427,6 +433,7 @@ impl Core {
+                 pid,
+                 start,
+                 input,
++                polled,
+                 credit,
+                 cols,
+                 rows,
+diff --git a/src/core/render.rs b/src/core/render.rs
+index a580659..89e5e96 100644
+--- a/src/core/render.rs
++++ b/src/core/render.rs
+@@ -55,6 +55,8 @@ pub(super) struct Client {
+     /// Its own window, and the numbers last sent to it for the shader.
+     pub(super) win: fx::Win,
+     pub(super) sent: Vec<u32>,
++    /// What came on its socket and is not a whole frame yet.
++    pub(super) inb: Vec<u8>,
+ }
+ 
+ impl Client {
+@@ -191,7 +193,9 @@ impl Core {
+         // Asking the system about a pane's processes takes longer than the
+         // rest of an echo, and hardly ever says anything new. So the frame
+         // goes out first, and another one follows if it did.
+-        self.dirty |= self.look_up(|p| p.fg_old);
++        if !crate::eg::on("nolook") {
++            self.dirty |= self.look_up(|p| p.fg_old);
++        }
+     }
+ 
+     /// Read what changed in the panes on screen. Those of other tabs keep
+@@ -328,7 +332,6 @@ impl Core {
+     fn compose(&mut self, ascii: bool, shader: bool) -> (Grid, Cursor) {
+         let brush = Brush { ascii, shader, look: self.fx.look, spin: if shader { 0 } else { self.spun.0 } };
+         let (cols, rows) = (self.ui_cols, self.ui_rows);
+-        let mut top = draw::grid(cols, 1);
+         let mut tabs = Vec::new();
+         let unknown = Fg::default(); // never drawn: render() looked every pane up
+         let mut counts = [("blocked", 0), ("error", 0), ("done", 0)];
+@@ -345,7 +348,15 @@ impl Core {
+         }
+         self.tab_title = tabs.iter().find(|t| t.active).map(|t| t.name.clone()).unwrap_or_default();
+         self.working = tabs.iter().any(|t| t.marks.contains(&"working"));
+-        let bar = draw::tab_bar(&mut top, &tabs, &brush);
++        let kind = kind(ascii, shader);
++        let had = self.bars[kind].take().filter(|b| crate::eg::on("chrome") && b.brush == brush && b.cols == cols && b.tabs == tabs);
++        let mut kept = had.unwrap_or_else(|| {
++            let mut top = draw::grid(cols, 1);
++            let bar = draw::tab_bar(&mut top, &tabs, &brush);
++            KeptBar { brush, cols, tabs: Vec::new(), plain: top, whole: None, bar }
++        });
++        let bar = &kept.bar;
++        let mut top = kept.plain.clone();
+         self.tab_spans = bar.tabs.iter().map(|t| (t.from, t.to)).collect();
+         let dragging = matches!(self.drag, Some(Drag::Border { .. }));
+         let mut scene = fx::Scene { cols, rows, focus: self.term_focus, prefix: self.prefix, dragging, logo: bar.logo, apart: bar.apart, emblem: bar.emblem, tab: self.cur, ..Default::default() };
+@@ -362,8 +373,14 @@ impl Core {
+             glide = self.glide((focus, span)).filter(|_| !shader);
+             let to = |a: i32, b: i32| glide.map_or(b, |g| a + ((b - a) as f32 * g.2).round() as i32);
+             let from = glide.map_or(span, |g| g.1);
+-            draw::tab_cells(&mut top, (to(from.0, span.0), to(from.1, span.1)), None, &brush);
++            match kept.whole.clone().filter(|_| glide.is_none()) {
++                Some(whole) => top = whole,
++                None => draw::tab_cells(&mut top, (to(from.0, span.0), to(from.1, span.1)), None, &brush),
++            }
++            kept.whole = glide.is_none().then(|| top.clone());
+         }
++        kept.tabs = tabs;
++        self.bars[kind] = Some(kept);
+         let mut cursor = Cursor { x: 0, y: 0, visible: false, shape: 0 };
+         let mut says: &[(&str, &str)] = &[];
+         let mut prompt: Option<(String, String)> = None;
+@@ -470,7 +487,6 @@ impl Core {
+             cursor = Cursor { x: r.x + x, y: r.y, visible: true, shape: 6 };
+             above.push((((0, bx, "none", false, false), named(bx, true, 1.0)), cells));
+         }
+-        let kind = kind(ascii, shader);
+         let panes = draw::panes(self.kept[kind].take(), (cols, rows), brush, views, contents);
+         for ((id, bx, state, zoomed, neon), title) in ids.into_iter().zip(&panes.titles) {
+             scene.panes.push(fx::PaneAt { id, bx, state, title: *title, zoomed, neon });
+@@ -534,6 +550,16 @@ impl Core {
+     }
+ }
+ 
++/// The tab bar as last drawn, and what it was drawn from.
++pub(super) struct KeptBar {
++    brush: Brush,
++    cols: u16,
++    tabs: Vec<draw::TabView>,
++    plain: Grid,
++    whole: Option<Grid>,
++    bar: draw::Bar,
++}
++
+ /// The clients that see the same frame, so it is made once.
+ fn kind(ascii: bool, shader: bool) -> usize {
+     ascii as usize * 2 + shader as usize
+diff --git a/src/core/requests.rs b/src/core/requests.rs
+index 0c0dab9..214f715 100644
+--- a/src/core/requests.rs
++++ b/src/core/requests.rs
+@@ -250,7 +250,7 @@ impl Core {
+                 let pane = if r.pane.is_empty() { None } else { target };
+                 let budget = self.cfg.client_buffer;
+                 let max_frames = if pane.is_none() { r.a.clamp(16, 1 << 20) as usize } else { usize::MAX };
+-                let Some(sub) = stream::start(sid, pane, sock, budget, max_frames) else {
++                let Some(sub) = stream::start(sid, pane, sock, budget, max_frames, "") else {
+                     return Some(Reply::err("cannot start stream"));
+                 };
+                 let ok = serde_json::to_vec(&Reply { ok: true, v: proto::PROTO, ..Default::default() }).unwrap_or_default();
+@@ -264,7 +264,7 @@ impl Core {
+             "ui" => {
+                 let Some((sid, sock)) = conn else { return Some(Reply::err("ui needs a connection")) };
+                 let pane = if r.pane.is_empty() { None } else { target };
+-                let Some(sub) = stream::start(sid, None, sock, self.cfg.client_buffer, usize::MAX) else {
++                let Some(sub) = stream::start(sid, None, sock, self.cfg.client_buffer, usize::MAX, &r.tty) else {
+                     return Some(Reply::err("cannot start stream"));
+                 };
+                 let ok = serde_json::to_vec(&Reply { ok: true, v: proto::PROTO, ..Default::default() }).unwrap_or_default();
+@@ -289,7 +289,7 @@ impl Core {
+                 }
+                 let cell = r.facts.as_ref().map_or((0, 0), |f| (f.cell_w, f.cell_h));
+                 let win = Win { cols: r.cols.clamp(1, 1000) as u16, rows: r.rows.clamp(1, 1000) as u16, cell };
+-                self.ui.push(Client { sub, dec, ascii: r.ascii, pane, prev: Vec::new(), cursor: None, title: String::new(), shader: r.shader, other_shader: r.other_shader, win, sent: Vec::new() });
++                self.ui.push(Client { sub, dec, ascii: r.ascii, pane, prev: Vec::new(), cursor: None, title: String::new(), shader: r.shader, other_shader: r.other_shader, win, sent: Vec::new(), inb: Vec::new() });
+                 self.clients += 1;
+                 if pane.is_none() && self.tabs.is_empty() {
+                     let _ = self.open(None, Dir::H, "", Vec::new(), &r.cwd); // a first tab, where ph was run
+diff --git a/src/draw.rs b/src/draw.rs
+index f3e71fc..2613ebc 100644
+--- a/src/draw.rs
++++ b/src/draw.rs
+@@ -44,6 +44,10 @@ pub struct Cell {
+ }
+ 
+ impl Cell {
++    /// Every terminal gives it one column: ASCII and lines of boxes.
++    fn sure(&self) -> bool {
++        (self.ch < '\x7f' || ('\u{2500}'..'\u{2580}').contains(&self.ch)) && self.more.is_none()
++    }
+     fn blank(&self) -> bool {
+         self.ch == '\0'
+     }
+@@ -357,6 +361,7 @@ pub fn face(st: &str, ascii: bool) -> &'static str {
+ 
+ // ---- chrome ----
+ 
++#[derive(PartialEq)]
+ pub struct TabView {
+     pub name: String,
+     pub marks: Vec<&'static str>, // shown state of each pane
+@@ -920,10 +925,17 @@ pub fn diff(prev: &Grid, next: &Grid, pc: Option<&Cursor>, c: &Cursor, numbers:
+         if prev.get(y) == Some(row) {
+             continue;
+         }
+-        out.extend_from_slice(format!("\x1b[{};1H", y + 1).as_bytes());
++        // Only what changed, if every character of the row takes the columns
++        // we think it does; else the whole row puts right what did not.
++        let (mut from, mut to) = (0, row.len());
++        if crate::eg::on("part") && let Some(old) = prev.get(y).filter(|old| old.len() == row.len() && old.iter().chain(row.iter()).all(Cell::sure)) {
++            from = row.iter().zip(old.iter()).position(|(a, b)| a != b).unwrap_or(0);
++            to = row.iter().zip(old.iter()).rposition(|(a, b)| a != b).map_or(0, |x| x + 1);
++        }
++        out.extend_from_slice(format!("\x1b[{};{}H", y + 1, from + 1).as_bytes());
+         let mut cur: Option<Style> = None;
+         let mut skip = false;
+-        for (x, cell) in row.iter().enumerate() {
++        for (x, cell) in row.iter().enumerate().take(to).skip(from) {
+             if skip {
+                 skip = false;
+                 continue;
+diff --git a/src/main.rs b/src/main.rs
+index c22b54a..75dd1a4 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -5,6 +5,7 @@ mod client;
+ mod copy;
+ mod core;
+ mod draw;
++mod eg;
+ mod find;
+ mod fx;
+ mod index;
+diff --git a/src/proto.rs b/src/proto.rs
+index ea2013c..0781bac 100644
+--- a/src/proto.rs
++++ b/src/proto.rs
+@@ -54,6 +54,15 @@ pub fn read_frame(s: &mut UnixStream, deadline: Instant) -> Result<(u8, Vec<u8>)
+     Ok((kind, buf))
+ }
+ 
++/// The next frame of a connection that may be quiet for days.
++pub fn next_frame(r: &mut impl Read) -> Option<(u8, Vec<u8>)> {
++    let mut head = [0u8; 5];
++    r.read_exact(&mut head).ok()?;
++    let n = u32::from_be_bytes([head[1], head[2], head[3], head[4]]) as usize;
++    let mut buf = Vec::new();
++    (n <= MAX_FRAME && r.take(n as u64).read_to_end(&mut buf).ok()? == n).then_some((head[0], buf))
++}
++
+ fn read_full(s: &mut UnixStream, mut b: &mut [u8], deadline: Instant) -> Result<(), ReadErr> {
+     while !b.is_empty() {
+         let left = deadline.saturating_duration_since(Instant::now());
+@@ -141,6 +150,7 @@ pub struct Req {
+     pub other_shader: bool,
+     /// `ui`: what the status line shows first: a word and what it is about.
+     pub hint: Option<(String, String)>,
++    pub tty: String,
+     /// `ui-size` of a client: a cell in pixels, 0 if not known.
+     pub cell_w: u32,
+     pub cell_h: u32,
+diff --git a/src/server.rs b/src/server.rs
+index eb82521..e8f1675 100644
+--- a/src/server.rs
++++ b/src/server.rs
+@@ -10,7 +10,8 @@ use std::os::unix::fs::{FileTypeExt, OpenOptionsExt, PermissionsExt};
+ use std::os::unix::net::{UnixListener, UnixStream};
+ use std::sync::Arc;
+ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+-use std::sync::mpsc::{Sender, sync_channel};
++use crate::eg::{self, Tx};
++use std::sync::mpsc::sync_channel;
+ use std::time::{Duration, Instant};
+ 
+ /// A connection that has not sent a whole request by then is closed.
+@@ -77,6 +78,7 @@ pub fn run(a: Args) -> i32 {
+     let _ = std::fs::set_permissions(&a.sock, std::fs::Permissions::from_mode(0o600));
+ 
+     let (tx, rx) = std::sync::mpsc::channel::<Msg>();
++    let tx = Tx(tx);
+     let stx = tx.clone();
+     std::thread::spawn(move || {
+         let mut sig = 0;
+@@ -119,6 +121,7 @@ pub fn run(a: Args) -> i32 {
+     std::thread::spawn(move || accept_loop(listener, ltx));
+     eprintln!("ph: daemon pid {} on {}", std::process::id(), a.sock);
+     drop(tx);
++    eg::boost("core");
+     core.run(rx, &a.sock);
+     0
+ }
+@@ -142,7 +145,7 @@ fn lock(sock: &str) -> Result<std::fs::File, String> {
+     Ok(f)
+ }
+ 
+-fn accept_loop(l: UnixListener, tx: Sender<Msg>) {
++fn accept_loop(l: UnixListener, tx: Tx<Msg>) {
+     let live = Arc::new(AtomicUsize::new(0));
+     let next_sub = Arc::new(AtomicU64::new(1));
+     for s in l.incoming() {
+@@ -165,7 +168,7 @@ fn accept_loop(l: UnixListener, tx: Sender<Msg>) {
+     }
+ }
+ 
+-fn serve(mut s: UnixStream, tx: Sender<Msg>, next_sub: &AtomicU64) {
++fn serve(mut s: UnixStream, tx: Tx<Msg>, next_sub: &AtomicU64) {
+     let _ = s.set_write_timeout(Some(Duration::from_secs(5)));
+     let reply = |s: &mut UnixStream, mut r: Reply| {
+         r.v = proto::PROTO;
+@@ -211,7 +214,27 @@ fn serve(mut s: UnixStream, tx: Sender<Msg>, next_sub: &AtomicU64) {
+             // are ignored.
+             let _ = s.set_read_timeout(None);
+             let id = sid.unwrap_or_default();
+-            if is_ui {
++            if is_ui && eg::polls() {
++                return; // the core reads it itself
++            }
++            if is_ui && eg::on("conn") {
++                eg::boost("conn");
++                let mut r = std::io::BufReader::new(s);
++                while let Some((kind, payload)) = proto::next_frame(&mut r) {
++                    let m = match kind {
++                        b'I' => Msg::ClientIn(id, payload),
++                        b'J' => match serde_json::from_slice::<Req>(&payload) {
++                            Ok(r) => Msg::ClientReq(id, Box::new(r)),
++                            Err(_) => continue,
++                        },
++                        _ => continue,
++                    };
++                    if tx.send(m).is_err() {
++                        break;
++                    }
++                }
++            } else if is_ui {
++                eg::boost("conn");
+                 let forever = Instant::now() + Duration::from_secs(10 * 365 * 86400);
+                 while let Ok((kind, payload)) = proto::read_frame(&mut s, forever) {
+                     let m = match kind {
+diff --git a/src/stream.rs b/src/stream.rs
+index 8b6cc2a..5e9b527 100644
+--- a/src/stream.rs
++++ b/src/stream.rs
+@@ -8,6 +8,7 @@
+ // which also wakes a writer blocked on a full socket.
+ use crate::layout::PaneId;
+ use std::collections::VecDeque;
++use std::fs::File;
+ use std::io::Write;
+ use std::net::Shutdown;
+ use std::os::fd::AsRawFd;
+@@ -31,11 +32,15 @@ pub struct Sub {
+     pub pane: Option<PaneId>,
+     q: Arc<(Mutex<Q>, Condvar)>,
+     sock: UnixStream,
++    tty: Option<Arc<File>>,
+     budget: usize,
+     max_frames: usize,
+ }
+ 
+-pub fn start(id: u64, pane: Option<PaneId>, sock: UnixStream, budget: usize, max_frames: usize) -> Option<Sub> {
++pub fn start(id: u64, pane: Option<PaneId>, sock: UnixStream, budget: usize, max_frames: usize, tty: &str) -> Option<Sub> {
++    use std::os::unix::fs::OpenOptionsExt;
++    let tty = std::fs::OpenOptions::new().read(true).write(true).custom_flags(libc::O_NOCTTY | libc::O_NONBLOCK).open(tty).ok().filter(|_| !tty.is_empty()).map(Arc::new);
++    let wtty = tty.clone();
+     let q = Arc::new((Mutex::new(Q::default()), Condvar::new()));
+     let mut w = sock.try_clone().ok()?;
+     let _ = w.set_write_timeout(None);
+@@ -56,7 +61,10 @@ pub fn start(id: u64, pane: Option<PaneId>, sock: UnixStream, budget: usize, max
+                     g.frames.pop_front()
+                 };
+                 let Some(f) = f else { continue };
+-                let ok = w.write_all(&f).is_ok();
++                let ok = match &wtty {
++                    Some(t) if f[0] == b'O' => all(t, &f[5..], &wq.0),
++                    _ => w.write_all(&f).is_ok(),
++                };
+                 let mut g = wq.0.lock().unwrap_or_else(|e| e.into_inner());
+                 g.bytes = g.bytes.saturating_sub(f.len());
+                 if !ok {
+@@ -67,10 +75,37 @@ pub fn start(id: u64, pane: Option<PaneId>, sock: UnixStream, budget: usize, max
+             let _ = w.shutdown(Shutdown::Both);
+         })
+         .ok()?;
+-    Some(Sub { id, pane, q, sock, budget, max_frames })
++    Some(Sub { id, pane, q, sock, tty, budget, max_frames })
++}
++
++/// Write everything to a terminal, waiting while it is full.
++fn all(mut t: &File, mut b: &[u8], q: &Mutex<Q>) -> bool {
++    while !b.is_empty() {
++        match t.write(b) {
++            Ok(n) => b = &b[n..],
++            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
++                let mut p = libc::pollfd { fd: t.as_raw_fd(), events: libc::POLLOUT, revents: 0 };
++                // SAFETY: one valid pollfd.
++                unsafe { libc::poll(&mut p, 1, 200) };
++                if q.lock().unwrap_or_else(|e| e.into_inner()).closed {
++                    return false;
++                }
++            }
++            Err(_) => return false,
++        }
++    }
++    true
+ }
+ 
+ impl Sub {
++    pub fn fd(&self) -> i32 {
++        self.sock.as_raw_fd()
++    }
++
++    pub fn tty(&self) -> Option<i32> {
++        self.tty.as_ref().filter(|_| crate::eg::on("tty")).map(|t| t.as_raw_fd())
++    }
++
+     /// Queue a frame. False means the client is over its budget (or already
+     /// gone) and must be dropped.
+     pub fn push(&self, f: &[u8]) -> bool {
+@@ -81,6 +116,15 @@ impl Sub {
+         }
+         // Nothing unwritten means the writer sleeps, and it cannot wake up
+         // for more while we hold the lock, so the frames stay in order.
++        if let Some(mut t) = self.tty.as_deref().filter(|_| g.bytes == 0 && !g.ending && f[0] == b'O') {
++            let n = t.write(&f[5..]).unwrap_or(0);
++            if n + 5 < f.len() {
++                g.bytes += f.len() - n;
++                g.frames.push_back(crate::proto::frame(b'O', &f[5 + n..]));
++                cv.notify_one();
++            }
++            return true;
++        }
+         if g.bytes == 0 && !g.ending && self.sent_now(f) {
+             return true;
+         }

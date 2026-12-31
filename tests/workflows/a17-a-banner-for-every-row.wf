@@ -1,0 +1,76 @@
+# A row that enters the list has one notification, whichever way it came, also in the tab in front of him, and nothing else has
+# one. What the phantom holds has none until it is a row; what it puts there itself has one, and not again when it is said in
+# other words. A row that he made unread himself has none.
+ref: the owner, 27 December 2026: "any notifications that i get should get banners. no choosing of one vs other. etc.", and the phantom's answer that the tab in front has one too
+size 140 40
+write load 5
+newtab S /bin/sh
+newtab A fake:claude agent --session-id s-a
+split A h B fake:claude agent --session-id s-b
+phrun L set "phantom=ph new -n phantom --no-focus -- claude --session-id phantom-1"
+phrun N set mode=on wait=1
+term T 140 40
+phrun L set sidebar=on
+phrun K phantom
+expect@10 phantom.state=idle
+focus A
+write ph.sh "clear; $PH_FAKE as phantom $PH_BIN waiting \"$@\"; echo \"$1 code $?\""
+write cue.sh "to=$1; shift; PH_PANE=S $PH_BIN send $to \"$*\" --enter"
+# 1. A dialog in the tab in front, in the pane beside his and in his own.
+say S sh cue.sh B ask
+expect@5 B.state=blocked
+advance 2000
+expect@5 looking=true focus=A banners.lines=1 banners.last~="post	B	B	" banners.last~="asks for permission: edit main.go"
+say S sh cue.sh A ask
+expect@5 A.state=blocked
+advance 2000
+expect@5 banners.lines=2 banners.last~="post	A	A	"
+say A y
+say B y
+advance 6000
+expect@5 banners.lines=4 banners~="clear	A" banners~="clear	B"
+# 2. Held for the phantom: none, and none for what has finished.
+say S sh cue.sh B finish
+say S sh cue.sh A "needs 4 downloads"
+expect@5 A.kind=needs B.state=done
+advance 60000
+expect T.row.8~="Nothing waits for you." banners.lines=4
+# After 10 minutes it is a row.
+advance 601000
+expect@5 T.row.7~="NEEDS YOU                    1"
+advance 2000
+expect@5 banners.lines=5 banners.last~="post	A	A	" banners.last~="	4 downloads	"
+advance 60000
+expect banners.lines=5
+# 3. A row of the phantom, in other words, read, and unread again by his hand.
+say S sh ph.sh --add B "Round 2 now?"
+expect@5 S.text~="add code 0"
+advance 2000
+expect@5 banners.lines=6 banners.last~="post	B	B	" banners.last~="	Round 2 now?	"
+phrun W waiting --json
+write change.sh "n=$($PH_BIN waiting --json | jq '.[] | select(.message == \"Round 2 now?\") | .n'); sh ph.sh --change $n 'Round 2 after the bench?'"
+say S sh change.sh
+expect@5 S.text~="change code 0" T.screen~="Round 2 after the"
+advance 6000
+expect banners.lines=6
+termkeys T C-a m X
+expect T.row.8~="Nothing waits for you."
+advance 6000
+expect@5 banners.lines=8 banners~="clear	B"
+termkeys T C-j k D Escape
+expect T.row.7~="NEEDS YOU                    1"
+advance 6000
+expect banners.lines=8
+# What it holds back has none.
+say S sh cue.sh B "needs a colour"
+expect@5 B.kind=needs
+say S sh ph.sh --drop B "he said blue"
+expect@5 S.text~="drop code 0"
+advance 700000
+expect banners.lines=8
+# 4. The Mac.
+# 27 December 2026: the load is told of above 200, and no longer above 100. The owner: "100 sounds like not that many".
+write load 213
+advance 61000
+advance 2000
+expect@5 banners.lines=9 banners.last~="post	+mac	+mac	" unhandled=0

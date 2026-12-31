@@ -1,0 +1,77 @@
+# A temporary pane says so everywhere: on its border, in ph ls, in ph find and ph
+# show, in the finder. It comes back after a crash as any agent does, and is
+# still temporary. What he resumes himself in its shell is not.
+# Rewritten on 26 December 2026: the list of all panes left the sidebar and is in the overview only (C-a w), so what is said here of it is checked there. The owner that day,
+# of the sidebar as the list of what waits: "ok", and "projets view is completly uselessso we can probably drop that".
+ref: own
+term T 160 40
+expect clients=1 tabs=1
+phrun A quick --right "why is the basket slow id=tmp-1"
+expect@5 A.code=0 A.out=p2 tab.1.panes=p1,p2 focus=p2 p2.session=tmp-1 p2.shown=working p2.temporary~="-why-is-the-basket-slow-id"
+expect T.row.1~="claude · temporary · why-is-the-basket-slow-id"
+phrun L ls
+expect L.out~="slow-id  temporary"
+phrun J ls --json
+expect J.out~="\"temporary\":true" J.out~="\"temporary\":false"
+phrun F find basket
+expect F.out~="[p2 working] [temporary] why is the basket slow"
+phrun G find --temporary
+expect G.out~="tmp-1"
+phrun H find temporary --sessions
+expect H.out~="tmp-1"
+phrun P find --projects
+expect P.out!~="/tmp/20"
+phrun S show tmp-1
+expect S.out~="discarded when its pane closes, unless you move it: ph keep tmp-1"
+# Its turn ends first: a session that is cut in one is told by ph to go on, and that line would be typed into the one with quit below.
+say p2 finish
+expect p2.state=done
+crash
+expect@5 p2.session=tmp-1 p2.text~="resumed tmp-1" p2.temporary~="-why-is-the-basket-slow-id"
+restart
+expect@5 p2.session=tmp-1 p2.text~="resumed tmp-1" p2.temporary~="-why-is-the-basket-slow-id"
+term U 160 40
+expect U.row.1~="temporary"
+# Another session that he goes on with in its shell is his, and stays his.
+say p2 quit
+expect p2.text~="bye"
+say p2 claude --session-id other-1
+expect@5 p2.session=other-1
+say p2 quit
+expect p2.text~="bye"
+say p2 claude --resume other-1
+expect@5 p2.session=other-1
+newtab S /bin/sh
+# In brackets, or sh can say something between the two (n05).
+say S clear; (grep -c other-1 sessions.json; grep -c tmp-1 sessions.json)
+expect S.text~="0\n1\n"
+# In a project it is not temporary: it has no folder of its own to go with it.
+say S mkdir -p shop/.git; echo ma''de
+expect S.text~="made"
+phrun B quick --agent codex -c nowhere "count id=tmp-2"
+expect B.code=1 B.err~="no such folder: nowhere"
+phrun B quick --agent codex -c shop "count id=tmp-2"
+expect@5 B.out=p4 p4.session~="tmp-200000" p4.cwd~="/shop" p4.temporary= focus=p4
+phrun B quick --agent codex "count id=tmp-3"
+expect@5 B.out=p5 p5.session~="tmp-300000" p5.temporary~="-count-id-tmp-3"
+phrun Q find --temporary --agent codex
+expect Q.out~="tmp-3" Q.out!~="tmp-2"
+phrun R quick
+expect R.code=1 R.err~="no prompt"
+# The overview and the sidebar say it too, and typing the word leaves only those.
+phrun N rename-tab 1 basket
+termkeys U C-a w
+termkeys U / t e m p o r a r y
+expect U.screen~="✻ basket · temporary" U.screen~="⬢ count-id-tmp-3 · temporary" U.screen!~="⬢ shop"
+# The quick prompt takes its place.
+termkeys U C-a Space
+expect@5 U.screen~="quick prompt" U.screen!~="✻ basket"
+termkeys U C-a Space
+expect popup=
+termkeys U C-a w
+# It has them under one heading with all else that is in no project, or by tab,
+# and in both each says it. The owner, 2026-12-25: "maybe this is just a temp grouping",
+# and "let's call it Misc instead, and make it clear that it's temporary or such".
+expect U.screen~="│ misc · temporary, loose " U.screen~="✻ basket · temporary · tab 1" U.screen~="⬢ count-id-tmp-3 · tempo"
+phrun W set group=tabs
+expect U.screen~="✻ basket · temporary" U.screen~="⬢ count-id-tmp-3"

@@ -1,0 +1,9 @@
+0	init	120 40
+3135	cp	after-text
+5276	cp	after-git
+5276	cp	before-resize-80x24
+5276	resize	80 24
+5428	cp	small
+5428	cp	before-resize-120x40
+5428	resize	120 40
+5732	cp	end

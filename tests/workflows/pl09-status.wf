@@ -1,0 +1,22 @@
+# A connected program can say something on the status line, 60 characters at most. What ph says there goes before it for
+# as long as it does, what does not fit is left out whole, and it goes with the program. They stand in the order of their names, not in the
+# order in which they happened to connect: here `other` is first.
+ref: own
+term T 100 30
+newtab G /bin/sh -c "stty -echo; exec $PH_BIN feed other"
+expect@10 feeds~="other"
+newtab F /bin/sh -c "stty -echo; exec $PH_BIN feed branch"
+expect@10 feeds~="branch"
+type F "{\"op\":\"status\",\"text\":\"main\"}\r"
+expect T.row.29~=" branch main"
+type G "{\"op\":\"status\",\"text\":\"red 6789012345678901234567890123456789012345678901234567890 and more\"}\r"
+expect T.row.29~=" branch main" T.row.29~="other red 67" T.row.29!~="and"
+type F "{\"op\":\"status\",\"text\":\"a branch with a name that takes much\"}\r"
+expect T.row.29~="takes much" T.row.29!~="other"
+phrun GO focus --waiting
+expect T.row.29~="no pane is waiting for you" T.row.29!~="branch"
+expect@5 T.row.29~=" branch a"
+type F "{\"op\":\"status\",\"text\":\"\"}\r"
+expect T.row.29!~="branch" T.row.29~="other red"
+kill G
+expect T.row.29!~="other"

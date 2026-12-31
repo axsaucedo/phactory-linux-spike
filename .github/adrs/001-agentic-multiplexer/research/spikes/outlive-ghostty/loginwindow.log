@@ -1,0 +1,14 @@
+# Our test Ghostty, told to quit at 16:10:39.6
+2026-12-24 16:10:39.682 Db loginwindow[497:deb9cf] [com.apple.launchservices:quitsupport] launchJobCheck: app=0x0-0x550550 "Ghostty" (34179) job ph-out-bootstrap agent not managed by BTM so is not allowed.
+2026-12-24 16:10:39.682 Db loginwindow[497:deb9cf] [com.apple.launchservices:quitsupport] launchJobCheck: app=0x0-0x550550 "Ghostty" (34179) job ph-out-submit not allowed, submitted.
+2026-12-24 16:10:39.686 Db loginwindow[497:deb9cf] [com.apple.launchservices:quitsupport] askBTM: app=0x0-0x550550 "Ghostty" asking BTM if <private> process is allowed to run in the background; register=NO promptType=2.
+2026-12-24 16:10:39.746 I  loginwindow[497:deb9cf] [com.apple.launchservices:quitsupport] askBTM: app=0x0-0x550550 "Ghostty" BTM said this application is not allowed to run background processes.
+2026-12-24 16:10:39.746 I  loginwindow[497:deb9cf] [com.apple.launchservices:quitsupport] applicationDeath: app=0x0-0x550550 "Ghostty" was foreground, and still has subordinate processes, and is not allowed by BTM so scheduling its subordinates' termination.
+2026-12-24 16:10:40.810 I  loginwindow[497:deb9cf] [com.apple.launchservices:quitsupport] applicationDeath: app=0x0-0x550550 "Ghostty" was foreground, and still had subordinate processes, and is not allowed by BTM so terminating its subordinates.
+2026-12-24 16:10:40.815 Db loginwindow[497:deb9cf] [com.apple.launchservices:quitsupport] launchJobCheck: app=0x0-0x550550 "Ghostty" (34179) job ph-out-bootstrap agent not managed by BTM so is not allowed.
+2026-12-24 16:10:40.816 Db loginwindow[497:deb9cf] [com.apple.launchservices:quitsupport] launchJobCheck: app=0x0-0x550550 "Ghostty" (34179) job ph-out-submit not allowed, submitted.
+2026-12-24 16:10:40.816 I  loginwindow[497:deb9cf] [com.apple.launchservices:quitsupport] _LSForceQuitApplication: Unloading one-shot jobs for application 0x0-0x550550 "Ghostty" (34179), jobs=[, <OSLaunchdJob | handle=DC06FB96-7351-4E91-BE59-5CE85BE56127>, <OSLaunchdJob | handle=92143C80-123E-446A-9
+2026-12-24 16:10:40.819 Db loginwindow[497:deb9cf] [com.apple.launchservices:quitsupport] _LSForceQuitApplication: asn=0x0-0x550550 "Ghostty" (34179) killing coalition pid 34258 
+2026-12-24 16:10:40.820 Db loginwindow[497:deb9cf] [com.apple.launchservices:quitsupport] _LSForceQuitApplication: asn=0x0-0x550550 "Ghostty" (34179) killing coalition pid 34263 
+2026-12-24 16:10:40.834 Db loginwindow[497:deb9cf] [com.apple.launchservices:quitsupport] _LSForceQuitApplication: asn=0x0-0x550550 "Ghostty" (34179) killing coalition pid 34271 
+2026-12-24 16:10:40.834 Db loginwindow[497:deb9cf] [com.apple.launchservices:quitsupport] _LSForceQuitApplication: asn=0x0-0x550550 "Ghostty" (34179) killing coalition pid 34272 

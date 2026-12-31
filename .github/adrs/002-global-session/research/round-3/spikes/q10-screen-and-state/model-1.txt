@@ -1,0 +1,20 @@
+$ ./ph ls --json
+$ ./ph move-pane shop-old 2
+$ ./ph layout 2 tiled
+$ ./ph move-pane search-bench 2
+$ ./ph layout 2 tiled
+$ ./ph move-pane search-idea 2
+$ ./ph layout 2 tiled
+$ ./ph move-pane docs-links 2
+$ ./ph layout 2 tiled
+$ ./ph move-pane docs-pics 2
+$ ./ph layout 2 tiled
+$ ./ph move-pane infra-dns 2
+$ ./ph layout 2 tiled
+$ ./ph move-pane infra-cost 2
+$ ./ph layout 2 tiled
+$ ./ph rename-tab 2 background
+$ ./ph ls --json
+$ ./ph move-tab 2 5
+$ ./ph ls --json
+You now have one tab each for shop, search, docs and infra, plus `background` at the end with the other 8 sessions in a grid, and your front pane is unchanged. Waiting for you: `search-main` wants permission to edit `main.go`, and `docs-main` has 3 decisions in `plan.md`.

@@ -1,0 +1,3 @@
+17:29:16 wake1 one session, sonnet
+17:33:29 own1 one session, sonnet
+17:48 4 runs of one word each, sonnet, to count the tokens of the old skill, the new one, the rules and nothing

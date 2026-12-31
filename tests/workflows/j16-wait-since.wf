@@ -1,0 +1,29 @@
+# Nothing is lost between two waits: each answer has a number, and --since with it returns
+# at once with what has happened after it. A number from before a restart of ph is told as
+# such, since the events are not kept over one.
+ref: own
+size 120 40
+newtab L /bin/sh
+newtab A fake agent
+newtab B fake agent
+expect A.state=idle B.state=idle
+say A work
+say B work
+expect A.state=working B.state=working
+write w.sh "$PH_BIN wait --any --json > one; echo first; read x; $PH_BIN wait --any --json --since $(jq .since one) > two; jq -r '.events[] | \"two: \\(.pane) \\(.why)\"' two; $PH_BIN wait --any --timeout 0.3 --since $(jq .since two); echo code=$?; read x; $PH_BIN wait --any --since $(jq .since two)"
+say L sh w.sh
+expect waits>=1
+say A ask
+expect L.text~="first"
+say A y
+say A finish
+say B fail
+expect A.state=done B.state=error
+say L go
+# Both at once, in their order, and after that nothing more.
+expect L.text~="two: A done\ntwo: B failed" L.text~="code=1"
+phrun R wait --any --since 5 --timeout 5
+expect R.code=0 R.out~="unknown: ph was restarted since that number, or too much has happened: look at ph ls"
+# Nor does it know one that is still to come: a wait with it would sit through all that happens before.
+phrun R wait --any --since 9999999999999 --timeout 5
+expect R.code=0 R.out~="unknown: ph was restarted since that number, or too much has happened: look at ph ls"

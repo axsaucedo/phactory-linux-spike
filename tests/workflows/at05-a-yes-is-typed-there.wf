@@ -1,0 +1,68 @@
+# A yes on a card of the Phactory Floor goes into the pane of the session as the host user's own line, with the words that the
+# card showed and a sentence that says how it was given. Only the Floor's own process can do that, right after a key there.
+# Nothing is typed into a half written line or a question, and then nothing is lost: the Floor hears why and keeps the answer.
+# The Floor is a stand-in here (phfake floor).
+ref: the host user, 28 December 2026: a yes on the card presses what is needed
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent
+write floor.sh "exec $PH_FAKE floor"
+write steal.sh "q='{\"op\":\"enter\",\"pane\":\"A\",\"name\":\"j7w\",\"text\":\"yes\",\"data\":\"eWVz\"}'; $PH_BIN do $PH_SOCK \"$q\"; $PH_FAKE as A $PH_BIN do $PH_SOCK \"$q\"; $PH_FAKE as phantom $PH_BIN do $PH_SOCK \"$q\"; PH_PANE=p4 $PH_BIN do $PH_SOCK \"$q\"; echo stolen-$((1+1))"
+term T 200 45 +shader
+expect clients=1 A.state=idle
+phrun P set "panel=exec sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+type p4 "enter-ready\r"
+expect@5 p4.text~="enter-ready: \"\""
+say A needs may I push?
+expect@5 A.kind=needs
+# It is their line, once, and what the session needed them for is over.
+type p4 "enter A j7w yes yes, push new work to the public repositories\r"
+expect@10 p4.text~="entered: taken" A.state=working A.text~="yes, push new work to the public repositories" A.text~="(Given by the host user with their own key on card j7w of the Phactory Floor.)" A.text!~="not typed by"
+write need.sh "$PH_BIN ls --json | jq -r '.[] | select(.pane == \"'$1'\") | .state + \" kind=\" + (.kind // \"\") + \".\"'; echo looked-$((1+1))"
+say S clear; sh need.sh A
+expect@5 S.text~="working kind=." S.text~="looked-2"
+expect mandate-ledger.md.lines=1 mandate-ledger.md.last~="A, yes on card j7w of the Phactory Floor (\"New work\"), by keys from a terminal window, typed there: \"yes, push new work to the public repositories\""
+# While it works it has the next one when this turn ends. A card of the session itself has no signs.
+type p4 "enter A A no no, not today\r"
+expect@10 p4.text~="entered: queued"
+say A finish
+expect@5 A.text~="no, not today" A.text~="on the card of this session of the Phactory Floor"
+say A finish
+expect@5 A.state=done
+# No session, not the phantom, and no program that the Floor starts.
+say S clear; sh steal.sh
+expect@10 S.text~="only the program of the Phactory Floor itself answers a question; nothing was answered" S.text!~="\"ok\":true" S.text~="stolen-2"
+# What would be a command of the agent, or cannot be shown, is no answer.
+type p4 "enter A j7w yes !rm -rf x\r"
+expect@5 p4.text~="begins with / ! # or &"
+type p4 "enter nobody j7w yes yes\r"
+expect@5 p4.text~="no such pane nobody"
+expect mandate-ledger.md.lines=2 A.text!~="rm -rf"
+# Their half written line stays to the letter, and the answer goes in once it is sent.
+type A "half a li"
+type p4 "enter A j7w yes yes, go on\r"
+expect@5 p4.text~="may have a line there that they have not sent" A.text!~="yes, go on" mandate-ledger.md.lines=2
+type A "ne\r"
+expect@5 A.text~="said: half a line"
+advance 11000
+type p4 "enter A j7w yes yes, go on\r"
+expect@10 A.state=working A.text~="yes, go on (Given by the host user" mandate-ledger.md.lines=3
+# A question on its screen is not answered by words.
+say A finish
+say A ask
+expect@5 A.state=blocked
+type p4 "enter A j7w yes yes\r"
+expect@5 p4.text~="it asks something" mandate-ledger.md.lines=3
+# A session that has ended waits for nobody.
+newtab B /bin/sh
+say B claude --session-id two-2
+expect@5 B.state=idle
+say B needs a yes
+expect@5 B.kind=needs
+say B quit
+expect@5 B.text~="bye" B.kind=
+say S clear; sh need.sh B
+expect@5 S.text~="kind=." S.text~="looked-2"

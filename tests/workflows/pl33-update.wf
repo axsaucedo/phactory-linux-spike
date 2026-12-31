@@ -1,0 +1,64 @@
+# ph plugins update says of each plugin that was added whether there is a newer one, and with a name it shows what changed: what
+# it runs that it did not, and the lines. y takes it, and the feed is the new one at once. Files that were changed on this
+# Mac are shown against the new ones, and kept beside the plugin's data.
+ref: the owner, 2026-12-27, on adding, updating, removing and the list: "seems good"
+term T 130 50
+newtab S /bin/sh
+write commit "git add -A && git -c user.name=a -c user.email=a@b commit -qm x"
+write make.sh "git init -q net && cd net && printf 'about = counts\nrun = ./run\n' > plugin.conf && printf '#!/bin/sh\necho one\n' > run && echo old > old && chmod +x run && sh ../commit && echo ma''de"
+say S /bin/sh make.sh
+expect S.text~="made"
+phrun U plugins update
+expect U.code=0 U.out="no plugin was added from anywhere"
+phrun A plugins add net
+expect T.screen~="add it"
+termkeys T y
+expect T.screen~="net is there"
+termkeys T Enter
+phrun U plugins update
+expect U.code=0 U.out="net: nothing new"
+phrun U plugins update net
+expect U.out="net: nothing new" popup=
+write next.sh "cd net && printf 'about = counts\nrun = ./run\nfeed = ./feed\n' > plugin.conf && printf '#!/bin/sh\necho two\n' > run && printf '#!/bin/sh\n{ echo \"{\\\\\"op\\\\\":\\\\\"entry\\\\\",\\\\\"text\\\\\":\\\\\"new one\\\\\"}\"; exec sleep 1000; } | $PH_BIN feed net > /dev/null\n' > feed && chmod +x feed && rm old && sh ../commit && echo chan''ged"
+say S clear; sh next.sh
+expect S.text~="changed"
+phrun U plugins update
+expect U.out="net: it differs from yours; ph plugins update net shows how"
+phrun U plugins update net
+expect U.code=0 T.screen~="all the time, from the start of ph (this is new)" T.screen~="-echo one" T.screen~="+echo two" T.screen~="old (gone)" T.screen~="feed (new)" T.screen~="leave it as it is"
+termkeys T d
+expect T.screen~="+feed = ./feed" T.screen!~="leave it as it is"
+termkeys T q
+expect T.screen~="leave it as it is"
+termkeys T Escape
+expect popup=
+phrun N net
+expect N.out="one"
+phrun U plugins update net
+expect T.screen~="take it"
+termkeys T y
+expect T.screen~="net is there."
+termkeys T Enter
+phrun N net
+expect N.out="two"
+# Its new feed is there a moment after the update has said so.
+say S clear; until $PH_BIN plugins | grep -q 'entry: new one'; do sleep 0.1; done; echo it sa''ys
+expect@5 S.text~="it says"
+phrun P plugins
+expect P.out~="entry: new one"
+# Changed on this Mac: shown, put right, and what was changed is kept.
+say S clear; echo 'echo mine' >> plugins/net/run; echo do''ne
+expect S.text~="done"
+phrun U plugins update
+expect U.out="net: it differs from yours; ph plugins update net shows how"
+phrun U plugins update net
+expect T.screen~="Changed on this Mac after your yes, so it is off: run" T.screen~="-echo mine" T.screen~="take it"
+termkeys T y
+expect T.screen~="Its files had been changed on this Mac, and are kept in "
+termkeys T Enter
+phrun N net
+expect N.out="two"
+say S clear; cat plugins-data/net/changed-*/run
+expect S.text~="echo mine"
+phrun U plugins update mine
+expect U.code=1 U.err~="mine was not added from anywhere"

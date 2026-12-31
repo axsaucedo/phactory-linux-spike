@@ -1,0 +1,31 @@
+# A move is drawn at full pace from its first frame, also when everything rested the instant before: the light flies to
+# the next pane and to the next tab, and a key comes back at once. The owner, 2026-12-25, of lights that rest: "my main
+# concern is actually the c-lkjh which is the one that moves the selected pane, as well as the tab change which is the
+# noticeable bit. if this is managed then ok". The times are wide, for a busy machine: pace.py in the design record's
+# spikes/fewer-pictures measures them (1.7 ms to the first picture and 205 to the last, awake and resting alike).
+ref: own
+write power mains
+write now "2026-12-26 09:00"
+term G 120 30 +shader
+expect clients=1 tabs=1 G.fx=on
+newtab S fake sh
+tab 1
+split p1 h W fake agent
+say W work
+termkeys G C-h
+expect focus=p1 G.fx.level=255
+write now "2026-12-26 09:01"
+advance 1500
+expect@6 G.fx.level=0 G.quiet>=600
+termkeys G C-l
+expect focus=W G.fx.active=2 G.since.first<=250 G.since.over>=150 G.since.over<=600 G.fx.since.ticks>=14
+write now "2026-12-26 09:02"
+advance 1500
+expect@6 G.fx.level=0 G.quiet>=600
+termkeys G M-2
+expect active=2 G.fx.front=2 G.since.first<=250 G.since.over>=150 G.since.over<=600 G.fx.since.ticks>=14
+write now "2026-12-26 09:03"
+advance 1500
+expect@6 G.fx.level=0 G.quiet>=600
+termkeys G z
+expect S.text~="z" G.since.first<=250 G.fx.since.typed=1

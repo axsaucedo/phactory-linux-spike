@@ -1,0 +1,28 @@
+# The ph commands used the way an agent would: list panes as JSON, start a
+# pane, type into it, wait for its agent's state (an event, not a timer),
+# read what it shows, and get clear errors.
+ref: own
+term T 100 30
+expect clients=1 tabs=1
+phrun L ls --json
+expect L.code=0 L.out~="\"pane\":\"p1\"" L.out~="\"state\":\"none\"" L.out~="\"focused\":true"
+phrun N new -n W fake agent
+expect N.code=0 N.out=W tabs=2 W.state=idle
+phrun S send W work --enter
+expect W.state=working
+phbg WT wait W --state done,error --timeout 10
+expect WT.code=
+phrun S2 send W finish --enter
+expect W.state=done WT.code=0 WT.out=done
+phrun R read W
+expect R.code=0 R.out~="all done" R.out!~="\x1b"
+phrun J ls --json
+expect J.out~="\"pane\":\"W\"" J.out~="\"program\":\"phfake\"" J.out~="\"tab\":2"
+phrun P ls
+expect P.out~="W" P.out~="phfake"
+phrun X wait W --state blocked --timeout 0.3
+expect X.code=1 X.err~="timed out"
+phrun Q read nope
+expect Q.code=1 Q.err~="no such pane"
+phrun H help
+expect H.code=0 H.out~="φactory (ph): " H.out~="ph wait <pane>"

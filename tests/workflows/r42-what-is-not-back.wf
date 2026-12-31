@@ -1,0 +1,87 @@
+# After a start ph looks whether all that stood there is back, and says what is not. Without that somebody
+# found hours later that a session or the Floor had been gone since a restart. If all is back that is one line in the log, and
+# nobody is woken. A plugin has its second start after a minute, so ph looks after 75 seconds, and once more
+# a minute later if one is slow to come back (r45).
+ref: a restart is followed by a look that every session, the Floor, the plugins and the window are back
+write phantom/.transcript "/an-older-talk"
+size 200 45
+newtab S /bin/sh
+newtab A fake:claude agent --session-id s-a
+newtab C /bin/sh
+newtab D fake:claude agent --session-id s-d
+newtab E /bin/sh
+newtab G /bin/sh
+newtab H fake:claude agent --session-id s-h
+say E claude --session-id s-e
+say G claude --session-id s-g
+expect@10 D.state=idle E.state=idle G.state=idle H.state=idle
+# This one ends before the restart, and nobody misses it.
+say G quit
+expect@10 G.state=none
+say S mkdir -p plugins/falls; echo ma''de
+expect S.text~="made"
+write plugins/falls/plugin.conf "feed = ./go"
+write plugins/falls/go "#!/bin/sh\n[ -e $PH_DIR/broken ] && exit 3\n{ echo '{\"op\":\"entry\",\"text\":\"here\"}'; sleep 1000; } | $PH_BIN feed falls > /dev/null\n"
+write looked.sh "until [ $(grep -c '\"op\":\"back\"' ph.log) -ge $1 ]; do sleep 0.1; done; echo looked-$1"
+# Until ph says of so many feeds that they ended with 3, and of so many that they start once more.
+write falls.sh "until $PH_BIN plugins > seen; [ $(grep -c 'feed: ended with 3' seen)-$(grep -c 'once more' seen) = $1 ]; do sleep 0.1; done; echo falls $1"
+write floor.sh "[ -e $PH_DIR/broken ] && exit 4; exec $PH_FAKE floor"
+say S chmod +x plugins/falls/go; echo re''ady
+expect S.text~="ready" A.state=idle
+phrun R plugins restart falls
+term T 200 45 +shader
+expect clients=1
+phrun P set "panel=sh $PH_DIR/floor.sh"
+termkeys T C-a g
+expect@15 focus=phantom T.screen~="FLOOR"
+# All comes back. What somebody closes or ends after that is not missed.
+restart
+term U 200 45 +shader
+expect@20 A.state=idle U.screen~="FLOOR" phantom.text~="ready"
+expect D.state=idle E.state=idle H.state=idle feeds~="falls"
+phrun X close D
+say E quit
+expect@10 E.state=none
+kill H
+advance 76000
+say S sh looked.sh 1
+expect S.text~="looked-1"
+readlog
+expect log~="\"missing\":[],\"op\":\"back\""
+# A session whose conversation is gone, a plugin and a Floor that end at once.
+say C claude --session-id lost-c
+expect@10 C.state=idle
+write broken ""
+restart
+term V 200 45 +shader
+expect@20 A.state=idle C.text~="No conversation found" phantom.text~="ready"
+# The line waits in the terminal until claude has ended and the shell reads again.
+say C echo shell-$((1+1))
+expect C.text~="shell-2" V.screen~="it ended 3 times in a minute, the last time with 4"
+say S clear; sh falls.sh 1-1
+expect S.text~="falls 1-1"
+advance 61000
+say S clear; sh falls.sh 1-0
+expect S.text~="falls 1-0"
+advance 15000
+advance 61000
+say S clear; sh looked.sh 2
+expect S.text~="looked-2"
+readlog
+expect log~="the session C: its agent is not there" log~="the Floor: its program ended with 4" log~="the plugin falls: its feed ended with 3" log!~="session A" log!~="the window"
+say S rm broken; echo mend-$((1+1))
+expect S.text~="mend-2"
+# A window that passes for a plain terminal, where one with pictures was before. Those from before come back too, but their terminal in this test
+# does not say a second time what it is, so ph does not count them as windows yet.
+restart
+expect@20 A.state=idle phantom.text~="ready"
+say C echo shell-$((1+1))
+expect C.text~="shell-2" feeds~="falls"
+term W 200 45
+expect W.screen~="phantom"
+advance 76000
+advance 61000
+say S clear; sh looked.sh 3
+expect S.text~="looked-3"
+readlog
+expect log~="the window: it showed pictures before and has not said yet that it does"
