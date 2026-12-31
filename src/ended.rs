@@ -9,10 +9,18 @@ const LOGINWINDOW: &str = "/System/Library/CoreServices/loginwindow.app/Contents
 /// What loginwindow posts goes on after this: the names are in its binary.
 const POSTS: &str = "com.apple.system.loginwindow.";
 
-// Linux has no such posts, so nobody logs out here.
+#[cfg(target_os = "macos")]
+unsafe extern "C" {
+    fn notify_register_check(name: *const c_char, token: *mut c_int) -> u32;
+    fn notify_check(token: c_int, check: *mut c_int) -> u32;
+}
+
+/// Linux has no such posts, so nobody logs out there.
+#[cfg(target_os = "linux")]
 unsafe fn notify_register_check(_: *const c_char, _: *mut c_int) -> u32 {
     1
 }
+#[cfg(target_os = "linux")]
 unsafe fn notify_check(_: c_int, _: *mut c_int) -> u32 {
     1
 }
@@ -78,7 +86,7 @@ pub fn wait(blocked: &libc::sigset_t, leaving: &Leaving) -> bool {
     loop {
         let from = FROM.swap(-1, Ordering::SeqCst);
         if from >= 0 {
-            let who = program(from);
+            let who = crate::proc::path(from); // empty if it is gone: then nobody knows who it was
             let app = !who.is_empty() && who == std::env::var("PH_LOGINWINDOW").unwrap_or(LOGINWINDOW.into());
             let leaves = leaving.now();
             eprintln!("ph: signal 15 from pid {from}, {}{}", if who.is_empty() { "which is gone" } else { &who }, if app && !leaves { "" } else if app { ": the Mac logs out, stopping" } else { ", stopping" });
@@ -87,13 +95,4 @@ pub fn wait(blocked: &libc::sigset_t, leaving: &Leaving) -> bool {
         // SAFETY: as above.
         unsafe { libc::sigsuspend(&but) };
     }
-}
-
-/// The file of a program that runs, also of another user. Empty if it is gone: then nobody knows who it was.
-fn program(pid: i32) -> String {
-    #[cfg(feature = "forks")]
-    if let Some(f) = crate::proc::forked(pid) {
-        return f.0;
-    }
-    std::fs::read_link(format!("/proc/{pid}/exe")).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default()
 }

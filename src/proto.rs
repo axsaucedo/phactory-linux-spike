@@ -31,6 +31,16 @@ pub fn frame(kind: u8, payload: &[u8]) -> Vec<u8> {
 }
 
 /// The process that connected at the other end, 0 if that cannot be told.
+#[cfg(target_os = "macos")]
+pub fn peer(s: &UnixStream) -> i32 {
+    let mut pid: libc::pid_t = 0;
+    let mut len = std::mem::size_of_val(&pid) as libc::socklen_t;
+    // SAFETY: LOCAL_PEERPID writes one pid_t.
+    unsafe { libc::getsockopt(s.as_raw_fd(), libc::SOL_LOCAL, libc::LOCAL_PEERPID, (&raw mut pid).cast(), &mut len) };
+    pid
+}
+
+#[cfg(target_os = "linux")]
 pub fn peer(s: &UnixStream) -> i32 {
     let mut c = libc::ucred { pid: 0, uid: u32::MAX, gid: 0 };
     let mut len = std::mem::size_of_val(&c) as libc::socklen_t;
@@ -41,6 +51,14 @@ pub fn peer(s: &UnixStream) -> i32 {
 
 /// The program at the other end belongs to the same user. The mode of the socket keeps others out already; this holds also where a
 /// folder or a mode was changed.
+#[cfg(target_os = "macos")]
+pub fn is_ours(s: &UnixStream) -> bool {
+    let (mut uid, mut gid) = (0, 0);
+    // SAFETY: getpeereid writes one uid and one gid, both ours.
+    unsafe { libc::getpeereid(s.as_raw_fd(), &mut uid, &mut gid) == 0 && uid == libc::geteuid() }
+}
+
+#[cfg(target_os = "linux")]
 pub fn is_ours(s: &UnixStream) -> bool {
     let mut c = libc::ucred { pid: 0, uid: u32::MAX, gid: 0 };
     let mut len = std::mem::size_of_val(&c) as libc::socklen_t;

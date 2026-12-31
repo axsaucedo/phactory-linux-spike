@@ -7,52 +7,39 @@ use std::os::fd::AsRawFd;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
+/// What each system is asked in its own way. The functions here say what they are for.
+#[cfg(target_os = "linux")]
+#[path = "proc/linux.rs"]
+mod os;
+#[cfg(target_os = "macos")]
+#[path = "proc/mac.rs"]
+mod os;
+
 /// Start time of a process in microseconds since the epoch, or None if it
 /// does not exist. Used to recognise our own orphans after a crash without
 /// trusting a pid that may have been reused.
 pub fn start_time(pid: i32) -> Option<u64> {
-    if pid <= 0 { None } else { since(pid) }
+    os::start_time(pid)
 }
 
-/// The fields of /proc/PID/stat after the name: [0] is the state, [1] the parent, [2] the group, [4] the terminal, [19] the start.
-fn stat(pid: i32) -> Option<Vec<String>> {
-    let s = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-    Some(s[s.rfind(')')? + 1..].split_whitespace().map(String::from).collect())
-}
-
-/// When a process started, in microseconds, to a hundredth of a second. None for a zombie, as on the Mac.
-fn since(pid: i32) -> Option<u64> {
-    let f = stat(pid).filter(|f| f[0] != "Z")?;
-    let s = std::fs::read_to_string("/proc/stat").ok()?;
-    let boot: u64 = s.lines().find_map(|l| l.strip_prefix("btime "))?.parse().ok()?;
-    Some(boot * 1_000_000 + f[19].parse::<u64>().ok()? * 10_000)
-}
-
-/// When a process began, for a comparison with the times of files. `start_time` is up to a second early here, since the kernel gives
-/// the start of the machine in whole seconds, but it's the same at each look, which this is not.
+/// The same for a comparison with the times of files.
 pub fn began(pid: i32) -> Option<std::time::SystemTime> {
-    let ticks: u64 = stat(pid).filter(|f| f[0] != "Z")?[19].parse().ok()?;
-    let mut up = libc::timespec { tv_sec: 0, tv_nsec: 0 };
-    // SAFETY: it writes one timespec of ours.
-    unsafe { libc::clock_gettime(libc::CLOCK_BOOTTIME, &mut up) };
-    let ago = Duration::new(up.tv_sec as u64, up.tv_nsec as u32).saturating_sub(Duration::from_millis(ticks * 10));
-    std::time::SystemTime::now().checked_sub(ago)
+    os::began(pid)
 }
 
 /// The parent of a process, also of one of root's, as `login` is.
 pub fn parent(pid: i32) -> i32 {
-    stat(pid).and_then(|f| f[1].parse().ok()).unwrap_or(0)
+    os::parent(pid)
 }
 
 /// The terminal device that a process belongs to, if it may be asked: not one of root's.
 fn tty(pid: i32) -> Option<u32> {
-    stat(pid)?[4].parse::<i32>().ok().map(|n| n as u32)
+    os::tty(pid)
 }
 
 /// The terminal device that a process reads its input from, if that is one.
 fn input(pid: i32) -> Option<u32> {
-    use std::os::unix::fs::MetadataExt;
-    std::fs::metadata(format!("/proc/{pid}/fd/0")).ok().map(|m| m.rdev() as u32)
+    os::input(pid)
 }
 
 /// Only in the program for quick checks (tools/fast), where one of the test's programs is a fork and no start, so macOS does not know who
@@ -71,13 +58,13 @@ pub fn forked(pid: i32) -> Option<(String, (usize, Vec<String>))> {
     Some((path, (argc, w.collect())))
 }
 
-/// The file a process was started from.
-fn path(pid: i32) -> String {
+/// The file a process was started from, also of another user's on a Mac.
+pub fn path(pid: i32) -> String {
     #[cfg(feature = "forks")]
     if let Some(f) = forked(pid) {
         return f.0;
     }
-    std::fs::read_link(format!("/proc/{pid}/exe")).map(|p| p.to_string_lossy().trim_end_matches(" (deleted)").to_string()).unwrap_or_default()
+    os::path(pid)
 }
 
 /// The ph of the host user, by the folder of its socket or of its layout, heeds none of the four variables with which a test puts its own program in the place of a
@@ -224,31 +211,19 @@ pub fn name(pid: i32) -> String {
     if let Some(f) = forked(pid) {
         return f.0.rsplit('/').next().unwrap_or_default().into();
     }
-    // As macOS says it: the file that runs, so "bash" for an sh that is one, and a script's own name where that was started by it.
-    // `comm` is cut after 15 letters, and is all there is of another user's.
-    let last = |s: &str| s.rsplit('/').next().unwrap_or_default().to_string();
-    let comm = std::fs::read_to_string(format!("/proc/{pid}/comm")).map(|s| s.trim_end().to_string()).unwrap_or_default();
-    let file = last(&path(pid));
-    if file.is_empty() || file.starts_with(&comm) {
-        return if file.is_empty() { comm } else { file };
-    }
-    // The kernel puts the program of its first line, and what else stands there, before the script.
-    argv(pid).iter().skip(1).take(2).map(|a| last(a)).find(|a| *a == comm || comm.len() == 15 && a.starts_with(&comm)).unwrap_or(file)
+    os::name(pid)
 }
 
 /// Every process in a process group: the whole foreground job, not only its
 /// leader, so Neovim started by a notes app or an agent behind a wrapper
-/// still counts. ph asks this many times a second, so each process is asked by one call and no file of it is read.
+/// still counts.
 pub fn group(pgid: i32) -> Vec<i32> {
-    let all = std::fs::read_dir("/proc").into_iter().flatten().flatten().filter_map(|e| e.file_name().to_str()?.parse::<i32>().ok());
-    // SAFETY: getpgid only asks, and says -1 of a process that is gone.
-    all.filter(|p| unsafe { libc::getpgid(*p) } == pgid).collect()
+    os::group(pgid)
 }
 
-/// The processes that a process started and that still run: the kernel keeps them by the thread that started them.
+/// The processes that a process started and that still run.
 pub fn children(pid: i32) -> Vec<i32> {
-    let threads = std::fs::read_dir(format!("/proc/{pid}/task")).into_iter().flatten().flatten();
-    threads.flat_map(|t| std::fs::read_to_string(t.path().join("children")).unwrap_or_default().split_whitespace().filter_map(|p| p.parse().ok()).collect::<Vec<_>>()).collect()
+    os::children(pid)
 }
 
 /// A process's whole command line, arguments joined by spaces, or empty.
@@ -275,26 +250,17 @@ fn args_env(pid: i32) -> (usize, Vec<String>) {
     if let Some(f) = forked(pid) {
         return f.1;
     }
-    let read = |what: &str| -> Vec<String> {
-        let b = std::fs::read(format!("/proc/{pid}/{what}")).unwrap_or_default();
-        let b = b.strip_suffix(&[0]).unwrap_or(&b);
-        if b.is_empty() { Vec::new() } else { b.split(|c| *c == 0).map(|s| String::from_utf8_lossy(s).into_owned()).collect() }
-    };
-    let mut all = read("cmdline");
-    let argc = all.len();
-    all.extend(read("environ"));
-    (argc, all)
+    os::args_env(pid)
 }
 
 /// The folder a process is in now.
 pub fn cwd(pid: i32) -> Option<String> {
-    std::fs::read_link(format!("/proc/{pid}/cwd")).ok().map(|p| p.to_string_lossy().into_owned())
+    os::cwd(pid)
 }
 
 /// The files that a process has open, by their paths.
 pub fn open_files(pid: i32) -> Vec<String> {
-    let all = std::fs::read_dir(format!("/proc/{pid}/fd")).into_iter().flatten().flatten().filter_map(|e| std::fs::read_link(e.path()).ok());
-    all.map(|p| p.to_string_lossy().into_owned()).filter(|p| p.starts_with('/')).collect()
+    os::open_files(pid)
 }
 
 /// Whether the machine runs on mains power, if it can be told. One without a
@@ -338,15 +304,7 @@ pub fn idle() -> Option<u64> {
     if let Some(told) = told(1) {
         return told.map(|n| n as u64);
     }
-    let ticks = || {
-        let s = std::fs::read_to_string("/proc/stat").ok()?;
-        let n: Vec<u64> = s.lines().next()?.split_whitespace().skip(1).take(8).filter_map(|w| w.parse().ok()).collect();
-        Some((*n.get(3)?, n.iter().sum::<u64>()))
-    };
-    let was = ticks()?;
-    std::thread::sleep(Duration::from_secs(2));
-    let now = ticks()?;
-    Some((now.0 - was.0) * 100 / (now.1 - was.1).max(1))
+    os::idle()
 }
 
 /// What macOS says of its memory: 1 is well, 2 a warning, 4 critical.
@@ -354,7 +312,7 @@ pub fn pressure() -> Option<u64> {
     if let Some(told) = told(2) {
         return told.map(|n| n as u64);
     }
-    None // Linux has no such word for it.
+    os::pressure()
 }
 
 /// The load of the last minute, if it can be told.

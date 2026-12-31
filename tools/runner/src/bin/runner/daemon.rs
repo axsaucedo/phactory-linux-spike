@@ -4,6 +4,7 @@
 use crate::proto::{Conn, Reply, Req, Snap, call, hang_up, op, read_frame};
 use crate::term::{Own, Term, ph_bin};
 use crate::wf::timed;
+use crate::sys;
 use ph_tools::{atoi, lossy, mkdir_all};
 use std::collections::BTreeMap;
 use std::io::BufReader;
@@ -344,7 +345,7 @@ impl Daemon {
         let mut starts = self.starts.lock().unwrap();
         for p in s.tabs.iter().flat_map(|t| &t.panes).chain(&s.popup).filter(|p| p.pid != 0) {
             pids.insert(p.name.clone(), p.pid);
-            if let (std::collections::btree_map::Entry::Vacant(e), Some(t)) = (starts.entry(p.pid), start_time(p.pid)) {
+            if let (std::collections::btree_map::Entry::Vacant(e), Some(t)) = (starts.entry(p.pid), sys::start_time(p.pid)) {
                 e.insert(t);
             }
         }
@@ -412,7 +413,7 @@ impl Daemon {
         // another run's or one of the owner's.
         let starts = self.starts.lock().unwrap().clone();
         for pid in self.pids.lock().unwrap().values() {
-            if starts.get(pid).is_some_and(|t| start_time(*pid) == Some(*t)) {
+            if starts.get(pid).is_some_and(|t| sys::start_time(*pid) == Some(*t)) {
                 let _ = kill(*pid, libc::SIGKILL); // stop pane programs a daemon left behind
             }
         }
@@ -528,71 +529,36 @@ fn ps(what: &str, pid: i32) -> String {
     output("ps", &["-o", what, "-p", &pid.to_string()]).trim().to_string()
 }
 
-/// When a process started, in microseconds, from the kernel's own record
-/// (no ps: a ps that reads other processes can hang on a busy machine, seen
-/// for minutes with ps -E).
-fn start_time(pid: i32) -> Option<u64> {
-    since(pid)
-}
-
-/// The fields of /proc/PID/stat after the name: [0] is the state, [1] the parent, [2] the group, [4] the terminal, [19] the start.
-fn stat(pid: i32) -> Option<Vec<String>> {
-    let s = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-    Some(s[s.rfind(')')? + 1..].split_whitespace().map(String::from).collect())
-}
-
-/// When a process started, in microseconds, to a hundredth of a second. None for a zombie, as on the Mac.
-fn since(pid: i32) -> Option<u64> {
-    let f = stat(pid).filter(|f| f[0] != "Z")?;
-    let s = std::fs::read_to_string("/proc/stat").ok()?;
-    let boot: u64 = s.lines().find_map(|l| l.strip_prefix("btime "))?.parse().ok()?;
-    Some(boot * 1_000_000 + f[19].parse::<u64>().ok()? * 10_000)
-}
-
 /// "" if no such process, else the first letter of ps's STAT (Z = zombie, T = stopped). Not
 /// from ps itself, which was started 268 times a run to ask.
 pub fn proc_state(pid: i32) -> String {
-    stat(pid).map(|f| f[0].clone()).map(|s| if s == "Z" || s == "T" { s } else { "S".into() }).unwrap_or_default()
+    sys::proc_state(pid)
 }
 
 pub fn rss_mb(pid: i32) -> f64 {
-    rusage(pid).map_or(0.0, |r| r.ri_resident_size as f64 / (1 << 20) as f64)
+    sys::rusage(pid).map_or(0.0, |r| r.ri_resident_size as f64 / (1 << 20) as f64)
 }
 
 /// The physical footprint in MB, which Activity Monitor shows. Unlike the
 /// resident size it counts what macOS has compressed, so it does not move
 /// with how busy the machine is.
 pub fn footprint_mb(pid: i32) -> f64 {
-    rusage(pid).map_or(0.0, |r| r.ri_phys_footprint as f64 / (1 << 20) as f64)
-}
-
-fn rusage(pid: i32) -> Option<Used> {
-    let s = std::fs::read_to_string(format!("/proc/{pid}/statm")).ok()?;
-    let n = s.split_whitespace().nth(1)?.parse::<u64>().ok()? * 4096;
-    Some(Used { ri_resident_size: n, ri_phys_footprint: n })
-}
-
-struct Used {
-    ri_resident_size: u64,
-    ri_phys_footprint: u64,
+    sys::rusage(pid).map_or(0.0, |r| r.ri_phys_footprint as f64 / (1 << 20) as f64)
 }
 
 /// What the kernel says of a process. No lsof and no ps for it: on a busy Mac each takes tenths of a second to start, and the
 /// battery asks a hundred times.
-
-
 pub fn fd_count(pid: i32) -> i64 {
-    std::fs::read_dir(format!("/proc/{pid}/fd")).map_or(0, |d| d.count() as i64)
+    sys::fd_count(pid)
 }
 
 pub fn thread_count(pid: i32) -> i64 {
-    std::fs::read_dir(format!("/proc/{pid}/task")).map_or(0, |d| d.count() as i64)
+    sys::thread_count(pid)
 }
 
 /// Direct child pids of pid, and how many are zombies.
 pub fn children(pid: i32) -> (Vec<i32>, usize) {
-    let all = std::fs::read_dir("/proc").into_iter().flatten().flatten().filter_map(|e| e.file_name().to_str()?.parse::<i32>().ok());
-    let all: Vec<i32> = all.filter(|p| stat(*p).is_some_and(|f| f[1].parse() == Ok(pid))).collect();
+    let all = sys::children(pid);
     let zombies = all.iter().filter(|p| proc_state(**p) == "Z").count();
     (all, zombies)
 }

@@ -509,7 +509,7 @@ r16-options-and-his-rules 0.3 0.3
 r17-cut-is-told-to-go-on 1.7 9.7
 r18-forced-to-the-disk 9.6 9.1
 r29-an-id-is-no-command 0.9 0.8
-r30-the-app-ends 15.9 90.0
+r30-the-app-ends 15.9 90.0 mac
 r31-back-at-a-question 2.2 5.4
 r32-when-it-died 2.8 2.1
 r33-slow-to-stop 7.6 7.4

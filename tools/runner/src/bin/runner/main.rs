@@ -28,6 +28,12 @@ mod bench;
 mod daemon;
 mod drive;
 mod proto;
+#[cfg(target_os = "linux")]
+#[path = "sys/linux.rs"]
+mod sys;
+#[cfg(target_os = "macos")]
+#[path = "sys/mac.rs"]
+mod sys;
 mod term;
 mod tmuxref;
 mod wf;

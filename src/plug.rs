@@ -429,6 +429,20 @@ pub fn help() -> String {
 }
 
 /// The SHA-256 of these bytes, in hex: of the files of a plugin, and of an answer of the host user (core/answers.rs).
+#[cfg(target_os = "macos")]
+pub fn sha256(data: &[u8]) -> String {
+    unsafe extern "C" {
+        // Of libSystem, which every program of a Mac has, so no crate is needed for it.
+        fn CC_SHA256(data: *const u8, len: u32, md: *mut u8) -> *mut u8;
+    }
+    let mut md = [0u8; 32];
+    // SAFETY: it reads len bytes of data, which lives until then, and writes the 32 of md.
+    unsafe { CC_SHA256(data.as_ptr(), data.len() as u32, md.as_mut_ptr()) };
+    md.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The same by the program that every Linux has.
+#[cfg(target_os = "linux")]
 pub fn sha256(data: &[u8]) -> String {
     use std::io::Write;
     let mut c = std::process::Command::new("sha256sum").stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).spawn().expect("sha256sum");

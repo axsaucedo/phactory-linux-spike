@@ -46,7 +46,7 @@ say S clear; echo 0 > code; echo > says; $PH_BIN set backup=git@example.org:me/n
 expect@10 T.screen~="git@example.org:me/notes.git can be read by anybody, without a login, so ph sends no notes there"
 termkeys T Enter
 expect popup=
-say S clear; jq -r .backup settings.json; tr ' ' '\n' < asked | grep -n -e ls-remote -e --quiet -e notes.git -e HOME= -e settings= | cut -d: -f2- | sed 's|/Users.*/||'
+say S clear; jq -r .backup settings.json; tr ' ' '\n' < asked | grep -n -e ls-remote -e --quiet -e notes.git -e HOME= -e settings= | cut -d: -f2- | sed 's|HOME=/.*/|HOME=|'
 expect@10 S.text~="null\n" S.text~="null\nls-remote\n--quiet\nhttps://example.org/me/notes.git\nHOME=phantom.git\nsettings=/dev/null\n"
 # What proves nothing: a login that is wanted at the https address of an ssh one, and "not found" at an https one. No is no.
 say S clear; echo 128 > code; echo "fatal: could not read Username for 'https://example.org': terminal prompts disabled" > says; $PH_BIN set backup=git@example.org:me/notes.git

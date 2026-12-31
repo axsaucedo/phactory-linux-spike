@@ -47,5 +47,5 @@ expect@5 S.text~="YY has coordinator\nscan has worker\nphantom has phantom\nshop
 phrun N new -n Z claude --append-system-prompt MINE
 expect@5 told-Z=MINE
 # A setting of his own in Codex would be lost, so then ph adds nothing.
-say S clear; mkdir -p codex; echo "developer_instructions = 'mine'" >> codex/config.toml; $PH_BIN new -n V codex --yolo; sleep 1; ls told-V
+say S clear; mkdir -p codex; echo "developer_instructions = 'mine'" >> codex/config.toml; $PH_BIN new -n V codex --yolo; sleep 1; cat told-V
 expect@5 S.text~="told-V: No such file"

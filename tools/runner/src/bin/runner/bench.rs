@@ -14,6 +14,7 @@ use crate::proto::{Req, op};
 use crate::term::{answer, find, ready, spawn_in_pty, write_all};
 use crate::tmuxref::{kill_server, tmux, tmux_command};
 use crate::{fake_path, make_temp};
+use crate::sys;
 use ph_tools::write_file;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
@@ -241,8 +242,7 @@ fn times(v: &[Vec<f64>; 2]) -> Measured {
 /// leaves out what macOS has compressed, so on a full machine it falls by ten
 /// times while nothing was given back, and it counts pages only ever read.
 fn usage(pid: i32) -> (f64, f64) {
-    let _ = pid; // No bench in this trial.
-    (0.0, 0.0)
+    sys::usage(pid)
 }
 
 /// Daemon memory, and its CPU over 2 seconds with a client attached and nothing
@@ -542,8 +542,8 @@ pub fn run_bench(cmd: &str, baseline: &str, update: bool) -> Result<(Value, usiz
 // what has next to no noise: the instructions of the daemon and of the client, and the bytes that are drawn.
 
 /// Instructions that a process has run, and how often it was woken.
-fn work(_: i32) -> [f64; 2] {
-    [0.0, 0.0] // No bench in this trial.
+fn work(pid: i32) -> [f64; 2] {
+    sys::work(pid)
 }
 
 type Row = (String, Value);
