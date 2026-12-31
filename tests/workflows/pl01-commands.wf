@@ -47,7 +47,8 @@ expect O.code=0 O.out~="other words"
 phrun U help no-such
 expect U.code=2 U.err~="unknown command"
 # One that hangs holds only its own terminal.
-say S clear; $PH_BIN hang; echo ended $?
+say S clear; $PH_BIN hang
 responsive 200
 type S "\x03"
+say S echo ended $?
 expect S.text~="ended 130"

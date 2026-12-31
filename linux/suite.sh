@@ -1,7 +1,7 @@
 # The workflows of 1 part, on a Linux that is set up as the tests expect: lockf, a sh that is bash as on a Mac, and the fzf that ph was built with.
 mkdir -p out tmp; tar xzf built.tgz
 printf '#!/bin/sh\n[ "$1" = -k ] && shift\nexec flock "$@"\n' | sudo tee /usr/local/bin/lockf > /dev/null; sudo chmod +x /usr/local/bin/lockf
-sudo apt-get install -y -qq zsh tmux > out/apt.log 2>&1; sudo ln -sf bash /bin/sh
+sudo apt-get install -y -qq zsh tmux jq uuid-runtime libarchive-zip-perl > out/apt.log 2>&1; sudo ln -sf bash /bin/sh
 curl -fsSLo fzf.tgz https://github.com/junegunn/fzf/releases/download/v0.57.0/fzf-0.57.0-linux_amd64.tar.gz
 echo "a3c087a5f40e8bb4d9bfb26faffa094643df111a469646bef53154a54af9ff92  fzf.tgz" | sha256sum -c - && sudo tar xzf fzf.tgz -C /usr/local/bin fzf
 only=$(ls tests/workflows/*.wf | awk -v n="$PARTS" -v p="$PART" 'NR % n == p { sub(".*/", ""); sub("[.]wf$", ""); print }' | paste -sd, -)

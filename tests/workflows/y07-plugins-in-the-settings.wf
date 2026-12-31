@@ -92,7 +92,7 @@ expect@20 U.screen~="Changed on this Mac after your yes, so it is off:" U.screen
 termkeys U Escape
 expect popup=
 # Gone from the list: it says why.
-write bad.sh "$PH_BIN plugins remove count; sed -i '' 's/^[0-9a-f]\\{6\\}/000000/' plugins/.list; echo spoi''led"
+write bad.sh "$PH_BIN plugins remove count; perl -pi -e 's/^[0-9a-f]{6}/000000/' plugins/.list; echo spoi''led"
 say S clear; sh bad.sh
 expect S.text~="spoiled"
 termkeys U C-a S

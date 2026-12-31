@@ -38,8 +38,8 @@ expect@5 popup=p6 p6.cwd~="/garden" p6.temporary= p6.text~="prompt \" why\"" T.s
 termkeys T C-a x
 expect popup= focus=S T.row.39!~="discarded"
 gone p6
-say S clear; ls ..; grep -l why ../claude/projects/*/*.jsonl | wc -l
-expect S.text~="garden" S.text~="       1\n"
+say S clear; ls ..; grep -l why ../claude/projects/*/*.jsonl | wc -l | tr -d ' '
+expect S.text~="garden" S.text~="\n1\n"
 phrun F find why
 expect F.out~="why" F.out~="garden"
 # Back to a temporary one: it is the first.

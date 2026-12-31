@@ -15,7 +15,7 @@ say S clear; sh sums.sh > before.txt; echo sum''med
 expect S.text~="summed"
 phrun A find --sessions
 expect A.out~="aaa-1" A.out~="bbb-2" A.out!~="ddd-4"
-say S clear; sh sums.sh > after.txt; diff before.txt after.txt && echo sa''me; stat -f %Lp:%N index index/*
+say S clear; sh sums.sh > after.txt; diff before.txt after.txt && echo sa''me; stat -c %a:%n index index/* 2>/dev/null || stat -f %Lp:%N index index/*
 expect S.text~="same" S.text~="600:index/lock" S.text~="600:index/sessions.jsonl" S.text~="700:index"
 write grow.sh "t() { $PH_FAKE transcript \"$@\"; }\nt claude ddd-4 notes cli 1m 'a wombat in the pantry'\nt claude aaa-1 shop cli 1m 'and a capybara'\nprintf '%s' '{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"half a' > half; for f in claude/projects/*/aaa-1.jsonl; do cat half >> $f; done; rm half\necho grown"
 say S clear; sh grow.sh

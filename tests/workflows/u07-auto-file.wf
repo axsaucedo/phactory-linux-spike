@@ -20,7 +20,7 @@ say scan finish
 advance 2700
 expect@6 auto/runs.jsonl.last~="\"outcome\":\"ok\""
 # Another prompt, by whoever changed the file.
-say S clear; sed -i '' 's/Scan the shop/Count the shop/' shop/skills/scan.conf; echo chan''ged
+say S clear; perl -pi -e 's/Scan the shop/Count the shop/' shop/skills/scan.conf; echo chan''ged
 expect S.text~="changed"
 write now "2026-12-26 07:00"
 expect auto/runs.jsonl.lines=2 scan.text~="Count the shop"
@@ -28,7 +28,7 @@ say scan finish
 advance 2700
 expect@6 auto/runs.jsonl.last~="\"outcome\":\"ok\""
 # And another time: what the old one had due is no matter.
-say S clear; sed -i '' 's/daily 07:00/daily 06:00/' shop/skills/scan.conf; echo chan''ged again
+say S clear; perl -pi -e 's/daily 07:00/daily 06:00/' shop/skills/scan.conf; echo chan''ged again
 expect S.text~="changed again"
 advance 600
 phrun L auto

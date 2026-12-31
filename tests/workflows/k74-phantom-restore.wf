@@ -17,7 +17,7 @@ expect@15 S.text~="brought 7 notes into " S.text~="  kb/shop.md\n" S.text~="does
 say S clear; echo '- ask first' >> two/phantom/rules.md; sh turn.sh two; git --git-dir=two/phantom.git push -q $PWD/there.git main && git --git-dir=there.git show main:rules.md | tail -2; git --git-dir=there.git rev-list --count main
 expect@10 S.text~="- small commits\n- ask first\n2\n"
 # Used, by one line or by one more file. Neither changes.
-say S clear; sh sums.sh two > a; sh ph.sh two phantom restore $PWD/there.git; sh sums.sh two > b; cmp a b && echo same; mkdir -p three/phantom/kb; echo mine > three/phantom/kb/mine.md; sh ph.sh three phantom restore $PWD/there.git; ls three/phantom.git; cat three/phantom/kb/mine.md
+say S clear; sh sums.sh two > a; sh ph.sh two phantom restore $PWD/there.git; sh sums.sh two > b; cmp a b && echo same; mkdir -p three/phantom/kb; echo mine > three/phantom/kb/mine.md; sh ph.sh three phantom restore $PWD/there.git; cat three/phantom.git; cat three/phantom/kb/mine.md
 expect@10 S.text~="is not as ph made it: notes are only brought back into a folder that nobody has used. Nothing was changed" S.text~="same\n" S.text~="kb/mine.md is not as ph made it" S.text~="three/phantom.git: No such file" S.text~="mine\n"
 # Not a session, and not from nowhere, nor from one that nothing was sent to.
 say S clear; sh as.sh A; sh ph.sh four phantom restore $PWD/nowhere.git; git init -q --bare empty.git; sh ph.sh four phantom restore $PWD/empty.git; sh ph.sh four phantom restore; cat four/phantom/rules.md | wc -l

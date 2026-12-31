@@ -325,9 +325,15 @@ pub fn idle() -> Option<u64> {
     if let Some(told) = told(1) {
         return told.map(|n| n as u64);
     }
-    // Its first line is since the start of the Mac, its last one the two seconds: user, system, idle and three loads.
-    let o = std::process::Command::new("/usr/sbin/iostat").args(["-n", "0", "-c", "2", "-w", "2"]).output().ok()?;
-    String::from_utf8_lossy(&o.stdout).lines().last()?.split_whitespace().nth(2)?.parse().ok()
+    let ticks = || {
+        let s = std::fs::read_to_string("/proc/stat").ok()?;
+        let n: Vec<u64> = s.lines().next()?.split_whitespace().skip(1).take(8).filter_map(|w| w.parse().ok()).collect();
+        Some((*n.get(3)?, n.iter().sum::<u64>()))
+    };
+    let was = ticks()?;
+    std::thread::sleep(Duration::from_secs(2));
+    let now = ticks()?;
+    Some((now.0 - was.0) * 100 / (now.1 - was.1).max(1))
 }
 
 /// What macOS says of its memory: 1 is well, 2 a warning, 4 critical.

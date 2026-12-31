@@ -53,8 +53,8 @@ restart
 expect tab.2.panes=phantom,p3 focus=phantom
 term U 200 45 +shader
 expect@20 U.screen~="q closes" tab.2.panes=phantom,p3 focus=phantom U.screen!~="]c"
-say S clear; wc -c < phantom/page-comments.txt; echo sized-$((1+1))
-expect@10 S.text~="       0\nsized-2"
+say S clear; wc -c < phantom/page-comments.txt | tr -d ' '; echo sized-$((1+1))
+expect@10 S.text~="\n0\nsized-2"
 # He closes it, and it is there again (k55). It ends with the setting, and with the phantom.
 type p3 "q"
 expect@10 tab.2.panes=phantom,p3 tabs=2 focus=phantom

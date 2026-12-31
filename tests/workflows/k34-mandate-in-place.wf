@@ -38,5 +38,5 @@ expect S.text~="ok4"
 phrun P set phantom=claude
 phrun P phantom
 expect@15 phantom.text~="ready"
-say S clear; cmp was mandate.md && echo same; $PH_BIN phantom-state | grep -c 'still as ph wrote it'; wc -l < mandate-ledger.md
-expect@30 S.text~="same\n0\n       1"
+say S clear; cmp was mandate.md && echo same; $PH_BIN phantom-state | grep -c 'still as ph wrote it'; wc -l < mandate-ledger.md | tr -d ' '
+expect@30 S.text~="same\n0\n1"

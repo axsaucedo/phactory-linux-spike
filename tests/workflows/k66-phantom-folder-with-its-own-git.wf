@@ -4,5 +4,5 @@ size 160 40
 newtab S /bin/sh
 write stop.sh "echo '{\"hook_event_name\":\"Stop\"}' | $PH_BIN phantom-state --hook"
 write sums.sh "cd $PH_DIR/phantom && find . -type f ! -name '.logged' ! -name 'log.jsonl' -exec shasum {} + | sort"
-say S $PH_BIN setup --phantom > /dev/null; git -C phantom init -q; echo '- small commits' >> phantom/rules.md; sh sums.sh > before; sh stop.sh; sh sums.sh > after; cmp before after && echo same; ls phantom.git phantom/.post
+say S $PH_BIN setup --phantom > /dev/null; git -C phantom init -q; echo '- small commits' >> phantom/rules.md; sh sums.sh > before; sh stop.sh; sh sums.sh > after; cmp before after && echo same; cat phantom.git phantom/.post
 expect@10 S.text~="\nsame\n" S.text~="phantom.git: No such file" S.text~=".post: No such file"

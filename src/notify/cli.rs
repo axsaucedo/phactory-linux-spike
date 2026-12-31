@@ -250,7 +250,9 @@ pub fn install(from: &str, id: Option<&Identity>, stop: fn() -> bool) -> Result<
     std::fs::create_dir_all(&dir).map_err(fail)?;
     let copy = || {
         let _ = std::fs::remove_dir_all(&tmp);
-        match Command::new("/usr/bin/ditto").args([from, &tmp]).status().map_err(fail)?.success() {
+        // ditto takes a Mac's signature along; elsewhere there is none.
+        let copy: &[&str] = if cfg!(target_os = "macos") { &["/usr/bin/ditto"] } else { &["/bin/cp", "-R"] };
+        match Command::new(copy[0]).args(&copy[1..]).args([from, &tmp]).status().map_err(fail)?.success() {
             true => Ok(()),
             false => Err(format!("cannot copy {from}")),
         }

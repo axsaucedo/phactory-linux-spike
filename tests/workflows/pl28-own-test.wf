@@ -15,10 +15,10 @@ write plugins/none/plugin.conf "run = /bin/cat"
 write plugins/wrong/plugin.conf "view = /bin/cat\nkey = ctrl+t\ntest = /usr/bin/true"
 say S chmod +x plugins/count/view plugins/count/feed plugins/count/check; echo re''ady
 expect S.text~="ready"
-write try.sh "export TMPDIR=$(mktemp -d /private/tmp/ph-t-XXXXXX) OUT=$PH_DIR/where; $PH_BIN plugins test count; echo first $?; BREAK=1 $PH_BIN plugins test count; echo second $?; ls $TMPDIR | wc -l; rmdir $TMPDIR; [ -s where ] && [ \"$(cat where)\" != $PH_DIR ] && echo another ph; exec cat"
+write try.sh "export TMPDIR=$(mktemp -d $(cd /tmp && pwd -P)/ph-t-XXXXXX) OUT=$PH_DIR/where; $PH_BIN plugins test count; echo first $?; BREAK=1 $PH_BIN plugins test count; echo second $?; ls $TMPDIR | wc -l | tr -d ' '; rmdir $TMPDIR; [ -s where ] && [ \"$(cat where)\" != $PH_DIR ] && echo another ph; exec cat"
 newtab T /bin/sh try.sh
 expect@20 T.text~="in count as a person with no pane" T.text~="count: its test passed\nfirst 0"
-expect@20 T.text~="the feed was here" T.text~="ph: the test of count failed: it ended with 3\nsecond 1\n       0\nanother ph"
+expect@20 T.text~="the feed was here" T.text~="ph: the test of count failed: it ended with 3\nsecond 1\n0\nanother ph"
 phrun L ls
 expect L.out!~="three are open" popup=
 phrun N plugins test none
@@ -31,6 +31,6 @@ phrun N plugins test
 expect N.code=1 N.err~="ph plugins test NAME"
 # Killed in the middle of it: its ph and its folder go too.
 write plugins/odd/plugin.conf "run = /bin/cat\ntest = /bin/sleep 30"
-write killed.sh "export TMPDIR=$(mktemp -d /private/tmp/ph-t-XXXXXX); $PH_BIN plugins test odd & sleep 2; ls $TMPDIR | wc -l; ls $TMPDIR/*/s | wc -l; kill -KILL $!; sleep 2; ls $TMPDIR | wc -l; rmdir $TMPDIR && echo no folder; exec cat"
+write killed.sh "export TMPDIR=$(mktemp -d $(cd /tmp && pwd -P)/ph-t-XXXXXX); $PH_BIN plugins test odd & sleep 2; ls $TMPDIR | wc -l | tr -d ' '; ls $TMPDIR/*/s | wc -l | tr -d ' '; kill -KILL $!; sleep 2; ls $TMPDIR | wc -l | tr -d ' '; rmdir $TMPDIR && echo no folder; exec cat"
 newtab K /bin/sh killed.sh
-expect@10 K.text~="       1\n       1\n" K.text~="\n       0\nno folder"
+expect@10 K.text~="1\n1\n" K.text~="\n0\nno folder"

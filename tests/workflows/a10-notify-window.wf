@@ -18,11 +18,11 @@ say S sh click.sh A
 expect@5 S.text~="went to A" focus=A banners.lines=1 banners.last="open	com.mitchellh.ghostty"
 # One Ghostty window: it is raised, and nothing else is needed.
 term T 120 30 +ghostty
-expect T.device~="/dev/ttys"
+expect T.device~="/dev/"
 focus S
 say S clear; sh click.sh A
 expect@5 S.text~="went to A" focus=A banners.lines=2
-expect banners.last~="script	tell application id \"com.mitchellh.ghostty\" to focus (first terminal whose tty is \"/dev/ttys" banners.last~=$T.device
+expect banners.last~="script	tell application id \"com.mitchellh.ghostty\" to focus (first terminal whose tty is \"/dev/" banners.last~=$T.device
 # A second one, attached later; then he comes back to the first.
 term U 120 30 +ghostty
 focus S

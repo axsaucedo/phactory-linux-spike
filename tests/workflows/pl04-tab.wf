@@ -30,7 +30,7 @@ termkeys T C-a t
 expect tabs=3 focus=p5
 # One that failed stays to be read, and the key tries again in its place.
 kill p5
-write plugins/one/plugin.conf "key = t\nplace = tab\nview = /bin/ls /no-such-folder"
+write plugins/one/plugin.conf "key = t\nplace = tab\nview = /bin/cat /no-such-folder"
 termkeys T C-a t
 expect tabs=3 focus=p6 p6.exit=1 p6.text~="No such file"
 write plugins/one/plugin.conf "key = t\nplace = tab\nview = /bin/cat"

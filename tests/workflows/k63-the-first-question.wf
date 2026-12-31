@@ -6,7 +6,7 @@ size 130 40
 newtab S /bin/sh
 term T 130 40
 write made.sh "i=1; for f in shop harbor lamp orchard mill quarry; do $PH_FAKE transcript claude old-$i $PWD/w/$f cli ${i}d 'a private word'; mkdir w/$f/.git; i=$((i+1)); done; $PH_FAKE transcript claude old-8 $PWD/w/script sdk-cli 1h 'a private word'; $PH_FAKE transcript claude old-9 $PWD/w/gone cli 1h 'a private word'; mkdir w/gone/.git; $PH_BIN index > o; rm -r w/gone; echo made"
-write args.sh "clear; tr '|' '\\n' < told-args-phantom > a; grep -c 'We have not met' a; grep '^- [a-z]*: ' a | sed 's/:.*//' | tr '\\n' ' '; grep -c \"^- shop: $PWD/w/shop, last on $(date -v-1d +%Y-%m-%d)\" a; grep -c private a; grep -c 'Ask me which folder' a; echo end"
+write args.sh "clear; tr '|' '\\n' < told-args-phantom > a; grep -c 'We have not met' a; grep '^- [a-z]*: ' a | sed 's/:.*//' | tr '\\n' ' '; grep -c \"^- shop: $PWD/w/shop, last on $(date -d -1day +%Y-%m-%d 2>/dev/null || date -v-1d +%Y-%m-%d)\" a; grep -c private a; grep -c 'Ask me which folder' a; echo end"
 say S sh made.sh
 expect@15 S.text~="\nmade"
 termkeys T C-a g

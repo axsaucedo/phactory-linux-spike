@@ -17,7 +17,7 @@ write git.sh "#!/bin/sh\nREAL=$(cat $PH_DIR/real)\ncase \"$*\" in\n*ls-remote*) 
 say S mkdir bin; command -v git > real; cp git.sh bin/git; chmod +x bin/git; export PATH=$PWD/bin:$PATH PH_NOW_FILE=$PWD/clock; $PH_BIN setup --phantom > /dev/null; git init -q --bare there.git; echo '- a rule' >> phantom/rules.md; echo '2026-12-28 08:00' > clock; echo '{"hook_event_name":"Stop"}' | $PH_BIN phantom-state --hook; touch pushes; clear; echo made
 expect@10 S.text~="made"
 write words.sh "p=blue; for a in https://me:$p'42fish'@example.org/n.git https://$p'42fish'@example.org/n.git me:$p'42fish'@example.org:n.git ssh://me:$p'42fish'@example.org/n.git 'https://example.org/n.git?token='$p'42fish' 'ext::sh -c x' http://example.org/n.git ../n.git -x; do $PH_BIN set backup=\"$a\" 2>&1; done"
-say S clear; sh words.sh > out; grep -c 'has a name or a password in it' out; grep -c 'an address is https' out; cat out settings.json *.jsonl phantom.git/* 2>/dev/null | grep -c 42fish; ls asked
+say S clear; sh words.sh > out; grep -c 'has a name or a password in it' out; grep -c 'an address is https' out; cat out settings.json *.jsonl phantom.git/* 2>/dev/null | grep -c 42fish; cat asked
 expect@15 S.text~="5\n4\n0\n" S.text~="asked: No such file"
 # A session may not, and no page opens.
 say S clear; sh as.sh A

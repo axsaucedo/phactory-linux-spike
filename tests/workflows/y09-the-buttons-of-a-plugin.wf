@@ -46,7 +46,7 @@ termkeys T Escape Escape
 say S clear; ls plugins; ls -A plugins/.off plugins/.added
 expect S.text~="mine" S.text!~="count"
 # The version of the list is gone from the repository.
-write gone.sh "sed -i '' 's/^commit = .*/commit = 1234567890123456789012345678901234567890/' plugins/.list; echo list-$((1+2))"
+write gone.sh "perl -pi -e 's/^commit = .*/commit = 1234567890123456789012345678901234567890/' plugins/.list; echo list-$((1+2))"
 say S clear; sh gone.sh
 expect S.text~="list-3"
 termkeys T C-a S / c o u n t Enter Enter
@@ -59,7 +59,7 @@ readlog
 expect log~="not our ref 1234567890123456789012345678901234567890"
 termkeys T Escape
 # No way to GitHub. The command says the same as the row.
-write net.sh "sed -i '' 's,^source = .*,source = https://github.com/nobody/count,' plugins/.list; GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_SSH_COMMAND=false https_proxy=http://127.0.0.1:1 $PH_BIN plugins add count; echo net $?"
+write net.sh "perl -pi -e 's{^source = .*}{source = https://github.com/nobody/count}' plugins/.list; GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_SSH_COMMAND=false https_proxy=http://127.0.0.1:1 $PH_BIN plugins add count; echo net $?"
 say S clear; sh net.sh
 expect@20 S.text~="ph: count cannot be installed: GitHub cannot be reached from here.\nnet 1"
 termkeys T C-a S

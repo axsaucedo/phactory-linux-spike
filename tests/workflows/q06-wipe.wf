@@ -9,7 +9,7 @@ expect clients=1 tabs=1
 newtab S /bin/sh
 write put.sh "for d in tmp/*-$1-*/; do shift; for f in \"$@\"; do mkdir -p \"$(dirname \"$d$f\")\"; echo note > \"$d$f\"; done; done; echo pu''t"
 write all.sh "clear; ls tmp | grep -v prompt; echo stores; ls claude/projects/*/ codex/sessions/*/*/* copilot/session-state 2>/dev/null | grep -Eo '(tmp|old|cop)-[0-9]+(.jsonl)?$'; echo held; ls -1 held; echo do''ne"
-write old.sh "sed -i '' 's/\"at\": [0-9]*/\"at\": 1000/' held/*-one-*/held.json; echo ol''d"
+write old.sh "perl -pi -e 's/\"at\": [0-9]*/\"at\": 1000/' held/*-one-*/held.json; echo ol''d"
 write fix.sh "$PH_FAKE transcript claude old-1 shop cli 3d 'an old one'; mkdir -p shop/.git; echo mine > shop/a.txt; echo ma''de"
 say S sh fix.sh
 expect S.text~="made"

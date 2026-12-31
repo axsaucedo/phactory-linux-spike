@@ -15,10 +15,10 @@ write entry.sh "cd net && echo Apache > LICENSE && sh ../commit && cd .. && $PH_
 say S clear; sh entry.sh
 expect S.text~="Look at:\n  run:3: true || curl http://example.com" S.text!~="run:2" S.text~="checked"
 # Read, but not yet with the owner's yes.
-write read.sh "sed -i '' -e 's/^author = .*/author = somebody/' -e 's/^said = .*/said = It prints one word and writes nothing./' plugins/.list; $PH_BIN plugins find; echo first; $PH_BIN plugins add count; echo second $?"
+write read.sh "perl -pi -e 's/^author = .*/author = somebody/; s/^said = .*/said = It prints one word and writes nothing./' plugins/.list; $PH_BIN plugins find; echo first; $PH_BIN plugins add count; echo second $?"
 say S clear; sh read.sh
 expect S.text~="no plugin on the list\nfirst" S.text~="count is not on the list (ph plugins find); for one that is not, give its address\nsecond 1"
-write yes.sh "sed -i '' 's/^approved = .*/approved = 2026-12-27/' plugins/.list; $PH_BIN plugins find PRINTS word; $PH_BIN plugins find bread; cd net; echo 'echo newer' >> count/run; sh ../commit; echo appro''ved"
+write yes.sh "perl -pi -e 's/^approved = .*/approved = 2026-12-27/' plugins/.list; $PH_BIN plugins find PRINTS word; $PH_BIN plugins find bread; cd net; echo 'echo newer' >> count/run; sh ../commit; echo appro''ved"
 say S clear; sh yes.sh
 expect S.text~="count: counts\n    by somebody, looked at on 2026-12-27: It prints one word and writes nothing.\nph plugins add NAME shows one, and asks\nno plugin on the list has \"bread\"" S.text~="approved"
 # The commit of the list, and not the newest one.
@@ -39,9 +39,9 @@ expect U.code=0 T.screen~="+echo newer" T.screen~="Not on the list: nobody has l
 termkeys T Escape
 expect popup=
 # What comes is not what was looked at.
-write other.sh "mv kept plugins/.list; $PH_BIN plugins remove count; sed -i '' 's/^[0-9a-f]\\{6\\}/000000/' plugins/.list; $PH_BIN plugins add count; echo add $?; ls plugins | wc -l"
+write other.sh "mv kept plugins/.list; $PH_BIN plugins remove count; perl -pi -e 's/^[0-9a-f]{6}/000000/' plugins/.list; $PH_BIN plugins add count; echo add $?; ls plugins | wc -l | tr -d ' '"
 say S clear; sh other.sh
-expect S.text~="is not what was looked at for the list" S.text~="add 1\n       0" popup=
+expect S.text~="is not what was looked at for the list" S.text~="add 1\n0" popup=
 # The list in ph itself can be read, and each entry has what the page needs.
 phrun F plugins find
 expect F.code=0

@@ -19,5 +19,5 @@ expect L.out!~="I am done"
 expect L.out!~="ALL IT WAS"
 phrun Y phantom log yes --json
 expect Y.out~="\"mandate\":\"2. Downloads, up to 5.\"" Y.out~="\"pane\":\"docs\"" Y.out!~="told"
-say S clear; echo >> talk; $PH_BIN p log message; $PH_BIN p log | wc -l; $PH_BIN p log | wc -l; $PH_BIN p log stop shop --since 1h
-expect@5 S.text~="message  From claude (pane docs), not typed by the host user:" S.text~="      10\n      10\nnothing of that is in the log"
+say S clear; echo >> talk; $PH_BIN p log message; $PH_BIN p log | wc -l | tr -d ' '; $PH_BIN p log | wc -l | tr -d ' '; $PH_BIN p log stop shop --since 1h
+expect@5 S.text~="message  From claude (pane docs), not typed by the host user:" S.text~="\n10\n10\nnothing of that is in the log"

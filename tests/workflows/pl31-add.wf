@@ -19,8 +19,8 @@ phrun N plugins add net ../net
 expect N.code=1 N.err~="is not an address and a folder in it"
 phrun N plugins add
 expect N.code=1
-say S clear; ls -A plugins | wc -l
-expect S.text~="       0"
+say S clear; ls -A plugins | wc -l | tr -d ' '
+expect S.text~="\n0\n"
 # The page. What another program types there does nothing, and Escape is a no.
 phrun A plugins add net tools/count
 expect A.code=0 A.out~="its page is open"
@@ -60,7 +60,7 @@ termkeys T Escape
 phrun A plugins add net tools/count
 expect A.code=1 A.err~="there is a plugin count already; ph plugins update count looks for a newer one"
 # A program that is not there is said without the whole PATH, and a word wider than the page does not push its top away.
-write long.sh "cd net && mkdir far && printf 'about = '$(printf 'w%.0s' $(jot 1000))'\nrun = no-such-program\n' > far/plugin.conf && git add -A && git -c user.name=a -c user.email=a@b commit -qm far && cd .. && $PH_BIN plugins add net far"
+write long.sh "cd net && mkdir far && printf 'about = '$(printf 'w%.0s' $(seq 1000))'\nrun = no-such-program\n' > far/plugin.conf && git add -A && git -c user.name=a -c user.email=a@b commit -qm far && cd .. && $PH_BIN plugins add net far"
 say S clear; sh long.sh
 expect T.screen~=" far  " T.screen~="run: no program no-such-program on the PATH; install it" T.screen~="add it"
 termkeys T Escape

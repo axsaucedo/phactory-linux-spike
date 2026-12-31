@@ -14,5 +14,5 @@ phrun E auto edit scan --when "weekly sun 08:00"
 expect E.code=0
 say S clear; cat <&3; echo be''fore
 expect S.text~="before" S.text~="when = daily 07:00"
-say S clear; cat shop/scan.conf; stat -f %Lp shop/scan.conf; ls -A shop
+say S clear; cat shop/scan.conf; (stat -c %a shop/scan.conf 2>/dev/null || stat -f %Lp shop/scan.conf); ls -A shop
 expect S.text~="when = weekly sun 08:00" S.text~="\n640\nscan.conf\n"

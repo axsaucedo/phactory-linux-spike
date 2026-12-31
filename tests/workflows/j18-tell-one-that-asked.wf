@@ -11,7 +11,7 @@ newtab B fake:claude agent --paste
 expect A.state=idle B.state=idle
 phrun N set mode=on wait=1
 write mandate.md "**Who:** the phantom\n\n1. A plan that spends nothing.\n2. Downloads, up to 5.\n"
-write yes.sh "$PH_BIN tell $1 --yes 2 \"$2\"; echo code=$? $2; wc -l < mandate-ledger.md"
+write yes.sh "$PH_BIN tell $1 --yes 2 \"$2\"; echo code=$? $2; wc -l < mandate-ledger.md | tr -d ' '"
 # What `say` types is his, so the turns of A are ended by S.
 write cue.sh "PH_PANE=S $PH_BIN send A \"$*\" --enter"
 say A work
@@ -38,7 +38,7 @@ expect banners.lines=1
 # step said so. The primary session's decision of that day overturns it: a session that has its yes waits for nobody.
 # It is one line in the ledger (j23).
 say phantom sh yes.sh A go1
-expect@10 phantom.text~="A taken\ncode=0 go1\n       1" A.text~="Yes, under line 2 of the host user's mandate"
+expect@10 phantom.text~="A taken\ncode=0 go1\n1" A.text~="Yes, under line 2 of the host user's mandate"
 expect A.state=working A.kind= A.msg=
 say A needs 4 downloads
 expect@5 A.state=working A.kind=needs

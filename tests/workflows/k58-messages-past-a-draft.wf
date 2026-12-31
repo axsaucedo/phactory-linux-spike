@@ -53,7 +53,7 @@ phrun T tell phantom "nearly there"
 expect@10 T.out="phantom taken"
 restart
 expect@15 phantom.state=working
-write later.sh "date -v+$1M '+%Y-%m-%d %H:%M' > now; echo now-$1"
+write later.sh "(date -d \"+$1 min\" '+%Y-%m-%d %H:%M' 2>/dev/null || date -v+$1M '+%Y-%m-%d %H:%M') > now; echo now-$1"
 say S clear; sh later.sh 13; $PH_FAKE as phantom sh wait.sh 4
 expect@10 waits>=1
 sleep 1900

@@ -2,7 +2,7 @@
 ref: the smaller points of the review of 28 December 2026
 size 120 40
 newtab S /bin/sh
-write modes.sh "umask 000; export PH_SOCK=$PH_RUN_DIR/own-$$.sock PH_DIR=$PWD/own; unset PH_PANE; mkdir -p own; chmod 755 own; $PH_BIN attach none < /dev/null; $PH_BIN new -n X > /dev/null; stat -f %Lp own $PH_SOCK; $PH_BIN kill-server --force; echo mo''des"
+write modes.sh "umask 000; export PH_SOCK=$PH_RUN_DIR/own-$$.sock PH_DIR=$PWD/own; unset PH_PANE; mkdir -p own; chmod 755 own; $PH_BIN attach none < /dev/null; $PH_BIN new -n X > /dev/null; (stat -c %a own $PH_SOCK 2>/dev/null || stat -f %Lp own $PH_SOCK); $PH_BIN kill-server --force; echo mo''des"
 say S clear; sh modes.sh
 expect@15 S.text~="700\n600\n" S.text~="modes"
 say S clear; PH_SOCK=$PH_RUN_DIR/no.sock PH_DIR=/usr PH_PANE= $PH_BIN attach none; echo code $?
