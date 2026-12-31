@@ -6,7 +6,7 @@ size 80 24
 newtab R /bin/sh -c "stty raw -echo; printf '\\033[?2004hready '; head -c 1600024 | tr -d x | od -An -c | tr -d ' \\n'; cat"
 expect R.text~="ready"
 newtab S /bin/sh
-write paste.sh "input() { printf '{\"op\":\"input\",\"data\":\"%s\"}' \"$(base64 | tr -d '\\n')\" > in.json; $PH_BIN do $PH_SOCK \"$(cat in.json)\"; }\n$PH_BIN do $PH_SOCK '{\"op\":\"focus\",\"pane\":\"R\"}'\nx() { head -c 400000 /dev/zero | tr '\\0' x; }\n(printf '\\033[200~'; x) | input\nx | input\nx | input\n(x; printf '\\033[201~') | input"
+write paste.sh "input() { printf '{\"op\":\"input\",\"data\":\"%s\"}' \"$(base64 | tr -d '\\n')\" > in.json; $PH_BIN do $PH_SOCK \"$(cat in.json)\"; }\n$PH_BIN do $PH_SOCK '{\"op\":\"focus\",\"pane\":\"R\"}'\nx() { head -c 80000 /dev/zero | tr '\\0' x; }\n(printf '\\033[200~'; x) | input\ni=0; while [ $i -lt 18 ]; do i=$((i+1)); x | input; done\n(x; printf '\\033[201~') | input"
 say S sh paste.sh > out.txt; echo made-$((1+1))
 expect@20 S.text~="made-2"
 expect@20 R.text~="033[200~033[201~033[200~033[201~"

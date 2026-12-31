@@ -41,7 +41,7 @@ expect popup=
 # What comes is not what was looked at.
 write other.sh "mv kept plugins/.list; $PH_BIN plugins remove count; perl -pi -e 's/^[0-9a-f]{6}/000000/' plugins/.list; $PH_BIN plugins add count; echo add $?; ls plugins | wc -l | tr -d ' '"
 say S clear; sh other.sh
-expect S.text~="is not what was looked at for the list" S.text~="add 1\n0" popup=
+expect S.text~="is not what was looked at for the list" S.text~="add 1\n0\n" popup=
 # The list in ph itself can be read, and each entry has what the page needs.
 phrun F plugins find
 expect F.code=0

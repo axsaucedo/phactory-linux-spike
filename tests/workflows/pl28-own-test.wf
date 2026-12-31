@@ -31,6 +31,6 @@ phrun N plugins test
 expect N.code=1 N.err~="ph plugins test NAME"
 # Killed in the middle of it: its ph and its folder go too.
 write plugins/odd/plugin.conf "run = /bin/cat\ntest = /bin/sleep 30"
-write killed.sh "export TMPDIR=$(mktemp -d $(cd /tmp && pwd -P)/ph-t-XXXXXX); $PH_BIN plugins test odd & sleep 2; ls $TMPDIR | wc -l | tr -d ' '; ls $TMPDIR/*/s | wc -l | tr -d ' '; kill -KILL $!; sleep 2; ls $TMPDIR | wc -l | tr -d ' '; rmdir $TMPDIR && echo no folder; exec cat"
+write killed.sh "export TMPDIR=$(mktemp -d $(cd /tmp && pwd -P)/ph-t-XXXXXX); $PH_BIN plugins test odd & sleep 2; echo \"copies $(ls $TMPDIR | wc -l | tr -d ' ').\"; echo \"in it $(ls $TMPDIR/*/s | wc -l | tr -d ' ').\"; kill -KILL $!; sleep 2; ls $TMPDIR | wc -l | tr -d ' '; rmdir $TMPDIR && echo no folder; exec cat"
 newtab K /bin/sh killed.sh
-expect@10 K.text~="1\n1\n" K.text~="\n0\nno folder"
+expect@10 K.text~="copies 1.\nin it 1.\n" K.text~="\n0\nno folder"
