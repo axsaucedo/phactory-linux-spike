@@ -213,7 +213,9 @@ pub fn name(pid: i32) -> String {
     if let Some(f) = forked(pid) {
         return f.0.rsplit('/').next().unwrap_or_default().into();
     }
-    std::fs::read_to_string(format!("/proc/{pid}/comm")).map(|s| s.trim_end().to_string()).unwrap_or_default()
+    // As macOS says it: the file that runs, so "bash" for an sh that is one. `comm` is cut after 15 letters, and is all there is of another user's.
+    let file = path(pid).rsplit('/').next().unwrap_or_default().to_string();
+    if !file.is_empty() { file } else { std::fs::read_to_string(format!("/proc/{pid}/comm")).map(|s| s.trim_end().to_string()).unwrap_or_default() }
 }
 
 /// Every process in a process group: the whole foreground job, not only its

@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       parts: { description: "How many machines", default: "8" }
+      library: { description: "The run whose library is taken; empty builds it, 5 minutes", default: "" }
       jobs: { description: "Workflows at once on each", default: "6" }
 permissions:
   contents: read
@@ -11,20 +12,33 @@ permissions:
 env:
   RUSTUP_TOOLCHAIN: 1.95.0
 jobs:
+  library:
+    if: inputs.library == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: bash linux/library.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: library, path: out, retention-days: 30 }
   build:
+    needs: library
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - run: rustup toolchain install $RUSTUP_TOOLCHAIN --profile minimal
-      - run: gh run download 52961538898 -n library -D library
+      - run: gh run download ${{ inputs.library || github.run_id }} -n library -D library
         env: { GH_TOKEN: "${{ github.token }}" }
       - run: sh linux/build.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: built, path: built.tgz, retention-days: 3 }
   suite:
     needs: build
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
