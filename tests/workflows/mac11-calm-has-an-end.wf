@@ -6,7 +6,7 @@ size 150 40
 newtab S /bin/sh
 write load "3 90 1"
 write h.sh "exec perl -e 'alarm 60; exec @ARGV' $PH_BIN heavy \"$@\""
-write at.sh "date -u -v$1 +%H:%MZ"
+write at.sh "date -u -v$1 +%H:%MZ 2>/dev/null || date -u -d \"$(echo $1 | sed 's/H$/ hours/; s/M$/ minutes/')\" +%H:%MZ"
 # Half a day and more ahead, and a name with a number in it. Beside it one, in a place of its own, whose end is not written as it has to be: it says so.
 write end.sh "mkdir -p heavy other; echo '1 1 9:05Z' > other/calm; HEAVY_DIR=$PWD/other sh h.sh true 2> no-end & e=$(sh at.sh +13H); echo \"1 1 $e engine 2\" > heavy/calm; sh h.sh echo went 2> said & until [ -s said ]; do sleep 0.1; done; until [ -s no-end ]; do sleep 0.1; done; rm other/calm; cat no-end; sed \"s/$e/END/\" said; echo \"1 1 $(sh at.sh -1H) engine\" > heavy/calm; touch -t $(date -d -2hour +%Y%m%d%H%M 2>/dev/null || date -v-2H +%Y%m%d%H%M) heavy/calm; wait; echo ended-$((1+1))"
 say S clear; sh end.sh

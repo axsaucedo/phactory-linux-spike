@@ -33,7 +33,7 @@ phrun U auto add scan --when "weekly sat 09:00" "look for dead links id=a-1"
 phrun U auto run scan
 expect@8 scan.session=a-1 told-scan~="automation `scan` started this session" told-scan!~="Your master is the" told-scan!~="Your coordinator is the"
 # What he starts himself has no level, unless he says one.
-say S clear; $PH_BIN new -n Y claude --session-id his-1; $PH_BIN new -n YY --level coordinator claude --session-id his-2; $PH_BIN new --level top claude; ls told-Y
+say S clear; $PH_BIN new -n Y claude --session-id his-1; $PH_BIN new -n YY --level coordinator claude --session-id his-2; $PH_BIN new --level top claude; cat told-Y
 expect@5 Y.session=his-1 told-YY~="The host user started this session themselves" S.text~="told-Y: No such file" S.text~="the level is coordinator or worker, not \"top\""
 # The phantom has its own, and what it starts is a coordinator or, if it says so, a worker.
 term T 140 40

@@ -199,7 +199,7 @@ fn codex_id(pid: i32, last: Option<&Session>, taken: &[&str], entered: Option<Sy
         return id_of(&p);
     }
     let home = folder(pid, "codex");
-    let started = proc::start_time(pid).map(|t| std::time::UNIX_EPOCH + Duration::from_micros(t));
+    let started = proc::began(pid);
     // Not even a moment earlier: that one is of a Codex that ended just before.
     let since = |made: SystemTime| started.is_some_and(|s| made >= s);
     let newest = |fits: &dyn Fn(SystemTime) -> bool| {

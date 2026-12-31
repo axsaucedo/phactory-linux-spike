@@ -15,7 +15,7 @@ termkeys T Enter
 expect@30 phantom.text~="We have not met"
 say S sh args.sh
 expect S.text~="1\n- shop - harbor - lamp - orchard - mill 1\n0\n0\nend"
-write log.sh "clear; echo '{\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"'\"$(tr '|' '\\n' < told-args-phantom | grep 'We have not met')\"'\\\\n\\\\n- shop\"}' | $PH_BIN phantom-state --hook > o; echo '{\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"yes, the shop\"}' | $PH_BIN phantom-state --hook > o; grep -c 'host user said' phantom/log.md; grep -c 'yes, the shop' phantom/log.md; echo end"
+write log.sh "clear; printf '%b\\n' '{\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"'\"$(tr '|' '\\n' < told-args-phantom | grep 'We have not met')\"'\\\\n\\\\n- shop\"}' | $PH_BIN phantom-state --hook > o; echo '{\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"yes, the shop\"}' | $PH_BIN phantom-state --hook > o; grep -c 'host user said' phantom/log.md; grep -c 'yes, the shop' phantom/log.md; echo end"
 say S sh log.sh
 expect S.text~="1\n1\nend"
 # Nobody has worked anywhere.

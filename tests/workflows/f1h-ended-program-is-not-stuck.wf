@@ -6,7 +6,7 @@
 ref: own
 size 120 30
 term T 120 30
-newtab E /bin/sh -c "echo bye; exit 0"
+newtab E /bin/sh -c "echo bye; sleep 0.5; exit 0"
 gone E
 # Past the second of grace and the 10 s after SIGKILL.
 sleep 12500

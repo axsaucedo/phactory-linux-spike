@@ -14,7 +14,7 @@ say S clear; sh order.sh
 expect@60 S.text~="order: first a b c"
 expect S.text~="ph heavy: waiting, the one place at this load is taken\nph heavy: waiting, others came before it\nph heavy: waiting, others came before it\n"
 # The tickets are gone. One of somebody who was killed is taken away when it is old, and holds nobody up once it was not touched for 30 s.
-write dead.sh "ls heavy/next | wc -l | tr -d ' '; touch -t 202612010000 heavy/next/1.1; sh h.sh true; ls heavy/next | wc -l | tr -d ' '; touch heavy/next/1.1; touch -A -000100 heavy/next/1.1; sh h.sh echo went past the dead one; touch heavy/next/1.1; sh h.sh echo not yet 2> said.d & until [ -s said.d ]; do sleep 0.1; done; cat said.d; rm heavy/next/1.1; wait; ls heavy/next | wc -l | tr -d ' '; echo ov''er"
+write dead.sh "ls heavy/next | wc -l | tr -d ' '; touch -t 202612010000 heavy/next/1.1; sh h.sh true; ls heavy/next | wc -l | tr -d ' '; touch heavy/next/1.1; perl -e 'utime time - 60, time - 60, shift' heavy/next/1.1; sh h.sh echo went past the dead one; touch heavy/next/1.1; sh h.sh echo not yet 2> said.d & until [ -s said.d ]; do sleep 0.1; done; cat said.d; rm heavy/next/1.1; wait; ls heavy/next | wc -l | tr -d ' '; echo ov''er"
 say S clear; sh dead.sh
 expect@25 S.text~="0\n0\nwent past the dead one\nph heavy: waiting, others came before it\nnot yet\n0\nover"
 # A suite, for which the load is too high, and one that wants a load below 50 wait on their own, and another one goes.

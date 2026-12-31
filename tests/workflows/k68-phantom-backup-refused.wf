@@ -31,7 +31,7 @@ say S clear; chmod +x stand.sh; $PH_BIN popup $PWD/stand.sh phantom yes any
 expect@10 T.screen~="press any key"
 termkeys T k Enter
 expect@10 popup=
-say S clear; cat said; jq -r .backup settings.json; ls phantom.git/ph.json asked
+say S clear; cat said; jq -r .backup settings.json; cat phantom.git/ph.json asked
 expect@10 S.text~="only the person says yes to that, on the page that ph set backup=ADDRESS opens" S.text~="null\n" S.text~="asked: No such file"
 # What a page is, is decided before its program starts: a link that leads to ph only later makes none.
 write later.sh "#!/bin/sh\necho press any key\nread x\nln -sf $PH_BIN $PH_DIR/page\n$PH_BIN do $PH_SOCK '{\"op\":\"phantom\",\"text\":\"backup-yes\",\"name\":\"https://example.org/me/notes.git\"}' > $PH_DIR/said 2>&1"

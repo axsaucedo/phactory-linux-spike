@@ -35,8 +35,8 @@ expect P.out~="bad: \n    feed: ended with 3\n    ph plugins restart bad starts 
 phrun J plugins --json
 expect J.out~="\"feed\":\"ended with 3\"" J.out~="\"entry\":\"3 open\"" J.out~="\"pane\":\"job\""
 # Only the end of the folder: with all of it, where the line wraps hangs on where this repository lies.
-newtab L /bin/sh -c "sed 's,/.*/plugins/,/plugins/,' plugins-data/*/feed.log; wc -l < plugins/good/pids | tr -d ' '; exec cat"
-expect L.text~="no luck" L.text~="/plugins/good as good." L.text~="\n2\n"
+newtab L /bin/sh -c "sed 's,/.*/plugins/,/plugins/,' plugins-data/*/feed.log; echo \"pids $(wc -l < plugins/good/pids | tr -d ' ').\"; exec cat"
+expect L.text~="no luck" L.text~="/plugins/good as good." L.text~="pids 2."
 crash
 write old.sh "alive() { head -2 plugins/good/pids | while read -r p; do kill -0 $p 2>&1 && echo $p lives; done | grep lives; }\nuntil [ $(wc -l < plugins/good/pids) -ge 3 ] && ! alive > /dev/null; do sleep 0.1; done; alive; echo \"pids $(wc -l < plugins/good/pids | tr -d ' ').\"; exec cat"
 newtab K /bin/sh old.sh

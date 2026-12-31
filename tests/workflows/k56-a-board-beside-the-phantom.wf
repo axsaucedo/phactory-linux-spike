@@ -73,8 +73,8 @@ expect tab.2.panes=phantom,p3 T.screen~="ph set phantom=off turns it off"
 restart
 term U 200 45 +shader
 expect@20 tab.2.panes=phantom,p3 U.screen~="BOARD-p3"
-say S clear; wc -c < phantom/page-comments.txt | tr -d ' '; echo sized-$((1+1))
-expect@10 S.text~="\n0\nsized-2"
+say S clear; echo "it has $(wc -c < phantom/page-comments.txt | tr -d ' ')."; echo sized-$((1+1))
+expect@10 S.text~="it has 0.\nsized-2"
 # One that cannot start is tried three times, and then says why, and what he can do.
 say S clear; touch phantom/broken; echo broken-$((1+1))
 expect S.text~="broken-2"

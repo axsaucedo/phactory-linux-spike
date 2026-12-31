@@ -28,6 +28,17 @@ fn since(pid: i32) -> Option<u64> {
     Some(boot * 1_000_000 + f[19].parse::<u64>().ok()? * 10_000)
 }
 
+/// When a process began, for a comparison with the times of files. `start_time` is up to a second early here, since the kernel gives
+/// the start of the machine in whole seconds, but it's the same at each look, which this is not.
+pub fn began(pid: i32) -> Option<std::time::SystemTime> {
+    let ticks: u64 = stat(pid).filter(|f| f[0] != "Z")?[19].parse().ok()?;
+    let mut up = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    // SAFETY: it writes one timespec of ours.
+    unsafe { libc::clock_gettime(libc::CLOCK_BOOTTIME, &mut up) };
+    let ago = Duration::new(up.tv_sec as u64, up.tv_nsec as u32).saturating_sub(Duration::from_millis(ticks * 10));
+    std::time::SystemTime::now().checked_sub(ago)
+}
+
 /// The parent of a process, also of one of root's, as `login` is.
 pub fn parent(pid: i32) -> i32 {
     stat(pid).and_then(|f| f[1].parse().ok()).unwrap_or(0)
@@ -213,29 +224,31 @@ pub fn name(pid: i32) -> String {
     if let Some(f) = forked(pid) {
         return f.0.rsplit('/').next().unwrap_or_default().into();
     }
-    // As macOS says it: the file that runs, so "bash" for an sh that is one. `comm` is cut after 15 letters, and is all there is of another user's.
-    let file = path(pid).rsplit('/').next().unwrap_or_default().to_string();
-    if !file.is_empty() { file } else { std::fs::read_to_string(format!("/proc/{pid}/comm")).map(|s| s.trim_end().to_string()).unwrap_or_default() }
+    // As macOS says it: the file that runs, so "bash" for an sh that is one, and a script's own name where that was started by it.
+    // `comm` is cut after 15 letters, and is all there is of another user's.
+    let last = |s: &str| s.rsplit('/').next().unwrap_or_default().to_string();
+    let comm = std::fs::read_to_string(format!("/proc/{pid}/comm")).map(|s| s.trim_end().to_string()).unwrap_or_default();
+    let file = last(&path(pid));
+    if file.is_empty() || file.starts_with(&comm) {
+        return if file.is_empty() { comm } else { file };
+    }
+    // The kernel puts the program of its first line, and what else stands there, before the script.
+    argv(pid).iter().skip(1).take(2).map(|a| last(a)).find(|a| *a == comm || comm.len() == 15 && a.starts_with(&comm)).unwrap_or(file)
 }
 
 /// Every process in a process group: the whole foreground job, not only its
 /// leader, so Neovim started by a notes app or an agent behind a wrapper
-/// still counts.
+/// still counts. ph asks this many times a second, so each process is asked by one call and no file of it is read.
 pub fn group(pgid: i32) -> Vec<i32> {
-    const PROC_PGRP_ONLY: u32 = 2; // sys/proc_info.h; not in the libc crate
-    listed(PROC_PGRP_ONLY, pgid)
-}
-
-/// The processes that a process started and that still run.
-pub fn children(pid: i32) -> Vec<i32> {
-    const PROC_PPID_ONLY: u32 = 6; // sys/proc_info.h; not in the libc crate
-    listed(PROC_PPID_ONLY, pid)
-}
-
-fn listed(kind: u32, of: i32) -> Vec<i32> {
-    let at = if kind == 2 { 2 } else { 1 };
     let all = std::fs::read_dir("/proc").into_iter().flatten().flatten().filter_map(|e| e.file_name().to_str()?.parse::<i32>().ok());
-    all.filter(|p| stat(*p).is_some_and(|f| f[at].parse() == Ok(of))).collect()
+    // SAFETY: getpgid only asks, and says -1 of a process that is gone.
+    all.filter(|p| unsafe { libc::getpgid(*p) } == pgid).collect()
+}
+
+/// The processes that a process started and that still run: the kernel keeps them by the thread that started them.
+pub fn children(pid: i32) -> Vec<i32> {
+    let threads = std::fs::read_dir(format!("/proc/{pid}/task")).into_iter().flatten().flatten();
+    threads.flat_map(|t| std::fs::read_to_string(t.path().join("children")).unwrap_or_default().split_whitespace().filter_map(|p| p.parse().ok()).collect::<Vec<_>>()).collect()
 }
 
 /// A process's whole command line, arguments joined by spaces, or empty.
