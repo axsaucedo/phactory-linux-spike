@@ -77,7 +77,7 @@ expect@10 S.text~="pushed\n1\n1\n"
 say S clear; echo "fatal: unable to access: Could not resolve host: example.org" > says; sh turn.sh '2026-12-28 09:00' one; sh until.sh true jq '.failing>0' phantom.git/ph.json; cat pushes; echo "fatal: Authentication failed for 'https://example.org/me/notes.git/'" > says; sh turn.sh '2026-12-28 09:01' two; sh until.sh 3 jq .sent phantom.git/ph.json
 expect@20 S.text~="got true\npushed\ngot 3\n"
 # Somebody makes it public: nothing more goes, and the host user has a row, also when nothing is new for a day.
-say S clear; rm pushes; echo 0 > code; sh quiet.sh '2026-12-29 09:20'; sh until.sh public jq -r .told phantom.git/ph.json; sleep 1; sh turn.sh '2026-12-29 09:40' three; sleep 1; ls pushes
+say S clear; rm pushes; echo 0 > code; sh quiet.sh '2026-12-29 09:20'; sh until.sh public jq -r .told phantom.git/ph.json; sleep 1; sh turn.sh '2026-12-29 09:40' three; sleep 1; cat pushes
 expect@20 S.text~="got public\n" S.text~="pushes: No such file"
 phrun W waiting
 expect W.out~="anybody can read https://example.org/me/notes.git, without a login"
@@ -88,5 +88,5 @@ termkeys T y
 expect@10 T.screen~="Done: "
 termkeys T Enter
 expect popup=
-say S clear; touch slow; rm pushes; sh turn.sh '2026-12-29 10:10' four; ls pushes; sh until.sh pushed cat pushes
+say S clear; touch slow; rm pushes; sh turn.sh '2026-12-29 10:10' four; cat pushes; sh until.sh pushed cat pushes
 expect@20 S.text~="No such file or directory\ngot pushed\n"

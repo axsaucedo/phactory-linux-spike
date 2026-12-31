@@ -36,6 +36,21 @@ jobs:
       - run: sh linux/build.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: built, path: built.tgz, retention-days: 3 }
+  units:
+    needs: library
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: rustup toolchain install $RUSTUP_TOOLCHAIN --profile minimal
+      - run: gh run download ${{ inputs.library || github.run_id }} -n library -D library
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - run: bash linux/units.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: suite-units, path: out, retention-days: 7 }
   suite:
     needs: build
     if: ${{ !failure() && !cancelled() }}

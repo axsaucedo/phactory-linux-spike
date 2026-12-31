@@ -60,10 +60,19 @@ pub fn name(pid: i32) -> String {
     args_env(pid).1.iter().skip(1).take(2).map(|a| last(a)).find(|a| *a == comm || comm.len() == 15 && a.starts_with(&comm)).unwrap_or(file)
 }
 
+/// The kernel has no list by group, so all processes are asked once, and what they said counts for 5 ms: ph asks for the group of each
+/// pane in a row, and with 100 panes that was 100 times all.
 pub fn group(pgid: i32) -> Vec<i32> {
-    let all = std::fs::read_dir("/proc").into_iter().flatten().flatten().filter_map(|e| e.file_name().to_str()?.parse::<i32>().ok());
-    // SAFETY: getpgid only asks, and says -1 of a process that is gone.
-    all.filter(|p| unsafe { libc::getpgid(*p) } == pgid).collect()
+    use std::{cell::RefCell, time::Instant};
+    thread_local!(static ALL: RefCell<Option<(Instant, Vec<(i32, i32)>)>> = const { RefCell::new(None) });
+    ALL.with_borrow_mut(|all| {
+        if all.as_ref().is_none_or(|a| a.0.elapsed() > Duration::from_millis(5)) {
+            let pids = std::fs::read_dir("/proc").into_iter().flatten().flatten().filter_map(|e| e.file_name().to_str()?.parse::<i32>().ok());
+            // SAFETY: getpgid only asks, and says -1 of a process that is gone.
+            *all = Some((Instant::now(), pids.map(|p| (p, unsafe { libc::getpgid(p) })).collect()));
+        }
+        all.iter().flat_map(|a| &a.1).filter(|p| p.1 == pgid).map(|p| p.0).collect()
+    })
 }
 
 pub fn children(pid: i32) -> Vec<i32> {
